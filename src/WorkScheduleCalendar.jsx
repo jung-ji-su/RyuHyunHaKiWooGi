@@ -15,6 +15,7 @@ import {
   glass, glassSmallSx,
 } from './lib/calendarTokens';
 import { toIso } from './lib/date';
+import { isHoliday as isKrHoliday } from './lib/holidays';
 
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
 const COUPLE_ID = 'jisu_hyunha';
@@ -26,13 +27,6 @@ const SCHEDULE_TYPES = [
 ];
 
 const SCHEDULE_MAP = Object.fromEntries(SCHEDULE_TYPES.map(s => [s.type, s]));
-
-const HOLIDAYS = [
-  '2026-01-01','2026-02-16','2026-02-17','2026-02-18',
-  '2026-03-01','2026-05-05','2026-05-24','2026-06-06',
-  '2026-08-15','2026-09-24','2026-09-25','2026-09-26',
-  '2026-10-03','2026-10-09','2026-12-25',
-];
 
 function isSameDay(a, b) {
   return a.getFullYear() === b.getFullYear()
@@ -60,9 +54,10 @@ function getCalendarDays(year, month) {
 function ScheduleDayCell({ d, current, today, schedule, isMultiSelected, onDateClick }) {
   const iso = toIso(d);
   const isToday   = isSameDay(d, today);
-  const isHoliday = d.getDay() === 0 || HOLIDAYS.includes(iso);
+  const isHoliday = d.getDay() === 0 || isKrHoliday(iso);   // 일요일 + 공휴일/대체공휴일/선거일(lib/holidays.js)
   const sched     = schedule ? SCHEDULE_MAP[schedule] : null;
   const hasSched  = !!(sched && current);
+  const holidayMark = current && isHoliday && (isToday || isMultiSelected);   // 채움 원 위에서는 숫자가 흰색이라 점으로 공휴일 표시
 
   let circleSx = {};
   let numColor = C.textPrimary;
@@ -107,7 +102,7 @@ function ScheduleDayCell({ d, current, today, schedule, isMultiSelected, onDateC
         width: 30, height: 30, borderRadius: '50%',
         display: 'flex', alignItems: 'center', justifyContent: 'center',
         flexShrink: 0, transition: 'background-color .2s ease, background .2s ease, box-shadow .2s ease',
-        ...circleSx,
+        ...circleSx, position: 'relative',
       }}>
         <Typography sx={{
           fontSize: '0.8rem',
@@ -118,6 +113,7 @@ function ScheduleDayCell({ d, current, today, schedule, isMultiSelected, onDateC
         }}>
           {d.getDate()}
         </Typography>
+        {holidayMark && <Box aria-hidden="true" sx={{ position: 'absolute', top: -1, right: -1, width: 8, height: 8, borderRadius: '50%', bgcolor: C.holiday, border: '1.5px solid #fff', boxSizing: 'border-box' }} />}
       </Box>
 
       {/* 근무 pill */}

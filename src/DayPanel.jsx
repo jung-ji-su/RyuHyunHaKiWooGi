@@ -7,6 +7,7 @@ import { vibrate } from './touchEffects';
 import { glass, glassBorderSx, getWriterBadge, writerBadgeBg, calendarColor } from './lib/calendarTokens';
 import { alpha, B } from './lib/constants';
 import { toIso } from './lib/date';
+import { getHoliday, holidayLabel } from './lib/holidays';
 
 // 캘린더 그리드 dot(calendarColor.category)과 같은 색을 쓰도록 값만 맞춤 — ScheduleDetailDialog와 동일 패턴
 const CATEGORY_COLORS  = {
@@ -99,6 +100,7 @@ export default function DayPanel({ open, onClose, date, schedules, temperatures,
   };
 
   const dateLabel = `${d.getFullYear()}년 ${d.getMonth()+1}월 · ${WEEKDAYS[d.getDay()]}요일`;
+  const holiday  = getHoliday(isoStr);          // 공휴일이면 이름을 날짜 아래에 한 줄(예: 🎌 설날(대체공휴일))
   const dayTemps  = temperatures.filter(t => t.date === isoStr && !t.isPenalty);
   const dayDiaries = diaries.filter(entry => {
     if (!entry.createdAt) return false;
@@ -141,13 +143,20 @@ export default function DayPanel({ open, onClose, date, schedules, temperatures,
             {d.getDate()}
           </Typography>
         </Box>
-        <Typography sx={{
-          fontFamily: "'Jua',sans-serif", fontSize: '1.05rem', lineHeight: 1.2,
-          background: `linear-gradient(135deg, ${B.pants} 0%, ${B.pantsBright} 100%)`,
-          WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', backgroundClip: 'text',
-        }}>
-          {dateLabel}
-        </Typography>
+        <Box sx={{ minWidth: 0 }}>
+          <Typography sx={{
+            fontFamily: "'Jua',sans-serif", fontSize: '1.05rem', lineHeight: 1.2,
+            background: `linear-gradient(135deg, ${B.pants} 0%, ${B.pantsBright} 100%)`,
+            WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', backgroundClip: 'text',
+          }}>
+            {dateLabel}
+          </Typography>
+          {holiday && (
+            <Typography sx={{ mt: '3px', fontFamily: "'Noto Sans KR',sans-serif", fontSize: '0.8rem', fontWeight: 700, lineHeight: 1.3, color: calendarColor.holiday }}>
+              🎌 {holidayLabel(holiday)}
+            </Typography>
+          )}
+        </Box>
       </Box>
 
       {/* 구분선 */}

@@ -8,15 +8,9 @@ import LockIcon         from '@mui/icons-material/Lock';
 import { vibrate } from './touchEffects';
 import { alpha, calendarColor as C, calendarFont as F, TOUCH_MIN, glassSmallSx } from './lib/calendarTokens';
 import { toIso } from './lib/date';
+import { isHoliday as isKrHoliday } from './lib/holidays';
 
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
-
-const HOLIDAYS = [
-  '2026-01-01','2026-02-16','2026-02-17','2026-02-18',
-  '2026-03-01','2026-05-05','2026-05-24','2026-06-06',
-  '2026-08-15','2026-09-24','2026-09-25','2026-09-26',
-  '2026-10-03','2026-10-09','2026-12-25',
-];
 
 function isSameDay(a, b) {
   return a.getFullYear() === b.getFullYear()
@@ -61,7 +55,7 @@ function DayCell({ d, current, selectedDate, selectedDates, multiSelectMode, sch
   const isSelected  = !multiSelectMode && selectedDate && isSameDay(d, selectedDate);
   const isMultiSel  = multiSelectMode && selectedDates.includes(d.toDateString());
   const isToday     = isSameDay(d, today);
-  const isHoliday   = d.getDay() === 0 || HOLIDAYS.includes(iso);
+  const isHoliday   = d.getDay() === 0 || isKrHoliday(iso);   // 일요일 + 공휴일/대체공휴일/선거일(lib/holidays.js)
   const isFuture    = d > today;
 
   const daySchedules = current ? schedules.filter(s => s.date === d.toDateString()) : [];
@@ -91,17 +85,19 @@ function DayCell({ d, current, selectedDate, selectedDates, multiSelectMode, sch
     numColor = C.onAccent;
   } else if (isMultiSel) {
     circleSx = { bgcolor: C.accentSoft };
-    numColor = C.accent;
+    numColor = isHoliday && current ? C.holiday : C.accent;
   } else if (isSelected) {
     circleSx = {
       bgcolor: 'rgba(255,255,255,.85)',
       boxShadow: `0 6px 14px ${alpha(C.accent, '28')}, 0 2px 4px ${alpha(C.accent, '1f')}, inset 0 1px 0 rgba(255,255,255,.95)`,
       transform: 'translateY(-1px)',
     };
-    numColor = C.accent;
+    numColor = isHoliday && current ? C.holiday : C.accent;
   } else if (isHoliday && current) {
     numColor = C.holiday;
   }
+
+  const holidayMark = current && isHoliday && isToday;     // 오늘 원(채움) 위에서는 숫자가 흰색이라 점으로 공휴일 표시
 
   return (
     <Box
@@ -133,7 +129,7 @@ function DayCell({ d, current, selectedDate, selectedDates, multiSelectMode, sch
       <Box component={motion.div} layoutId={current ? `day-badge-${iso}` : undefined} sx={{
         width: 32, height: 32, borderRadius: '50%',
         display: 'flex', alignItems: 'center', justifyContent: 'center',
-        flexShrink: 0,
+        flexShrink: 0, position: 'relative',
         transition: 'background 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease',
         ...circleSx,
       }}>
@@ -146,6 +142,7 @@ function DayCell({ d, current, selectedDate, selectedDates, multiSelectMode, sch
         }}>
           {d.getDate()}
         </Typography>
+        {holidayMark && <Box aria-hidden="true" sx={{ position: 'absolute', top: -1, right: -1, width: 8, height: 8, borderRadius: '50%', bgcolor: C.holiday, border: '1.5px solid #fff', boxSizing: 'border-box' }} />}
       </Box>
 
       {/* 일정 dot + 커플싱크/타임캡슐 배지를 한 줄로 통일 — 예전엔 배지가 셀 상단에 절대위치로 떠 있어
