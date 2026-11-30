@@ -8,7 +8,8 @@ import DarkModeIcon from '@mui/icons-material/DarkMode';
 import SettingsBrightnessIcon from '@mui/icons-material/SettingsBrightness';
 import AcUnitIcon from '@mui/icons-material/AcUnit';
 import PaletteOutlinedIcon from '@mui/icons-material/PaletteOutlined';
-import { alpha, B, MENU_ITEMS, BOTTOM_NAV } from '../lib/constants';
+import { alpha, B, ROUTES } from '../lib/constants';
+import { useMenuConfig } from '../hooks/useMenuConfig';
 import { buri1, buri2, buriCouple } from '../lib/buriAssets';
 import { createBuriPang, vibrate } from '../touchEffects';
 import { UserContext } from '../lib/UserContext';
@@ -89,9 +90,13 @@ export default function BottomNav({ logout, colorMode = 'system', setColorMode, 
   const { pathname } = useLocation();
   const { currentUser } = useContext(UserContext);
   const [drawerOpen, setDrawerOpen] = useState(false);
-  // 하단 탭에 이미 있는 메뉴는 드로어에서 뺀다 — 탭 구성이 바뀌어도 자동으로 맞는다
-  const tabPaths = new Set(BOTTOM_NAV.map((n) => n.path).filter(Boolean));
-  const drawerItems = MENU_ITEMS.filter((item) => !tabPaths.has(item.path));
+  // 메뉴 구성(appConfig/menu, 관리자가 편집): 가운데 탭 / 더보기 / 숨김. 홈(맨 왼쪽)·더보기(맨 오른쪽)는 고정.
+  const { tabs: cfgTabs, drawer: drawerItems } = useMenuConfig();
+  const navTabs = [
+    { id: 'home', emoji: '🏠', name: '홈', path: ROUTES.HOME },
+    ...cfgTabs.map((i) => ({ id: i.id, emoji: i.emoji, name: i.tabLabel, path: i.path })),
+    { id: 'more', emoji: '☰', name: '더보기', path: null },
+  ];
   const xmas = season === 'christmas';
   const itemAnim = (i) => ({ animation: `drawerItemIn 0.26s cubic-bezier(0.23, 1, 0.32, 1) ${0.05 + i * 0.05}s both`, '@media (prefers-reduced-motion: reduce)': { animation: 'none' } });
 
@@ -220,14 +225,14 @@ export default function BottomNav({ logout, colorMode = 'system', setColorMode, 
         pb: 'env(safe-area-inset-bottom, 0px)',
         flexShrink: 0,
       }}>
-        {BOTTOM_NAV.map(({ emoji, name, path }) => {
+        {navTabs.map(({ id, emoji, name, path }) => {
           const active = path ? pathname === path : false;
           return (
             // 바텀탭은 하루 수십 번 눌리는 고빈도 액션이라(animate 스킬 Gate 1)
             // 파티클 버스트(createBuriPang) 없이 진동 피드백만 남긴다 — 더보기
             // 드로어의 메뉴 그리드(아래, line 108)는 상대적으로 가끔 쓰는
             // 의도적 선택이라 거기엔 그대로 유지.
-            <Box key={name}
+            <Box key={id}
               onClick={(e) => handleTab(path, e)}
               sx={{
                 flex: 1, display: 'flex', flexDirection: 'column',
@@ -236,14 +241,14 @@ export default function BottomNav({ logout, colorMode = 'system', setColorMode, 
                 transition: 'transform 0.12s',
                 '&:active': { transform: 'scale(0.86)' },
               }}>
-              {emoji === '🐹' ? (
+              {id === 'tamagotchi' ? (
                 <Box component="span" sx={{
                   display: 'inline-block', fontSize: '22px', lineHeight: 1,
                   transform: active ? 'scale(1.10) translateY(-1px)' : 'scale(1)',
                   transition: 'transform 0.22s cubic-bezier(.34,1.56,.64,1)',
                   filter: active ? `drop-shadow(0 2px 8px ${alpha(B.pants, '99')})` : 'none',
                 }}>
-                  <span className={active ? 'hamster-active' : 'hamster-idle'}>🐹</span>
+                  <span className={active ? 'hamster-active' : 'hamster-idle'}>{emoji}</span>
                 </Box>
               ) : (
                 <Typography sx={{
@@ -256,7 +261,7 @@ export default function BottomNav({ logout, colorMode = 'system', setColorMode, 
                 </Typography>
               )}
               <Typography sx={{
-                fontSize: '0.72rem',
+                fontSize: '0.72rem', maxWidth: '100%', px: '2px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
                 fontWeight: active ? 700 : 400,
                 fontFamily: "'Noto Sans KR',sans-serif",
                 color: active ? B.pants : alpha(B.dark, '66'),

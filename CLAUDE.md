@@ -57,6 +57,13 @@
 - 저사양(코어 ≤4 또는 메모리 ≤2GB, `src/lib/xdPerf.js`)이면 루돌프 2마리·반짝이 6개·눈 16/26개로 줄인다.
 - 루돌프 위치는 탭바 요소의 실제 윗선(`[data-bottom-nav]`의 rect)을 읽어 `--xd-nav-top`으로 잡는다. 탭바가 없는 화면(로그인/로딩)에선 루돌프·눈 테두리를 그리지 않는다.
 
+## 메뉴 구성 (하단 탭/더보기/숨김 — `src/lib/navMenu.js`, `src/hooks/useMenuConfig.js`, `src/pages/AdminMenuEditor.jsx`)
+
+- **카탈로그는 코드**(`NAV_CATALOG`), Firestore `appConfig/menu`에는 id 목록(`tabs`/`drawer`/`hidden`)과 `overrides{id:{label,emoji}}`만 저장. 두 사람 공유, `onSnapshot`으로 즉시 반영, `localStorage.menuConfigCache`로 첫 화면/오프라인 대응.
+- **`resolveMenu()`가 안전장치**: 모르는 id(삭제된 옛 기능 포함) 무시, 중복 제거(탭>더보기>숨김), 어디에도 없는 항목은 더보기 끝, 탭은 3~5개로 보정, 깨지면 `DEFAULT_MENU`. 홈(맨 왼쪽)·더보기(맨 오른쪽)·관리자 패널 진입은 설정과 무관하게 고정.
+- **라우트(`App.jsx`)는 설정과 무관하게 항상 등록** → 숨긴 메뉴도 알림 딥링크로 열린다. 새 메뉴를 만들면 `NAV_CATALOG`에 한 줄 추가(예전 `MENU_ITEMS`/`BOTTOM_NAV`는 삭제됨). 햄찌 탭 애니메이션은 이모지가 아니라 **id(`tamagotchi`)** 로 구분한다.
+- 편집 UI는 관리자 패널(지수 전용 **화면**). 규칙은 `appConfig`도 두 사람 모두 쓰게 열려 있다(관리자 화면 숨김과 같은 수준, 의도적으로 규칙은 안 바꿈).
+
 ## 제거된 기능 (2026-11-23 코드째 삭제)
 
 아래 6개 기능은 2026-10-03에 메뉴에서 빠졌고, 2026-11-23에 소스·라우트까지 삭제했다.

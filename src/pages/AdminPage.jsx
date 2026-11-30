@@ -8,6 +8,7 @@ import {
 import { db } from '../firebase';
 import { onSnapshot } from 'firebase/firestore';
 import { UserContext } from '../lib/UserContext';
+import MenuEditor from './AdminMenuEditor';
 import { BUNDLE_VERSION } from '../lib/clientHeartbeat';
 import { alpha } from '../lib/color';
 
@@ -346,6 +347,8 @@ export default function AdminPage() {
           <div style={{ fontSize: 11, color: '#999', marginTop: 1 }}>지수 전용 · v{version}</div>
         </div>
       </div>
+
+      <MenuEditor />
 
       <ClientsCard />
 

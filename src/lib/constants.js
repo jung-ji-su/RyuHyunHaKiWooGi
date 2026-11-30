@@ -36,24 +36,4 @@ export const ROUTES = {
 
 // 여행지도·연애통계·오늘의메뉴·미니게임·가계부·이상형월드컵은 2026-11-23에 코드째 제거됨.
 // 필요하면 git 이력(커밋 40f8053 이전)에서 복원 — CLAUDE.md 참고.
-export const MENU_ITEMS = [
-  { emoji: "📅", name: "일정 보기", sub: "등록된 일정 한눈에", path: ROUTES.SCHEDULE, color: B.pants },
-  { emoji: "🎟️", name: "쿠폰북", sub: "사용 가능한 쿠폰", path: ROUTES.COUPONS, color: B.accent },
-  { emoji: "💌", name: "몰래 편지함", sub: "깜짝 편지 보내기", path: ROUTES.LETTER, color: "#FF8FAB" },
-  { emoji: "🌡️", name: "감정 온도계", sub: "오늘 온도 기록", path: ROUTES.THERMO, color: B.accent },
-  { emoji: "📖", name: "전체 기록", sub: "우리의 소중한 기록", path: ROUTES.DIARY, color: B.pants },
-  { emoji: "🪣", name: "버킷리스트", sub: "같이 이루고 싶은 것", path: ROUTES.BUCKET, color: B.green },
-  { emoji: "🐾", name: "다마고치", sub: "커플 펫 키우기 대결", path: ROUTES.TAMAGOTCHI, color: "#7B4FA6" },
-  { emoji: "📸", name: "네컷 사진", sub: "프레임 끼워 인생네컷", path: ROUTES.PHOTOBOOTH, color: "#FF8FAB" },
-];
-
-// 바텀 네비게이션 6탭 (자주 쓰는 메뉴 5개 + 더보기)
-export const BOTTOM_NAV = [
-  { emoji: "🏠", name: "홈", path: ROUTES.HOME },
-  { emoji: "📅", name: "일정", path: ROUTES.SCHEDULE },
-  { emoji: "📖", name: "기록", path: ROUTES.DIARY },
-   { emoji: "🐹", name: "햄찌", path: ROUTES.TAMAGOTCHI },
-  { emoji: "🌡️", name: "온도계", path: ROUTES.THERMO },
-  { emoji: "🪣", name: "버킷", path: ROUTES.BUCKET },
-  { emoji: "☰", name: "더보기", path: null },
-];
+// 메뉴/하단 탭 구성은 lib/navMenu.js(NAV_CATALOG) + Firestore appConfig/menu로 옮겼다.
