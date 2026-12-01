@@ -13,7 +13,7 @@ import { doc, getDoc, setDoc, serverTimestamp, increment } from 'firebase/firest
 import { alpha, B } from './lib/constants';
 import { DIARY_BONUS_CAP, diaryBonusFor, fetchTodayDiaryCount } from './lib/diaryBonus';
 import { toIso, isoAddDays, daysBetween } from './lib/date';
-import { COIN, coinsOf } from './lib/hamsterEconomy';
+import { COIN, coinsOf, villagePoopNow } from './lib/hamsterEconomy';
 import { CoinPill, ShopDialog } from './components/HamsterShop';
 import HamsterVillage from './components/HamsterVillage';
 import { ownedOf, petsOf } from './lib/hamsterEconomy';
@@ -21,7 +21,8 @@ import { ownedOf, petsOf } from './lib/hamsterEconomy';
 const COUPLE_ID = 'jisu_hyunha';
 const USERS = ['지수', '현하'];
 // 코인·소유품은 increment/트랜잭션으로만 쓴다. 화면 상태에 들어 있는 옛 값으로 통째 저장(setDoc)하면 다른 기기의 적립/구매를 덮어쓰므로 저장 전에 뺀다.
-const MONEY_KEYS = ['coins', 'ownedItems', 'pets'];
+// 마을 똥(villagePoop)도 같은 이유로 뺀다 — 치우기/청소부가 명시적으로만 쓴다.
+const MONEY_KEYS = ['coins', 'ownedItems', 'pets', 'villagePoop'];
 const withoutMoney = (d) => { const o = { ...d }; for (const k of MONEY_KEYS) delete o[k]; return o; };
 
 // [신규] 단계별 사진 경로. 실제 사진 파일은 public/assets 폴더에 넣어두세요.
@@ -66,8 +67,15 @@ const reviveLevelFor = (level) => Math.max(1, Math.ceil((level * 7) / 10));
 //  → 밥 1번+간식 1번(+7/일)은 늘 안정, 밥+간식 3번(+17/일)은 약 8일, 일기 보너스까지 전부 먹이면(+31/일) 3~4일 뒤에 경고.
 //  경고(90 이상)와 100 도달 시 건강 페널티는 그대로 둔다.
 const FEED_WEIGHT_GAIN = 2;
-const SNACK_WEIGHT_GAIN = 5;
-const WEIGHT_LOSS_PER_DAY = 8;
+const SNACK_WEIGHT_GAIN = 4;
+const WEIGHT_LOSS_PER_DAY = 8;          // 하룻밤 감소의 최솟값
+const WEIGHT_LOSS_PCT = 0.2;            // 체중이 높을수록 더 많이 빠진다(체중의 20%). 높은 체중이 영원히 90 위에 머무는 것을 막는다
+const nightLoss = (w) => Math.max(WEIGHT_LOSS_PER_DAY, Math.round(w * WEIGHT_LOSS_PCT));
+// [2026-12-01] "뭐만 하면 비만 위험이 뜬다" 조사 결과: 하루 한도(밥1+간식3 = +17)가 고정 -8 감소보다 커서 규칙대로만 먹여도 매일 +9씩 쌓여
+//  90을 넘고 그 뒤로 계속 경고가 떴다(시뮬레이션: 30일 중 23~30일 경고, 과식 페널티 7~10번). 간식 +5 → +4, 감소를 "체중의 20%(최소 8)"로 바꿔
+//  기본 한도(밥1+간식3 = +14)는 체중 약 70에서 안정(경고 0일). 일기 보너스를 꽉 채워 먹이는 건 여전히 과식이라 경고가 뜬다.
+// 배고픔(포만감)은 예전엔 하루 이상 안 온 날에만 깎였다(그래서 매일 오는 사람은 늘 100) → 시간에 따라 줄도록 HUNGER_DECAY_PER_HOUR를 넣었다.
+const HUNGER_DECAY_PER_HOUR = 2.5;      // 하루 약 60
 const MIN_WEIGHT = 10;
 const MAX_DECAY_DAYS = 5;
 // [2026-11-24 2차] 100 도달 페널티는 "하룻밤 감소를 먼저 적용한 뒤에도 여전히 100 이상일 때"만 건다.
@@ -76,8 +84,8 @@ const MAX_DECAY_DAYS = 5;
 //    "100을 넘겨서 계속 먹인 만큼"이 쌓이게 했다 → 하루 감소(-8)를 빼고도 100 이상이려면 108 이상 = 진짜 과식.
 //  - 화면에는 100까지만 보여주고, 108 이상(OVERFED_AT)이면 "내일 아파요" 경고를 띄워 예측 가능하게 한다.
 const OBESE_LIMIT = 100;
-const WEIGHT_MAX = 125;
-const OVERFED_AT = OBESE_LIMIT + WEIGHT_LOSS_PER_DAY;
+const WEIGHT_MAX = 140;
+const OVERFED_AT = Math.ceil(OBESE_LIMIT / (1 - WEIGHT_LOSS_PCT));   // 하룻밤 20% 감소 뒤에도 100 이상이 되는 체중(125)
 // ── 사망 기준 + 응원 유예 (2026-11-24 2차) ───────────────────────────
 // 기본은 "마지막 방문일로부터 DEATH_DAYS(5)일 이상"이면 사망. 파트너가 응원(하루 1회)을 보내면 사망까지 유예를 준다:
 //  - 유예는 상대 펫이 GRACE_MIN_MISSED(3)일 이상 안 왔고 아직 살아 있을 때만 +1일(위험하지 않을 때 미리 쌓아두는 것 방지)
@@ -279,6 +287,17 @@ function evaluateOnLoad(raw, today) {
     d.poopCleaned = false; d.poopDate = new Date(d.nextPoopTime).toISOString(); d.nextPoopTime = null;
   }
 
+  // [2026-12-01] 배고픔(포만감)이 시간에 따라 줄어든다. hungerAt은 "여기까지 감소를 반영했다"는 시각 — 새로고침을 자주 해도
+  // 소수점 몫을 잃지 않도록, 줄어든 만큼의 시간만 앞으로 당긴다.
+  {
+    const nowMs = Date.now();
+    if (!d.hungerAt) d.hungerAt = nowMs;
+    else {
+      const dec = Math.floor(((nowMs - d.hungerAt) / 3600000) * HUNGER_DECAY_PER_HOUR);
+      if (dec > 0) { d.hunger = Math.max(0, d.hunger - dec); d.hungerAt += (dec / HUNGER_DECAY_PER_HOUR) * 3600000; }
+    }
+  }
+
   // [버그 수정] todaySnack이 날짜와 무관하게 누적되기만 해서, 평생 3번 쓰면
   // 이후 영구적으로 간식을 줄 수 없던 문제. 날짜가 바뀌면 리셋되도록 수정.
   if (d.lastSnackDate !== today) {
@@ -286,7 +305,7 @@ function evaluateOnLoad(raw, today) {
     // [신규] 날이 바뀐 만큼 체중 감소(새 펫처럼 lastSnackDate가 없으면 감소 없이 오늘로만 기록)
     if (d.lastSnackDate) {
       const passed = Math.min(MAX_DECAY_DAYS, Math.max(1, daysBetween(d.lastSnackDate, today)));
-      d.weight = Math.max(MIN_WEIGHT, d.weight - WEIGHT_LOSS_PER_DAY * passed);
+      for (let i = 0; i < passed; i++) d.weight = Math.max(MIN_WEIGHT, d.weight - nightLoss(d.weight));
       // [수정] 하룻밤 감소를 적용하고도 여전히 100 이상일 때만 과식 페널티(건강 -25, 체중 80으로). 같은 날 새로고침으론 안 걸린다.
       if (d.weight >= OBESE_LIMIT) {
         d.weight = 80; d.health = Math.max(0, d.health-25);
@@ -630,6 +649,8 @@ function PetCard({ user, data, isMe, today, onAction, canCheer, onCheer, otherUs
   const xpNeeded   = xpForLevel(data.stage, data.level); // [수정] 스테이지 인자 추가
   const xpPct      = Math.min(100, (data.xp / xpNeeded) * 100);
   const hasPoop    = !data.poopCleaned;
+  const [nowMs]    = useState(() => Date.now());
+  const villageN   = isMe ? villagePoopNow(data, nowMs) : 0;   // 마을에 쌓인 똥(없으면 0)
   const mult       = streakMult(data.streak);
   const weightColor = data.weight >= 90 ? '#E53935' : data.weight >= 70 ? '#FF9800' : '#78909C';
 
@@ -920,17 +941,17 @@ function PetCard({ user, data, isMe, today, onAction, canCheer, onCheer, otherUs
             </Box>
           )}
 
-          {hasPoop && !isDead && (
+          {(hasPoop || villageN > 0) && !isDead && (
             <Button size="small"
               onClick={() => { spawnParticles(['🧹','💨','✨','😌']); onAction('cleanPoop'); }}
               sx={{
                 borderRadius: '999px', fontSize: '0.72rem', py: '4px',
                 bgcolor: '#FF930015', border: '1.5px solid #FF930055',
                 color: '#E65100', fontFamily: "'Noto Sans KR',sans-serif", fontWeight: 700,
-                animation: 'bellShake 1.2s ease-in-out 4',
+                animation: hasPoop ? 'bellShake 1.2s ease-in-out 4' : 'none',
                 '&:hover': { bgcolor: '#FF930025' },
               }}>
-              💩 치우기 (빨리!)
+              {hasPoop ? '💩 치우기 (빨리!)' : `🧹 마을 똥 치우기 (${villageN})`}
             </Button>
           )}
 
@@ -1125,6 +1146,7 @@ export default function CoupleTamagotchi({ currentUser }) {
     let data = { ...allData[currentUser] };
     const prevStage = data.stage;
     let coinsEarned = 0;   // 이 행동으로 번 코인(XP와 같은 행동에 같이 붙는다)
+    let villageCleared = false;
 
     // [신규] 사망 상태에서는 액션 무시 (되돌리기는 handleResetPet이 별도로 처리)
     if (data.isDead) return;
@@ -1155,9 +1177,16 @@ export default function CoupleTamagotchi({ currentUser }) {
       data = applyXp(data, 2);
       coinsEarned = COIN.snack;
     } else if (action === 'cleanPoop') {
-      data.poopCleaned = true; data.poopDate = null; data.health = Math.min(100, data.health+10);
-      data = applyXp(data, 2);
-      coinsEarned = COIN.cleanPoop;
+      // 카드의 응가(밥 뒤 6~12시간)는 예전 그대로 건강+XP+코인. 마을 똥은 이 버튼으로 전부 사라지지만 그 자체엔 보상이 없다(청소부와 같은 원칙).
+      const hadCardPoop = !data.poopCleaned;
+      if (!hadCardPoop && villagePoopNow(data, Date.now()) === 0) return;
+      if (hadCardPoop) {
+        data.poopCleaned = true; data.poopDate = null; data.health = Math.min(100, data.health+10);
+        data = applyXp(data, 2);
+        coinsEarned = COIN.cleanPoop;
+      }
+      data.villagePoop = { n: 0, at: Date.now() };
+      villageCleared = true;
     }
 
     if (data._evolved && data.stage > prevStage) celebrateEvolution(data.stage);
@@ -1168,6 +1197,7 @@ export default function CoupleTamagotchi({ currentUser }) {
     if (coinsEarned) showCoinGain(coinsEarned);
     const toWrite = withoutMoney(data);
     if (coinsEarned) toWrite.coins = increment(coinsEarned);
+    if (villageCleared) toWrite.villagePoop = data.villagePoop;
     await setDoc(docRef, { [currentUser]: toWrite, updatedAt: serverTimestamp() }, { merge: true });
   };
 
@@ -1389,8 +1419,8 @@ export default function CoupleTamagotchi({ currentUser }) {
             🪙 같은 행동으로 코인도 모여요(스트릭 배율 없음) — 상점에서 햄찌집·쳇바퀴·입양권을 살 수 있어요<br />
             🔥 4일+ 연속 ×1.5 → 8일+ ×2.0 → 15일+ ×2.5 · 3일 이상 미방문 시 스트릭 리셋<br />
             🥚 알→아기 약 5일 · 아기→햄찌 약 9일 · 햄찌→통통 약 17일 · 통통→왕 약 33일 · 왕→전설 약 49일 (매일 꾸준히 돌봤을 때)<br />
-            📝 오늘 일기를 쓰면 밥·간식이 1편당 +1회 (최대 +2) · ⚖️ 체중은 하루 8씩 빠지고 간식은 +5<br />
-            💩 밥 후 6~12시간 뒤 등장 · 방치 시 건강만 감소 (레벨/단계는 유지돼요)<br />
+            📝 오늘 일기를 쓰면 밥·간식이 1편당 +1회 (최대 +2) · ⚖️ 체중은 하룻밤에 20%씩 빠지고 간식은 +4 · 🍔 배고픔은 시간이 지나면 줄어요<br />
+            💩 밥 후 6~12시간 뒤 등장 · 방치 시 건강만 감소 (레벨/단계는 유지돼요) · 마을에도 시간이 지나면 똥이 쌓이고, 응가 치우기를 누르면 전부 사라져요(보상은 카드의 응가에만)<br />
             💀 5일 이상 안 오면 떠나요 · 3일째부터 상대가 응원을 보내면 하루씩 더 버텨요(최대 2일, 돌아오면 리셋) · 되살리면 단계는 그대로, 레벨은 70%가 남아요
           </Typography>
         </Box>
@@ -1440,6 +1470,11 @@ export function VillagePage({ currentUser }) {
     return () => ro.disconnect();
   }, []);
 
+  // 청소부가 똥을 하나 치울 때마다 내 마을의 똥 개수만 저장한다(필드 하나, 코인/보상 없음). 구경 모드에선 이 함수를 쓰지 않는다.
+  const savePoop = (vp) => {
+    setDoc(doc(db, 'couple_tamagotchi', COUPLE_ID), { [currentUser]: { villagePoop: vp } }, { merge: true })
+      .catch((e) => console.error('마을 똥 저장 오류:', e));
+  };
   const visiting = view === 'partner';
   const cur = visiting ? partner : mine;
   const goBack = () => { if (location.key !== 'default') navigate(-1); else navigate('/tamagotchi', { replace: true }); };
@@ -1472,7 +1507,8 @@ export function VillagePage({ currentUser }) {
         {cur?.state === 'ready' ? (
           <HamsterVillage key={view} fill readOnly={visiting} visiting={visiting} userName={who} main={cur.data}
             stage={STAGES[Math.min(cur.data.stage, STAGES.length - 1)]}
-            owned={ownedOf(cur.data)} pets={petsOf(cur.data)}
+            owned={ownedOf(cur.data)} pets={petsOf(cur.data)} poop={cur.data.villagePoop}
+            onPoopChange={visiting ? null : savePoop}
             interactHint={visiting ? null : '쓰다듬기·밥은 햄찌 탭에서 해요'} />
         ) : (
           <Box sx={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', p: 3, textAlign: 'center' }}>

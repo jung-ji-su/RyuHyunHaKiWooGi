@@ -45,6 +45,17 @@ export function WheelArt({ spin = false }) {
   );
 }
 
+export function BroomArt() {
+  return (
+    <Box aria-hidden="true" sx={{ position: 'relative', width: 44, height: 40 }}>
+      <Box sx={{ position: 'absolute', left: 19, top: 1, width: 4, height: 28, borderRadius: 2, bgcolor: '#B8864B', transform: 'rotate(-14deg)', transformOrigin: '50% 100%' }} />
+      <Box sx={{ position: 'absolute', left: 8, bottom: 0, width: 26, height: 14, borderRadius: '3px 3px 10px 10px', bgcolor: '#E3B562', boxShadow: 'inset 0 -4px 0 rgba(0,0,0,0.12)',
+        backgroundImage: 'repeating-linear-gradient(90deg, transparent 0 4px, rgba(140,95,40,0.35) 4px 5px)' }} />
+      <Box sx={{ position: 'absolute', left: 6, bottom: 12, width: 30, height: 4, borderRadius: 2, bgcolor: '#C0463C' }} />
+    </Box>
+  );
+}
+
 function TicketArt() {
   return (
     <Box aria-hidden="true" sx={{ position: 'relative', width: 46, height: 30, mt: '5px',
@@ -59,7 +70,7 @@ function TicketArt() {
 // 받침 여부로 을/를
 const eulReul = (w) => { const c = w.charCodeAt(w.length - 1) - 0xac00; return c >= 0 && c % 28 !== 0 ? '을' : '를'; };
 
-const ART = { house: HouseArt, wheel: WheelArt, ticket: TicketArt };
+const ART = { house: HouseArt, wheel: WheelArt, cleaner: BroomArt, ticket: TicketArt };
 
 // ── 코인 표시(햄찌 화면 상단) ────────────────────────────────────────
 export function CoinPill({ coins, gain, onClick }) {
