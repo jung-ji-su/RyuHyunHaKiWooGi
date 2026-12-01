@@ -11,7 +11,7 @@ import { doc, getDoc, setDoc, serverTimestamp, increment } from 'firebase/firest
 import { alpha, B } from './lib/constants';
 import { DIARY_BONUS_CAP, diaryBonusFor, fetchTodayDiaryCount } from './lib/diaryBonus';
 import { toIso, isoAddDays, daysBetween } from './lib/date';
-import { COIN, coinsOf, villagePoopNow } from './lib/hamsterEconomy';
+import { COIN, coinsOf, villagePoopNow, planEquip, villageOf } from './lib/hamsterEconomy';
 import { CoinPill, ShopDialog } from './components/HamsterShop';
 import HamsterVillage from './components/HamsterVillage';
 import { ownedOf, petsOf } from './lib/hamsterEconomy';
@@ -20,7 +20,8 @@ const COUPLE_ID = 'jisu_hyunha';
 const USERS = ['지수', '현하'];
 // 코인·소유품은 increment/트랜잭션으로만 쓴다. 화면 상태에 들어 있는 옛 값으로 통째 저장(setDoc)하면 다른 기기의 적립/구매를 덮어쓰므로 저장 전에 뺀다.
 // 마을 똥(villagePoop)도 같은 이유로 뺀다 — 치우기/청소부가 명시적으로만 쓴다.
-const MONEY_KEYS = ['coins', 'ownedItems', 'pets', 'villagePoop'];
+// village(바닥·배경·치운 물건)도 같다 — 상점의 적용/해제(equip)에서만 명시적으로 쓴다.
+const MONEY_KEYS = ['coins', 'ownedItems', 'pets', 'villagePoop', 'village'];
 const withoutMoney = (d) => { const o = { ...d }; for (const k of MONEY_KEYS) delete o[k]; return o; };
 
 // [신규] 단계별 사진 경로. 실제 사진 파일은 public/assets 폴더에 넣어두세요.
@@ -1164,7 +1165,7 @@ function useHamsterCare(currentUser) {
     const resetData = makeDefault();
     resetData.lastVisitDate = today; // 되돌린 오늘은 이미 방문한 것으로 처리
     const prevU = allData[targetUser];
-    const newAllData = { ...allData, [targetUser]: { ...resetData, coins: prevU.coins, ownedItems: prevU.ownedItems, pets: prevU.pets } };   // 코인·소유품은 알로 돌아가도 그대로
+    const newAllData = { ...allData, [targetUser]: { ...resetData, coins: prevU.coins, ownedItems: prevU.ownedItems, pets: prevU.pets, village: prevU.village, villagePoop: prevU.villagePoop } };   // 코인·소유품은 알로 돌아가도 그대로
     commit(newAllData);
     await setDoc(docRef, { [targetUser]: resetData, updatedAt: serverTimestamp() }, { merge: true });
   };
@@ -1187,7 +1188,7 @@ function useHamsterCare(currentUser) {
       lastCheerSentDate: prev.lastCheerSentDate ?? null,
       lastVisitDate: today,
     };
-    const newAllData = { ...allData, [targetUser]: { ...revived, coins: prev.coins, ownedItems: prev.ownedItems, pets: prev.pets } };
+    const newAllData = { ...allData, [targetUser]: { ...revived, coins: prev.coins, ownedItems: prev.ownedItems, pets: prev.pets, village: prev.village, villagePoop: prev.villagePoop } };
     commit(newAllData);
     await setDoc(docRef, { [targetUser]: revived, updatedAt: serverTimestamp() }, { merge: true });
   };
@@ -1237,6 +1238,13 @@ function useHamsterCare(currentUser) {
     commit({ ...all, [currentUser]: { ...all[currentUser], villagePoop: vp } });
     setDoc(docRef, { [currentUser]: { villagePoop: vp } }, { merge: true }).catch((e) => console.error('마을 똥 저장 오류:', e));
   };
+  // 마을 꾸미기 적용/해제(바닥·배경·물건 놓기/치우기). 산 것만 가능(planEquip). 돈과 무관, village 필드만 쓴다.
+  const equip = (kind, id) => {
+    const all = allRef.current; if (!all) return;
+    const plan = planEquip(all[currentUser], kind, id); if (!plan.ok) return;
+    commit({ ...all, [currentUser]: { ...all[currentUser], village: plan.village } });
+    setDoc(docRef, { [currentUser]: { village: plan.village } }, { merge: true }).catch((e) => console.error('꾸미기 저장 오류:', e));
+  };
   // 상점 구매 결과를 화면 상태에 합친다(저장은 트랜잭션이 이미 했다)
   const patchMe = (u) => { const all = allRef.current; if (all) commit({ ...all, [currentUser]: { ...all[currentUser], ...u } }); };
   const retry = () => {
@@ -1246,7 +1254,7 @@ function useHamsterCare(currentUser) {
   };
 
   return { allData, loading, loadError, retry, evolved, diaryBonus, coinGain, shakeControls, today, docRef, otherUser,
-    handleAction, handleResetPet, handleRevivePet, handleCheer, setVillagePoop, patchMe };
+    handleAction, handleResetPet, handleRevivePet, handleCheer, setVillagePoop, patchMe, equip };
 }
 
 const CareContext = createContext(null);
@@ -1416,7 +1424,7 @@ export default function CoupleTamagotchi({ currentUser }) {
 
       <ShopDialog open={shopOpen} onClose={() => setShopOpen(false)} db={db} docRef={care.docRef} userName={currentUser}
         me={allData[currentUser]} today={today}
-        onPurchased={care.patchMe} />
+        onPurchased={care.patchMe} onEquip={care.equip} />
     </>
   );
 }
@@ -1487,17 +1495,17 @@ export function VillagePage({ currentUser }) {
         </Button>
       </Box>
 
-      <Box sx={{ flex: 1, minHeight: 0, position: 'relative' }}>
+      <Box sx={{ flex: 1, minHeight: 0, position: 'relative', isolation: 'isolate' }}>   {/* 마을 안의 z-index(밤 틴트 2500, 코인 칩 5000)가 상점 모달 위로 나오지 않게 */}
         {/* 코인(내 마을에서만) — 눌러서 상점을 연다 */}
         {!visiting && md && (
-          <Box sx={{ position: 'absolute', top: 8, left: 10, zIndex: 5000 }}>
+          <Box sx={{ position: 'absolute', top: 8, left: 10, zIndex: 5000, borderRadius: '999px', bgcolor: alpha(B.cream, 'f0') }}>
             <CoinPill coins={coinsOf(md)} gain={care.coinGain} onClick={() => setShopOpen(true)} />
           </Box>
         )}
         {cur?.state === 'ready' ? (
           <HamsterVillage key={view} fill readOnly={visiting} visiting={visiting} userName={who} main={cur.data}
             stage={STAGES[Math.min(cur.data.stage, STAGES.length - 1)]}
-            owned={ownedOf(cur.data)} pets={petsOf(cur.data)} poop={cur.data.villagePoop}
+            owned={ownedOf(cur.data)} pets={petsOf(cur.data)} poop={cur.data.villagePoop} look={villageOf(cur.data)}
             onPoopChange={visiting ? null : care.setVillagePoop}
             care={visiting ? null : careProps} />
         ) : (
@@ -1514,7 +1522,7 @@ export function VillagePage({ currentUser }) {
           </Box>
         )}
       </Box>
-      {md && <ShopDialog open={shopOpen} onClose={() => setShopOpen(false)} db={db} docRef={care.docRef} userName={currentUser} me={md} today={today} onPurchased={care.patchMe} />}
+      {md && <ShopDialog open={shopOpen} onClose={() => setShopOpen(false)} db={db} docRef={care.docRef} userName={currentUser} me={md} today={today} onPurchased={care.patchMe} onEquip={care.equip} />}
     </Box>
   );
 }

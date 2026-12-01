@@ -3,7 +3,7 @@
 import { initializeTestEnvironment } from '@firebase/rules-unit-testing';
 import { readFileSync } from 'fs';
 import { doc, getDoc, setDoc, increment } from 'firebase/firestore';
-import { purchaseItem, planPurchase, cleanPetName, COIN, priceOf, ticketPrice, poopCountNow, settlePoop, poopCap, poopIntervalMs, CLEANER_OFFLINE_MAX } from './src/lib/hamsterEconomy.js';
+import { purchaseItem, planPurchase, cleanPetName, COIN, priceOf, ticketPrice, poopCountNow, settlePoop, poopCap, poopIntervalMs, CLEANER_OFFLINE_MAX, planEquip, villageOf, placedOf, SHOP_ITEMS } from './src/lib/hamsterEconomy.js';
 const HOUSE = priceOf('house', 0), WHEEL = priceOf('wheel', 0), CLEANER = priceOf('cleaner', 0), T1 = ticketPrice(0), T2 = ticketPrice(1);
 
 const env = await initializeTestEnvironment({ projectId: 'demo-rules', firestore: { rules: readFileSync('firestore.rules', 'utf8') } });
@@ -80,6 +80,40 @@ check('청소부 3중 동시 구매 → 1번만', rc.filter((x) => x.ok).length 
 await reset({ coins: 500, villagePoop: { n: 3, at: 111 } });
 await purchaseItem(db, ref, U, 'house', '', T); m = await mine();
 check('구매해도 villagePoop 보존', m.villagePoop.n === 3 && m.villagePoop.at === 111, JSON.stringify(m.villagePoop));
+
+
+// 꾸미기 아이템(2026-12-01)
+await reset({ coins: 1000, village: { floor: 'sawdust', bg: 'day', off: ['bowl'] } });
+r = await purchaseItem(db, ref, U, 'bowl', '', T); m = await mine();
+check('먹이통 구매: 코인 차감 + 소유, 마을 모양 그대로', r.ok && m.coins === 1000 - priceOf('bowl', 0) && m.ownedItems.includes('bowl') && m.village.floor === 'sawdust' && m.village.off[0] === 'bowl', JSON.stringify(m));
+r = await purchaseItem(db, ref, U, 'floor_grass', '', T); m = await mine();
+check('바닥재 구매: 사면 바로 적용(같은 트랜잭션), 다른 필드 보존', r.ok && m.village.floor === 'floor_grass' && m.village.bg === 'day' && m.village.off[0] === 'bowl' && m.coins === 1000 - priceOf('bowl', 0) - priceOf('floor_grass', 0), JSON.stringify(m));
+r = await purchaseItem(db, ref, U, 'bg_night', '', T); m = await mine();
+check('배경 구매 후 바닥 유지', r.ok && m.village.bg === 'bg_night' && m.village.floor === 'floor_grass', JSON.stringify(m.village));
+const before = m.coins;
+r = await purchaseItem(db, ref, U, 'floor_grass', '', T); m = await mine();
+check('바닥재 재구매 거부, 코인 그대로', !r.ok && r.error === 'owned' && m.coins === before, JSON.stringify([r, m.coins]));
+await reset({ coins: priceOf('bg_stars', 0) - 1 });
+r = await purchaseItem(db, ref, U, 'bg_stars', '', T); m = await mine();
+check('배경 코인 부족 거부, 변화 없음', !r.ok && r.error === 'coins' && !m.ownedItems && !m.village, JSON.stringify([r, m]));
+await reset({ coins: 2000 });
+const rb = await Promise.all([1, 2, 3, 4].map(() => purchaseItem(db, ref, U, 'bg_night', '', T))); m = await mine();
+check('배경 4중 동시 구매 → 1번만, 한 번만 차감', rb.filter((x) => x.ok).length === 1 && m.coins === 2000 - priceOf('bg_night', 0) && m.ownedItems.length === 1, JSON.stringify([rb.map((x) => x.ok), m.coins]));
+await reset({ coins: 3000 });
+const rm = await Promise.all(['bowl', 'plant', 'bottle', 'ball', 'floor_hay', 'bg_sunset'].map((id) => purchaseItem(db, ref, U, id, '', T))); m = await mine();
+const sum = ['bowl', 'plant', 'bottle', 'ball', 'floor_hay', 'bg_sunset'].reduce((a, id) => a + priceOf(id, 0), 0);
+check('서로 다른 6개 동시 구매 → 전부 성공, 합계만 차감, 소유 6개', rm.every((x) => x.ok) && m.coins === 3000 - sum && m.ownedItems.length === 6, JSON.stringify([rm.map((x) => x.ok), m.coins, m.ownedItems]));
+await reset({ coins: 100, isDead: true });
+r = await purchaseItem(db, ref, U, 'bowl', '', T); m = await mine();
+check('죽은 햄찌는 꾸미기도 구매 불가', !r.ok && r.error === 'dead' && m.coins === 100);
+const own = { ownedItems: ['bowl', 'floor_grass', 'bg_night'], village: { floor: 'sawdust', bg: 'day', off: [] } };
+check('적용: 산 바닥재만(안 산 건 거부, 기본은 공짜)', planEquip(own, 'floor', 'floor_grass').village.floor === 'floor_grass' && !planEquip(own, 'floor', 'floor_hay').ok && planEquip(own, 'floor', 'sawdust').ok && !planEquip(own, 'floor', 'bg_night').ok);
+check('적용: 배경도 종류가 맞고 산 것만', planEquip(own, 'bg', 'bg_night').village.bg === 'bg_night' && !planEquip(own, 'bg', 'bg_stars').ok && !planEquip(own, 'bg', 'floor_grass').ok);
+const off1 = planEquip(own, 'object', 'bowl').village;
+check('물건 치우기/놓기 토글, 안 산 물건 거부', off1.off.includes('bowl') && !planEquip({ ...own, village: off1 }, 'object', 'bowl').village.off.includes('bowl') && !planEquip(own, 'object', 'lamp').ok && !planEquip(own, 'object', 'house').ok);
+check('placedOf: 산 물건 중 치워 두지 않은 것만(집·쳇바퀴 제외)', placedOf({ ownedItems: ['house', 'bowl', 'plant'], village: { off: ['plant'] } }).join() === 'bowl');
+check('villageOf: 안 산 바닥/배경이 저장돼 있어도 기본으로 안전하게', villageOf({ ownedItems: [], village: { floor: 'floor_grass', bg: 'bg_stars', off: ['bowl', 'zzz'] } }).floor === 'sawdust' && villageOf({ ownedItems: [], village: { bg: 'bg_stars' } }).bg === 'day' && villageOf({ village: { off: ['bowl', 'zzz'] } }).off.length === 1);
+check('가격 티어: 작은 물건 ≤ 80, 전부 사면 약 1,900', priceOf('bowl', 0) <= 80 && SHOP_ITEMS.filter((i) => i.price).reduce((a, i) => a + i.price, 0) + T1 + T2 > 1500, String(SHOP_ITEMS.filter((i) => i.price).reduce((a, i) => a + i.price, 0)));
 
 // 순수 함수
 // 마을 똥 모델

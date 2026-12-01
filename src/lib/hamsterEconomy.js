@@ -10,12 +10,57 @@ export const PET_NAME_MAX = 8;
 // 가격(2026-12-01 인하 — "너무 비싸다"): 하루 약 20코인 기준. 집 30(1~2일) · 쳇바퀴 50(2~3일) · 청소부 70(3~4일) · 입양권 120(약 6일)/200(약 10일).
 const TICKET_PRICES = [120, 200];
 
+// 카테고리: object(마을에 놓는 물건 — 여러 개 동시에, 칸 slot에 자동 배치) · floor(바닥재 — 하나만 적용) · bg(배경 — 하나만 적용) · family(청소부·입양권)
+// 꾸미기 가격(2026-12-01, 하루 약 20코인 기준): 작은 물건 40~80(2~4일) → 중간 100~150(5~8일) → 큰 것 200~240(10~12일). 전부 사면 약 1,900코인(3개월 남짓)이라 오래 모을 거리가 된다.
 export const SHOP_ITEMS = [
-  { id: 'house', name: '햄찌집', desc: '아늑한 우리 집. 한 번만 살 수 있어요.', price: 30, unique: true },
-  { id: 'wheel', name: '쳇바퀴', desc: '열심히 굴러가는 쳇바퀴. 한 번만 살 수 있어요.', price: 50, unique: true },
-  { id: 'cleaner', name: '청소부 햄찌', desc: '마을에 살면서 똥을 쓸어 줘요(보상은 없어요). 한 번만 살 수 있어요.', price: 70, unique: true },
-  { id: 'ticket', name: '입양권', desc: '새 햄찌를 가족으로 맞아요. 이름도 지어줘요.', unique: false },
+  { id: 'house', cat: 'object', name: '햄찌집', desc: '아늑한 우리 집. 한 번만 살 수 있어요.', price: 30, unique: true },
+  { id: 'wheel', cat: 'object', name: '쳇바퀴', desc: '열심히 굴러가는 쳇바퀴. 한 번만 살 수 있어요.', price: 50, unique: true },
+  { id: 'bowl', cat: 'object', name: '먹이통', desc: '밥그릇에 알곡이 소복해요.', price: 40, unique: true, slot: true },
+  { id: 'plant', cat: 'object', name: '화분', desc: '초록 잎이 마을을 싱그럽게 해요.', price: 50, unique: true, slot: true },
+  { id: 'bottle', cat: 'object', name: '물병', desc: '시원한 물이 담긴 물병.', price: 60, unique: true, slot: true },
+  { id: 'ball', cat: 'object', name: '공', desc: '알록달록한 놀이 공.', price: 80, unique: true, slot: true },
+  { id: 'fence', cat: 'object', name: '울타리', desc: '마을 뒤쪽을 두르는 나무 울타리.', price: 100, unique: true, slot: true },
+  { id: 'lamp', cat: 'object', name: '가로등', desc: '밤과 노을엔 더 환하게 켜져요.', price: 120, unique: true, slot: true },
+  { id: 'tunnel', cat: 'object', name: '터널', desc: '주황색 놀이 터널.', price: 150, unique: true, slot: true },
+  { id: 'seesaw', cat: 'object', name: '시소', desc: '끼익끼익 놀이 시소.', price: 200, unique: true, slot: true },
+  { id: 'floor_white', cat: 'floor', name: '흰 톱밥', desc: '포슬포슬 밝은 톱밥 바닥.', price: 40, unique: true },
+  { id: 'floor_hay', cat: 'floor', name: '건초', desc: '노랗게 바삭한 건초 바닥.', price: 70, unique: true },
+  { id: 'floor_grass', cat: 'floor', name: '잔디', desc: '푸릇푸릇 잔디 바닥.', price: 110, unique: true },
+  { id: 'floor_petal', cat: 'floor', name: '꽃잎', desc: '분홍 꽃잎이 깔린 바닥.', price: 160, unique: true },
+  { id: 'bg_sunset', cat: 'bg', name: '노을', desc: '주황빛으로 물드는 저녁 하늘.', price: 70, unique: true },
+  { id: 'bg_night', cat: 'bg', name: '밤하늘', desc: '달이 뜬 조용한 밤.', price: 110, unique: true },
+  { id: 'bg_forest', cat: 'bg', name: '숲', desc: '멀리 나무가 늘어선 숲속.', price: 150, unique: true },
+  { id: 'bg_stars', cat: 'bg', name: '별빛', desc: '별이 반짝이는 깊은 밤.', price: 240, unique: true },
+  { id: 'cleaner', cat: 'family', name: '청소부 햄찌', desc: '마을에 살면서 똥을 쓸어 줘요(보상은 없어요). 한 번만 살 수 있어요.', price: 70, unique: true },
+  { id: 'ticket', cat: 'family', name: '입양권', desc: '새 햄찌를 가족으로 맞아요. 이름도 지어줘요.', unique: false },
 ];
+export const SHOP_TABS = [{ id: 'object', label: '물건' }, { id: 'floor', label: '바닥' }, { id: 'bg', label: '배경' }, { id: 'family', label: '가족' }];
+export const itemOf = (id) => SHOP_ITEMS.find((i) => i.id === id);
+
+// 마을 모양: 바닥·배경은 하나만, 물건은 산 것 중 "치워 둔 것"(off)만 빼고 전부 놓인다. 기본 바닥(sawdust)·배경(day)은 공짜.
+export const DEFAULT_FLOOR = 'sawdust', DEFAULT_BG = 'day';
+export const villageOf = (u) => {
+  const v = u?.village ?? {}, owned = ownedOf(u);
+  const floor = v.floor === DEFAULT_FLOOR || (owned.includes(v.floor) && itemOf(v.floor)?.cat === 'floor') ? v.floor : DEFAULT_FLOOR;
+  const bg = v.bg === DEFAULT_BG || (owned.includes(v.bg) && itemOf(v.bg)?.cat === 'bg') ? v.bg : DEFAULT_BG;
+  return { floor, bg, off: Array.isArray(v.off) ? v.off.filter((id) => itemOf(id)?.slot) : [] };
+};
+// 마을에 놓인 물건 id들(산 것 중 치워 두지 않은 것, 칸이 있는 것만)
+export const placedOf = (u) => { const off = villageOf(u).off; return ownedOf(u).filter((id) => itemOf(id)?.slot && !off.includes(id)); };
+// 적용/해제 판정(순수). kind: 'floor' | 'bg' | 'object'. 산 것만 가능. → { ok, village? }
+export function planEquip(u, kind, id) {
+  const v = villageOf(u), owned = ownedOf(u);
+  if (kind === 'floor' || kind === 'bg') {
+    const def = kind === 'floor' ? DEFAULT_FLOOR : DEFAULT_BG;
+    if (id !== def && !(owned.includes(id) && itemOf(id)?.cat === kind)) return { ok: false };
+    return { ok: true, village: { ...v, [kind]: id } };
+  }
+  if (kind === 'object') {
+    if (!itemOf(id)?.slot || !owned.includes(id)) return { ok: false };
+    return { ok: true, village: { ...v, off: v.off.includes(id) ? v.off.filter((x) => x !== id) : [...v.off, id] } };
+  }
+  return { ok: false };
+}
 
 export const ticketPrice = (petCount) => TICKET_PRICES[Math.min(petCount, TICKET_PRICES.length - 1)];
 export const priceOf = (itemId, petCount) => (itemId === 'ticket' ? ticketPrice(petCount) : SHOP_ITEMS.find((i) => i.id === itemId)?.price);
@@ -42,6 +87,7 @@ export function planPurchase(u, itemId, name, today) {
   if (coins < price) return { ok: false, error: 'coins', price };
   const patch = { coins: coins - price };
   if (item.unique) patch.ownedItems = [...owned, itemId];
+  if (item.cat === 'floor' || item.cat === 'bg') patch.village = { ...villageOf(u), [item.cat]: itemId };   // 사면 바로 적용(되돌리기는 상점의 [적용])
   else patch.pets = [...pets, { id: `p${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, name: cleanPetName(name), adoptedAt: today }];
   return { ok: true, price, patch };
 }
@@ -54,11 +100,11 @@ export async function purchaseItem(db, docRef, user, itemId, name, today) {
     const u = snap.exists() ? snap.data()?.[user] : null;
     if (!u) return { ok: false, error: 'nodata' };
     const plan = planPurchase(u, itemId, name, today);
-    if (!plan.ok) return { ok: false, error: plan.error, user: { coins: coinsOf(u), ownedItems: ownedOf(u), pets: petsOf(u) } };
+    if (!plan.ok) return { ok: false, error: plan.error, user: { coins: coinsOf(u), ownedItems: ownedOf(u), pets: petsOf(u), village: u.village } };
     const upd = {};
     for (const [k, v] of Object.entries(plan.patch)) upd[`${user}.${k}`] = v;
     tx.update(docRef, upd);
-    return { ok: true, user: { coins: plan.patch.coins, ownedItems: plan.patch.ownedItems ?? ownedOf(u), pets: plan.patch.pets ?? petsOf(u) } };
+    return { ok: true, user: { coins: plan.patch.coins, ownedItems: plan.patch.ownedItems ?? ownedOf(u), pets: plan.patch.pets ?? petsOf(u), village: plan.patch.village ?? u.village } };
   });
 }
 

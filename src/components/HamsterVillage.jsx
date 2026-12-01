@@ -3,7 +3,10 @@ import { Box, Typography } from '@mui/material';
 import { keyframes } from '@mui/material/styles';
 import { alpha, B } from '../lib/constants';
 import { HouseArt, WheelArt, BroomArt } from './HamsterShop';
-import { poopCountNow } from '../lib/hamsterEconomy';
+import { poopCountNow, itemOf, DEFAULT_FLOOR, DEFAULT_BG } from '../lib/hamsterEconomy';
+import { SkyArt } from './VillageDecor';
+import { DIM, SLOTS, TINT, LIT } from './villageDecorData';
+import { OBJECT_ART } from './villageObjectArt';
 
 // 햄찌 마을 — 보유한 햄찌(메인 + 입양)와 산 아이템(집·쳇바퀴)이 있는 공간. 전체 화면(/village)에서 쓴다.
 // 성능: 움직임은 전부 transform/opacity. JS는 "다음 목적지"를 몇 초에 한 번 정할 뿐이고(프레임마다 도는 루프 없음),
@@ -80,7 +83,7 @@ function useReducedMotion() {
 }
 
 // 목적지 스케줄러: id별로 {x, y, flip, mode, hidden, dur} 상태를 만든다.
-function useWander({ ids, W, H, L, active, frozen, hasHouse, hasWheel, held = null }) {
+function useWander({ ids, W, H, L, active, frozen, hasHouse, hasWheel, held = null, blocks = [] }) {
   const [pos, setPos] = useState({});
   const posRef = useRef({});
   useEffect(() => { posRef.current = pos; }, [pos]);   // 이동 계산이 최신 좌표를 읽도록
@@ -89,6 +92,9 @@ function useWander({ ids, W, H, L, active, frozen, hasHouse, hasWheel, held = nu
   const heldRef = useRef(held);
   useEffect(() => { heldRef.current = held; });
   const heldId = held?.id ?? '';
+  const blocksRef = useRef(blocks);
+  useEffect(() => { blocksRef.current = blocks; });
+  const blockKey = blocks.map((b) => `${Math.round(b.cx)}:${Math.round(b.base)}`).join('|');
 
   useEffect(() => {
     if (!W) return;
@@ -135,10 +141,11 @@ function useWander({ ids, W, H, L, active, frozen, hasHouse, hasWheel, held = nu
       let best = null, bestD = -1;
       for (let k = 0; k < 8; k++) {
         const c = { x: rnd(0, maxX), y: rnd(L.yMin, L.yMax) };
+        if (blocksRef.current.some((b) => Math.abs(c.x + L.sz / 2 - b.cx) < b.hw + L.sz * 0.3 && Math.abs(c.y - b.base) < 16)) continue;   // 물건 위에 서지 않게
         const d = others.length ? Math.min(...others.map((o) => Math.hypot(c.x - o.x, (c.y - o.y) * 1.6))) : 1e9;
         if (d > bestD) { best = c; bestD = d; }
       }
-      return best;
+      return best ?? { x: rnd(0, maxX), y: rnd(L.yMin, L.yMax) };
     };
     const step = (id) => {
       const r = Math.random();
@@ -160,7 +167,7 @@ function useWander({ ids, W, H, L, active, frozen, hasHouse, hasWheel, held = nu
     ids.forEach((id, i) => { if (id !== heldId) later(() => step(id), 500 + i * 900); });
     return () => { alive = false; timers.forEach(clearTimeout); if (wheel.by) wheel.by = null; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, W, H, lkey, active, frozen, hasHouse, hasWheel, heldId]);
+  }, [key, W, H, lkey, active, frozen, hasHouse, hasWheel, heldId, blockKey]);
 
   return pos;
 }
@@ -262,7 +269,7 @@ function Cloud({ left, top, s }) {
 // fill: 부모(전체 화면 영역)를 가득 채움. readOnly: 구경 모드(조작 없이 말풍선만). visiting: 구경 중 표시(점선 테두리).
 // care: 내 마을에서만 주는 돌봄 정보 {data, canInteract, feedsLeft, snackLeft, cardPoop, onAction(action, opts)}. 보상·한도 계산은 전혀 없고 전부 onAction(공용 handleAction)으로 위임한다. 구경 모드는 null.
 // poop: 저장된 마을 똥 {n, at}. onPoopChange: 청소부가 하나 치울 때 새 값을 저장하는 콜백(내 마을만 — 구경 모드는 null이라 화면에서만 지운다).
-export default function HamsterVillage({ userName, main, stage, owned, pets, fill = false, readOnly = false, visiting = false, poop = null, onPoopChange = null, care = null }) {
+export default function HamsterVillage({ userName, main, stage, owned, pets, fill = false, readOnly = false, visiting = false, poop = null, onPoopChange = null, care = null, look = null }) {
   const ref = useRef(null);
   const [size, setSize] = useState({ W: 0, H: 0 });
   const [bubble, setBubble] = useState(null);       // { id, text }
@@ -279,7 +286,13 @@ export default function HamsterVillage({ userName, main, stage, owned, pets, fil
   const ids = ents.map((e) => e.id);
   const { W, H } = size;
   const L = useMemo(() => makeLayout(W, H, fill), [W, H, fill]);
-  const pos = useWander({ ids, W, H: fill ? H : 0, L, active: active && !reduce, frozen: dead, hasHouse, hasWheel, held });
+  // 꾸미기: 바닥/배경은 하나, 물건은 산 것 중 치워 두지 않은 것이 칸(SLOTS)에 자동으로 놓인다. 구경 모드는 상대의 look/owned가 그대로 온다.
+  const floor = look?.floor ?? DEFAULT_FLOOR, bgId = look?.bg ?? DEFAULT_BG;
+  const placed = owned.filter((id) => itemOf(id)?.slot && !(look?.off ?? []).includes(id));
+  const unit = Math.min(1.3, Math.max(0.8, W / 402));
+  const slotAt = (id) => { const sp = SLOTS[id], G = Math.max(1, H - L.horizon); return { cx: sp.cx * W, base: sp.row === 'back' ? L.house.base : L.horizon + sp.row * G }; };
+  const blocks = fill && W ? placed.filter((id) => SLOTS[id]).map((id) => ({ ...slotAt(id), hw: (DIM[id][0] * unit) / 2 })) : [];
+  const pos = useWander({ ids, W, H: fill ? H : 0, L, active: active && !reduce, frozen: dead, hasHouse, hasWheel, held, blocks });
 
   // ── 똥 + 청소부 ──
   const hamsters = ents.length;
@@ -396,6 +409,7 @@ export default function HamsterVillage({ userName, main, stage, owned, pets, fil
   };
   const cleanCard = () => { if (canCare) care.onAction('cleanPoop', { scope: 'card' }); };
   const cleanVillage = (id) => { if (canCare) rmRef.current(id); };
+  const cleanAll = () => { if (canCare) [...listRef.current].forEach((p) => rmRef.current(p.id)); };   // 하나씩 치우는 것과 같은 경로 — 무보상, 저장은 매번 최신 개수로
   const mainSize = main.weight >= 70 ? L.sz + 6 : L.sz;
   const menuNode = menu && canCare ? (() => {
     const mkBtn = (key, emoji, label, ok, color) => (
@@ -433,12 +447,25 @@ export default function HamsterVillage({ userName, main, stage, owned, pets, fil
       position: 'relative', height: fill ? '100%' : L.sceneH, borderRadius: fill ? 0 : '14px', overflow: 'hidden', mb: fill ? 0 : '12px', touchAction: 'manipulation',
       border: fill ? 'none' : visiting ? `2px dashed ${B.pants}` : `1.5px solid ${alpha(B.pants, '22')}`,
       outline: fill && visiting ? `3px dashed ${B.pants}` : 'none', outlineOffset: -8,
-      background: `linear-gradient(180deg, ${alpha(B.lavender, 'aa')} 0%, ${alpha(B.lavender, '44')} ${L.horizon}px, transparent ${L.horizon}px)`,
     }}>
-      {fill && W > 0 && <><Cloud left="6%" top={L.horizon * 0.2} s={1} /><Cloud left="70%" top={L.horizon * 0.3} s={0.8} /></>}
+      <Box sx={{ position: 'absolute', left: 0, right: 0, top: 0, height: L.horizon }}><SkyArt id={bgId} /></Box>
+      {fill && W > 0 && bgId === 'day' && <><Cloud left="6%" top={L.horizon * 0.2} s={1} /><Cloud left="70%" top={L.horizon * 0.3} s={0.8} /></>}
 
       {/* 땅 */}
-      <Box aria-hidden="true" className="hv-ground" sx={{ position: 'absolute', left: 0, right: 0, top: L.horizon, bottom: 0 }} />
+      <Box aria-hidden="true" className="hv-ground" data-floor={floor} sx={{ position: 'absolute', left: 0, right: 0, top: L.horizon, bottom: 0 }} />
+
+      {fill && W > 0 && placed.includes('fence') && (
+        <Box aria-hidden="true" sx={{ position: 'absolute', left: 0, right: 0, top: L.horizon - 8, height: 30, zIndex: 1 }}><OBJECT_ART.fence /></Box>
+      )}
+      {fill && W > 0 && placed.filter((id) => SLOTS[id]).map((id) => {
+        const Art = OBJECT_ART[id], [w, h] = DIM[id], { cx, base } = slotAt(id);
+        return (
+          <Box key={id} aria-hidden="true" sx={{ position: 'absolute', left: cx - w / 2, top: base - h, width: w, height: h, transform: `scale(${unit})`, transformOrigin: '50% 100%', zIndex: Math.round(base) }}>
+            <Box sx={{ position: 'absolute', left: '8%', right: '8%', bottom: -2, height: 6, borderRadius: '50%', bgcolor: 'rgba(0,0,0,0.16)', zIndex: -1 }} />
+            <Art lit={LIT[bgId] ?? 0.4} />
+          </Box>
+        );
+      })}
 
       {hasHouse && (
         <Box aria-hidden="true" sx={{ position: 'absolute', left: L.house.left, top: L.house.base - L.house.h, width: L.house.w, height: L.house.h, zIndex: Math.round(L.house.base) }}>
@@ -480,7 +507,17 @@ export default function HamsterVillage({ userName, main, stage, owned, pets, fil
           onTap={() => setBubble({ id: 'cleaner', text: '청소부 · 똥을 쓸어요' })} />
       )}
 
-      {!hasHouse && !hasWheel && pets.length === 0 && (
+      {canCare && list.length >= 2 && (
+        <Box component="button" type="button" onClick={(e) => { e.stopPropagation(); cleanAll(); }} aria-label={`마을 똥 ${list.length}개 전부 치우기`}
+          sx={{ position: 'absolute', right: 10, bottom: 10, zIndex: 3000, minHeight: 44, px: '14px', borderRadius: '999px', cursor: 'pointer', font: 'inherit',
+            bgcolor: alpha(B.cream, 'f2'), color: '#E65100', border: '1.5px solid #FF930088', boxShadow: '0 2px 8px rgba(0,0,0,0.18)', WebkitTapHighlightColor: 'transparent',
+            fontFamily: "'Jua',sans-serif", fontSize: '0.88rem', '&:active': { transform: 'scale(0.96)' } }}>
+          🧹 전부 치우기 ({list.length})
+        </Box>
+      )}
+      {TINT[bgId] && <Box aria-hidden="true" sx={{ position: 'absolute', inset: 0, bgcolor: TINT[bgId], pointerEvents: 'none', zIndex: 2500 }} />}
+
+      {!hasHouse && !hasWheel && pets.length === 0 && placed.length === 0 && (
         <Typography sx={{ position: 'absolute', left: 14, right: 14, bottom: fill ? 10 : 'auto', top: fill ? 'auto' : 12, textAlign: 'center', fontSize: '0.75rem', lineHeight: 1.45, color: alpha(B.dark, '88'), zIndex: 1, fontFamily: "'Noto Sans KR',sans-serif", pointerEvents: 'none', wordBreak: 'keep-all' }}>
           {readOnly ? `${userName}의 마을은 아직 비어 있어요. 집·쳇바퀴·새 햄찌가 생기면 여기서 보여요` : '햄찌를 탭하면 돌볼 수 있어요 · 위의 코인을 눌러 상점에서 마을을 꾸며요'}
         </Typography>

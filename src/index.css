@@ -1053,3 +1053,11 @@ h1 {
     var(--hv-base);
 }
 :root[data-season="christmas"][data-theme="dark"] .hv-ground { --hv-base: #4A4033; --hv-snow-a: 0.5; --hv-snow-b: 0.26; }
+
+/* 바닥재 종류(상점 [바닥], 2026-12-01): 톱밥 조각 배치는 그대로 두고 색만 바꾼다. 크리스마스 눈 더미는 위에 그대로 얹힌다.
+   :root .hv-ground.hv-ground[...] 로 특이도를 올려 크리스마스/다크 기본 규칙보다 뒤(위)에 둔다. */
+:root .hv-ground.hv-ground[data-floor="floor_white"] { --hv-base: #F3EBD9; --hv-c1: #D8C9A6; --hv-c2: #FFFFFF; --hv-c3: #C5B38C; }
+:root .hv-ground.hv-ground[data-floor="floor_hay"]   { --hv-base: #E7C76B; --hv-c1: #C99A2E; --hv-c2: #F6E19A; --hv-c3: #A87A1E; border-top-color: rgba(150,110,20,0.5); }
+:root .hv-ground.hv-ground[data-floor="floor_grass"] { --hv-base: #8CC46E; --hv-c1: #6BA652; --hv-c2: #B1DD93; --hv-c3: #55903F; border-top-color: rgba(60,110,40,0.5); }
+:root .hv-ground.hv-ground[data-floor="floor_petal"] { --hv-base: #F5D9DF; --hv-c1: #E8A5B8; --hv-c2: #FFEFF3; --hv-c3: #D5849D; border-top-color: rgba(190,100,130,0.4); }
+:root[data-theme="dark"] .hv-ground[data-floor]:not([data-floor="sawdust"]) { filter: brightness(0.6) saturate(0.9); }
