@@ -81,6 +81,7 @@ function useWander({ ids, W, active, frozen, hasHouse, hasWheel }) {
     const later = (fn, ms) => { const t = setTimeout(() => { timers.delete(t); if (alive) fn(); }, ms); timers.add(t); };
     const upd = (id, patch) => setPos((p) => (p[id] ? { ...p, [id]: { ...p[id], ...patch } } : p));
     const wheel = { by: null };
+    const tgt = {};                           // id → 가는 중인 목적지
 
     if (!active || frozen) {                  // 멈춤: 걷던 중이면 제자리로 서게 한다
       setPos((p) => Object.fromEntries(Object.entries(p).map(([id, v]) => [id, { ...v, mode: 'idle', dur: 0 }])));
@@ -91,10 +92,22 @@ function useWander({ ids, W, active, frozen, hasHouse, hasWheel }) {
       const from = posRef.current[id] ?? { x: to.x, y: to.y };
       const dist = Math.hypot(to.x - from.x, to.y - from.y);
       const dur = Math.max(0.8, dist / SPEED);
+      tgt[id] = { x: to.x, y: to.y };
       const patch = { x: to.x, y: to.y, mode, dur };
       if (to.x !== from.x) patch.flip = to.x > from.x ? 1 : -1;
       upd(id, patch);
       later(then, dur * 1000);
+    };
+    // 다른 햄찌의 (목적지 또는 현재) 위치에서 가장 먼 후보를 고른다 — 두 마리가 겹쳐 이름표가 가려지는 것을 줄인다
+    const spot = (id) => {
+      const others = ids.filter((o) => o !== id).map((o) => tgt[o] ?? posRef.current[o]).filter(Boolean);
+      let best = null, bestD = -1;
+      for (let k = 0; k < 8; k++) {
+        const c = { x: rnd(0, maxX), y: rnd(Y_MIN, Y_MAX) };
+        const d = others.length ? Math.min(...others.map((o) => Math.hypot(c.x - o.x, (c.y - o.y) * 1.6))) : 1e9;
+        if (d > bestD) { best = c; bestD = d; }
+      }
+      return best;
     };
     const step = (id) => {
       const r = Math.random();
@@ -110,7 +123,7 @@ function useWander({ ids, W, active, frozen, hasHouse, hasWheel }) {
           later(() => { upd(id, { hidden: false }); later(() => step(id), rnd(1200, 2500)); }, rnd(3500, 6000));
         });
       } else {
-        travel(id, { x: rnd(0, maxX), y: rnd(Y_MIN, Y_MAX) }, () => { upd(id, { mode: 'idle', dur: 0 }); later(() => step(id), rnd(1200, 3600)); });
+        travel(id, spot(id), () => { upd(id, { mode: 'idle', dur: 0 }); later(() => step(id), rnd(1200, 3600)); });
       }
     };
     ids.forEach((id, i) => later(() => step(id), 500 + i * 900));
@@ -177,7 +190,8 @@ function Hamster({ ent, st, size, tint, p, dead, egg, stage, selected, bubble, o
 
 // ── 마을 ──
 // main: 내 햄찌 데이터(stage/level/isDead/weight), stage: STAGES[...], pets: 입양한 햄찌 [{id,name}] — 레벨·단계는 메인을 그대로 따른다.
-export default function HamsterVillage({ userName, main, stage, owned, pets, canInteract, onInteract }) {
+// readOnly: 구경 모드 — 쓰다듬기 등 조작 없이 말풍선만. visiting: 구경 중 표시(점선 테두리).
+export default function HamsterVillage({ userName, main, stage, owned, pets, canInteract, onInteract, readOnly = false, visiting = false }) {
   const ref = useRef(null);
   const [W, setW] = useState(0);
   const [bubble, setBubble] = useState(null);       // { id, text, key }
@@ -199,7 +213,7 @@ export default function HamsterVillage({ userName, main, stage, owned, pets, can
   useEffect(() => { if (!bubble) return; const t = setTimeout(() => setBubble(null), 1800); return () => clearTimeout(t); }, [bubble]);
 
   const tap = (ent) => {
-    if (ent.main && canInteract && !dead) {
+    if (!readOnly && ent.main && canInteract && !dead) {
       onInteract();
       setBubble({ id: ent.id, text: '쓰다듬었어요!' });
     } else {
@@ -209,9 +223,9 @@ export default function HamsterVillage({ userName, main, stage, owned, pets, can
   const mainSize = main.weight >= 70 ? 60 : SZ;
 
   return (
-    <Box ref={ref} aria-label="햄찌 마을" sx={{
+    <Box ref={ref} aria-label={visiting ? `${userName}의 햄찌 마을 (구경 중)` : '햄찌 마을'} sx={{
       position: 'relative', height: SCENE_H, borderRadius: '14px', overflow: 'hidden', mb: '12px', touchAction: 'manipulation',
-      border: `1.5px solid ${alpha(B.pants, '22')}`,
+      border: visiting ? `2px dashed ${B.pants}` : `1.5px solid ${alpha(B.pants, '22')}`,
       background: `linear-gradient(180deg, ${alpha(B.lavender, 'aa')} 0%, ${alpha(B.lavender, '44')} ${HORIZON}px, transparent ${HORIZON}px)`,
     }}>
       {/* 땅 */}
@@ -242,8 +256,8 @@ export default function HamsterVillage({ userName, main, stage, owned, pets, can
       ))}
 
       {!hasHouse && !hasWheel && pets.length === 0 && (
-        <Typography sx={{ position: 'absolute', left: 10, bottom: 6, right: 10, fontSize: '0.72rem', lineHeight: 1.4, color: alpha(B.dark, '99'), fontFamily: "'Noto Sans KR',sans-serif", pointerEvents: 'none' }}>
-          상점에서 집·쳇바퀴·입양권을 사면 마을이 꾸며져요
+        <Typography sx={{ position: 'absolute', left: 10, top: 12, right: 10, textAlign: 'center', fontSize: '0.75rem', lineHeight: 1.4, color: alpha(B.dark, '99'), fontFamily: "'Noto Sans KR',sans-serif", pointerEvents: 'none' }}>
+          {readOnly ? `${userName}의 마을은 아직 비어 있어요. 집·쳇바퀴·새 햄찌가 생기면 여기서 보여요` : '상점에서 집·쳇바퀴·입양권을 사면 마을이 꾸며져요'}
         </Typography>
       )}
     </Box>
