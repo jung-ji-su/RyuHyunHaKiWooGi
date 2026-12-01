@@ -1,10 +1,8 @@
-import { useState, useEffect, useMemo, useId, useRef } from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { useState, useEffect, useMemo, useId, useRef, createContext, useContext } from 'react';
+import { useNavigate, useLocation, Outlet } from 'react-router-dom';
 import { Box, Typography, Stack, Paper, Button, Chip, Dialog } from '@mui/material';
 import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
 import PetsIcon from '@mui/icons-material/Pets';
-import RestaurantIcon from '@mui/icons-material/Restaurant';
-import CookieIcon from '@mui/icons-material/Cookie';
 import CelebrationIcon from '@mui/icons-material/Celebration';
 import RestartAltIcon from '@mui/icons-material/RestartAlt';
 import { motion, AnimatePresence, useAnimation } from 'framer-motion';
@@ -641,7 +639,7 @@ function PetAura({ stageIndex, color, level, nextColor }) {
   );
 }
 // ── PetCard ───────────────────────────────────────────────────────────
-function PetCard({ user, data, isMe, today, onAction, canCheer, onCheer, otherUser, onResetUser, onReviveUser, diaryBonus = 0 }) {
+function PetCard({ user, data, isMe, today, onGoVillage, canCheer, onCheer, otherUser, onResetUser, onReviveUser, diaryBonus = 0 }) {
   const stage = STAGES[Math.min(data.stage, STAGES.length-1)];
   const [particles, setParticles] = useState([]);
   const [bouncing, setBouncing]   = useState(false);
@@ -664,9 +662,7 @@ function PetCard({ user, data, isMe, today, onAction, canCheer, onCheer, otherUs
   const thanks      = isMe && !isDead && data.graceThanks?.date === today ? data.graceThanks : null;
   const canInteract = isMe && !isDead && data.todayInteracted !== today;
   const feedsLeft   = BASE_FEEDS + diaryBonus - feedsUsedToday(data, today);
-  const canFeed     = isMe && !isDead && feedsLeft > 0;
   const snackLeft   = BASE_SNACKS + diaryBonus - (data.todaySnack ?? 0);
-  const canSnack    = isMe && !isDead && snackLeft > 0;
   const [resetTarget, setResetTarget] = useState(null); // null | 'self' | 'partner'
   const [petImgFailed, setPetImgFailed] = useState(false); // [신규] 사진 로드 실패 시 이모지로 자동 대체
   useEffect(() => { setPetImgFailed(false); }, [data.stage]); // 진화하면 새 사진으로 다시 시도
@@ -674,13 +670,6 @@ function PetCard({ user, data, isMe, today, onAction, canCheer, onCheer, otherUs
   const spawnParticles = (list) => {
     setParticles(list.map((emoji, i) => ({ id: Date.now()+i, emoji, offsetX: (i - (list.length-1)/2)*22, delay: i*0.08 })));
     setTimeout(() => setParticles([]), 1000);
-  };
-
-  const handleInteract = () => {
-    if (!canInteract) return;
-    spawnParticles(stage.particles);
-    setBouncing(true); setTimeout(() => setBouncing(false), 550);
-    onAction('interact');
   };
 
   const handleCheer = () => {
@@ -709,8 +698,7 @@ function PetCard({ user, data, isMe, today, onAction, canCheer, onCheer, otherUs
       )}
 
       {/* 펫 이모지 */}
-      <Box onClick={isMe ? handleInteract : undefined}
-        sx={{ position: 'relative', display: 'inline-block', cursor: isMe ? 'pointer' : 'default', mb: '4px' }}>
+      <Box sx={{ position: 'relative', display: 'inline-block', mb: '4px' }}>
           {/* [신규] 이펙트 대비를 위한 국소 다크 스포트라이트 — 펫 아이콘 뒤에만 */}
           {!isDead && data.stage >= 1 && (
             <Box sx={{
@@ -876,51 +864,26 @@ function PetCard({ user, data, isMe, today, onAction, canCheer, onCheer, otherUs
           크게 남았음 — 액션 영역을 항상 바닥에 붙여서 자연스럽게 보이게 함) */}
       {isMe && (
         <Stack gap="5px" sx={{ mt: 'auto', pt: '8px' }}>
-          {stage.btnLabel && (
-            <Button size="small" onClick={handleInteract} disabled={!canInteract}
-              sx={{
-                borderRadius: '999px', fontSize: '0.72rem', py: '5px',
-                bgcolor: canInteract ? stage.color : alpha(B.dark, '0e'),
-                color: canInteract ? 'white' : alpha(B.dark, '33'),
-                fontFamily: "'Noto Sans KR',sans-serif", fontWeight: 700,
-                boxShadow: canInteract ? `0 2px 8px ${alpha(stage.color, '44')}` : 'none',
-                '&:hover': { bgcolor: canInteract ? alpha(stage.color, 'dd') : undefined },
-                '&:active': { transform: 'scale(0.93)' },
-                '&.Mui-disabled': { bgcolor: alpha(B.dark, '0e'), color: alpha(B.dark, '2a') },
-              }}>
-              {stage.btnEmoji} {stage.btnLabel}
-              {!canInteract && <Typography component="span" sx={{ fontSize: '0.72rem', ml: 0.4, opacity: 0.5 }}>완료</Typography>}
+          {/* 돌보기(쓰다듬기·밥·간식·응가)는 마을에서 한다 — 여기선 오늘 남은 횟수만 보여준다 */}
+          {!isDead && (
+            <Box sx={{ p: '6px 8px', borderRadius: '10px', bgcolor: alpha(B.pants, '0c'), border: `1px solid ${alpha(B.pants, '22')}`, textAlign: 'left' }}>
+              <Typography sx={{ fontSize: '0.72rem', lineHeight: 1.5, fontFamily: "'Noto Sans KR',sans-serif", fontWeight: 700, color: alpha(B.dark, 'bb') }}>
+                오늘 남은 돌봄
+              </Typography>
+              <Typography sx={{ fontSize: '0.72rem', lineHeight: 1.5, fontFamily: "'Noto Sans KR',sans-serif", color: alpha(B.dark, '99') }}>
+                {stage.btnLabel ? `${stage.btnEmoji} ${canInteract ? '가능' : '완료'} · ` : ''}🍚 {Math.max(0, feedsLeft)} · 🍪 {Math.max(0, snackLeft)}
+              </Typography>
+              {hasPoop && <Typography sx={{ fontSize: '0.72rem', lineHeight: 1.5, fontFamily: "'Noto Sans KR',sans-serif", fontWeight: 700, color: '#E65100' }}>💩 응가가 있어요!</Typography>}
+              {villageN > 0 && <Typography sx={{ fontSize: '0.72rem', lineHeight: 1.5, fontFamily: "'Noto Sans KR',sans-serif", color: '#E65100' }}>🧹 마을 똥 {villageN}개</Typography>}
+            </Box>
+          )}
+          {!isDead && (
+            <Button size="small" onClick={onGoVillage}
+              sx={{ borderRadius: '999px', fontSize: '0.8rem', py: '7px', minHeight: 44, bgcolor: stage.color, color: 'white', fontFamily: "'Jua',sans-serif",
+                boxShadow: `0 2px 8px ${alpha(stage.color, '44')}`, '&:hover': { bgcolor: alpha(stage.color, 'dd') }, '&:active': { transform: 'scale(0.96)' } }}>
+              🏡 마을에서 돌보기
             </Button>
           )}
-
-          <Stack direction="row" gap="5px">
-            <Button size="small" onClick={() => { spawnParticles(['🍖','😊','✨']); onAction('feed'); }} disabled={!canFeed}
-              startIcon={<RestaurantIcon sx={{ fontSize: '0.85rem' }} />}
-              sx={{
-                flex: 1, borderRadius: '999px', fontSize: '0.72rem', py: '4px',
-                bgcolor: canFeed ? '#FF9A3C15' : 'transparent',
-                border: `1px solid ${canFeed ? '#FF9A3C55' : alpha(B.dark, '0e')}`,
-                color: canFeed ? '#FF9A3C' : alpha(B.dark, '2a'),
-                fontFamily: "'Noto Sans KR',sans-serif", fontWeight: 700,
-                '&:hover': { bgcolor: '#FF9A3C25' },
-                '&.Mui-disabled': { color: alpha(B.dark, '1a') },
-              }}>
-              밥{canFeed && feedsLeft > 1 ? `(${feedsLeft})` : ''}
-            </Button>
-            <Button size="small" onClick={() => { spawnParticles(['🌰','😋','💕','⚠️']); onAction('snack'); }} disabled={!canSnack}
-              startIcon={<CookieIcon sx={{ fontSize: '0.85rem' }} />}
-              sx={{
-                flex: 1, borderRadius: '999px', fontSize: '0.72rem', py: '4px',
-                bgcolor: canSnack ? '#FF6B9D15' : 'transparent',
-                border: `1px solid ${canSnack ? '#FF6B9D55' : alpha(B.dark, '0e')}`,
-                color: canSnack ? '#FF6B9D' : alpha(B.dark, '2a'),
-                fontFamily: "'Noto Sans KR',sans-serif", fontWeight: 700,
-                '&:hover': { bgcolor: '#FF6B9D25' },
-                '&.Mui-disabled': { color: alpha(B.dark, '1a') },
-              }}>
-              간식{canSnack ? `(${snackLeft})` : '✕'}
-            </Button>
-          </Stack>
 
           {/* [신규] 일기 보너스 안내 — 오늘 쓴 일기 1편당 밥·간식 +1회(최대 DIARY_BONUS_CAP편). 안 썼으면 쓰면 늘어난다는 힌트 */}
           {!isDead && (
@@ -939,20 +902,6 @@ function PetCard({ user, data, isMe, today, onAction, canCheer, onCheer, otherUs
                   : `📝 오늘 일기를 쓰면 밥·간식이 늘어나요 (1편당 +1, 최대 +${DIARY_BONUS_CAP})`}
               </Typography>
             </Box>
-          )}
-
-          {(hasPoop || villageN > 0) && !isDead && (
-            <Button size="small"
-              onClick={() => { spawnParticles(['🧹','💨','✨','😌']); onAction('cleanPoop'); }}
-              sx={{
-                borderRadius: '999px', fontSize: '0.72rem', py: '4px',
-                bgcolor: '#FF930015', border: '1.5px solid #FF930055',
-                color: '#E65100', fontFamily: "'Noto Sans KR',sans-serif", fontWeight: 700,
-                animation: hasPoop ? 'bellShake 1.2s ease-in-out 4' : 'none',
-                '&:hover': { bgcolor: '#FF930025' },
-              }}>
-              {hasPoop ? '💩 치우기 (빨리!)' : `🧹 마을 똥 치우기 (${villageN})`}
-            </Button>
           )}
 
           {data.weight >= 90 && (
@@ -1042,8 +991,13 @@ function PetCard({ user, data, isMe, today, onAction, canCheer, onCheer, otherUs
 }
 
 // ── 메인 ─────────────────────────────────────────────────────────────
-export default function CoupleTamagotchi({ currentUser }) {
+// ── 돌봄 상태 공용 훅(2026-12-01) ─────────────────────────────────────
+// 햄찌 탭과 마을(/village)이 같은 상태·같은 보상 로직을 쓴다. CareLayout이 이 훅을 한 번만 호출해 Context로 내려주므로
+// 한쪽에서 한 행동이 다른 쪽에 바로 반영된다. 보상(XP/코인/수치)과 하루 한도는 handleAction 한 곳에만 있다.
+function useHamsterCare(currentUser) {
   const [allData, setAllData] = useState(null);
+  const allRef = useRef(null);                      // 항상 최신 값 — 빠른 연속 탭이 낡은 값으로 한도를 넘지 않게 핸들러는 이걸 읽는다
+  const commit = (next) => { allRef.current = next; setAllData(next); };
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false); // [신규] 초기 로드 실패 시 무한 로딩 대신 재시도 UI 표시
   const [retryKey, setRetryKey] = useState(0);        // [신규] 값 변경 시 아래 useEffect를 재실행해 재시도
@@ -1052,13 +1006,11 @@ export default function CoupleTamagotchi({ currentUser }) {
   const [evolved, setEvolved] = useState(null); // [수정] { name, color, isLegendary } | null
   const [diaryCount, setDiaryCount] = useState(0); // [신규] 오늘 내가 쓴 일기 편수 → 밥/간식 보너스(최대 DIARY_BONUS_CAP)
   const diaryBonus = diaryBonusFor(diaryCount);
-  const [shopOpen, setShopOpen] = useState(false);
   const [coinGain, setCoinGain] = useState(null);   // { n, key } — 코인 위에 잠깐 뜨는 +N
   const showCoinGain = (n) => setCoinGain({ n, key: Date.now() });
   useEffect(() => { if (!coinGain) return; const t = setTimeout(() => setCoinGain(null), 1400); return () => clearTimeout(t); }, [coinGain]);
   const shakeControls = useAnimation(); // [신규] 진화 시 위젯을 흔드는 스크린쉐이크 제어
   const today   = toIso();
-  const navigate = useNavigate();
   const docRef  = doc(db, 'couple_tamagotchi', COUPLE_ID);
   const otherUser = USERS.find(u => u !== currentUser) ?? '';
 
@@ -1068,10 +1020,12 @@ export default function CoupleTamagotchi({ currentUser }) {
     if (!st) return;
     const isLegendary = stageIndex === STAGES.length - 1;
     setEvolved({ name: st.name, color: st.color, isLegendary });
-    shakeControls.start({
-      x: [0, -12, 12, -10, 10, -6, 6, -3, 3, 0],
-      transition: { duration: isLegendary ? 0.75 : 0.55, ease: 'easeInOut' },
-    });
+    try {   // 흔들 위젯이 마운트돼 있지 않으면(마을 화면) 건너뛴다
+      shakeControls.start({
+        x: [0, -12, 12, -10, 10, -6, 6, -3, 3, 0],
+        transition: { duration: isLegendary ? 0.75 : 0.55, ease: 'easeInOut' },
+      });
+    } catch { /* not mounted */ }
   };
 
   useEffect(() => {
@@ -1116,7 +1070,7 @@ export default function CoupleTamagotchi({ currentUser }) {
         // 더 최신 재시도가 이미 시작됐다면 이 응답은 버린다(중복 XP/진화 연출 방지)
         if (activeRetryKeyRef.current !== myKey) return;
 
-        setAllData(evaluated);
+        commit(evaluated);
         const payload = {};
         for (const u of USERS) payload[u] = withoutMoney(evaluated[u]);
         if (visitCoin) payload[currentUser].coins = increment(COIN.visit);
@@ -1141,8 +1095,8 @@ export default function CoupleTamagotchi({ currentUser }) {
     return () => { alive = false; };
   }, [currentUser, today]);
 
-  const handleAction = async (action) => {
-    if (!allData) return;
+  const handleAction = async (action, opts = {}) => {
+    const allData = allRef.current; if (!allData) return;
     let data = { ...allData[currentUser] };
     const prevStage = data.stage;
     let coinsEarned = 0;   // 이 행동으로 번 코인(XP와 같은 행동에 같이 붙는다)
@@ -1152,6 +1106,7 @@ export default function CoupleTamagotchi({ currentUser }) {
     if (data.isDead) return;
 
     if (action === 'interact') {
+      if (data.todayInteracted === today || !STAGES[data.stage]?.btnLabel) return;   // 하루 1번(마을·햄찌 탭 어디서 눌러도 한 번)
       data = applyXp(data, 5);
       data.love = Math.min(100, data.love+15);
       data.health = Math.min(100, data.health+3); // [추가] 소량 건강 회복
@@ -1178,22 +1133,23 @@ export default function CoupleTamagotchi({ currentUser }) {
       coinsEarned = COIN.snack;
     } else if (action === 'cleanPoop') {
       // 카드의 응가(밥 뒤 6~12시간)는 예전 그대로 건강+XP+코인. 마을 똥은 이 버튼으로 전부 사라지지만 그 자체엔 보상이 없다(청소부와 같은 원칙).
+      // opts.scope === 'card'(마을에서 카드 응가 하나만 치울 때)는 마을 똥을 건드리지 않는다. 기본(햄찌 탭 버튼)은 마을 똥도 전부 치운다.
       const hadCardPoop = !data.poopCleaned;
-      if (!hadCardPoop && villagePoopNow(data, Date.now()) === 0) return;
+      const clearVillage = opts.scope !== 'card';
+      if (!hadCardPoop && (!clearVillage || villagePoopNow(data, Date.now()) === 0)) return;
       if (hadCardPoop) {
         data.poopCleaned = true; data.poopDate = null; data.health = Math.min(100, data.health+10);
         data = applyXp(data, 2);
         coinsEarned = COIN.cleanPoop;
       }
-      data.villagePoop = { n: 0, at: Date.now() };
-      villageCleared = true;
+      if (clearVillage) { data.villagePoop = { n: 0, at: Date.now() }; villageCleared = true; }
     }
 
     if (data._evolved && data.stage > prevStage) celebrateEvolution(data.stage);
     delete data._evolved;
 
     if (coinsEarned) data.coins = coinsOf(data) + coinsEarned;   // 화면용(저장은 아래 increment)
-    setAllData({ ...allData, [currentUser]: data });
+    commit({ ...allData, [currentUser]: data });
     if (coinsEarned) showCoinGain(coinsEarned);
     const toWrite = withoutMoney(data);
     if (coinsEarned) toWrite.coins = increment(coinsEarned);
@@ -1204,12 +1160,12 @@ export default function CoupleTamagotchi({ currentUser }) {
   // [신규] 지정한 유저의 펫을 알로 되돌림. 버튼은 본인 카드에서만 노출되지만
   // targetUser로 본인/파트너 어느 쪽이든 초기화할 수 있도록 일반화.
   const handleResetPet = async (targetUser) => {
-    if (!allData) return;
+    const allData = allRef.current; if (!allData) return;
     const resetData = makeDefault();
     resetData.lastVisitDate = today; // 되돌린 오늘은 이미 방문한 것으로 처리
     const prevU = allData[targetUser];
     const newAllData = { ...allData, [targetUser]: { ...resetData, coins: prevU.coins, ownedItems: prevU.ownedItems, pets: prevU.pets } };   // 코인·소유품은 알로 돌아가도 그대로
-    setAllData(newAllData);
+    commit(newAllData);
     await setDoc(docRef, { [targetUser]: resetData, updatedAt: serverTimestamp() }, { merge: true });
   };
 
@@ -1220,7 +1176,7 @@ export default function CoupleTamagotchi({ currentUser }) {
   // makeDefault에 없는 필드(예: xpScaleVer 같은 보정 표식, 예전 버전 필드)는 지워지지 않게 한다.
   // 응원 기록(lastCheerSentDate)은 "내가 보낸 기록"이라 되살려도 초기화하지 않는다(하루 1회 제한 우회 방지).
   const handleRevivePet = async (targetUser) => {
-    if (!allData) return;
+    const allData = allRef.current; if (!allData) return;
     const prev = allData[targetUser];
     const revived = {
       ...withoutMoney(prev),
@@ -1232,13 +1188,13 @@ export default function CoupleTamagotchi({ currentUser }) {
       lastVisitDate: today,
     };
     const newAllData = { ...allData, [targetUser]: { ...revived, coins: prev.coins, ownedItems: prev.ownedItems, pets: prev.pets } };
-    setAllData(newAllData);
+    commit(newAllData);
     await setDoc(docRef, { [targetUser]: revived, updatedAt: serverTimestamp() }, { merge: true });
   };
 
   // [신규] 파트너에게 응원 보내기: 파트너 애정+XP 즉시 반영, 나는 하루 1회만 가능
   const handleCheer = async () => {
-    if (!allData) return;
+    const allData = allRef.current; if (!allData) return;
     const me = allData[currentUser];
     if (me.lastCheerSentDate === today) return;
     if (me.isDead) return; // 내 펫이 사망 상태면 응원도 보낼 수 없음
@@ -1259,7 +1215,7 @@ export default function CoupleTamagotchi({ currentUser }) {
 
     const meUpdated = { ...me, lastCheerSentDate: today };
 
-    setAllData({ ...allData, [currentUser]: meUpdated, [otherUser]: partnerData });
+    commit({ ...allData, [currentUser]: meUpdated, [otherUser]: partnerData });
     // 필드 단위로만 쓴다(merge:true는 중첩 맵을 필드별로 병합) — 주인이 그 사이 다른 기기에서 방문했을 때
     // 오래된 전체 데이터(lastVisitDate 등)로 방문 기록을 덮어써서 오히려 죽게 만드는 일을 막는다.
     await setDoc(docRef, {
@@ -1274,36 +1230,30 @@ export default function CoupleTamagotchi({ currentUser }) {
     }, { merge: true });
   };
 
-  if (loadError && !allData) {
-    return (
-      <Box sx={{ textAlign: 'center', py: 6 }}>
-        <Typography sx={{ fontFamily: "'Jua',sans-serif", color: B.pants }}>😿 불러오지 못했어요</Typography>
-        <Button size="small" onClick={() => {
-          if (retryInFlightRef.current) return;
-          retryInFlightRef.current = true;
-          setRetryKey(k => k + 1);
-        }}
-          sx={{ mt: 1, fontFamily: "'Noto Sans KR',sans-serif", fontSize: '0.72rem', color: B.pants, textDecoration: 'underline' }}>
-          다시 시도
-        </Button>
-      </Box>
-    );
-  }
 
-  if (loading || !allData) {
-    return (
-      <Box sx={{ textAlign: 'center', py: 6 }}>
-        <Typography sx={{ fontFamily: "'Jua',sans-serif", color: B.pants }}>🐹 햄찌 깨우는 중...</Typography>
-      </Box>
-    );
-  }
+  // 마을 똥 개수만 저장(청소부·마을에서 똥 탭). 보상 없음, 필드 하나. 화면 상태에도 같이 반영해 햄찌 탭·재방문에서 되살아나지 않게 한다.
+  const setVillagePoop = (vp) => {
+    const all = allRef.current; if (!all) return;
+    commit({ ...all, [currentUser]: { ...all[currentUser], villagePoop: vp } });
+    setDoc(docRef, { [currentUser]: { villagePoop: vp } }, { merge: true }).catch((e) => console.error('마을 똥 저장 오류:', e));
+  };
+  // 상점 구매 결과를 화면 상태에 합친다(저장은 트랜잭션이 이미 했다)
+  const patchMe = (u) => { const all = allRef.current; if (all) commit({ ...all, [currentUser]: { ...all[currentUser], ...u } }); };
+  const retry = () => {
+    if (retryInFlightRef.current) return;
+    retryInFlightRef.current = true;
+    setRetryKey(k => k + 1);
+  };
 
-  const myScore    = allData[currentUser].stage * 10 + allData[currentUser].level;
-  const otherScore = allData[otherUser].stage * 10 + allData[otherUser].level;
-  const iWin = myScore > otherScore;
-  const isTie = myScore === otherScore;
-  const canCheerToday = allData[currentUser].lastCheerSentDate !== today;
+  return { allData, loading, loadError, retry, evolved, diaryBonus, coinGain, shakeControls, today, docRef, otherUser,
+    handleAction, handleResetPet, handleRevivePet, handleCheer, setVillagePoop, patchMe };
+}
 
+const CareContext = createContext(null);
+const useCare = () => useContext(CareContext);
+
+// 진화 축하 연출(전체 화면) — 어느 화면에서 돌봐도 뜨도록 CareLayout이 그린다
+function EvolutionLayer({ evolved }) {
   return (
     <>
       {/* [수정] 진화 축하 연출: 전체화면 어둡게+골드/무지개 버스트+컨페티 비 */}
@@ -1351,7 +1301,56 @@ export default function CoupleTamagotchi({ currentUser }) {
           </motion.div>
         )}
       </AnimatePresence>
+    </>
+  );
+}
 
+// /tamagotchi 와 /village 를 감싸는 레이아웃 라우트 — 두 화면이 하나의 돌봄 상태를 공유한다
+export function CareLayout({ currentUser }) {
+  const care = useHamsterCare(currentUser);
+  return (
+    <CareContext.Provider value={care}>
+      <EvolutionLayer evolved={care.evolved} />
+      <Outlet />
+    </CareContext.Provider>
+  );
+}
+
+// ── 햄찌 탭 ──
+export default function CoupleTamagotchi({ currentUser }) {
+  const care = useCare();
+  const { allData, loading, loadError, retry, diaryBonus, coinGain, shakeControls, today, otherUser, handleResetPet, handleRevivePet, handleCheer } = care;
+  const [shopOpen, setShopOpen] = useState(false);
+  const navigate = useNavigate();
+
+  if (loadError && !allData) {
+    return (
+      <Box sx={{ textAlign: 'center', py: 6 }}>
+        <Typography sx={{ fontFamily: "'Jua',sans-serif", color: B.pants }}>😿 불러오지 못했어요</Typography>
+        <Button size="small" onClick={retry}
+          sx={{ mt: 1, fontFamily: "'Noto Sans KR',sans-serif", fontSize: '0.72rem', color: B.pants, textDecoration: 'underline' }}>
+          다시 시도
+        </Button>
+      </Box>
+    );
+  }
+
+  if (loading || !allData) {
+    return (
+      <Box sx={{ textAlign: 'center', py: 6 }}>
+        <Typography sx={{ fontFamily: "'Jua',sans-serif", color: B.pants }}>🐹 햄찌 깨우는 중...</Typography>
+      </Box>
+    );
+  }
+
+  const myScore    = allData[currentUser].stage * 10 + allData[currentUser].level;
+  const otherScore = allData[otherUser].stage * 10 + allData[otherUser].level;
+  const iWin = myScore > otherScore;
+  const isTie = myScore === otherScore;
+  const canCheerToday = allData[currentUser].lastCheerSentDate !== today;
+
+  return (
+    <>
       {/* [신규] 진화 시 위젯 전체가 짧게 흔들리는 스크린쉐이크 */}
       <motion.div animate={shakeControls}>
       <Paper elevation={0} sx={{
@@ -1393,7 +1392,7 @@ export default function CoupleTamagotchi({ currentUser }) {
               data={allData[u]}
               isMe={u === currentUser}
               today={today}
-              onAction={handleAction}
+              onGoVillage={() => navigate('/village')}
               canCheer={u !== currentUser ? (canCheerToday && !allData[u].isDead) : false}
               onCheer={u !== currentUser ? handleCheer : undefined}
               otherUser={otherUser}
@@ -1409,15 +1408,15 @@ export default function CoupleTamagotchi({ currentUser }) {
           sx={{ mt: '14px', minHeight: 52, borderRadius: '14px', fontFamily: "'Jua',sans-serif", fontSize: '1.05rem', color: '#fff',
             background: `linear-gradient(135deg, ${B.pants} 0%, ${B.pantsBright} 100%)`, boxShadow: `0 3px 10px ${alpha(B.pants, '44')}`,
             '&:active': { transform: 'scale(0.98)' } }}>
-          🏡 마을 가기
+          🏡 마을 가기 · 돌보고 놀아요
         </Button>
 
       </Paper>
       </motion.div>
 
-      <ShopDialog open={shopOpen} onClose={() => setShopOpen(false)} db={db} docRef={docRef} userName={currentUser}
+      <ShopDialog open={shopOpen} onClose={() => setShopOpen(false)} db={db} docRef={care.docRef} userName={currentUser}
         me={allData[currentUser]} today={today}
-        onPurchased={(u) => setAllData((prev) => ({ ...prev, [currentUser]: { ...prev[currentUser], ...u } }))} />
+        onPurchased={care.patchMe} />
     </>
   );
 }
@@ -1430,10 +1429,12 @@ export function VillagePage({ currentUser }) {
   const rootRef = useRef(null);
   const [H, setH] = useState(0);
   const [view, setView] = useState('mine');                 // 'mine' | 'partner'
-  const [mine, setMine] = useState({ state: 'loading' });    // { state: 'loading'|'ready'|'error', data? }
   const [partner, setPartner] = useState(null);
-  const today = toIso();
+  const care = useCare();
+  const [shopOpen, setShopOpen] = useState(false);
+  const today = care.today;
   const otherUser = USERS.find((u) => u !== currentUser) ?? '';
+  const mine = care.allData ? { state: 'ready', data: care.allData[currentUser] } : { state: care.loadError ? 'error' : 'loading' };
 
   const load = async (user, set) => {
     set({ state: 'loading' });
@@ -1442,14 +1443,6 @@ export function VillagePage({ currentUser }) {
       set({ state: 'ready', data: evaluateOnLoad((snap.exists() ? snap.data() : {})[user] ?? null, today) });
     } catch (e) { console.error('마을 불러오기 오류:', e); set({ state: 'error' }); }
   };
-  useEffect(() => {
-    let alive = true;
-    getDoc(doc(db, 'couple_tamagotchi', COUPLE_ID))
-      .then((snap) => { if (alive) setMine({ state: 'ready', data: evaluateOnLoad((snap.exists() ? snap.data() : {})[currentUser] ?? null, toIso()) }); })
-      .catch((e) => { console.error('마을 불러오기 오류:', e); if (alive) setMine({ state: 'error' }); });
-    return () => { alive = false; };
-  }, [currentUser]);
-
   // 앱의 스크롤 영역(탭바 위쪽 전부) 높이만큼 채운다
   useEffect(() => {
     const sc = rootRef.current?.closest('[data-app-scroll]'); if (!sc) return;
@@ -1458,11 +1451,6 @@ export function VillagePage({ currentUser }) {
     return () => ro.disconnect();
   }, []);
 
-  // 청소부가 똥을 하나 치울 때마다 내 마을의 똥 개수만 저장한다(필드 하나, 코인/보상 없음). 구경 모드에선 이 함수를 쓰지 않는다.
-  const savePoop = (vp) => {
-    setDoc(doc(db, 'couple_tamagotchi', COUPLE_ID), { [currentUser]: { villagePoop: vp } }, { merge: true })
-      .catch((e) => console.error('마을 똥 저장 오류:', e));
-  };
   const visiting = view === 'partner';
   const cur = visiting ? partner : mine;
   const goBack = () => { if (location.key !== 'default') navigate(-1); else navigate('/tamagotchi', { replace: true }); };
@@ -1471,6 +1459,13 @@ export function VillagePage({ currentUser }) {
     setView('partner'); load(otherUser, setPartner);        // 구경할 때마다 최신 데이터를 읽는다
   };
   const who = visiting ? otherUser : currentUser;
+  // 마을에서 하는 돌봄 — 보상·한도는 전부 공용 handleAction이 처리한다(여기엔 계산이 없다)
+  const md = mine.data;
+  const careProps = md ? {
+    data: md, canInteract: !md.isDead && md.todayInteracted !== today,
+    feedsLeft: BASE_FEEDS + care.diaryBonus - feedsUsedToday(md, today), snackLeft: BASE_SNACKS + care.diaryBonus - (md.todaySnack ?? 0),
+    cardPoop: !md.poopCleaned, onAction: care.handleAction,
+  } : null;
 
   return (
     <Box ref={rootRef} sx={{ height: H || '100dvh', display: 'flex', flexDirection: 'column', bgcolor: B.cream }}>
@@ -1492,13 +1487,19 @@ export function VillagePage({ currentUser }) {
         </Button>
       </Box>
 
-      <Box sx={{ flex: 1, minHeight: 0 }}>
+      <Box sx={{ flex: 1, minHeight: 0, position: 'relative' }}>
+        {/* 코인(내 마을에서만) — 눌러서 상점을 연다 */}
+        {!visiting && md && (
+          <Box sx={{ position: 'absolute', top: 8, left: 10, zIndex: 5000 }}>
+            <CoinPill coins={coinsOf(md)} gain={care.coinGain} onClick={() => setShopOpen(true)} />
+          </Box>
+        )}
         {cur?.state === 'ready' ? (
           <HamsterVillage key={view} fill readOnly={visiting} visiting={visiting} userName={who} main={cur.data}
             stage={STAGES[Math.min(cur.data.stage, STAGES.length - 1)]}
             owned={ownedOf(cur.data)} pets={petsOf(cur.data)} poop={cur.data.villagePoop}
-            onPoopChange={visiting ? null : savePoop}
-            interactHint={visiting ? null : '쓰다듬기·밥은 햄찌 탭에서 해요'} />
+            onPoopChange={visiting ? null : care.setVillagePoop}
+            care={visiting ? null : careProps} />
         ) : (
           <Box sx={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', p: 3, textAlign: 'center' }}>
             <Box>
@@ -1506,13 +1507,14 @@ export function VillagePage({ currentUser }) {
                 {cur?.state === 'error' ? '😿 마을을 불러오지 못했어요' : `🐹 ${who}의 마을로 가는 중...`}
               </Typography>
               {cur?.state === 'error' && (
-                <Button onClick={() => (visiting ? load(otherUser, setPartner) : load(currentUser, setMine))}
+                <Button onClick={() => (visiting ? load(otherUser, setPartner) : care.retry())}
                   sx={{ mt: 1, minHeight: 44, fontFamily: "'Noto Sans KR',sans-serif", color: B.pants, textDecoration: 'underline' }}>다시 시도</Button>
               )}
             </Box>
           </Box>
         )}
       </Box>
+      {md && <ShopDialog open={shopOpen} onClose={() => setShopOpen(false)} db={db} docRef={care.docRef} userName={currentUser} me={md} today={today} onPurchased={care.patchMe} />}
     </Box>
   );
 }

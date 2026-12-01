@@ -80,12 +80,15 @@ function useReducedMotion() {
 }
 
 // 목적지 스케줄러: id별로 {x, y, flip, mode, hidden, dur} 상태를 만든다.
-function useWander({ ids, W, H, L, active, frozen, hasHouse, hasWheel }) {
+function useWander({ ids, W, H, L, active, frozen, hasHouse, hasWheel, held = null }) {
   const [pos, setPos] = useState({});
   const posRef = useRef({});
   useEffect(() => { posRef.current = pos; }, [pos]);   // 이동 계산이 최신 좌표를 읽도록
   const key = ids.join('|');
   const lkey = `${L.sz}|${L.yMax}|${L.house.base}`;
+  const heldRef = useRef(held);
+  useEffect(() => { heldRef.current = held; });
+  const heldId = held?.id ?? '';
 
   useEffect(() => {
     if (!W) return;
@@ -96,7 +99,9 @@ function useWander({ ids, W, H, L, active, frozen, hasHouse, hasWheel }) {
       const next = {};
       ids.forEach((id, i) => {
         const p = prev[id];
-        next[id] = p
+        const hd = heldRef.current;
+        next[id] = hd && hd.id === id && p ? { ...p, x: hd.x, y: hd.y, mode: 'idle', dur: 0, hidden: false }
+          : p
           ? { ...p, x: Math.min(maxX, p.x), y: Math.min(L.yMax, Math.max(L.yMin, p.y)) }
           : { x: Math.min(maxX, Math.max(0, (maxX * (i + 1)) / (ids.length + 1) + rnd(-20, 20))), y: rnd(L.yMin, L.yMax), flip: i % 2 ? -1 : 1, mode: 'idle', hidden: false, dur: 0 };
       });
@@ -152,10 +157,10 @@ function useWander({ ids, W, H, L, active, frozen, hasHouse, hasWheel }) {
         travel(id, spot(id), () => { upd(id, { mode: 'idle', dur: 0 }); later(() => step(id), rnd(1200, 3600)); });
       }
     };
-    ids.forEach((id, i) => later(() => step(id), 500 + i * 900));
+    ids.forEach((id, i) => { if (id !== heldId) later(() => step(id), 500 + i * 900); });
     return () => { alive = false; timers.forEach(clearTimeout); if (wheel.by) wheel.by = null; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, W, H, lkey, active, frozen, hasHouse, hasWheel]);
+  }, [key, W, H, lkey, active, frozen, hasHouse, hasWheel, heldId]);
 
   return pos;
 }
@@ -176,16 +181,16 @@ function Tomb({ k }) {
   );
 }
 
-function Hamster({ ent, st, size, tint, p, L, dead, egg, stage, selected, bubble, onTap, reduce, broom = false }) {
+function Hamster({ ent, st, size, tint, p, L, dead, egg, stage, selected, bubble, onTap, reduce, broom = false, menu = null, menuDx = 0, happy = false }) {
   const SZ = L.sz, k = SZ / 56;
   const depth = (L.fill ? 0.82 : 0.86) + ((p.y - L.yMin) / Math.max(1, L.yMax - L.yMin)) * (L.fill ? 0.3 : 0.2);
   const onWheel = p.mode === 'wheel';
   const [imgFailed, setImgFailed] = useState(false);
-  const anim = reduce ? undefined : p.mode === 'walk' ? `${hop} 0.38s ease-in-out infinite` : onWheel ? `${run} 0.3s ease-in-out infinite` : undefined;
+  const anim = reduce ? undefined : happy ? `${hop} 0.4s ease-in-out 2` : p.mode === 'walk' ? `${hop} 0.38s ease-in-out infinite` : onWheel ? `${run} 0.3s ease-in-out infinite` : undefined;
   const touch = Math.max(48, SZ * 0.85);
   return (
-    <Box onClick={onTap} role="button" tabIndex={0} aria-label={`${ent.name} 햄찌`} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onTap(); } }}
-      style={{ transform: `translate3d(${p.x}px, ${p.y - SZ}px, 0)`, transition: `transform ${p.dur}s linear, opacity 0.35s ease`, opacity: p.hidden ? 0 : 1, zIndex: onWheel ? 4000 : Math.round(p.y), pointerEvents: p.hidden ? 'none' : 'auto' }}
+    <Box data-hid={ent.id} onClick={(e) => { e.stopPropagation(); onTap(); }} role="button" tabIndex={0} aria-label={`${ent.name} 햄찌`} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onTap(); } }}
+      style={{ transform: `translate3d(${p.x}px, ${p.y - SZ}px, 0)`, transition: `transform ${p.dur}s linear, opacity 0.35s ease`, opacity: p.hidden ? 0 : 1, zIndex: onWheel ? 4000 : menu ? 4500 : Math.round(p.y), pointerEvents: p.hidden ? 'none' : 'auto' }}
       sx={{ position: 'absolute', left: 0, top: 0, width: SZ, height: SZ, cursor: 'pointer', willChange: p.dur ? 'transform' : 'auto', WebkitTapHighlightColor: 'transparent', outline: 'none' }}>
       {/* 큰 터치 영역(44pt 이상) */}
       <Box sx={{ position: 'absolute', left: '50%', top: '50%', width: touch, height: touch, ml: `${-touch / 2}px`, mt: `${-touch / 2}px` }} />
@@ -210,6 +215,12 @@ function Hamster({ ent, st, size, tint, p, L, dead, egg, stage, selected, bubble
         bgcolor: selected ? stage.color : alpha(B.cream, 'dd'), border: `1px solid ${alpha(stage.color, '66')}` }}>
         <Typography sx={{ fontSize: L.fs, lineHeight: L.fill ? '18px' : '15px', fontFamily: "'Noto Sans KR',sans-serif", fontWeight: 700, color: selected ? '#fff' : B.dark }}>{ent.name}</Typography>
       </Box>
+      {menu && (
+        <Box role="menu" aria-label="돌보기" onClick={(e) => e.stopPropagation()} sx={{ position: 'absolute', left: SZ / 2 + menuDx, bottom: SZ + 6, transform: 'translateX(-50%)', width: 196, zIndex: 950, p: '6px', borderRadius: '14px', cursor: 'default',
+          bgcolor: B.cream, border: `1.5px solid ${stage.color}`, boxShadow: '0 4px 14px rgba(0,0,0,0.22)', '&::after': { content: '""', position: 'absolute', left: '50%', ml: `${-menuDx - 6}px`, bottom: -7, width: 12, height: 12, bgcolor: B.cream, borderRight: `1.5px solid ${stage.color}`, borderBottom: `1.5px solid ${stage.color}`, transform: 'rotate(45deg)' } }}>
+          {menu}
+        </Box>
+      )}
       {bubble && (
         <Box role="status" sx={{ position: 'absolute', left: '50%', bottom: SZ + 2, transform: 'translateX(-50%)', px: '8px', py: '3px', borderRadius: '10px', whiteSpace: 'nowrap', zIndex: 900,
           bgcolor: B.cream, border: `1.5px solid ${stage.color}`, boxShadow: '0 2px 6px rgba(0,0,0,0.15)' }}>
@@ -221,10 +232,12 @@ function Hamster({ ent, st, size, tint, p, L, dead, egg, stage, selected, bubble
 }
 
 // 똥 — 이모지 대신 CSS로 그린 세 겹 소용돌이
-function Poop({ x, y, k, z }) {
+function Poop({ x, y, k, z, onTap }) {
   const w = 24 * k, h = 20 * k;
   return (
-    <Box aria-hidden="true" style={{ transform: `translate3d(${x}px, ${y - h}px, 0)`, zIndex: z }} sx={{ position: 'absolute', left: 0, top: 0, width: w, height: h, pointerEvents: 'none' }}>
+    <Box aria-hidden={onTap ? undefined : 'true'} role={onTap ? 'button' : undefined} aria-label={onTap ? '똥 치우기' : undefined} onClick={onTap ? (e) => { e.stopPropagation(); onTap(); } : undefined}
+      style={{ transform: `translate3d(${x}px, ${y - h}px, 0)`, zIndex: z }} sx={{ position: 'absolute', left: 0, top: 0, width: w, height: h, pointerEvents: onTap ? 'auto' : 'none', cursor: onTap ? 'pointer' : 'default', WebkitTapHighlightColor: 'transparent',
+      '&::before': onTap ? { content: '""', position: 'absolute', left: '50%', top: '50%', width: 44, height: 44, ml: '-22px', mt: '-22px' } : undefined }}>
       <Box sx={{ position: 'absolute', inset: 0, animation: `${poopIn} 0.35s ease-out`, transformOrigin: '50% 100%', '@media (prefers-reduced-motion: reduce)': { animation: 'none' } }}>
         <Box sx={{ position: 'absolute', left: 0, bottom: 0, width: w, height: 9 * k, borderRadius: '50%', bgcolor: '#76461F', boxShadow: 'inset 0 -2px 0 rgba(0,0,0,0.22), 0 1px 2px rgba(0,0,0,0.25)' }} />
         <Box sx={{ position: 'absolute', left: 4 * k, bottom: 6 * k, width: 16 * k, height: 8 * k, borderRadius: '50%', bgcolor: '#8A5428', boxShadow: 'inset 0 -2px 0 rgba(0,0,0,0.18)' }} />
@@ -247,12 +260,16 @@ function Cloud({ left, top, s }) {
 // ── 마을 ──
 // main: 햄찌 데이터(stage/level/isDead/weight), stage: STAGES[...], pets: 입양한 햄찌 [{id,name}] — 레벨·단계는 메인을 그대로 따른다.
 // fill: 부모(전체 화면 영역)를 가득 채움. readOnly: 구경 모드(조작 없이 말풍선만). visiting: 구경 중 표시(점선 테두리).
-// interactHint: 내 햄찌를 탭했을 때 보여줄 안내(쓰다듬기 같은 돌보기는 햄찌 탭에서 한다).
+// care: 내 마을에서만 주는 돌봄 정보 {data, canInteract, feedsLeft, snackLeft, cardPoop, onAction(action, opts)}. 보상·한도 계산은 전혀 없고 전부 onAction(공용 handleAction)으로 위임한다. 구경 모드는 null.
 // poop: 저장된 마을 똥 {n, at}. onPoopChange: 청소부가 하나 치울 때 새 값을 저장하는 콜백(내 마을만 — 구경 모드는 null이라 화면에서만 지운다).
-export default function HamsterVillage({ userName, main, stage, owned, pets, fill = false, readOnly = false, visiting = false, interactHint = null, poop = null, onPoopChange = null }) {
+export default function HamsterVillage({ userName, main, stage, owned, pets, fill = false, readOnly = false, visiting = false, poop = null, onPoopChange = null, care = null }) {
   const ref = useRef(null);
   const [size, setSize] = useState({ W: 0, H: 0 });
   const [bubble, setBubble] = useState(null);       // { id, text }
+  const [menu, setMenu] = useState(false);          // 내 햄찌 돌봄 메뉴
+  const [held, setHeld] = useState(null);          // 메뉴가 열려 있는 동안 제자리에 세운 좌표 {id,x,y}
+  const [fb, setFb] = useState(null);               // 메뉴 위 잠깐 피드백 {text, key}
+  const [happy, setHappy] = useState(0);
   const active = useSceneActive(ref);
   const reduce = useReducedMotion();
   const dead = !!main.isDead || main.health <= 0;
@@ -262,7 +279,7 @@ export default function HamsterVillage({ userName, main, stage, owned, pets, fil
   const ids = ents.map((e) => e.id);
   const { W, H } = size;
   const L = useMemo(() => makeLayout(W, H, fill), [W, H, fill]);
-  const pos = useWander({ ids, W, H: fill ? H : 0, L, active: active && !reduce, frozen: dead, hasHouse, hasWheel });
+  const pos = useWander({ ids, W, H: fill ? H : 0, L, active: active && !reduce, frozen: dead, hasHouse, hasWheel, held });
 
   // ── 똥 + 청소부 ──
   const hamsters = ents.length;
@@ -276,6 +293,7 @@ export default function HamsterVillage({ userName, main, stage, owned, pets, fil
   const [cl, setCl] = useState(null);                  // 청소부 {x,y,flip,mode,dur}
   const clRef = useRef(null);
   const rmRef = useRef(null);
+  const canCare = !!care && !readOnly;
   useEffect(() => {                                    // 최신 값을 타이머 콜백들이 읽도록
     listRef.current = list; clRef.current = cl;
     ctx.current = { hamsters, hasCleaner, W, L, pos, reduce, readOnly, onPoopChange };
@@ -302,7 +320,9 @@ export default function HamsterVillage({ userName, main, stage, owned, pets, fil
   }, [active]);
 
   useEffect(() => { rmRef.current = (id) => {          // 청소부가 똥 하나를 치웠다 — 보상 없음
+    if (!listRef.current.some((p) => p.id === id)) return;   // 청소부와 손님이 같은 똥을 동시에 치워도 한 번만
     const len = listRef.current.length;
+    listRef.current = listRef.current.filter((p) => p.id !== id);
     setList((prev) => prev.filter((p) => p.id !== id));
     const c = ctx.current;
     if (c.readOnly || !c.onPoopChange) return;         // 구경 모드: 화면에서만 지우고 저장하지 않는다
@@ -352,15 +372,64 @@ export default function HamsterVillage({ userName, main, stage, owned, pets, fil
   }, []);
   useEffect(() => { if (!bubble) return; const t = setTimeout(() => setBubble(null), 2200); return () => clearTimeout(t); }, [bubble]);
 
+  const closeMenu = () => { setMenu(false); setHeld(null); setFb(null); };
+  useEffect(() => { if (!menu) return; const t = setTimeout(() => { setMenu(false); setHeld(null); setFb(null); }, 9000); return () => clearTimeout(t); }, [menu, fb]);   // 만지지 않으면 닫힌다(조작이 있으면 다시 센다)
+  useEffect(() => { if (!fb) return; const t = setTimeout(() => setFb(null), 1400); return () => clearTimeout(t); }, [fb]);
   const tap = (ent) => {
     const base = `${ent.name} · Lv.${main.level} ${stage.name}`;
-    setBubble({ id: ent.id, text: dead && ent.main ? '떠났어요…' : (!readOnly && ent.main && interactHint ? `${base} — ${interactHint}` : base) });
+    if (ent.main && canCare && !dead) {
+      if (menu) { closeMenu(); return; }
+      if (pos.main?.mode === 'wheel') { setBubble({ id: ent.id, text: '쳇바퀴 타는 중!' }); return; }
+      const el = ref.current?.querySelector('[data-hid="main"]');   // 걷는 중이어도 지금 보이는 자리에 세운다(목적지로 튀지 않게)
+      let x = pos.main?.x ?? 0, y = pos.main?.y ?? 0;
+      if (el && typeof DOMMatrixReadOnly !== 'undefined') { const m = new DOMMatrixReadOnly(getComputedStyle(el).transform); x = m.m41; y = m.m42 + L.sz; }
+      setBubble(null); setHeld({ id: 'main', x, y }); setMenu(true);
+      return;
+    }
+    setBubble({ id: ent.id, text: dead && ent.main ? '떠났어요…' : base });
   };
+  const doCare = (a) => {
+    if (!canCare) return;
+    care.onAction(a);
+    setHappy((n) => n + 1);
+    setFb({ text: { interact: '기분 좋아요! 💗', feed: '냠냠! 🍚', snack: '맛있다! 🍪' }[a], key: happy + 1 });
+  };
+  const cleanCard = () => { if (canCare) care.onAction('cleanPoop', { scope: 'card' }); };
+  const cleanVillage = (id) => { if (canCare) rmRef.current(id); };
   const mainSize = main.weight >= 70 ? L.sz + 6 : L.sz;
+  const menuNode = menu && canCare ? (() => {
+    const mkBtn = (key, emoji, label, ok, color) => (
+      <Box component="button" type="button" key={key} disabled={!ok} onClick={() => doCare(key)}
+        sx={{ flex: 1, minHeight: 48, p: '2px', border: `1.5px solid ${ok ? alpha(color, '66') : alpha(B.dark, '14')}`, borderRadius: '10px', cursor: ok ? 'pointer' : 'default', font: 'inherit',
+          bgcolor: ok ? alpha(color, '14') : 'transparent', color: ok ? B.dark : alpha(B.dark, '55'), display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '1px',
+          WebkitTapHighlightColor: 'transparent', '&:active': ok ? { transform: 'scale(0.94)' } : undefined }}>
+        <Box component="span" sx={{ fontSize: '1.15rem', lineHeight: 1, opacity: ok ? 1 : 0.45 }}>{emoji}</Box>
+        <Typography component="span" sx={{ fontSize: '0.68rem', lineHeight: 1.2, fontWeight: 700, fontFamily: "'Noto Sans KR',sans-serif", color: 'inherit', whiteSpace: 'nowrap' }}>{label}</Typography>
+      </Box>
+    );
+    const d = care.data;
+    return (
+      <>
+        <Typography key={fb?.key ?? 'st'} sx={{ textAlign: 'center', fontSize: '0.7rem', lineHeight: 1.3, mb: '4px', fontFamily: "'Noto Sans KR',sans-serif", fontWeight: 700, color: fb ? stage.color : alpha(B.dark, '99') }}>
+          {fb ? fb.text : `포만 ${Math.round(d.hunger)} · 애정 ${Math.round(d.love)} · 건강 ${Math.round(d.health)}`}
+        </Typography>
+        <Box sx={{ display: 'flex', gap: '4px' }}>
+          {stage.btnLabel && mkBtn('interact', stage.btnEmoji, care.canInteract ? '쓰다듬기' : '쓰다듬기 ✓', care.canInteract, stage.color)}
+          {mkBtn('feed', '🍚', `밥 ${Math.max(0, care.feedsLeft)}`, care.feedsLeft > 0, '#FF9A3C')}
+          {mkBtn('snack', '🍪', `간식 ${Math.max(0, care.snackLeft)}${d.weight >= 90 ? '⚠' : ''}`, care.snackLeft > 0, '#FF6B9D')}
+        </Box>
+      </>
+    );
+  })() : null;
+  const menuDx = (() => {   // 메뉴가 화면 밖으로 나가지 않게 가로로 밀어 준다
+    const p = held ?? pos.main; if (!p || !W) return 0;
+    const half = 98, c = p.x + L.sz / 2;
+    return Math.max(half + 6, Math.min(W - half - 6, c)) - c;
+  })();
   const r = L.scale / 1.5;      // 집 그림 위 눈 모자 등을 확대 비율에 맞춘다
 
   return (
-    <Box ref={ref} aria-label={visiting ? `${userName}의 햄찌 마을 (구경 중)` : '햄찌 마을'} sx={{
+    <Box ref={ref} onClick={menu ? closeMenu : undefined} aria-label={visiting ? `${userName}의 햄찌 마을 (구경 중)` : '햄찌 마을'} sx={{
       position: 'relative', height: fill ? '100%' : L.sceneH, borderRadius: fill ? 0 : '14px', overflow: 'hidden', mb: fill ? 0 : '12px', touchAction: 'manipulation',
       border: fill ? 'none' : visiting ? `2px dashed ${B.pants}` : `1.5px solid ${alpha(B.pants, '22')}`,
       outline: fill && visiting ? `3px dashed ${B.pants}` : 'none', outlineOffset: -8,
@@ -389,14 +458,19 @@ export default function HamsterVillage({ userName, main, stage, owned, pets, fil
 
       {W > 0 && list.map((p) => {
         const k = L.sz / 56, y = L.yMin + p.fy * (L.yMax - L.yMin);
-        return <Poop key={p.id} k={k} x={6 + p.fx * Math.max(0, W - 12 - 24 * k)} y={y} z={Math.round(y) - 1} />;
+        return <Poop key={p.id} k={k} x={6 + p.fx * Math.max(0, W - 12 - 24 * k)} y={y} z={Math.round(y) - 1} onTap={canCare ? () => cleanVillage(p.id) : undefined} />;
       })}
+      {W > 0 && canCare && care.cardPoop && !dead && (() => {   // 카드의 응가(밥 뒤 6~12시간) — 치우면 건강+XP+코인이 예전 그대로 붙는다
+        const k = L.sz / 56, y = L.yMin + 0.62 * (L.yMax - L.yMin);
+        return <Poop key="card" k={k * 1.15} x={Math.round(W * 0.42)} y={y} z={Math.round(y) - 1} onTap={cleanCard} />;
+      })()}
 
       {W > 0 && ents.map((e) => pos[e.id] && (
         <Hamster key={e.id} ent={e} st={main} stage={stage} L={L} size={e.main ? mainSize : L.sz - 4}
           tint={e.main ? 'none' : `hue-rotate(${(ids.indexOf(e.id) % 2 ? -1 : 1) * 14}deg) saturate(0.92)`}
           p={pos[e.id]} dead={dead && e.main} egg={egg} reduce={reduce} selected={bubble?.id === e.id}
-          bubble={bubble?.id === e.id ? bubble.text : null} onTap={() => tap(e)} />
+          bubble={bubble?.id === e.id && !(e.main && menu) ? bubble.text : null} onTap={() => tap(e)}
+          menu={e.main ? menuNode : null} menuDx={menuDx} happy={e.main && !!fb} />
       ))}
 
       {W > 0 && hasCleaner && cl && (
@@ -408,7 +482,7 @@ export default function HamsterVillage({ userName, main, stage, owned, pets, fil
 
       {!hasHouse && !hasWheel && pets.length === 0 && (
         <Typography sx={{ position: 'absolute', left: 14, right: 14, bottom: fill ? 10 : 'auto', top: fill ? 'auto' : 12, textAlign: 'center', fontSize: '0.75rem', lineHeight: 1.45, color: alpha(B.dark, '88'), zIndex: 1, fontFamily: "'Noto Sans KR',sans-serif", pointerEvents: 'none', wordBreak: 'keep-all' }}>
-          {readOnly ? `${userName}의 마을은 아직 비어 있어요. 집·쳇바퀴·새 햄찌가 생기면 여기서 보여요` : '햄찌 탭의 상점에서 집·쳇바퀴·입양권을 사면 마을이 꾸며져요'}
+          {readOnly ? `${userName}의 마을은 아직 비어 있어요. 집·쳇바퀴·새 햄찌가 생기면 여기서 보여요` : '햄찌를 탭하면 돌볼 수 있어요 · 위의 코인을 눌러 상점에서 마을을 꾸며요'}
         </Typography>
       )}
     </Box>

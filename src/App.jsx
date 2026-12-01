@@ -43,6 +43,7 @@ const EmotionThermometer = lazy(() => import('./EmotionThermometer'));
 const DiaryList         = lazy(() => import('./DiaryList'));
 const BucketList        = lazy(() => import('./Bucketlist'));
 const CoupleTamagotchi  = lazy(() => import('./CoupleTamagotchi'));
+const CareLayout        = lazy(() => import('./CoupleTamagotchi').then((m) => ({ default: m.CareLayout })));
 const VillagePage       = lazy(() => import('./CoupleTamagotchi').then((m) => ({ default: m.VillagePage })));
 const PhotoBooth        = lazy(() => import('./PhotoBooth'));
 const AdminPage         = lazy(() => import('./pages/AdminPage'));
@@ -392,20 +393,23 @@ function AppInner() {
             </SubPage>
           } />
 
-          <Route path="tamagotchi" element={
-            <SubPage title="커플 다마고치" icon="🐾">
-              <Suspense fallback={<PageLoader />}>
-                <CoupleTamagotchi currentUser={currentUser} />
-              </Suspense>
-            </SubPage>
-          } />
+          {/* 햄찌 탭과 마을은 돌봄 상태를 공유한다(CareLayout이 한 번만 불러 Context로 내려줌) */}
+          <Route element={<Suspense fallback={<PageLoader />}><CareLayout currentUser={currentUser} /></Suspense>}>
+            <Route path="tamagotchi" element={
+              <SubPage title="커플 다마고치" icon="🐾">
+                <Suspense fallback={<PageLoader />}>
+                  <CoupleTamagotchi currentUser={currentUser} />
+                </Suspense>
+              </SubPage>
+            } />
 
-          {/* 햄찌 마을 — SubPage 없이 전체 화면(자체 헤더+뒤로가기). 하단 탭바는 그대로(루돌프·눈 테두리가 탭바 기준이라) */}
-          <Route path="village" element={
-            <Suspense fallback={<PageLoader />}>
-              <VillagePage currentUser={currentUser} />
-            </Suspense>
-          } />
+            {/* 햄찌 마을 — SubPage 없이 전체 화면(자체 헤더+뒤로가기). 하단 탭바는 그대로(루돌프·눈 테두리가 탭바 기준이라) */}
+            <Route path="village" element={
+              <Suspense fallback={<PageLoader />}>
+                <VillagePage currentUser={currentUser} />
+              </Suspense>
+            } />
+          </Route>
 
           <Route path="photobooth" element={
             <SubPage title="네컷 사진" icon="📸">
