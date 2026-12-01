@@ -691,3 +691,10 @@ h1 {
     scroll-behavior: auto !important;
   }
 }
+
+/* 햄찌 마을(HamsterVillage) — 땅/눈. 시즌·다크는 [data-*] 선택자라 클래스로 둔다 */
+.hv-ground { background: linear-gradient(180deg, var(--hv-g1) 0%, var(--hv-g2) 100%); border-top: 1.5px solid var(--hv-line); }
+.hv-snowcap { display: none; }
+:root[data-season="christmas"] .hv-snowcap { display: block; }
+:root[data-season="christmas"] .hv-ground { background: linear-gradient(180deg, rgba(255,255,255,0.92) 0%, rgba(225,235,248,0.85) 100%); border-top-color: rgba(190,205,225,0.9); }
+:root[data-season="christmas"][data-theme="dark"] .hv-ground { background: linear-gradient(180deg, rgba(210,224,240,0.38) 0%, rgba(150,170,200,0.2) 100%); border-top-color: rgba(200,215,235,0.35); }

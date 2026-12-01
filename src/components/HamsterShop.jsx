@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Box, Typography, Button, Dialog } from '@mui/material';
+import { keyframes } from '@mui/material/styles';
 import { motion, AnimatePresence } from 'framer-motion';
 import { alpha, B } from '../lib/constants';
 import { SHOP_ITEMS, MAX_EXTRA_PETS, PET_NAME_MAX, coinsOf, ownedOf, petsOf, priceOf, cleanPetName, purchaseItem } from '../lib/hamsterEconomy';
@@ -18,7 +19,10 @@ export function CoinIcon({ size = 16 }) {
   );
 }
 
-function HouseArt() {
+const spinKf = keyframes`to { transform: rotate(360deg); }`;
+
+// 마을에서도 같은 그림을 쓴다(export). 크기는 바깥에서 transform: scale로 키운다.
+export function HouseArt() {
   return (
     <Box aria-hidden="true" sx={{ position: 'relative', width: 44, height: 40 }}>
       <Box sx={{ position: 'absolute', left: 6, right: 6, bottom: 0, height: 22, bgcolor: '#E9C79A', borderRadius: '2px 2px 4px 4px', border: '2px solid #A9743A', boxSizing: 'border-box' }} />
@@ -28,12 +32,13 @@ function HouseArt() {
   );
 }
 
-function WheelArt() {
+export function WheelArt({ spin = false }) {
   return (
     <Box aria-hidden="true" sx={{ position: 'relative', width: 44, height: 40 }}>
       <Box sx={{ position: 'absolute', left: 4, bottom: 0, width: 36, height: 36, borderRadius: '50%', boxSizing: 'border-box',
         border: '3.5px solid #8E9AAF',
-        background: 'repeating-conic-gradient(from 0deg, #B8C0CF 0 4deg, transparent 4deg 45deg)' }} />
+        background: 'repeating-conic-gradient(from 0deg, #B8C0CF 0 4deg, transparent 4deg 45deg)',
+        '@media (prefers-reduced-motion: no-preference)': spin ? { animation: `${spinKf} 0.9s linear infinite` } : undefined }} />
       <Box sx={{ position: 'absolute', left: '50%', bottom: 15, width: 6, height: 6, ml: '-3px', borderRadius: '50%', bgcolor: '#8E9AAF' }} />
       <Box sx={{ position: 'absolute', left: 8, right: 8, bottom: -1, height: 3, borderRadius: 2, bgcolor: '#6B7488' }} />
     </Box>

@@ -13,6 +13,8 @@ import { DIARY_BONUS_CAP, diaryBonusFor, fetchTodayDiaryCount } from './lib/diar
 import { toIso, isoAddDays, daysBetween } from './lib/date';
 import { COIN, coinsOf } from './lib/hamsterEconomy';
 import { CoinPill, ShopDialog } from './components/HamsterShop';
+import HamsterVillage from './components/HamsterVillage';
+import { ownedOf, petsOf } from './lib/hamsterEconomy';
 
 const COUPLE_ID = 'jisu_hyunha';
 const USERS = ['지수', '현하'];
@@ -1016,6 +1018,53 @@ function PetCard({ user, data, isMe, today, onAction, canCheer, onCheer, otherUs
   );
 }
 
+// ── 상대 햄찌 한 줄 요약 (마을 아래) ─────────────────────────────────
+// 큰 카드 대신 요약만 보이고, "자세히"를 누르면 예전 상대 카드(XP·스탯·그래프)가 그대로 펼쳐진다. 응원 보내기는 여기서도 바로 할 수 있다.
+function PartnerSummary({ user, data, today, canCheer, onCheer, open, onToggle }) {
+  const stage = STAGES[Math.min(data.stage, STAGES.length - 1)];
+  const isDead = !!data.isDead;
+  const missed = missedDaysOf(data, today), grace = graceOf(data);
+  const daysLeft = DEATH_DAYS + grace - missed;
+  const atRisk = !isDead && missed >= GRACE_MIN_MISSED && daysLeft >= 1;
+  const canGraceNow = canCheer && atRisk && grace < GRACE_CAP;
+  const hasPoop = !data.poopCleaned;
+  const [imgFailed, setImgFailed] = useState(false);
+  const status = isDead ? { t: '💀 떠났어요 (되돌리기 필요)', c: alpha(B.dark, '99') }
+    : atRisk ? { t: daysLeft <= 1 ? `🚨 ${missed}일째 혼자예요! 오늘 안 오면 떠나요` : `⚠️ ${missed}일째 혼자 · ${daysLeft}일 안에 안 오면 떠나요`, c: daysLeft <= 1 ? '#C62828' : '#E65100' }
+    : hasPoop ? { t: '💩 치워야 해요!', c: '#E65100' }
+    : data.todayFed === today ? { t: '✅ 오늘 돌봄 완료', c: alpha(B.dark, '88') } : { t: '⬜ 아직 안 돌봄', c: alpha(B.dark, '88') };
+  return (
+    <Box sx={{ mt: '10px', p: '8px 10px', borderRadius: '14px', bgcolor: B.surface, border: `1.5px solid ${alpha(B.dark, '0d')}` }}>
+      <Stack direction="row" alignItems="center" gap="10px">
+        <Box sx={{ width: 44, height: 44, borderRadius: '50%', flexShrink: 0, bgcolor: alpha(stage.color, '1c'), display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+          {isDead ? <Box component="span" sx={{ fontSize: '1.4rem' }}>💀</Box>
+            : data.stage === 0 || !stage.image || imgFailed ? <Box component="span" sx={{ fontSize: '1.6rem' }}>{stage.emoji}</Box>
+            : <Box component="img" src={stage.image} alt="" onError={() => setImgFailed(true)} sx={{ width: 38, height: 38, objectFit: 'contain' }} />}
+        </Box>
+        <Box sx={{ flex: 1, minWidth: 0 }}>
+          <Typography sx={{ fontFamily: "'Jua',sans-serif", fontSize: '0.9rem', color: stage.color, lineHeight: 1.3 }}>
+            {user} <Box component="span" sx={{ fontFamily: "'Noto Sans KR',sans-serif", fontWeight: 700, fontSize: '0.75rem' }}>Lv.{data.level} {stage.name}</Box>
+          </Typography>
+          <Typography sx={{ fontSize: '0.75rem', lineHeight: 1.4, fontFamily: "'Noto Sans KR',sans-serif", fontWeight: atRisk ? 700 : 400, color: status.c, wordBreak: 'keep-all' }}>{status.t}</Typography>
+        </Box>
+        <Button size="small" onClick={onCheer} disabled={!canCheer}
+          sx={{ minHeight: 44, px: '12px', flexShrink: 0, borderRadius: '999px', fontSize: '0.75rem', fontFamily: "'Noto Sans KR',sans-serif", fontWeight: 700, lineHeight: 1.2, textAlign: 'center',
+            bgcolor: canCheer ? '#FFD70020' : 'transparent', border: `1.5px solid ${canCheer ? '#FFC107aa' : alpha(B.dark, '0e')}`, color: canCheer ? '#B8860B' : alpha(B.dark, '55'),
+            '&:hover': { bgcolor: '#FFD70035' } }}>
+          {isDead ? '응원 불가' : !canCheer ? '응원 완료' : '응원 보내기'}{canGraceNow && <><br />하루 더 버텨요 💗</>}
+        </Button>
+      </Stack>
+      {grace > 0 && atRisk && (
+        <Typography sx={{ fontSize: '0.72rem', color: '#C2185B', fontFamily: "'Noto Sans KR',sans-serif", fontWeight: 700, mt: '4px' }}>💗 {data.graceFrom || '응원'}의 응원으로 {grace}일 더 버티는 중{grace >= GRACE_CAP ? ' (최대)' : ''}</Typography>
+      )}
+      <Button size="small" onClick={onToggle} aria-expanded={open}
+        sx={{ mt: '2px', minHeight: 36, width: '100%', fontSize: '0.75rem', fontFamily: "'Noto Sans KR',sans-serif", fontWeight: 700, color: alpha(B.dark, '88') }}>
+        {open ? `${user} 자세히 접기 ▴` : `${user} 자세히 보기 ▾`}
+      </Button>
+    </Box>
+  );
+}
+
 // ── 메인 ─────────────────────────────────────────────────────────────
 export default function CoupleTamagotchi({ currentUser }) {
   const [allData, setAllData] = useState(null);
@@ -1028,6 +1077,7 @@ export default function CoupleTamagotchi({ currentUser }) {
   const [diaryCount, setDiaryCount] = useState(0); // [신규] 오늘 내가 쓴 일기 편수 → 밥/간식 보너스(최대 DIARY_BONUS_CAP)
   const diaryBonus = diaryBonusFor(diaryCount);
   const [shopOpen, setShopOpen] = useState(false);
+  const [partnerOpen, setPartnerOpen] = useState(false);
   const [coinGain, setCoinGain] = useState(null);   // { n, key } — 코인 위에 잠깐 뜨는 +N
   const showCoinGain = (n) => setCoinGain({ n, key: Date.now() });
   useEffect(() => { if (!coinGain) return; const t = setTimeout(() => setCoinGain(null), 1400); return () => clearTimeout(t); }, [coinGain]);
@@ -1349,25 +1399,31 @@ export default function CoupleTamagotchi({ currentUser }) {
           </Button>
         </Stack>
 
-        {/* 두 펫 카드 */}
-        <Stack direction="row" gap="10px">
-          {USERS.map(u => (
+        {/* 햄찌 마을: 내 햄찌(+입양한 햄찌)와 산 아이템. 햄찌를 탭하면 쓰다듬기/이름 말풍선 */}
+        <HamsterVillage userName={currentUser} main={allData[currentUser]} stage={STAGES[Math.min(allData[currentUser].stage, STAGES.length - 1)]}
+          owned={ownedOf(allData[currentUser])} pets={petsOf(allData[currentUser])}
+          canInteract={!allData[currentUser].isDead && allData[currentUser].todayInteracted !== today}
+          onInteract={() => handleAction('interact')} />
+
+        {/* 내 햄찌 카드 — 예전 UI 그대로(돌보기 버튼·XP·스탯·그래프 전부) */}
+        <PetCard
+          user={currentUser} data={allData[currentUser]} isMe today={today}
+          onAction={handleAction} canCheer={false}
+          otherUser={otherUser} onResetUser={handleResetPet} onReviveUser={handleRevivePet}
+          diaryBonus={diaryBonus} />
+
+        {/* 상대 햄찌: 한 줄 요약 + 펼치면 예전 카드 */}
+        <PartnerSummary user={otherUser} data={allData[otherUser]} today={today}
+          canCheer={canCheerToday && !allData[otherUser].isDead} onCheer={handleCheer}
+          open={partnerOpen} onToggle={() => setPartnerOpen((o) => !o)} />
+        {partnerOpen && (
+          <Box sx={{ mt: '10px', display: 'flex' }}>
             <PetCard
-              key={u}
-              user={u}
-              data={allData[u]}
-              isMe={u === currentUser}
-              today={today}
-              onAction={handleAction}
-              canCheer={u !== currentUser ? (canCheerToday && !allData[u].isDead) : false}
-              onCheer={u !== currentUser ? handleCheer : undefined}
-              otherUser={otherUser}
-              onResetUser={handleResetPet}
-              onReviveUser={handleRevivePet}
-              diaryBonus={u === currentUser ? diaryBonus : 0}
-            />
-          ))}
-        </Stack>
+              user={otherUser} data={allData[otherUser]} isMe={false} today={today}
+              onAction={handleAction} canCheer={canCheerToday && !allData[otherUser].isDead} onCheer={handleCheer}
+              otherUser={currentUser} onResetUser={handleResetPet} onReviveUser={handleRevivePet} diaryBonus={0} />
+          </Box>
+        )}
 
         {/* 하단 안내 (접혀있게) */}
         <Box sx={{ mt: '10px', p: '8px 10px', borderRadius: '10px', bgcolor: alpha(B.pants, '08') }}>

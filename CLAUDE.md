@@ -43,6 +43,15 @@
 - 응원 받은 사람의 코인은 응원 보내는 쪽이 `increment`로 쓴다(받는 쪽 화면엔 다음 로드 때 반영).
 - **검증**: `firebase emulators:exec --only firestore --project demo-rules "node economy-test.mjs"`(JDK 21) — 실제 규칙 아래에서 재구매/부족/한도/동시 구매(4중)/적립과 구매 동시 실행을 확인한다. **보안 규칙은 바꾸지 않았다**(기존 couple 와일드카드로 충분).
 
+## 햄찌 마을 화면 (2단계, `src/components/HamsterVillage.jsx`)
+
+- **레이아웃(재배치, 기능 삭제 없음)**: 헤더 → 코인/상점 줄 → **마을 장면** → **내 햄찌 카드(예전 그대로, 전폭)** → **상대 햄찌 한 줄 요약**(`PartnerSummary`: 사진·Lv·단계·돌봄 상태·사망 위험 문구·응원 보내기) + "자세히 보기"를 누르면 예전 상대 카드(XP·스탯·그래프)가 펼쳐진다. 밥·간식·쓰다듬기·응가·응원·되살리기·알로 되돌리기 등은 전부 카드에 그대로 있다.
+- 마을에서 **내 햄찌를 탭**하면 오늘 쓰다듬기가 가능할 때 `handleAction('interact')`(XP·코인 그대로), 아니면 이름·Lv 말풍선. 입양 햄찌 탭은 말풍선만(케어 대상 아님).
+- **배치는 자동**(드래그 없음 — 폰에서 까다롭고 햄찌가 알아서 돌아다니므로). 집은 왼쪽, 쳇바퀴는 오른쪽 고정. 햄찌는 임의 목적지로 걷다가 가끔 집에 들어가(opacity로 사라짐) 쉬고, 쳇바퀴에 올라 달린다(바퀴 회전). 입양 햄찌는 메인의 단계·레벨을 그대로 쓰고 사진 색만 살짝(hue ±14°) 다르게. 알 단계는 CSS 알, 사망 시 CSS 묘비(이때 마을은 정지).
+- **사진 스프라이트 판단**: `N.hamzzi.webp`는 투명 컷아웃이라 원형 마스크 없이 **바닥 그림자 + 깊이별 크기(0.86~1.06) + 좌우 반전 + 통통 튀는 걸음**만으로 풍경에 어울린다. 정면 사진이라 걷는 프레임은 없고 튀는 몸짓으로 대체.
+- **성능**: 움직임은 전부 transform/opacity. JS는 몇 초에 한 번 목적지만 정하고(rAF 루프 없음) 이동은 CSS transition, 걸음은 CSS keyframes. **탭이 숨겨지거나(visibilitychange) 장면이 화면 밖이면(IntersectionObserver) 타이머를 멈추고 제자리에 세운다.** `prefers-reduced-motion: reduce`면 걸어 다니지 않고, 바퀴도 안 돈다. 땅/눈은 `index.css`의 `.hv-ground`/`.hv-snowcap`(시즌·다크 선택자는 sx로 안 걸려서 클래스로 뺐다).
+- 집·쳇바퀴 그림은 상점의 `HouseArt`/`WheelArt`(CSS)를 재사용(`HamsterShop.jsx`에서 export, 1.5배 확대).
+
 ## 앱 아이콘 배지 (`src/lib/appBadge.js`, `public/firebase-messaging-sw.js`, `functions/badge.js`)
 
 - 홈 화면 아이콘에 "안 읽은 알림 개수" 표시(Badging API). **iOS/iPadOS 16.4+ 홈 화면에 설치한 웹앱에서만**, 알림 권한을 허용해야 하고(배지 권한은 자동으로 같이 허용) iOS 설정에서 배지를 끄면 안 보인다. Safari 탭에서는 API가 없다. 미지원/거부 환경에선 조용히 무시.
