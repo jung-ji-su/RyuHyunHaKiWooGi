@@ -1026,7 +1026,7 @@ function PetCard({ user, data, isMe, today, onAction, canCheer, onCheer, otherUs
         <Button size="small" onClick={handleCheer} disabled={!canCheer}
           startIcon={<CelebrationIcon sx={{ fontSize: '0.9rem' }} />}
           sx={{
-            width: '100%', borderRadius: '999px', fontSize: '0.72rem', py: '5px', mt: 'auto',
+            width: '100%', borderRadius: '999px', fontSize: '0.72rem', py: '5px', mt: '4px',
             bgcolor: canCheer ? '#FFD70020' : 'transparent',
             border: `1.5px solid ${canCheer ? '#FFC107aa' : alpha(B.dark, '0e')}`,
             color: canCheer ? '#B8860B' : alpha(B.dark, '2a'),
@@ -1385,7 +1385,7 @@ export default function CoupleTamagotchi({ currentUser }) {
         </Stack>
 
         {/* 두 햄찌 카드 (내 것 + 상대 것, 나란히) */}
-        <Stack direction="row" gap="10px">
+        <Stack direction="row" gap="10px" alignItems="flex-start">   {/* 높이를 억지로 맞추지 않는다 — 짧은 상대 카드 아래에 큰 빈칸이 생기던 문제 */}
           {USERS.map(u => (
             <PetCard
               key={u}
@@ -1412,18 +1412,6 @@ export default function CoupleTamagotchi({ currentUser }) {
           🏡 마을 가기
         </Button>
 
-        {/* 하단 안내 (접혀있게) */}
-        <Box sx={{ mt: '10px', p: '8px 10px', borderRadius: '10px', bgcolor: alpha(B.pants, '08') }}>
-          <Typography sx={{ fontSize: '0.72rem', color: alpha(B.dark, '66'), fontFamily: "'Noto Sans KR',sans-serif", lineHeight: 1.8 }}>
-            💡 방문 +10 · 상호작용 +5 · 밥 +3 · 간식 +2 · 응원 보내기 +4 XP (×스트릭 배율)<br />
-            🪙 같은 행동으로 코인도 모여요(스트릭 배율 없음) — 상점에서 햄찌집·쳇바퀴·입양권을 살 수 있어요<br />
-            🔥 4일+ 연속 ×1.5 → 8일+ ×2.0 → 15일+ ×2.5 · 3일 이상 미방문 시 스트릭 리셋<br />
-            🥚 알→아기 약 5일 · 아기→햄찌 약 9일 · 햄찌→통통 약 17일 · 통통→왕 약 33일 · 왕→전설 약 49일 (매일 꾸준히 돌봤을 때)<br />
-            📝 오늘 일기를 쓰면 밥·간식이 1편당 +1회 (최대 +2) · ⚖️ 체중은 하룻밤에 20%씩 빠지고 간식은 +4 · 🍔 배고픔은 시간이 지나면 줄어요<br />
-            💩 밥 후 6~12시간 뒤 등장 · 방치 시 건강만 감소 (레벨/단계는 유지돼요) · 마을에도 시간이 지나면 똥이 쌓이고, 응가 치우기를 누르면 전부 사라져요(보상은 카드의 응가에만)<br />
-            💀 5일 이상 안 오면 떠나요 · 3일째부터 상대가 응원을 보내면 하루씩 더 버텨요(최대 2일, 돌아오면 리셋) · 되살리면 단계는 그대로, 레벨은 70%가 남아요
-          </Typography>
-        </Box>
       </Paper>
       </motion.div>
 
@@ -1486,17 +1474,18 @@ export function VillagePage({ currentUser }) {
 
   return (
     <Box ref={rootRef} sx={{ height: H || '100dvh', display: 'flex', flexDirection: 'column', bgcolor: B.cream }}>
-      <Box sx={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: '6px', px: 1, py: '6px', minHeight: 56, boxSizing: 'border-box',
+      {/* 오른쪽 위에 알림 벨(고정, 44px+12px)이 떠 있으므로 그만큼(pr 64px) 비워 둔다 */}
+      <Box sx={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: '4px', pl: 1, pr: '64px', py: '6px', minHeight: 56, boxSizing: 'border-box',
         bgcolor: visiting ? alpha(B.pants, '14') : alpha(B.cream, 'ee'), borderBottom: `1px solid ${alpha(B.pants, '22')}` }}>
         <Button aria-label="뒤로가기" onClick={goBack} sx={{ minWidth: 44, width: 44, height: 44, p: 0, color: B.pants, borderRadius: '50%' }}><ChevronLeftIcon /></Button>
         <Box sx={{ flex: 1, minWidth: 0 }}>
           <Typography sx={{ fontFamily: "'Jua',sans-serif", color: B.pants, fontSize: '1.02rem', lineHeight: 1.2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-            {visiting ? `👀 ${otherUser}의 마을 구경 중` : '🏡 우리 마을'}
+            {visiting ? `👀 ${otherUser}의 마을` : '🏡 우리 마을'}
           </Typography>
-          {visiting && <Typography sx={{ fontSize: '0.72rem', fontWeight: 700, color: alpha(B.dark, 'aa'), fontFamily: "'Noto Sans KR',sans-serif", lineHeight: 1.3 }}>보기만 할 수 있어요</Typography>}
+          {visiting && <Typography sx={{ fontSize: '0.72rem', fontWeight: 700, color: alpha(B.dark, 'aa'), fontFamily: "'Noto Sans KR',sans-serif", lineHeight: 1.3 }}>구경 중 · 보기만 해요</Typography>}
         </Box>
         <Button onClick={toggle} disabled={visiting && partner?.state === 'loading'}
-          sx={{ minHeight: 44, px: '12px', flexShrink: 0, borderRadius: '999px', fontFamily: "'Jua',sans-serif", fontSize: '0.82rem', whiteSpace: 'nowrap',
+          sx={{ minHeight: 44, px: '10px', flexShrink: 0, borderRadius: '999px', fontFamily: "'Jua',sans-serif", fontSize: '0.78rem', whiteSpace: 'nowrap',
             color: visiting ? '#fff' : B.pants, bgcolor: visiting ? B.pants : 'transparent', border: `1.5px solid ${alpha(B.pants, '66')}`,
             '&:hover': { bgcolor: visiting ? B.pantsHover : alpha(B.pants, '10') } }}>
           {visiting ? '내 마을로 돌아가기' : `${otherUser} 마을 놀러가기`}

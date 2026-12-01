@@ -17,7 +17,7 @@ function makeLayout(W, H, fill) {
   const sz = Math.round(Math.min(96, Math.max(72, W * 0.21)));        // 402px → 84
   const scale = Math.min(3, Math.max(2.2, W / 150));                  // 402px → 2.68 (집·바퀴 약 118×107)
   const w = Math.round(44 * scale), h = Math.round(40 * scale);
-  const horizon = Math.round(H * 0.3);
+  const horizon = Math.round(H * 0.17);                                // 하늘은 얇게, 땅(활동 영역)을 넓게
   const base = horizon + Math.round(h * 0.55);
   const edge = Math.round(W * 0.05);
   return { sz, horizon, yMin: horizon + 20, yMax: H - 32, speed: 54, scale, house: { w, h, left: edge, base }, wheel: { w, h, right: edge, base }, fs: '0.82rem', sceneH: H, fill: true };
@@ -366,11 +366,10 @@ export default function HamsterVillage({ userName, main, stage, owned, pets, fil
       outline: fill && visiting ? `3px dashed ${B.pants}` : 'none', outlineOffset: -8,
       background: `linear-gradient(180deg, ${alpha(B.lavender, 'aa')} 0%, ${alpha(B.lavender, '44')} ${L.horizon}px, transparent ${L.horizon}px)`,
     }}>
-      {fill && W > 0 && <><Cloud left="8%" top={L.horizon * 0.22} s={1.3} /><Cloud left="62%" top={L.horizon * 0.5} s={1} /></>}
+      {fill && W > 0 && <><Cloud left="6%" top={L.horizon * 0.2} s={1} /><Cloud left="70%" top={L.horizon * 0.3} s={0.8} /></>}
 
       {/* 땅 */}
-      <Box aria-hidden="true" className="hv-ground" sx={{ position: 'absolute', left: 0, right: 0, top: L.horizon, bottom: 0,
-        '--hv-g1': alpha(B.green, '40'), '--hv-g2': alpha(B.green, '22'), '--hv-line': alpha(B.green, '55') }} />
+      <Box aria-hidden="true" className="hv-ground" sx={{ position: 'absolute', left: 0, right: 0, top: L.horizon, bottom: 0 }} />
 
       {hasHouse && (
         <Box aria-hidden="true" sx={{ position: 'absolute', left: L.house.left, top: L.house.base - L.house.h, width: L.house.w, height: L.house.h, zIndex: Math.round(L.house.base) }}>
@@ -408,7 +407,7 @@ export default function HamsterVillage({ userName, main, stage, owned, pets, fil
       )}
 
       {!hasHouse && !hasWheel && pets.length === 0 && (
-        <Typography sx={{ position: 'absolute', left: 14, top: fill ? L.horizon * 0.62 : 12, right: 14, textAlign: 'center', fontSize: fill ? '0.9rem' : '0.75rem', lineHeight: 1.5, color: alpha(B.dark, 'aa'), fontFamily: "'Noto Sans KR',sans-serif", pointerEvents: 'none', wordBreak: 'keep-all' }}>
+        <Typography sx={{ position: 'absolute', left: 14, right: 14, bottom: fill ? 10 : 'auto', top: fill ? 'auto' : 12, textAlign: 'center', fontSize: '0.75rem', lineHeight: 1.45, color: alpha(B.dark, '88'), zIndex: 1, fontFamily: "'Noto Sans KR',sans-serif", pointerEvents: 'none', wordBreak: 'keep-all' }}>
           {readOnly ? `${userName}의 마을은 아직 비어 있어요. 집·쳇바퀴·새 햄찌가 생기면 여기서 보여요` : '햄찌 탭의 상점에서 집·쳇바퀴·입양권을 사면 마을이 꾸며져요'}
         </Typography>
       )}
