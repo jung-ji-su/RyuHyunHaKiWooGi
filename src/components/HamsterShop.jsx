@@ -1,0 +1,197 @@
+import { useState } from 'react';
+import { Box, Typography, Button, Dialog } from '@mui/material';
+import { motion, AnimatePresence } from 'framer-motion';
+import { alpha, B } from '../lib/constants';
+import { SHOP_ITEMS, MAX_EXTRA_PETS, PET_NAME_MAX, coinsOf, ownedOf, petsOf, priceOf, cleanPetName, purchaseItem } from '../lib/hamsterEconomy';
+
+// ── CSS로 그린 아이템/코인 (이모지 대신) ─────────────────────────────
+const GOLD = '#F5B731', GOLD_DK = '#C98A12';
+
+export function CoinIcon({ size = 16 }) {
+  return (
+    <Box aria-hidden="true" sx={{
+      width: size, height: size, flexShrink: 0, borderRadius: '50%', position: 'relative',
+      background: `radial-gradient(circle at 35% 30%, #FFE08A 0%, ${GOLD} 55%, ${GOLD_DK} 100%)`,
+      boxShadow: `inset 0 0 0 ${Math.max(1, size / 10)}px ${GOLD_DK}`,
+      '&::after': { content: '""', position: 'absolute', inset: '26%', borderRadius: '50%', border: `${Math.max(1, size / 12)}px solid ${GOLD_DK}`, opacity: 0.55 },
+    }} />
+  );
+}
+
+function HouseArt() {
+  return (
+    <Box aria-hidden="true" sx={{ position: 'relative', width: 44, height: 40 }}>
+      <Box sx={{ position: 'absolute', left: 6, right: 6, bottom: 0, height: 22, bgcolor: '#E9C79A', borderRadius: '2px 2px 4px 4px', border: '2px solid #A9743A', boxSizing: 'border-box' }} />
+      <Box sx={{ position: 'absolute', left: 0, right: 0, top: 0, height: 22, bgcolor: '#D9695A', clipPath: 'polygon(50% 0, 100% 100%, 0 100%)' }} />
+      <Box sx={{ position: 'absolute', left: '50%', bottom: 0, width: 10, height: 13, ml: '-5px', bgcolor: '#7A4A22', borderRadius: '5px 5px 0 0' }} />
+    </Box>
+  );
+}
+
+function WheelArt() {
+  return (
+    <Box aria-hidden="true" sx={{ position: 'relative', width: 44, height: 40 }}>
+      <Box sx={{ position: 'absolute', left: 4, bottom: 0, width: 36, height: 36, borderRadius: '50%', boxSizing: 'border-box',
+        border: '3.5px solid #8E9AAF',
+        background: 'repeating-conic-gradient(from 0deg, #B8C0CF 0 4deg, transparent 4deg 45deg)' }} />
+      <Box sx={{ position: 'absolute', left: '50%', bottom: 15, width: 6, height: 6, ml: '-3px', borderRadius: '50%', bgcolor: '#8E9AAF' }} />
+      <Box sx={{ position: 'absolute', left: 8, right: 8, bottom: -1, height: 3, borderRadius: 2, bgcolor: '#6B7488' }} />
+    </Box>
+  );
+}
+
+function TicketArt() {
+  return (
+    <Box aria-hidden="true" sx={{ position: 'relative', width: 46, height: 30, mt: '5px',
+      background: `radial-gradient(circle at 0 50%, transparent 5px, #F4A8C2 5.5px) left / 51% 100% no-repeat, radial-gradient(circle at 100% 50%, transparent 5px, #F4A8C2 5.5px) right / 51% 100% no-repeat`,
+      borderRadius: '4px' }}>
+      <Box sx={{ position: 'absolute', left: '34%', top: 5, bottom: 5, borderLeft: '2px dashed rgba(255,255,255,0.85)' }} />
+      <Box sx={{ position: 'absolute', right: 8, top: '50%', width: 9, height: 9, mt: '-4.5px', borderRadius: '50%', bgcolor: 'rgba(255,255,255,0.9)' }} />
+    </Box>
+  );
+}
+
+// 받침 여부로 을/를
+const eulReul = (w) => { const c = w.charCodeAt(w.length - 1) - 0xac00; return c >= 0 && c % 28 !== 0 ? '을' : '를'; };
+
+const ART = { house: HouseArt, wheel: WheelArt, ticket: TicketArt };
+
+// ── 코인 표시(햄찌 화면 상단) ────────────────────────────────────────
+export function CoinPill({ coins, gain, onClick }) {
+  return (
+    <Box component="button" type="button" onClick={onClick} aria-label={`보유 코인 ${coins}개, 상점 열기`}
+      sx={{
+        position: 'relative', display: 'inline-flex', alignItems: 'center', gap: '6px', minHeight: 44, px: '12px',
+        border: `1.5px solid ${alpha(GOLD_DK, '55')}`, borderRadius: '999px', cursor: 'pointer',
+        bgcolor: alpha(GOLD, '1f'), color: B.dark, font: 'inherit',
+      }}>
+      <CoinIcon size={18} />
+      <Typography component="span" sx={{ fontFamily: "'Jua',sans-serif", fontSize: '1rem', lineHeight: 1, color: B.dark }}>{coins.toLocaleString()}</Typography>
+      <AnimatePresence>
+        {gain && (
+          <motion.span key={gain.key}
+            initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: -14 }} exit={{ opacity: 0, y: -22 }} transition={{ duration: 0.5 }}
+            style={{ position: 'absolute', right: 8, top: 2, fontFamily: "'Jua',sans-serif", fontSize: '0.8rem', color: GOLD_DK, fontWeight: 700, pointerEvents: 'none' }}>
+            +{gain.n}
+          </motion.span>
+        )}
+      </AnimatePresence>
+    </Box>
+  );
+}
+
+const ERR = {
+  coins: '코인이 모자라요.', owned: '이미 가지고 있어요.', full: `가족이 가득 찼어요 (추가 ${MAX_EXTRA_PETS}마리까지).`,
+  name: '이름을 지어주세요.', dead: '햄찌가 떠나 있어서 지금은 살 수 없어요.', nodata: '데이터를 아직 못 불러왔어요.', unknown: '없는 상품이에요.',
+};
+
+// ── 상점 모달 ────────────────────────────────────────────────────────
+export function ShopDialog({ open, onClose, db, docRef, userName, me, today, onPurchased }) {
+  const [pick, setPick] = useState(null);      // 구매 확인 중인 itemId
+  const [name, setName] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState(null);        // { ok, text }
+  const coins = coinsOf(me), owned = ownedOf(me), pets = petsOf(me);
+  const dead = !!me?.isDead;
+
+  const close = () => { if (busy) return; setPick(null); setName(''); setMsg(null); onClose(); };
+  const buy = async () => {
+    if (!pick || busy) return;
+    setBusy(true); setMsg(null);
+    try {
+      const r = await purchaseItem(db, docRef, userName, pick, name, today);
+      if (r.user) onPurchased(r.user);                        // 성공이든 실패든 서버의 최신 상태로 맞춘다
+      if (r.ok) { setMsg({ ok: true, text: pick === 'ticket' ? `${cleanPetName(name)}가 가족이 됐어요!` : '구매했어요!' }); setPick(null); setName(''); }
+      else setMsg({ ok: false, text: ERR[r.error] ?? '구매하지 못했어요.' });
+    } catch (e) {
+      console.error('구매 오류:', e);
+      setMsg({ ok: false, text: '구매하지 못했어요. 코인은 그대로예요. 잠시 후 다시 시도해 주세요.' });
+    }
+    setBusy(false);
+  };
+
+  return (
+    <Dialog open={open} onClose={close} fullWidth maxWidth="xs"
+      PaperProps={{ sx: { m: '16px', width: 'calc(100% - 32px)', maxHeight: 'calc(100% - 32px)', borderRadius: '18px', bgcolor: B.cream, backgroundImage: 'none' } }}>
+      <Box sx={{ p: '16px 14px 14px', overflowY: 'auto' }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: '12px' }}>
+          <Typography sx={{ fontFamily: "'Jua',sans-serif", fontSize: '1.2rem', color: B.pants }}>햄찌 상점</Typography>
+          <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: '6px', px: '12px', height: 34, borderRadius: '999px', bgcolor: alpha(GOLD, '1f'), border: `1.5px solid ${alpha(GOLD_DK, '55')}` }}>
+            <CoinIcon size={18} />
+            <Typography sx={{ fontFamily: "'Jua',sans-serif", fontSize: '1rem', color: B.dark }}>{coins.toLocaleString()}</Typography>
+          </Box>
+        </Box>
+
+        {dead && <Typography sx={{ fontSize: '0.8rem', color: B.error, mb: '8px', fontFamily: "'Noto Sans KR',sans-serif" }}>햄찌가 떠나 있는 동안은 살 수 없어요. 되살린 뒤에 다시 와주세요.</Typography>}
+
+        {SHOP_ITEMS.map((it) => {
+          const Art = ART[it.id];
+          const price = priceOf(it.id, pets.length);
+          const has = it.unique && owned.includes(it.id);
+          const full = it.id === 'ticket' && pets.length >= MAX_EXTRA_PETS;
+          const short = !has && !full && coins < price;
+          const confirming = pick === it.id;
+          const state = has ? '보유 중' : full ? '가득 참' : null;
+          return (
+            <Box key={it.id} sx={{ mb: '10px', p: '12px', borderRadius: '14px', bgcolor: B.surface, border: `1.5px solid ${confirming ? B.pants : alpha(B.dark, '12')}` }}>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                <Box sx={{ width: 56, height: 52, borderRadius: '12px', bgcolor: alpha(B.lavender, '55'), display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}><Art /></Box>
+                <Box sx={{ flex: 1, minWidth: 0 }}>
+                  <Typography sx={{ fontFamily: "'Jua',sans-serif", fontSize: '1rem', color: B.dark, lineHeight: 1.3 }}>{it.name}{it.id === 'ticket' && <Typography component="span" sx={{ fontSize: '0.72rem', color: alpha(B.dark, 'aa'), ml: '6px', fontFamily: "'Noto Sans KR',sans-serif" }}>{pets.length}/{MAX_EXTRA_PETS}</Typography>}</Typography>
+                  <Typography sx={{ fontSize: '0.75rem', color: alpha(B.dark, 'b0'), lineHeight: 1.4, fontFamily: "'Noto Sans KR',sans-serif", wordBreak: 'keep-all' }}>{it.desc}</Typography>
+                </Box>
+                <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '4px', flexShrink: 0 }}>
+                  {!state && <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}><CoinIcon size={14} /><Typography sx={{ fontFamily: "'Jua',sans-serif", fontSize: '0.95rem', color: B.dark }}>{price}</Typography></Box>}
+                  <Button disabled={!!state || short || dead || busy} onClick={() => { setMsg(null); setPick(confirming ? null : it.id); setName(''); }}
+                    sx={{ minWidth: 72, minHeight: 44, borderRadius: '12px', fontFamily: "'Jua',sans-serif", fontSize: '0.85rem', bgcolor: B.pants, color: '#fff', '&:hover': { bgcolor: B.pantsHover },
+                      '&.Mui-disabled': { bgcolor: alpha(B.dark, '10'), color: alpha(B.dark, '88') } }}>
+                    {state ?? (short ? `${price - coins} 부족` : confirming ? '취소' : '구매')}
+                  </Button>
+                </Box>
+              </Box>
+
+              {confirming && (
+                <Box sx={{ mt: '10px', pt: '10px', borderTop: `1px dashed ${alpha(B.dark, '22')}` }}>
+                  {it.id === 'ticket' && (
+                    <Box sx={{ mb: '8px' }}>
+                      <Typography component="label" htmlFor="pet-name" sx={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: B.dark, mb: '4px', fontFamily: "'Noto Sans KR',sans-serif" }}>새 햄찌 이름 (최대 {PET_NAME_MAX}자)</Typography>
+                      <Box component="input" id="pet-name" value={name} maxLength={PET_NAME_MAX * 2} placeholder="이름을 지어주세요" autoComplete="off"
+                        onChange={(e) => setName(Array.from(e.target.value).slice(0, PET_NAME_MAX).join(''))}
+                        sx={{ width: '100%', boxSizing: 'border-box', minHeight: 44, px: '12px', borderRadius: '10px', border: `1.5px solid ${alpha(B.dark, '33')}`, bgcolor: B.cream, color: B.dark, fontSize: '1rem', fontFamily: "'Noto Sans KR',sans-serif", outline: 'none', '&:focus': { borderColor: B.pants } }} />
+                    </Box>
+                  )}
+                  <Typography sx={{ fontSize: '0.8rem', color: B.dark, mb: '8px', fontFamily: "'Noto Sans KR',sans-serif" }}>
+                    {it.name}{eulReul(it.name)} <b>{price}코인</b>에 살까요? 남는 코인 {coins - price}
+                  </Typography>
+                  <Button fullWidth disabled={busy || (it.id === 'ticket' && !cleanPetName(name))} onClick={buy}
+                    sx={{ minHeight: 44, borderRadius: '12px', fontFamily: "'Jua',sans-serif", fontSize: '0.95rem', bgcolor: B.pants, color: '#fff', '&:hover': { bgcolor: B.pantsHover }, '&.Mui-disabled': { bgcolor: alpha(B.dark, '10'), color: alpha(B.dark, '88') } }}>
+                    {busy ? '구매 중…' : '구매하기'}
+                  </Button>
+                </Box>
+              )}
+            </Box>
+          );
+        })}
+
+        {msg && <Typography role="status" sx={{ fontSize: '0.85rem', fontWeight: 700, mb: '8px', color: msg.ok ? B.green : B.error, fontFamily: "'Noto Sans KR',sans-serif" }}>{msg.text}</Typography>}
+
+        <Box sx={{ p: '10px 12px', borderRadius: '12px', bgcolor: alpha(B.pants, '0c'), mb: '10px' }}>
+          <Typography sx={{ fontFamily: "'Jua',sans-serif", fontSize: '0.85rem', color: B.pants, mb: '4px' }}>보유 중</Typography>
+          <Typography sx={{ fontSize: '0.78rem', color: alpha(B.dark, 'c0'), lineHeight: 1.7, fontFamily: "'Noto Sans KR',sans-serif", wordBreak: 'keep-all' }}>
+            {owned.length === 0 && pets.length === 0 ? '아직 아무것도 없어요.' : (
+              <>
+                {owned.map((id) => SHOP_ITEMS.find((i) => i.id === id)?.name).filter(Boolean).join(' · ') || null}
+                {owned.length > 0 && pets.length > 0 && <br />}
+                {pets.length > 0 && <>가족 햄찌: {pets.map((p) => p.name).join(', ')} <span style={{ opacity: 0.7 }}>(내 햄찌와 같은 레벨로 자라요)</span></>}
+              </>
+            )}
+          </Typography>
+        </Box>
+        <Typography sx={{ fontSize: '0.7rem', color: alpha(B.dark, '99'), lineHeight: 1.6, mb: '10px', fontFamily: "'Noto Sans KR',sans-serif" }}>
+          코인은 방문 +8 · 상호작용 +3 · 밥 +2 · 간식 +1 · 응가 치우기 +2 · 응원 받기 +3 으로 모여요.
+        </Typography>
+        <Button fullWidth onClick={close} sx={{ minHeight: 44, borderRadius: '12px', fontFamily: "'Jua',sans-serif", color: B.pants, border: `1.5px solid ${alpha(B.pants, '55')}` }}>닫기</Button>
+      </Box>
+    </Dialog>
+  );
+}

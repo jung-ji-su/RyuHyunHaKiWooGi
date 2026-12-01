@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useId, useRef } from 'react';
-import { Box, Typography, Stack, Paper, Button, Chip } from '@mui/material';
+import { Box, Typography, Stack, Paper, Button, Chip, Dialog } from '@mui/material';
 import PetsIcon from '@mui/icons-material/Pets';
 import RestaurantIcon from '@mui/icons-material/Restaurant';
 import CookieIcon from '@mui/icons-material/Cookie';
@@ -7,13 +7,18 @@ import CelebrationIcon from '@mui/icons-material/Celebration';
 import RestartAltIcon from '@mui/icons-material/RestartAlt';
 import { motion, AnimatePresence, useAnimation } from 'framer-motion';
 import { db } from './firebase';
-import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
+import { doc, getDoc, setDoc, serverTimestamp, increment } from 'firebase/firestore';
 import { alpha, B } from './lib/constants';
 import { DIARY_BONUS_CAP, diaryBonusFor, fetchTodayDiaryCount } from './lib/diaryBonus';
 import { toIso, isoAddDays, daysBetween } from './lib/date';
+import { COIN, coinsOf } from './lib/hamsterEconomy';
+import { CoinPill, ShopDialog } from './components/HamsterShop';
 
 const COUPLE_ID = 'jisu_hyunha';
 const USERS = ['지수', '현하'];
+// 코인·소유품은 increment/트랜잭션으로만 쓴다. 화면 상태에 들어 있는 옛 값으로 통째 저장(setDoc)하면 다른 기기의 적립/구매를 덮어쓰므로 저장 전에 뺀다.
+const MONEY_KEYS = ['coins', 'ownedItems', 'pets'];
+const withoutMoney = (d) => { const o = { ...d }; for (const k of MONEY_KEYS) delete o[k]; return o; };
 
 // [신규] 단계별 사진 경로. 실제 사진 파일은 public/assets 폴더에 넣어두세요.
 // (dist 폴더는 빌드 결과물이라 git에 안 잡히고 빌드할 때마다 통째로 새로 생성되니
@@ -1022,6 +1027,10 @@ export default function CoupleTamagotchi({ currentUser }) {
   const [evolved, setEvolved] = useState(null); // [수정] { name, color, isLegendary } | null
   const [diaryCount, setDiaryCount] = useState(0); // [신규] 오늘 내가 쓴 일기 편수 → 밥/간식 보너스(최대 DIARY_BONUS_CAP)
   const diaryBonus = diaryBonusFor(diaryCount);
+  const [shopOpen, setShopOpen] = useState(false);
+  const [coinGain, setCoinGain] = useState(null);   // { n, key } — 코인 위에 잠깐 뜨는 +N
+  const showCoinGain = (n) => setCoinGain({ n, key: Date.now() });
+  useEffect(() => { if (!coinGain) return; const t = setTimeout(() => setCoinGain(null), 1400); return () => clearTimeout(t); }, [coinGain]);
   const shakeControls = useAnimation(); // [신규] 진화 시 위젯을 흔드는 스크린쉐이크 제어
   const today   = toIso();
   const docRef  = doc(db, 'couple_tamagotchi', COUPLE_ID);
@@ -1058,6 +1067,7 @@ export default function CoupleTamagotchi({ currentUser }) {
         for (const u of USERS) evaluated[u] = evaluateOnLoad(raw[u] ?? null, today);
 
         const me = evaluated[currentUser];
+        let visitCoin = false;
         if (!me.isDead && me.lastVisitDate !== today) {
           const prevDay   = isoAddDays(today, -1);
           const newStreak = me.lastVisitDate === prevDay ? me.streak + 1 : 1;
@@ -1066,6 +1076,7 @@ export default function CoupleTamagotchi({ currentUser }) {
           if (graceOf(me) > 0) updated.graceThanks = { from: me.graceFrom ?? '', days: graceOf(me), date: today };
           const prevStage = updated.stage;
           updated = applyXp(updated, 10);
+          updated.coins = coinsOf(me) + COIN.visit; visitCoin = true;
           if (updated._evolved && updated.stage > prevStage) celebrateEvolution(updated.stage);
           delete updated._evolved;
 
@@ -1081,8 +1092,10 @@ export default function CoupleTamagotchi({ currentUser }) {
 
         setAllData(evaluated);
         const payload = {};
-        for (const u of USERS) payload[u] = evaluated[u];
+        for (const u of USERS) payload[u] = withoutMoney(evaluated[u]);
+        if (visitCoin) payload[currentUser].coins = increment(COIN.visit);
         await setDoc(docRef, { ...payload, updatedAt: serverTimestamp() }, { merge: true });
+        if (visitCoin) showCoinGain(COIN.visit);
       } catch (e) {
         if (activeRetryKeyRef.current !== myKey) return;
         console.error('타마고치 로드 오류:', e);
@@ -1106,6 +1119,7 @@ export default function CoupleTamagotchi({ currentUser }) {
     if (!allData) return;
     let data = { ...allData[currentUser] };
     const prevStage = data.stage;
+    let coinsEarned = 0;   // 이 행동으로 번 코인(XP와 같은 행동에 같이 붙는다)
 
     // [신규] 사망 상태에서는 액션 무시 (되돌리기는 handleResetPet이 별도로 처리)
     if (data.isDead) return;
@@ -1115,6 +1129,7 @@ export default function CoupleTamagotchi({ currentUser }) {
       data.love = Math.min(100, data.love+15);
       data.health = Math.min(100, data.health+3); // [추가] 소량 건강 회복
       data.todayInteracted = today;
+      coinsEarned = COIN.interact;
     } else if (action === 'feed') {
       const used = feedsUsedToday(data, today);
       if (used >= BASE_FEEDS + diaryBonus) return; // 연타/중복 요청 방지 (버튼도 막혀 있음)
@@ -1125,6 +1140,7 @@ export default function CoupleTamagotchi({ currentUser }) {
       data.todayFeedDate = today; data.todayFeedCount = used + 1;
       data.nextPoopTime = Date.now() + (6 + Math.random()*6) * 3600000;
       data = applyXp(data, 3);
+      coinsEarned = COIN.feed;
     } else if (action === 'snack') {
       if ((data.todaySnack ?? 0) >= BASE_SNACKS + diaryBonus) return;
       data.hunger = Math.min(100, data.hunger+20); data.weight = Math.min(WEIGHT_MAX, data.weight+SNACK_WEIGHT_GAIN);
@@ -1132,16 +1148,22 @@ export default function CoupleTamagotchi({ currentUser }) {
       data.todaySnack = (data.todaySnack ?? 0) + 1;
       data.lastSnackDate = today; // [버그 수정] 날짜 기록 (자정 지나면 자동 리셋되도록)
       data = applyXp(data, 2);
+      coinsEarned = COIN.snack;
     } else if (action === 'cleanPoop') {
       data.poopCleaned = true; data.poopDate = null; data.health = Math.min(100, data.health+10);
       data = applyXp(data, 2);
+      coinsEarned = COIN.cleanPoop;
     }
 
     if (data._evolved && data.stage > prevStage) celebrateEvolution(data.stage);
     delete data._evolved;
 
+    if (coinsEarned) data.coins = coinsOf(data) + coinsEarned;   // 화면용(저장은 아래 increment)
     setAllData({ ...allData, [currentUser]: data });
-    await setDoc(docRef, { [currentUser]: data, updatedAt: serverTimestamp() }, { merge: true });
+    if (coinsEarned) showCoinGain(coinsEarned);
+    const toWrite = withoutMoney(data);
+    if (coinsEarned) toWrite.coins = increment(coinsEarned);
+    await setDoc(docRef, { [currentUser]: toWrite, updatedAt: serverTimestamp() }, { merge: true });
   };
 
   // [신규] 지정한 유저의 펫을 알로 되돌림. 버튼은 본인 카드에서만 노출되지만
@@ -1150,7 +1172,8 @@ export default function CoupleTamagotchi({ currentUser }) {
     if (!allData) return;
     const resetData = makeDefault();
     resetData.lastVisitDate = today; // 되돌린 오늘은 이미 방문한 것으로 처리
-    const newAllData = { ...allData, [targetUser]: resetData };
+    const prevU = allData[targetUser];
+    const newAllData = { ...allData, [targetUser]: { ...resetData, coins: prevU.coins, ownedItems: prevU.ownedItems, pets: prevU.pets } };   // 코인·소유품은 알로 돌아가도 그대로
     setAllData(newAllData);
     await setDoc(docRef, { [targetUser]: resetData, updatedAt: serverTimestamp() }, { merge: true });
   };
@@ -1165,7 +1188,7 @@ export default function CoupleTamagotchi({ currentUser }) {
     if (!allData) return;
     const prev = allData[targetUser];
     const revived = {
-      ...prev,
+      ...withoutMoney(prev),
       ...makeDefault(),
       stage: prev.stage,
       level: reviveLevelFor(prev.level),
@@ -1173,7 +1196,7 @@ export default function CoupleTamagotchi({ currentUser }) {
       lastCheerSentDate: prev.lastCheerSentDate ?? null,
       lastVisitDate: today,
     };
-    const newAllData = { ...allData, [targetUser]: revived };
+    const newAllData = { ...allData, [targetUser]: { ...revived, coins: prev.coins, ownedItems: prev.ownedItems, pets: prev.pets } };
     setAllData(newAllData);
     await setDoc(docRef, { [targetUser]: revived, updatedAt: serverTimestamp() }, { merge: true });
   };
@@ -1210,6 +1233,7 @@ export default function CoupleTamagotchi({ currentUser }) {
         love: partnerData.love, health: partnerData.health,
         xp: partnerData.xp, level: partnerData.level, stage: partnerData.stage,
         graceDays: partnerData.graceDays ?? 0, graceFrom: partnerData.graceFrom ?? null,
+        coins: increment(COIN.cheerReceived),   // 응원 받은 사람의 코인(받는 쪽 기기에서는 다음 로드 때 보인다)
       },
       updatedAt: serverTimestamp(),
     }, { merge: true });
@@ -1316,6 +1340,15 @@ export default function CoupleTamagotchi({ currentUser }) {
           />
         </Stack>
 
+        {/* 코인 + 상점 (내 것만) */}
+        <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: '12px', mt: '-4px' }}>
+          <CoinPill coins={coinsOf(allData[currentUser])} gain={coinGain} onClick={() => setShopOpen(true)} />
+          <Button onClick={() => setShopOpen(true)}
+            sx={{ minHeight: 44, px: '14px', borderRadius: '999px', fontFamily: "'Jua',sans-serif", fontSize: '0.9rem', color: B.pants, border: `1.5px solid ${alpha(B.pants, '55')}` }}>
+            상점
+          </Button>
+        </Stack>
+
         {/* 두 펫 카드 */}
         <Stack direction="row" gap="10px">
           {USERS.map(u => (
@@ -1340,6 +1373,7 @@ export default function CoupleTamagotchi({ currentUser }) {
         <Box sx={{ mt: '10px', p: '8px 10px', borderRadius: '10px', bgcolor: alpha(B.pants, '08') }}>
           <Typography sx={{ fontSize: '0.72rem', color: alpha(B.dark, '66'), fontFamily: "'Noto Sans KR',sans-serif", lineHeight: 1.8 }}>
             💡 방문 +10 · 상호작용 +5 · 밥 +3 · 간식 +2 · 응원 보내기 +4 XP (×스트릭 배율)<br />
+            🪙 같은 행동으로 코인도 모여요(스트릭 배율 없음) — 상점에서 햄찌집·쳇바퀴·입양권을 살 수 있어요<br />
             🔥 4일+ 연속 ×1.5 → 8일+ ×2.0 → 15일+ ×2.5 · 3일 이상 미방문 시 스트릭 리셋<br />
             🥚 알→아기 약 5일 · 아기→햄찌 약 9일 · 햄찌→통통 약 17일 · 통통→왕 약 33일 · 왕→전설 약 49일 (매일 꾸준히 돌봤을 때)<br />
             📝 오늘 일기를 쓰면 밥·간식이 1편당 +1회 (최대 +2) · ⚖️ 체중은 하루 8씩 빠지고 간식은 +5<br />
@@ -1349,6 +1383,10 @@ export default function CoupleTamagotchi({ currentUser }) {
         </Box>
       </Paper>
       </motion.div>
+
+      <ShopDialog open={shopOpen} onClose={() => setShopOpen(false)} db={db} docRef={docRef} userName={currentUser}
+        me={allData[currentUser]} today={today}
+        onPurchased={(u) => setAllData((prev) => ({ ...prev, [currentUser]: { ...prev[currentUser], ...u } }))} />
     </>
   );
 }
