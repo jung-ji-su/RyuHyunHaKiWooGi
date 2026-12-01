@@ -698,3 +698,5 @@ h1 {
 :root[data-season="christmas"] .hv-snowcap { display: block; }
 :root[data-season="christmas"] .hv-ground { background: linear-gradient(180deg, rgba(255,255,255,0.92) 0%, rgba(225,235,248,0.85) 100%); border-top-color: rgba(190,205,225,0.9); }
 :root[data-season="christmas"][data-theme="dark"] .hv-ground { background: linear-gradient(180deg, rgba(210,224,240,0.38) 0%, rgba(150,170,200,0.2) 100%); border-top-color: rgba(200,215,235,0.35); }
+.hv-cloud { background: rgba(255,255,255,0.8); }
+:root[data-theme="dark"] .hv-cloud { background: rgba(255,255,255,0.1); }

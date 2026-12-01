@@ -1,5 +1,7 @@
 import { useState, useEffect, useMemo, useId, useRef } from 'react';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { Box, Typography, Stack, Paper, Button, Chip, Dialog } from '@mui/material';
+import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
 import PetsIcon from '@mui/icons-material/Pets';
 import RestaurantIcon from '@mui/icons-material/Restaurant';
 import CookieIcon from '@mui/icons-material/Cookie';
@@ -1030,21 +1032,12 @@ export default function CoupleTamagotchi({ currentUser }) {
   const [diaryCount, setDiaryCount] = useState(0); // [신규] 오늘 내가 쓴 일기 편수 → 밥/간식 보너스(최대 DIARY_BONUS_CAP)
   const diaryBonus = diaryBonusFor(diaryCount);
   const [shopOpen, setShopOpen] = useState(false);
-  // 상대 마을 구경(읽기 전용): null이면 내 마을. 구경 데이터는 getDoc으로 읽기만 하고 어디에도 쓰지 않는다.
-  const [visit, setVisit] = useState(null);          // null | { state: 'loading'|'ready'|'error', data? }
-  const goVisit = async () => {
-    setVisit({ state: 'loading' });
-    try {
-      const snap = await getDoc(docRef);
-      const raw = snap.exists() ? snap.data() : {};
-      setVisit({ state: 'ready', data: evaluateOnLoad(raw[otherUser] ?? null, today) });   // 순수 계산(저장 안 함)
-    } catch (e) { console.error('상대 마을 불러오기 오류:', e); setVisit({ state: 'error' }); }
-  };
   const [coinGain, setCoinGain] = useState(null);   // { n, key } — 코인 위에 잠깐 뜨는 +N
   const showCoinGain = (n) => setCoinGain({ n, key: Date.now() });
   useEffect(() => { if (!coinGain) return; const t = setTimeout(() => setCoinGain(null), 1400); return () => clearTimeout(t); }, [coinGain]);
   const shakeControls = useAnimation(); // [신규] 진화 시 위젯을 흔드는 스크린쉐이크 제어
   const today   = toIso();
+  const navigate = useNavigate();
   const docRef  = doc(db, 'couple_tamagotchi', COUPLE_ID);
   const otherUser = USERS.find(u => u !== currentUser) ?? '';
 
@@ -1381,39 +1374,13 @@ export default function CoupleTamagotchi({ currentUser }) {
           ))}
         </Stack>
 
-        {/* 마을: 내 마을, 또는 [상대 마을 놀러가기]로 읽기 전용 구경. 한 번에 한쪽만 그린다(애니메이션이 동시에 돌지 않게) */}
-        <Stack direction="row" alignItems="center" justifyContent="space-between" gap="8px" sx={{ mt: '14px', mb: '8px' }}>
-          <Typography sx={{ fontFamily: "'Jua',sans-serif", fontSize: '0.95rem', color: B.pants, minWidth: 0 }}>
-            {visit ? `${otherUser}의 마을 구경 중` : '내 마을'}
-          </Typography>
-          <Button onClick={visit ? () => setVisit(null) : goVisit} disabled={visit?.state === 'loading'}
-            sx={{ minHeight: 44, px: '14px', flexShrink: 0, borderRadius: '999px', fontFamily: "'Jua',sans-serif", fontSize: '0.85rem',
-              color: visit ? '#fff' : B.pants, bgcolor: visit ? B.pants : 'transparent', border: `1.5px solid ${alpha(B.pants, '66')}`,
-              '&:hover': { bgcolor: visit ? B.pantsHover : alpha(B.pants, '10') } }}>
-            {visit ? '내 마을로 돌아가기' : `${otherUser} 마을 놀러가기`}
-          </Button>
-        </Stack>
-        {visit?.state === 'ready' ? (
-          <>
-            <Typography role="status" sx={{ mb: '6px', fontSize: '0.75rem', fontWeight: 700, color: B.pants, fontFamily: "'Noto Sans KR',sans-serif" }}>
-              👀 구경 모드 — {otherUser}의 마을을 보기만 해요 (조작할 수 없어요)
-            </Typography>
-            <HamsterVillage key="visit" readOnly visiting userName={otherUser} main={visit.data}
-              stage={STAGES[Math.min(visit.data.stage, STAGES.length - 1)]}
-              owned={ownedOf(visit.data)} pets={petsOf(visit.data)} canInteract={false} />
-          </>
-        ) : visit ? (
-          <Box sx={{ height: 120, borderRadius: '14px', border: `2px dashed ${B.pants}`, display: 'flex', alignItems: 'center', justifyContent: 'center', mb: '12px' }}>
-            <Typography sx={{ fontSize: '0.85rem', color: alpha(B.dark, 'aa'), fontFamily: "'Noto Sans KR',sans-serif" }}>
-              {visit.state === 'error' ? '마을을 불러오지 못했어요. 다시 눌러 주세요' : `${otherUser}의 마을로 가는 중…`}
-            </Typography>
-          </Box>
-        ) : (
-          <HamsterVillage key="mine" userName={currentUser} main={allData[currentUser]} stage={STAGES[Math.min(allData[currentUser].stage, STAGES.length - 1)]}
-            owned={ownedOf(allData[currentUser])} pets={petsOf(allData[currentUser])}
-            canInteract={!allData[currentUser].isDead && allData[currentUser].todayInteracted !== today}
-            onInteract={() => handleAction('interact')} />
-        )}
+        {/* 마을은 독립 화면(/village)으로 뺐다 — 여기엔 입구 버튼만 */}
+        <Button fullWidth onClick={() => navigate('/village')}
+          sx={{ mt: '14px', minHeight: 52, borderRadius: '14px', fontFamily: "'Jua',sans-serif", fontSize: '1.05rem', color: '#fff',
+            background: `linear-gradient(135deg, ${B.pants} 0%, ${B.pantsBright} 100%)`, boxShadow: `0 3px 10px ${alpha(B.pants, '44')}`,
+            '&:active': { transform: 'scale(0.98)' } }}>
+          🏡 마을 가기
+        </Button>
 
         {/* 하단 안내 (접혀있게) */}
         <Box sx={{ mt: '10px', p: '8px 10px', borderRadius: '10px', bgcolor: alpha(B.pants, '08') }}>
@@ -1434,5 +1401,93 @@ export default function CoupleTamagotchi({ currentUser }) {
         me={allData[currentUser]} today={today}
         onPurchased={(u) => setAllData((prev) => ({ ...prev, [currentUser]: { ...prev[currentUser], ...u } }))} />
     </>
+  );
+}
+// ── 햄찌 마을 (전체 화면, /village) ──────────────────────────────────
+// 내 마을 ↔ 상대 마을 구경을 이 화면 안에서 전환한다. 데이터는 getDoc으로 읽기만 하고(evaluateOnLoad는 순수 계산) 어디에도 쓰지 않는다.
+// 마을은 한 번에 하나만 마운트(key)해서 애니메이션이 동시에 돌지 않는다.
+export function VillagePage({ currentUser }) {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const rootRef = useRef(null);
+  const [H, setH] = useState(0);
+  const [view, setView] = useState('mine');                 // 'mine' | 'partner'
+  const [mine, setMine] = useState({ state: 'loading' });    // { state: 'loading'|'ready'|'error', data? }
+  const [partner, setPartner] = useState(null);
+  const today = toIso();
+  const otherUser = USERS.find((u) => u !== currentUser) ?? '';
+
+  const load = async (user, set) => {
+    set({ state: 'loading' });
+    try {
+      const snap = await getDoc(doc(db, 'couple_tamagotchi', COUPLE_ID));
+      set({ state: 'ready', data: evaluateOnLoad((snap.exists() ? snap.data() : {})[user] ?? null, today) });
+    } catch (e) { console.error('마을 불러오기 오류:', e); set({ state: 'error' }); }
+  };
+  useEffect(() => {
+    let alive = true;
+    getDoc(doc(db, 'couple_tamagotchi', COUPLE_ID))
+      .then((snap) => { if (alive) setMine({ state: 'ready', data: evaluateOnLoad((snap.exists() ? snap.data() : {})[currentUser] ?? null, toIso()) }); })
+      .catch((e) => { console.error('마을 불러오기 오류:', e); if (alive) setMine({ state: 'error' }); });
+    return () => { alive = false; };
+  }, [currentUser]);
+
+  // 앱의 스크롤 영역(탭바 위쪽 전부) 높이만큼 채운다
+  useEffect(() => {
+    const sc = rootRef.current?.closest('[data-app-scroll]'); if (!sc) return;
+    const ro = new ResizeObserver(() => setH(sc.clientHeight));
+    ro.observe(sc);   // 관찰 시작 시 콜백이 한 번 불려 초기 높이도 잡힌다
+    return () => ro.disconnect();
+  }, []);
+
+  const visiting = view === 'partner';
+  const cur = visiting ? partner : mine;
+  const goBack = () => { if (location.key !== 'default') navigate(-1); else navigate('/tamagotchi', { replace: true }); };
+  const toggle = () => {
+    if (visiting) { setView('mine'); return; }
+    setView('partner'); load(otherUser, setPartner);        // 구경할 때마다 최신 데이터를 읽는다
+  };
+  const who = visiting ? otherUser : currentUser;
+
+  return (
+    <Box ref={rootRef} sx={{ height: H || '100dvh', display: 'flex', flexDirection: 'column', bgcolor: B.cream }}>
+      <Box sx={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: '6px', px: 1, py: '6px', minHeight: 56, boxSizing: 'border-box',
+        bgcolor: visiting ? alpha(B.pants, '14') : alpha(B.cream, 'ee'), borderBottom: `1px solid ${alpha(B.pants, '22')}` }}>
+        <Button aria-label="뒤로가기" onClick={goBack} sx={{ minWidth: 44, width: 44, height: 44, p: 0, color: B.pants, borderRadius: '50%' }}><ChevronLeftIcon /></Button>
+        <Box sx={{ flex: 1, minWidth: 0 }}>
+          <Typography sx={{ fontFamily: "'Jua',sans-serif", color: B.pants, fontSize: '1.02rem', lineHeight: 1.2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            {visiting ? `👀 ${otherUser}의 마을 구경 중` : '🏡 우리 마을'}
+          </Typography>
+          {visiting && <Typography sx={{ fontSize: '0.72rem', fontWeight: 700, color: alpha(B.dark, 'aa'), fontFamily: "'Noto Sans KR',sans-serif", lineHeight: 1.3 }}>보기만 할 수 있어요</Typography>}
+        </Box>
+        <Button onClick={toggle} disabled={visiting && partner?.state === 'loading'}
+          sx={{ minHeight: 44, px: '12px', flexShrink: 0, borderRadius: '999px', fontFamily: "'Jua',sans-serif", fontSize: '0.82rem', whiteSpace: 'nowrap',
+            color: visiting ? '#fff' : B.pants, bgcolor: visiting ? B.pants : 'transparent', border: `1.5px solid ${alpha(B.pants, '66')}`,
+            '&:hover': { bgcolor: visiting ? B.pantsHover : alpha(B.pants, '10') } }}>
+          {visiting ? '내 마을로 돌아가기' : `${otherUser} 마을 놀러가기`}
+        </Button>
+      </Box>
+
+      <Box sx={{ flex: 1, minHeight: 0 }}>
+        {cur?.state === 'ready' ? (
+          <HamsterVillage key={view} fill readOnly={visiting} visiting={visiting} userName={who} main={cur.data}
+            stage={STAGES[Math.min(cur.data.stage, STAGES.length - 1)]}
+            owned={ownedOf(cur.data)} pets={petsOf(cur.data)}
+            interactHint={visiting ? null : '쓰다듬기·밥은 햄찌 탭에서 해요'} />
+        ) : (
+          <Box sx={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', p: 3, textAlign: 'center' }}>
+            <Box>
+              <Typography sx={{ fontFamily: "'Jua',sans-serif", color: B.pants }}>
+                {cur?.state === 'error' ? '😿 마을을 불러오지 못했어요' : `🐹 ${who}의 마을로 가는 중...`}
+              </Typography>
+              {cur?.state === 'error' && (
+                <Button onClick={() => (visiting ? load(otherUser, setPartner) : load(currentUser, setMine))}
+                  sx={{ mt: 1, minHeight: 44, fontFamily: "'Noto Sans KR',sans-serif", color: B.pants, textDecoration: 'underline' }}>다시 시도</Button>
+              )}
+            </Box>
+          </Box>
+        )}
+      </Box>
+    </Box>
   );
 }

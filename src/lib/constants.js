@@ -31,6 +31,7 @@ export const ROUTES = {
   DIARY: "/diary",
   BUCKET: "/bucket",
   TAMAGOTCHI: "/tamagotchi",
+  VILLAGE: "/village",
   PHOTOBOOTH: "/photobooth",
 };
 

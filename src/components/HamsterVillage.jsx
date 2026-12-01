@@ -1,20 +1,26 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import { Box, Typography } from '@mui/material';
 import { keyframes } from '@mui/material/styles';
 import { alpha, B } from '../lib/constants';
 import { HouseArt, WheelArt } from './HamsterShop';
 
-// 햄찌 마을 — 보유한 햄찌(메인 + 입양)와 산 아이템(집·쳇바퀴)이 있는 작은 공간.
+// 햄찌 마을 — 보유한 햄찌(메인 + 입양)와 산 아이템(집·쳇바퀴)이 있는 공간. 전체 화면(/village)에서 쓴다.
 // 성능: 움직임은 전부 transform/opacity. JS는 "다음 목적지"를 몇 초에 한 번 정할 뿐이고(프레임마다 도는 루프 없음),
 // 이동은 CSS transition, 걷는 몸짓은 CSS keyframes가 한다. 탭이 숨겨지거나 화면 밖이면 타이머를 멈추고,
 // prefers-reduced-motion이면 걸어 다니지 않고 제자리에 서 있는다.
-const SCENE_H = 202;
-const HORIZON = 104;                 // 이 아래가 땅
-const Y_MIN = 126, Y_MAX = 174;      // 햄찌 발 위치(깊이) 범위 — 클수록 앞쪽
-const SZ = 56;                       // 햄찌 스프라이트 기본 크기
-const HOUSE = { w: 66, h: 60, left: 14, base: 122 };       // base = 땅에 닿는 y
-const WHEEL = { w: 66, h: 60, right: 14, base: 122 };
-const SPEED = 36;                    // px/초
+
+// 레이아웃 수치는 장면 크기(W×H)에서 계산한다. fill(전체 화면)이면 넓은 공간에 맞춰 햄찌·집·바퀴를 키우고 이동 범위를 넓힌다.
+const SMALL = { sz: 56, horizon: 104, yMin: 126, yMax: 174, speed: 36, scale: 1.5, house: { w: 66, h: 60, left: 14, base: 122 }, wheel: { w: 66, h: 60, right: 14, base: 122 }, fs: '0.72rem', sceneH: 202 };
+function makeLayout(W, H, fill) {
+  if (!fill || !W || !H) return SMALL;
+  const sz = Math.round(Math.min(96, Math.max(72, W * 0.21)));        // 402px → 84
+  const scale = Math.min(3, Math.max(2.2, W / 150));                  // 402px → 2.68 (집·바퀴 약 118×107)
+  const w = Math.round(44 * scale), h = Math.round(40 * scale);
+  const horizon = Math.round(H * 0.3);
+  const base = horizon + Math.round(h * 0.55);
+  const edge = Math.round(W * 0.05);
+  return { sz, horizon, yMin: horizon + 20, yMax: H - 32, speed: 54, scale, house: { w, h, left: edge, base }, wheel: { w, h, right: edge, base }, fs: '0.82rem', sceneH: H, fill: true };
+}
 
 const hop = keyframes`
   0%, 100% { transform: translateY(0) rotate(-4deg); }
@@ -58,21 +64,25 @@ function useReducedMotion() {
 }
 
 // 목적지 스케줄러: id별로 {x, y, flip, mode, hidden, dur} 상태를 만든다.
-function useWander({ ids, W, active, frozen, hasHouse, hasWheel }) {
+function useWander({ ids, W, H, L, active, frozen, hasHouse, hasWheel }) {
   const [pos, setPos] = useState({});
   const posRef = useRef({});
   useEffect(() => { posRef.current = pos; }, [pos]);   // 이동 계산이 최신 좌표를 읽도록
   const key = ids.join('|');
-  const maxX = Math.max(0, W - SZ);
-  const houseDoor = { x: HOUSE.left + HOUSE.w / 2 - SZ / 2, y: HOUSE.base + 6 };
-  const wheelSpot = { x: W - WHEEL.right - WHEEL.w / 2 - SZ / 2, y: WHEEL.base + 2 };
+  const lkey = `${L.sz}|${L.yMax}|${L.house.base}`;
 
   useEffect(() => {
     if (!W) return;
-    setPos((prev) => {                       // 새로 생긴 햄찌만 임의 위치에 놓고, 기존 위치는 유지
+    const maxX = Math.max(0, W - L.sz);
+    const houseDoor = { x: L.house.left + L.house.w / 2 - L.sz / 2, y: L.house.base + L.house.h * 0.1 };
+    const wheelSpot = { x: W - L.wheel.right - L.wheel.w / 2 - L.sz / 2, y: L.wheel.base - 0.45 * L.wheel.h + 0.56 * L.sz };
+    setPos((prev) => {                       // 새로 생긴 햄찌만 임의 위치에 놓고, 기존 위치는 유지(화면 크기가 바뀌면 범위 안으로 당긴다)
       const next = {};
       ids.forEach((id, i) => {
-        next[id] = prev[id] ?? { x: Math.min(maxX, Math.max(0, (maxX * (i + 1)) / (ids.length + 1) + rnd(-20, 20))), y: rnd(Y_MIN, Y_MAX), flip: i % 2 ? -1 : 1, mode: 'idle', hidden: false, dur: 0 };
+        const p = prev[id];
+        next[id] = p
+          ? { ...p, x: Math.min(maxX, p.x), y: Math.min(L.yMax, Math.max(L.yMin, p.y)) }
+          : { x: Math.min(maxX, Math.max(0, (maxX * (i + 1)) / (ids.length + 1) + rnd(-20, 20))), y: rnd(L.yMin, L.yMax), flip: i % 2 ? -1 : 1, mode: 'idle', hidden: false, dur: 0 };
       });
       return next;
     });
@@ -91,7 +101,7 @@ function useWander({ ids, W, active, frozen, hasHouse, hasWheel }) {
     const travel = (id, to, then, mode = 'walk') => {
       const from = posRef.current[id] ?? { x: to.x, y: to.y };
       const dist = Math.hypot(to.x - from.x, to.y - from.y);
-      const dur = Math.max(0.8, dist / SPEED);
+      const dur = Math.max(0.8, dist / L.speed);
       tgt[id] = { x: to.x, y: to.y };
       const patch = { x: to.x, y: to.y, mode, dur };
       if (to.x !== from.x) patch.flip = to.x > from.x ? 1 : -1;
@@ -103,7 +113,7 @@ function useWander({ ids, W, active, frozen, hasHouse, hasWheel }) {
       const others = ids.filter((o) => o !== id).map((o) => tgt[o] ?? posRef.current[o]).filter(Boolean);
       let best = null, bestD = -1;
       for (let k = 0; k < 8; k++) {
-        const c = { x: rnd(0, maxX), y: rnd(Y_MIN, Y_MAX) };
+        const c = { x: rnd(0, maxX), y: rnd(L.yMin, L.yMax) };
         const d = others.length ? Math.min(...others.map((o) => Math.hypot(c.x - o.x, (c.y - o.y) * 1.6))) : 1e9;
         if (d > bestD) { best = c; bestD = d; }
       }
@@ -129,72 +139,83 @@ function useWander({ ids, W, active, frozen, hasHouse, hasWheel }) {
     ids.forEach((id, i) => later(() => step(id), 500 + i * 900));
     return () => { alive = false; timers.forEach(clearTimeout); if (wheel.by) wheel.by = null; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, W, active, frozen, hasHouse, hasWheel]);
+  }, [key, W, H, lkey, active, frozen, hasHouse, hasWheel]);
 
   return pos;
 }
 
 // ── 스프라이트 ──
-function Egg({ crack }) {
+function Egg({ crack, k }) {
   return (
-    <Box aria-hidden="true" sx={{ position: 'absolute', left: '50%', bottom: 2, width: 34, height: 42, ml: '-17px', borderRadius: '50% 50% 48% 48% / 62% 62% 38% 38%',
+    <Box aria-hidden="true" sx={{ position: 'absolute', left: '50%', bottom: 2, width: 34, height: 42, ml: '-17px', transform: `scale(${k})`, transformOrigin: '50% 100%', borderRadius: '50% 50% 48% 48% / 62% 62% 38% 38%',
       background: 'radial-gradient(circle at 35% 30%, #FFF6D6 0%, #F6DC8A 70%, #E8B800 100%)', boxShadow: 'inset 0 -3px 0 rgba(0,0,0,0.08)',
       '&::before': { content: '""', position: 'absolute', left: 8, top: 14, width: 5, height: 5, borderRadius: '50%', bgcolor: 'rgba(160,110,20,0.35)', boxShadow: '12px 8px 0 -1px rgba(160,110,20,0.3)' },
       '&::after': crack ? { content: '""', position: 'absolute', left: 6, right: 6, top: 18, height: 2, bgcolor: 'rgba(120,80,30,0.55)', transform: 'rotate(-8deg)' } : undefined }} />
   );
 }
-function Tomb() {
+function Tomb({ k }) {
   return (
-    <Box aria-hidden="true" sx={{ position: 'absolute', left: '50%', bottom: 2, width: 30, height: 40, ml: '-15px', borderRadius: '15px 15px 3px 3px', bgcolor: '#9AA0A6',
+    <Box aria-hidden="true" sx={{ position: 'absolute', left: '50%', bottom: 2, width: 30, height: 40, ml: '-15px', transform: `scale(${k})`, transformOrigin: '50% 100%', borderRadius: '15px 15px 3px 3px', bgcolor: '#9AA0A6',
       boxShadow: 'inset 0 -4px 0 rgba(0,0,0,0.12)', '&::after': { content: '""', position: 'absolute', left: 13, top: 9, width: 4, height: 14, bgcolor: 'rgba(255,255,255,0.7)', boxShadow: '-5px 4px 0 rgba(255,255,255,0.7), 5px 4px 0 rgba(255,255,255,0.7)' } }} />
   );
 }
 
-function Hamster({ ent, st, size, tint, p, dead, egg, stage, selected, bubble, onTap, reduce }) {
-  const depth = 0.86 + ((p.y - Y_MIN) / (Y_MAX - Y_MIN)) * 0.2;
+function Hamster({ ent, st, size, tint, p, L, dead, egg, stage, selected, bubble, onTap, reduce }) {
+  const SZ = L.sz, k = SZ / 56;
+  const depth = (L.fill ? 0.82 : 0.86) + ((p.y - L.yMin) / Math.max(1, L.yMax - L.yMin)) * (L.fill ? 0.3 : 0.2);
   const onWheel = p.mode === 'wheel';
   const [imgFailed, setImgFailed] = useState(false);
   const anim = reduce ? undefined : p.mode === 'walk' ? `${hop} 0.38s ease-in-out infinite` : onWheel ? `${run} 0.3s ease-in-out infinite` : undefined;
+  const touch = Math.max(48, SZ * 0.85);
   return (
     <Box onClick={onTap} role="button" tabIndex={0} aria-label={`${ent.name} 햄찌`} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onTap(); } }}
-      style={{ transform: `translate3d(${p.x}px, ${p.y - SZ}px, 0)`, transition: `transform ${p.dur}s linear, opacity 0.35s ease`, opacity: p.hidden ? 0 : 1, zIndex: onWheel ? 400 : Math.round(p.y), pointerEvents: p.hidden ? 'none' : 'auto' }}
+      style={{ transform: `translate3d(${p.x}px, ${p.y - SZ}px, 0)`, transition: `transform ${p.dur}s linear, opacity 0.35s ease`, opacity: p.hidden ? 0 : 1, zIndex: onWheel ? 4000 : Math.round(p.y), pointerEvents: p.hidden ? 'none' : 'auto' }}
       sx={{ position: 'absolute', left: 0, top: 0, width: SZ, height: SZ, cursor: 'pointer', willChange: p.dur ? 'transform' : 'auto', WebkitTapHighlightColor: 'transparent', outline: 'none' }}>
-      {/* 큰 터치 영역(44pt) */}
-      <Box sx={{ position: 'absolute', left: '50%', top: '50%', width: 48, height: 48, ml: '-24px', mt: '-24px' }} />
-      {!onWheel && <Box aria-hidden="true" sx={{ position: 'absolute', left: '50%', bottom: -2, width: 36 * depth, height: 8, ml: `${-18 * depth}px`, borderRadius: '50%', bgcolor: 'rgba(0,0,0,0.18)' }} />}
-      <Box style={{ transform: `${onWheel ? 'translateY(-14px) scale(0.62)' : `scale(${depth})`} scaleX(${p.flip})`, transition: 'transform 0.3s ease' }}
+      {/* 큰 터치 영역(44pt 이상) */}
+      <Box sx={{ position: 'absolute', left: '50%', top: '50%', width: touch, height: touch, ml: `${-touch / 2}px`, mt: `${-touch / 2}px` }} />
+      {!onWheel && <Box aria-hidden="true" sx={{ position: 'absolute', left: '50%', bottom: -2 * k, width: 36 * k * depth, height: 8 * k, ml: `${-18 * k * depth}px`, borderRadius: '50%', bgcolor: 'rgba(0,0,0,0.18)' }} />}
+      <Box style={{ transform: `${onWheel ? `translateY(${-SZ * 0.25}px) scale(0.62)` : `scale(${depth})`} scaleX(${p.flip})`, transition: 'transform 0.3s ease' }}
         sx={{ position: 'absolute', inset: 0, transformOrigin: '50% 100%' }}>
         <Box sx={{ position: 'absolute', inset: 0, animation: anim, transformOrigin: '50% 100%' }}>
-          {dead ? <Tomb /> : egg ? <Egg crack={ent.main ? st.level >= 3 : false} /> : (stage.image && !imgFailed
+          {dead ? <Tomb k={k} /> : egg ? <Egg k={k} crack={ent.main ? st.level >= 3 : false} /> : (stage.image && !imgFailed
             ? <Box component="img" src={stage.image} alt="" draggable={false} onError={() => setImgFailed(true)}
-                sx={{ width: size, height: size, objectFit: 'contain', display: 'block', mx: 'auto', mt: `${SZ - size}px`, userSelect: 'none', filter: tint, pointerEvents: 'none',
-                  // 흰 배경 사진이 아니라 투명 컷아웃이라 마스크는 필요 없다. 그림자와 살짝 낮춘 채도로 풍경에 붙인다.
-                }} />
+                // 투명 컷아웃이라 마스크는 필요 없다. 그림자와 살짝 낮춘 채도로 풍경에 붙인다.
+                sx={{ width: size, height: size, objectFit: 'contain', display: 'block', mx: 'auto', mt: `${SZ - size}px`, userSelect: 'none', filter: tint, pointerEvents: 'none' }} />
             : <Box component="span" sx={{ display: 'block', textAlign: 'center', fontSize: size * 0.9, lineHeight: 1 }}>{stage.emoji}</Box>)}
         </Box>
       </Box>
       {/* 이름표 */}
-      <Box aria-hidden="true" sx={{ position: 'absolute', left: '50%', top: SZ + 3, transform: 'translateX(-50%)', px: '6px', borderRadius: '999px', whiteSpace: 'nowrap',
+      <Box aria-hidden="true" sx={{ position: 'absolute', left: '50%', top: SZ + 3, transform: 'translateX(-50%)', px: '7px', borderRadius: '999px', whiteSpace: 'nowrap',
         bgcolor: selected ? stage.color : alpha(B.cream, 'dd'), border: `1px solid ${alpha(stage.color, '66')}` }}>
-        <Typography sx={{ fontSize: '0.72rem', lineHeight: '15px', fontFamily: "'Noto Sans KR',sans-serif", fontWeight: 700, color: selected ? '#fff' : B.dark }}>{ent.name}</Typography>
+        <Typography sx={{ fontSize: L.fs, lineHeight: L.fill ? '18px' : '15px', fontFamily: "'Noto Sans KR',sans-serif", fontWeight: 700, color: selected ? '#fff' : B.dark }}>{ent.name}</Typography>
       </Box>
       {bubble && (
         <Box role="status" sx={{ position: 'absolute', left: '50%', bottom: SZ + 2, transform: 'translateX(-50%)', px: '8px', py: '3px', borderRadius: '10px', whiteSpace: 'nowrap', zIndex: 900,
           bgcolor: B.cream, border: `1.5px solid ${stage.color}`, boxShadow: '0 2px 6px rgba(0,0,0,0.15)' }}>
-          <Typography sx={{ fontSize: '0.72rem', lineHeight: 1.3, fontFamily: "'Noto Sans KR',sans-serif", fontWeight: 700, color: B.dark }}>{bubble}</Typography>
+          <Typography sx={{ fontSize: L.fs, lineHeight: 1.3, fontFamily: "'Noto Sans KR',sans-serif", fontWeight: 700, color: B.dark }}>{bubble}</Typography>
         </Box>
       )}
     </Box>
   );
 }
 
+// 하늘의 구름(정적) — 넓은 하늘이 휑하지 않게
+function Cloud({ left, top, s }) {
+  return (
+    <Box aria-hidden="true" className="hv-cloud" sx={{ position: 'absolute', left, top, width: 70 * s, height: 20 * s, borderRadius: '999px',
+      '&::before': { content: '""', position: 'absolute', left: 12 * s, top: -11 * s, width: 28 * s, height: 28 * s, borderRadius: '50%', background: 'inherit' },
+      '&::after': { content: '""', position: 'absolute', left: 34 * s, top: -7 * s, width: 22 * s, height: 22 * s, borderRadius: '50%', background: 'inherit' } }} />
+  );
+}
+
 // ── 마을 ──
-// main: 내 햄찌 데이터(stage/level/isDead/weight), stage: STAGES[...], pets: 입양한 햄찌 [{id,name}] — 레벨·단계는 메인을 그대로 따른다.
-// readOnly: 구경 모드 — 쓰다듬기 등 조작 없이 말풍선만. visiting: 구경 중 표시(점선 테두리).
-export default function HamsterVillage({ userName, main, stage, owned, pets, canInteract, onInteract, readOnly = false, visiting = false }) {
+// main: 햄찌 데이터(stage/level/isDead/weight), stage: STAGES[...], pets: 입양한 햄찌 [{id,name}] — 레벨·단계는 메인을 그대로 따른다.
+// fill: 부모(전체 화면 영역)를 가득 채움. readOnly: 구경 모드(조작 없이 말풍선만). visiting: 구경 중 표시(점선 테두리).
+// interactHint: 내 햄찌를 탭했을 때 보여줄 안내(쓰다듬기 같은 돌보기는 햄찌 탭에서 한다).
+export default function HamsterVillage({ userName, main, stage, owned, pets, fill = false, readOnly = false, visiting = false, interactHint = null }) {
   const ref = useRef(null);
-  const [W, setW] = useState(0);
-  const [bubble, setBubble] = useState(null);       // { id, text, key }
+  const [size, setSize] = useState({ W: 0, H: 0 });
+  const [bubble, setBubble] = useState(null);       // { id, text }
   const active = useSceneActive(ref);
   const reduce = useReducedMotion();
   const dead = !!main.isDead || main.health <= 0;
@@ -202,62 +223,64 @@ export default function HamsterVillage({ userName, main, stage, owned, pets, can
   const hasHouse = owned.includes('house'), hasWheel = owned.includes('wheel');
   const ents = [{ id: 'main', name: userName, main: true }, ...pets.map((p) => ({ id: p.id, name: p.name }))];
   const ids = ents.map((e) => e.id);
-  const pos = useWander({ ids, W, active: active && !reduce, frozen: dead, hasHouse, hasWheel });
+  const { W, H } = size;
+  const L = useMemo(() => makeLayout(W, H, fill), [W, H, fill]);
+  const pos = useWander({ ids, W, H: fill ? H : 0, L, active: active && !reduce, frozen: dead, hasHouse, hasWheel });
 
   useEffect(() => {
     const el = ref.current; if (!el) return;
-    const ro = new ResizeObserver(([e]) => setW(Math.round(e.contentRect.width)));
+    const ro = new ResizeObserver(([e]) => setSize({ W: Math.round(e.contentRect.width), H: Math.round(e.contentRect.height) }));
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  useEffect(() => { if (!bubble) return; const t = setTimeout(() => setBubble(null), 1800); return () => clearTimeout(t); }, [bubble]);
+  useEffect(() => { if (!bubble) return; const t = setTimeout(() => setBubble(null), 2200); return () => clearTimeout(t); }, [bubble]);
 
   const tap = (ent) => {
-    if (!readOnly && ent.main && canInteract && !dead) {
-      onInteract();
-      setBubble({ id: ent.id, text: '쓰다듬었어요!' });
-    } else {
-      setBubble({ id: ent.id, text: dead && ent.main ? '떠났어요…' : `${ent.name} · Lv.${main.level} ${stage.name}` });
-    }
+    const base = `${ent.name} · Lv.${main.level} ${stage.name}`;
+    setBubble({ id: ent.id, text: dead && ent.main ? '떠났어요…' : (!readOnly && ent.main && interactHint ? `${base} — ${interactHint}` : base) });
   };
-  const mainSize = main.weight >= 70 ? 60 : SZ;
+  const mainSize = main.weight >= 70 ? L.sz + 6 : L.sz;
+  const r = L.scale / 1.5;      // 집 그림 위 눈 모자 등을 확대 비율에 맞춘다
 
   return (
     <Box ref={ref} aria-label={visiting ? `${userName}의 햄찌 마을 (구경 중)` : '햄찌 마을'} sx={{
-      position: 'relative', height: SCENE_H, borderRadius: '14px', overflow: 'hidden', mb: '12px', touchAction: 'manipulation',
-      border: visiting ? `2px dashed ${B.pants}` : `1.5px solid ${alpha(B.pants, '22')}`,
-      background: `linear-gradient(180deg, ${alpha(B.lavender, 'aa')} 0%, ${alpha(B.lavender, '44')} ${HORIZON}px, transparent ${HORIZON}px)`,
+      position: 'relative', height: fill ? '100%' : L.sceneH, borderRadius: fill ? 0 : '14px', overflow: 'hidden', mb: fill ? 0 : '12px', touchAction: 'manipulation',
+      border: fill ? 'none' : visiting ? `2px dashed ${B.pants}` : `1.5px solid ${alpha(B.pants, '22')}`,
+      outline: fill && visiting ? `3px dashed ${B.pants}` : 'none', outlineOffset: -8,
+      background: `linear-gradient(180deg, ${alpha(B.lavender, 'aa')} 0%, ${alpha(B.lavender, '44')} ${L.horizon}px, transparent ${L.horizon}px)`,
     }}>
+      {fill && W > 0 && <><Cloud left="8%" top={L.horizon * 0.22} s={1.3} /><Cloud left="62%" top={L.horizon * 0.5} s={1} /></>}
+
       {/* 땅 */}
-      <Box aria-hidden="true" className="hv-ground" sx={{ position: 'absolute', left: 0, right: 0, top: HORIZON, bottom: 0,
+      <Box aria-hidden="true" className="hv-ground" sx={{ position: 'absolute', left: 0, right: 0, top: L.horizon, bottom: 0,
         '--hv-g1': alpha(B.green, '40'), '--hv-g2': alpha(B.green, '22'), '--hv-line': alpha(B.green, '55') }} />
 
       {hasHouse && (
-        <Box aria-hidden="true" sx={{ position: 'absolute', left: HOUSE.left, top: HOUSE.base - HOUSE.h, width: HOUSE.w, height: HOUSE.h, zIndex: 1 }}>
-          <Box sx={{ width: 44, height: 40, transform: 'scale(1.5)', transformOrigin: '0 0' }}><HouseArt /></Box>
-          <Box sx={{ position: 'absolute', left: 2, right: 2, bottom: -3, height: 7, borderRadius: '50%', bgcolor: 'rgba(0,0,0,0.14)', zIndex: -1 }} />
+        <Box aria-hidden="true" sx={{ position: 'absolute', left: L.house.left, top: L.house.base - L.house.h, width: L.house.w, height: L.house.h, zIndex: Math.round(L.house.base) }}>
+          <Box sx={{ width: 44, height: 40, transform: `scale(${L.scale})`, transformOrigin: '0 0' }}><HouseArt /></Box>
+          <Box sx={{ position: 'absolute', left: 2, right: 2, bottom: -3, height: 7 * r, borderRadius: '50%', bgcolor: 'rgba(0,0,0,0.14)', zIndex: -1 }} />
           {/* 크리스마스엔 지붕에 눈 */}
-          <Box className="hv-snowcap" sx={{ position: 'absolute', left: 11, top: 0, width: 44, height: 12, bgcolor: '#fff', clipPath: 'polygon(50% 0, 100% 100%, 82% 70%, 62% 100%, 40% 72%, 22% 100%, 0 100%)', opacity: 0.95 }} />
+          <Box className="hv-snowcap" sx={{ position: 'absolute', left: 11 * r, top: 0, width: 44 * r, height: 12 * r, bgcolor: '#fff', clipPath: 'polygon(50% 0, 100% 100%, 82% 70%, 62% 100%, 40% 72%, 22% 100%, 0 100%)', opacity: 0.95 }} />
         </Box>
       )}
       {hasWheel && (
-        <Box aria-hidden="true" sx={{ position: 'absolute', right: WHEEL.right, top: WHEEL.base - WHEEL.h, width: WHEEL.w, height: WHEEL.h, zIndex: 1 }}>
-          <Box sx={{ width: 44, height: 40, transform: 'scale(1.5)', transformOrigin: '0 0' }}>
+        <Box aria-hidden="true" sx={{ position: 'absolute', right: L.wheel.right, top: L.wheel.base - L.wheel.h, width: L.wheel.w, height: L.wheel.h, zIndex: Math.round(L.wheel.base) }}>
+          <Box sx={{ width: 44, height: 40, transform: `scale(${L.scale})`, transformOrigin: '0 0' }}>
             <WheelArt spin={ents.some((e) => pos[e.id]?.mode === 'wheel') && !reduce} />
           </Box>
         </Box>
       )}
 
       {W > 0 && ents.map((e) => pos[e.id] && (
-        <Hamster key={e.id} ent={e} st={main} stage={stage} size={e.main ? mainSize : SZ - 2}
+        <Hamster key={e.id} ent={e} st={main} stage={stage} L={L} size={e.main ? mainSize : L.sz - 4}
           tint={e.main ? 'none' : `hue-rotate(${(ids.indexOf(e.id) % 2 ? -1 : 1) * 14}deg) saturate(0.92)`}
           p={pos[e.id]} dead={dead && e.main} egg={egg} reduce={reduce} selected={bubble?.id === e.id}
           bubble={bubble?.id === e.id ? bubble.text : null} onTap={() => tap(e)} />
       ))}
 
       {!hasHouse && !hasWheel && pets.length === 0 && (
-        <Typography sx={{ position: 'absolute', left: 10, top: 12, right: 10, textAlign: 'center', fontSize: '0.75rem', lineHeight: 1.4, color: alpha(B.dark, '99'), fontFamily: "'Noto Sans KR',sans-serif", pointerEvents: 'none' }}>
-          {readOnly ? `${userName}의 마을은 아직 비어 있어요. 집·쳇바퀴·새 햄찌가 생기면 여기서 보여요` : '상점에서 집·쳇바퀴·입양권을 사면 마을이 꾸며져요'}
+        <Typography sx={{ position: 'absolute', left: 14, top: fill ? L.horizon * 0.62 : 12, right: 14, textAlign: 'center', fontSize: fill ? '0.9rem' : '0.75rem', lineHeight: 1.5, color: alpha(B.dark, 'aa'), fontFamily: "'Noto Sans KR',sans-serif", pointerEvents: 'none', wordBreak: 'keep-all' }}>
+          {readOnly ? `${userName}의 마을은 아직 비어 있어요. 집·쳇바퀴·새 햄찌가 생기면 여기서 보여요` : '햄찌 탭의 상점에서 집·쳇바퀴·입양권을 사면 마을이 꾸며져요'}
         </Typography>
       )}
     </Box>

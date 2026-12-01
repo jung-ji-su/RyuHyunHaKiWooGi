@@ -43,6 +43,7 @@ const EmotionThermometer = lazy(() => import('./EmotionThermometer'));
 const DiaryList         = lazy(() => import('./DiaryList'));
 const BucketList        = lazy(() => import('./Bucketlist'));
 const CoupleTamagotchi  = lazy(() => import('./CoupleTamagotchi'));
+const VillagePage       = lazy(() => import('./CoupleTamagotchi').then((m) => ({ default: m.VillagePage })));
 const PhotoBooth        = lazy(() => import('./PhotoBooth'));
 const AdminPage         = lazy(() => import('./pages/AdminPage'));
 
@@ -67,7 +68,7 @@ function Layout({ colorMode, setColorMode, season, setSeason }) {
   const location = useLocation();
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', height: '100dvh' }}>
-      <Box sx={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', minHeight: 0 }}>
+      <Box data-app-scroll sx={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', minHeight: 0 }}>
         <AnimatePresence mode="wait" initial={false}>
           {/* x 숏핸드 대신 transform 풀스트링(하드웨어 가속), enter/exit 거리를
               12px로 대칭, easing은 animate 스킬의 --ease-out 토큰 사용 */}
@@ -397,6 +398,13 @@ function AppInner() {
                 <CoupleTamagotchi currentUser={currentUser} />
               </Suspense>
             </SubPage>
+          } />
+
+          {/* 햄찌 마을 — SubPage 없이 전체 화면(자체 헤더+뒤로가기). 하단 탭바는 그대로(루돌프·눈 테두리가 탭바 기준이라) */}
+          <Route path="village" element={
+            <Suspense fallback={<PageLoader />}>
+              <VillagePage currentUser={currentUser} />
+            </Suspense>
           } />
 
           <Route path="photobooth" element={

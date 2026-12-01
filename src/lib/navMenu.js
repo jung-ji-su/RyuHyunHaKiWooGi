@@ -14,6 +14,7 @@ export const NAV_CATALOG = [
   { id: 'schedule',   path: ROUTES.SCHEDULE,   emoji: '📅', tabLabel: '일정',   name: '일정 보기',   sub: '등록된 일정 한눈에',   color: 'var(--c-pants)' },
   { id: 'diary',      path: ROUTES.DIARY,      emoji: '📖', tabLabel: '기록',   name: '전체 기록',   sub: '우리의 소중한 기록',   color: 'var(--c-pants)' },
   { id: 'tamagotchi', path: ROUTES.TAMAGOTCHI, emoji: '🐹', tabLabel: '햄찌',   name: '햄찌',        sub: '커플 펫 키우기 대결',  color: '#7B4FA6' },
+  { id: 'village',    path: ROUTES.VILLAGE,    emoji: '🏡', tabLabel: '마을',   name: '햄찌 마을',   sub: '우리 햄찌들의 마을',   color: '#7B4FA6' },
   { id: 'thermo',     path: ROUTES.THERMO,     emoji: '🌡️', tabLabel: '온도계', name: '감정 온도계', sub: '오늘 온도 기록',       color: 'var(--c-accent)' },
   { id: 'bucket',     path: ROUTES.BUCKET,     emoji: '🪣', tabLabel: '버킷',   name: '버킷리스트',  sub: '같이 이루고 싶은 것',  color: 'var(--c-success)' },
   { id: 'coupons',    path: ROUTES.COUPONS,    emoji: '🎟️', tabLabel: '쿠폰',   name: '쿠폰북',      sub: '사용 가능한 쿠폰',     color: 'var(--c-accent)' },
