@@ -7,11 +7,11 @@ import CelebrationIcon from '@mui/icons-material/Celebration';
 import RestartAltIcon from '@mui/icons-material/RestartAlt';
 import { motion, AnimatePresence, useAnimation } from 'framer-motion';
 import { db } from './firebase';
-import { doc, getDoc, setDoc, serverTimestamp, increment } from 'firebase/firestore';
+import { doc, getDoc, setDoc, addDoc, collection, serverTimestamp, increment } from 'firebase/firestore';
 import { alpha, B } from './lib/constants';
 import { DIARY_BONUS_CAP, diaryBonusFor, fetchTodayDiaryCount } from './lib/diaryBonus';
 import { toIso, isoAddDays, daysBetween } from './lib/date';
-import { COIN, coinsOf, villagePoopNow, planEquip, villageOf } from './lib/hamsterEconomy';
+import { COIN, coinsOf, villagePoopNow, planEquip, villageOf, leaveTrace, settleGuest, markGuestSeen, visitSentOf, VISIT } from './lib/hamsterEconomy';
 import { CoinPill, ShopDialog } from './components/HamsterShop';
 import HamsterVillage from './components/HamsterVillage';
 import { ownedOf, petsOf } from './lib/hamsterEconomy';
@@ -21,7 +21,8 @@ const USERS = ['지수', '현하'];
 // 코인·소유품은 increment/트랜잭션으로만 쓴다. 화면 상태에 들어 있는 옛 값으로 통째 저장(setDoc)하면 다른 기기의 적립/구매를 덮어쓰므로 저장 전에 뺀다.
 // 마을 똥(villagePoop)도 같은 이유로 뺀다 — 치우기/청소부가 명시적으로만 쓴다.
 // village(바닥·배경·치운 물건)도 같다 — 상점의 적용/해제(equip)에서만 명시적으로 쓴다.
-const MONEY_KEYS = ['coins', 'ownedItems', 'pets', 'villagePoop', 'village'];
+// guest(상대가 남긴 흔적·받은 밥)와 visitSent(내가 오늘 남긴 흔적 기록 = 하루 한도)도 트랜잭션(leaveTrace/settleGuest)으로만 쓴다 — 통째 저장이 한도를 되살리거나 상대의 쓰기를 덮으면 안 된다.
+const MONEY_KEYS = ['coins', 'ownedItems', 'pets', 'villagePoop', 'village', 'guest', 'visitSent'];
 const withoutMoney = (d) => { const o = { ...d }; for (const k of MONEY_KEYS) delete o[k]; return o; };
 
 // [신규] 단계별 사진 경로. 실제 사진 파일은 public/assets 폴더에 넣어두세요.
@@ -1077,6 +1078,7 @@ function useHamsterCare(currentUser) {
         if (visitCoin) payload[currentUser].coins = increment(COIN.visit);
         await setDoc(docRef, { ...payload, updatedAt: serverTimestamp() }, { merge: true });
         if (visitCoin) showCoinGain(COIN.visit);
+        syncGuest();   // 저장이 끝난 뒤에 — 상대가 준 밥을 한 번만 반영
       } catch (e) {
         if (activeRetryKeyRef.current !== myKey) return;
         console.error('타마고치 로드 오류:', e);
@@ -1165,7 +1167,7 @@ function useHamsterCare(currentUser) {
     const resetData = makeDefault();
     resetData.lastVisitDate = today; // 되돌린 오늘은 이미 방문한 것으로 처리
     const prevU = allData[targetUser];
-    const newAllData = { ...allData, [targetUser]: { ...resetData, coins: prevU.coins, ownedItems: prevU.ownedItems, pets: prevU.pets, village: prevU.village, villagePoop: prevU.villagePoop } };   // 코인·소유품은 알로 돌아가도 그대로
+    const newAllData = { ...allData, [targetUser]: { ...resetData, coins: prevU.coins, ownedItems: prevU.ownedItems, pets: prevU.pets, village: prevU.village, villagePoop: prevU.villagePoop, guest: prevU.guest, visitSent: prevU.visitSent } };   // 코인·소유품은 알로 돌아가도 그대로
     commit(newAllData);
     await setDoc(docRef, { [targetUser]: resetData, updatedAt: serverTimestamp() }, { merge: true });
   };
@@ -1188,7 +1190,7 @@ function useHamsterCare(currentUser) {
       lastCheerSentDate: prev.lastCheerSentDate ?? null,
       lastVisitDate: today,
     };
-    const newAllData = { ...allData, [targetUser]: { ...revived, coins: prev.coins, ownedItems: prev.ownedItems, pets: prev.pets, village: prev.village, villagePoop: prev.villagePoop } };
+    const newAllData = { ...allData, [targetUser]: { ...revived, coins: prev.coins, ownedItems: prev.ownedItems, pets: prev.pets, village: prev.village, villagePoop: prev.villagePoop, guest: prev.guest, visitSent: prev.visitSent } };
     commit(newAllData);
     await setDoc(docRef, { [targetUser]: revived, updatedAt: serverTimestamp() }, { merge: true });
   };
@@ -1247,6 +1249,30 @@ function useHamsterCare(currentUser) {
   };
   // 상점 구매 결과를 화면 상태에 합친다(저장은 트랜잭션이 이미 했다)
   const patchMe = (u) => { const all = allRef.current; if (all) commit({ ...all, [currentUser]: { ...all[currentUser], ...u } }); };
+  // 상대가 남긴 밥을 내 수치에 한 번만 반영(트랜잭션) — 로드 직후와 마을에 들어올 때 부른다. 화면 상태도 같이 갱신.
+  const syncGuest = async () => {
+    try {
+      const r = await settleGuest(db, docRef, currentUser);
+      if (r.ok && r.user) patchMe(r.user);
+    } catch (e) { console.error('방문 흔적 정산 오류:', e); }
+  };
+  // 주인이 "다녀갔어요" 배너를 확인
+  const markSeen = async () => {
+    const g = allRef.current?.[currentUser]?.guest; if (!g) return;
+    patchMe({ guest: { ...g, seen: true } });
+    try { await markGuestSeen(db, docRef, currentUser, g.at); } catch (e) { console.error('확인 저장 오류:', e); }
+  };
+  // 상대 마을에 흔적(밥 주기/좋아요) — 쓰는 곳은 서버 트랜잭션 안의 상대 guest·내 visitSent뿐. 성공하면 상대에게 알림(푸시+알림함).
+  const visit = async (kind) => {
+    const r = await leaveTrace(db, docRef, currentUser, otherUser, kind, today);
+    patchMe({ visitSent: r.sent ?? visitSentOf(allRef.current?.[currentUser], today) });
+    if (r.ok) {
+      const what = kind === 'feed' ? '햄찌에게 밥을 주고 갔어요 🍚' : '마을에 좋아요를 남기고 갔어요 💗';
+      addDoc(collection(db, 'notifications'), { writer: currentUser, type: 'village_visit', content: `${currentUser}가 마을에 다녀갔어요 🏡 ${what}`, createdAt: serverTimestamp(), isRead: false })
+        .catch((e) => console.error('다녀감 알림 오류:', e));
+    }
+    return r;
+  };
   const retry = () => {
     if (retryInFlightRef.current) return;
     retryInFlightRef.current = true;
@@ -1254,7 +1280,7 @@ function useHamsterCare(currentUser) {
   };
 
   return { allData, loading, loadError, retry, evolved, diaryBonus, coinGain, shakeControls, today, docRef, otherUser,
-    handleAction, handleResetPet, handleRevivePet, handleCheer, setVillagePoop, patchMe, equip };
+    handleAction, handleResetPet, handleRevivePet, handleCheer, setVillagePoop, patchMe, equip, syncGuest, markSeen, visit };
 }
 
 const CareContext = createContext(null);
@@ -1443,6 +1469,11 @@ export function VillagePage({ currentUser }) {
   const today = care.today;
   const otherUser = USERS.find((u) => u !== currentUser) ?? '';
   const mine = care.allData ? { state: 'ready', data: care.allData[currentUser] } : { state: care.loadError ? 'error' : 'loading' };
+  const [busy, setBusy] = useState(false);
+  const [vmsg, setVmsg] = useState('');
+  const ready = !!care.allData;
+  const syncGuest = care.syncGuest;
+  useEffect(() => { if (ready) syncGuest(); }, [ready]);   // eslint-disable-line react-hooks/exhaustive-deps -- 마을에 들어올 때 받은 밥 정산(트랜잭션, 여러 번 불려도 한 번만 반영)
 
   const load = async (user, set) => {
     set({ state: 'loading' });
@@ -1464,11 +1495,24 @@ export function VillagePage({ currentUser }) {
   const goBack = () => { if (location.key !== 'default') navigate(-1); else navigate('/tamagotchi', { replace: true }); };
   const toggle = () => {
     if (visiting) { setView('mine'); return; }
-    setView('partner'); load(otherUser, setPartner);        // 구경할 때마다 최신 데이터를 읽는다
+    setVmsg(''); setView('partner'); load(otherUser, setPartner);        // 구경할 때마다 최신 데이터를 읽는다
   };
   const who = visiting ? otherUser : currentUser;
   // 마을에서 하는 돌봄 — 보상·한도는 전부 공용 handleAction이 처리한다(여기엔 계산이 없다)
   const md = mine.data;
+  // 놀러 가서 할 수 있는 일 — 밥 주고 오기 / 좋아요, 이 둘뿐(하루 각 1번, 서버 트랜잭션이 한도·쓰는 필드를 강제). 마을 자체는 계속 읽기 전용이다.
+  const sent = visitSentOf(mine.data, today);
+  const partnerDead = !!partner?.data?.isDead;
+  const doVisit = async (kind) => {
+    if (busy) return; setBusy(true); setVmsg('');
+    try {
+      const r = await care.visit(kind);
+      setVmsg(r.ok ? (kind === 'feed' ? `🍚 ${otherUser}의 햄찌에게 밥을 줬어요! 알림도 갔어요` : `💗 좋아요를 남겼어요! 알림도 갔어요`)
+        : r.error === 'done' ? '오늘은 이미 했어요' : r.error === 'dead' ? '햄찌가 쉬고 있어서 밥을 줄 수 없어요' : '잠시 후 다시 해 주세요');
+    } catch (e) { console.error('흔적 남기기 오류:', e); setVmsg('저장하지 못했어요. 잠시 후 다시 해 주세요'); }
+    finally { setBusy(false); }
+  };
+  const guest = !visiting ? md?.guest : null;
   const careProps = md ? {
     data: md, canInteract: !md.isDead && md.todayInteracted !== today,
     feedsLeft: BASE_FEEDS + care.diaryBonus - feedsUsedToday(md, today), snackLeft: BASE_SNACKS + care.diaryBonus - (md.todaySnack ?? 0),
@@ -1485,7 +1529,7 @@ export function VillagePage({ currentUser }) {
           <Typography sx={{ fontFamily: "'Jua',sans-serif", color: B.pants, fontSize: '1.02rem', lineHeight: 1.2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
             {visiting ? `👀 ${otherUser}의 마을` : '🏡 우리 마을'}
           </Typography>
-          {visiting && <Typography sx={{ fontSize: '0.72rem', fontWeight: 700, color: alpha(B.dark, 'aa'), fontFamily: "'Noto Sans KR',sans-serif", lineHeight: 1.3 }}>구경 중 · 보기만 해요</Typography>}
+          {visiting && <Typography sx={{ fontSize: '0.72rem', fontWeight: 700, color: alpha(B.dark, 'aa'), fontFamily: "'Noto Sans KR',sans-serif", lineHeight: 1.3 }}>구경 중 · 밥 주기·좋아요만 할 수 있어요</Typography>}
         </Box>
         <Button onClick={toggle} disabled={visiting && partner?.state === 'loading'}
           sx={{ minHeight: 44, px: '10px', flexShrink: 0, borderRadius: '999px', fontFamily: "'Jua',sans-serif", fontSize: '0.78rem', whiteSpace: 'nowrap',
@@ -1500,6 +1544,19 @@ export function VillagePage({ currentUser }) {
         {!visiting && md && (
           <Box sx={{ position: 'absolute', top: 8, left: 10, zIndex: 5000, borderRadius: '999px', bgcolor: alpha(B.cream, 'f0') }}>
             <CoinPill coins={coinsOf(md)} gain={care.coinGain} onClick={() => setShopOpen(true)} />
+          </Box>
+        )}
+        {/* 상대가 다녀갔다는 표시 — 확인하면 사라진다 */}
+        {guest?.from && !guest.seen && (
+          <Box role="status" sx={{ position: 'absolute', top: 56, left: 10, right: 10, zIndex: 5000, display: 'flex', alignItems: 'center', gap: '8px', px: '12px', py: '8px', borderRadius: '14px',
+            bgcolor: alpha(B.cream, 'f6'), border: `1.5px solid ${alpha(B.pants, '55')}`, boxShadow: '0 2px 10px rgba(0,0,0,0.16)' }}>
+            <Box sx={{ flex: 1, minWidth: 0 }}>
+              <Typography sx={{ fontFamily: "'Jua',sans-serif", color: B.pants, fontSize: '0.95rem', lineHeight: 1.25 }}>🏡 {guest.from}가 다녀갔어요</Typography>
+              <Typography sx={{ fontSize: '0.74rem', color: alpha(B.dark, 'cc'), fontFamily: "'Noto Sans KR',sans-serif", lineHeight: 1.35 }}>
+                {[guest.fed && '🍚 밥을 주고 갔어요', guest.liked && '💗 좋아요를 남겼어요'].filter(Boolean).join(' · ')}{guest.fed && VISIT.feedHunger ? ` (포만감 +${VISIT.feedHunger})` : ''}
+              </Typography>
+            </Box>
+            <Button onClick={care.markSeen} sx={{ minWidth: 56, minHeight: 44, borderRadius: '12px', fontFamily: "'Jua',sans-serif", fontSize: '0.85rem', color: B.pants }}>확인</Button>
           </Box>
         )}
         {cur?.state === 'ready' ? (
@@ -1518,6 +1575,21 @@ export function VillagePage({ currentUser }) {
                 <Button onClick={() => (visiting ? load(otherUser, setPartner) : care.retry())}
                   sx={{ mt: 1, minHeight: 44, fontFamily: "'Noto Sans KR',sans-serif", color: B.pants, textDecoration: 'underline' }}>다시 시도</Button>
               )}
+            </Box>
+          </Box>
+        )}
+        {visiting && partner?.state === 'ready' && md && (
+          <Box sx={{ position: 'absolute', left: 10, right: 10, bottom: 10, zIndex: 3000, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px', pointerEvents: 'none' }}>
+            {vmsg && <Typography role="status" sx={{ px: '12px', py: '4px', borderRadius: '999px', bgcolor: alpha(B.cream, 'f2'), fontSize: '0.76rem', fontWeight: 700, color: B.dark, fontFamily: "'Noto Sans KR',sans-serif", boxShadow: '0 1px 6px rgba(0,0,0,0.16)' }}>{vmsg}</Typography>}
+            <Box sx={{ display: 'flex', gap: '8px', pointerEvents: 'auto' }}>
+              {[{ k: 'feed', done: sent.fed, off: partnerDead, label: '🍚 밥 주고 오기', doneLabel: '🍚 오늘 밥 줬어요', offLabel: '🍚 쉬는 중' },
+                { k: 'like', done: sent.liked, off: false, label: '💗 좋아요', doneLabel: '💗 오늘 눌렀어요' }].map((b) => (
+                <Button key={b.k} disabled={busy || b.done || b.off} onClick={() => doVisit(b.k)}
+                  sx={{ minHeight: 44, px: '16px', borderRadius: '999px', fontFamily: "'Jua',sans-serif", fontSize: '0.9rem', whiteSpace: 'nowrap', color: '#fff', bgcolor: B.pants, boxShadow: '0 2px 8px rgba(0,0,0,0.2)',
+                    '&:hover': { bgcolor: B.pantsHover }, '&.Mui-disabled': { bgcolor: alpha(B.cream, 'f2'), color: alpha(B.dark, '99'), border: `1.5px solid ${alpha(B.dark, '22')}` } }}>
+                  {b.off ? b.offLabel : b.done ? b.doneLabel : b.label}
+                </Button>
+              ))}
             </Box>
           </Box>
         )}

@@ -110,6 +110,7 @@
 | `hug` · `temp_diff` | 토닥/온도차 | `/thermo` |
 | `coupon` · `coupon_used` | 쿠폰 | `/coupons` |
 | `photo` · `photo_done` | 네컷 2컷 도착 / 완성 | `/photobooth` |
+| `village_visit` | 상대가 마을에 다녀감(밥 주기·좋아요) | `/village` |
 | `jilta` | 질타 | `/` |
 
 ### iOS PWA 대응

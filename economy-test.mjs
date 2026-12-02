@@ -3,7 +3,7 @@
 import { initializeTestEnvironment } from '@firebase/rules-unit-testing';
 import { readFileSync } from 'fs';
 import { doc, getDoc, setDoc, increment } from 'firebase/firestore';
-import { purchaseItem, planPurchase, cleanPetName, COIN, priceOf, ticketPrice, poopCountNow, settlePoop, poopCap, poopIntervalMs, CLEANER_OFFLINE_MAX, planEquip, villageOf, placedOf, SHOP_ITEMS } from './src/lib/hamsterEconomy.js';
+import { purchaseItem, planPurchase, cleanPetName, COIN, priceOf, ticketPrice, poopCountNow, settlePoop, poopCap, poopIntervalMs, CLEANER_OFFLINE_MAX, planEquip, villageOf, placedOf, SHOP_ITEMS, leaveTrace, settleGuest, markGuestSeen, visitSentOf, VISIT } from './src/lib/hamsterEconomy.js';
 const HOUSE = priceOf('house', 0), WHEEL = priceOf('wheel', 0), CLEANER = priceOf('cleaner', 0), T1 = ticketPrice(0), T2 = ticketPrice(1);
 
 const env = await initializeTestEnvironment({ projectId: 'demo-rules', firestore: { rules: readFileSync('firestore.rules', 'utf8') } });
@@ -130,6 +130,84 @@ check('똥 정산: 상한이면 하나 치운 뒤 시계가 지금부터 다시'
 check('이름 8자 제한(이모지 포함 코드포인트 단위)', cleanPetName('가나다라마바사아자차') === '가나다라마바사아' && cleanPetName('🐹🐹🐹🐹🐹🐹🐹🐹🐹') === '🐹'.repeat(8));
 check('필드 없는 옛 데이터도 안전(coins 0 → 부족)', planPurchase({}, 'house', '', T).error === 'coins');
 check('알 수 없는 아이템 거부', planPurchase({ coins: 999 }, 'castle', '', T).error === 'unknown');
+
+
+// ── 상대 마을 흔적(밥/좋아요) ─────────────────────────────────────────
+const O = '현하';
+const vfull = { stage: 2, level: 4, xp: 50, hunger: 40, love: 50, health: 70, weight: 55, coins: 77, ownedItems: ['house', 'lamp'], pets: [{ id: 'p1', name: 'a' }], village: { floor: 'hay', bg: 'night', off: ['lamp'] }, villagePoop: { n: 2, at: 5 }, todayInteracted: T, todayFeedCount: 2, todayFeedDate: T, todaySnack: 1, lastSnackDate: T };
+const vseed = (o = {}, me = {}) => setDoc(ref, { [U]: { ...vfull, ...me }, [O]: { ...vfull, ...o } });
+const vboth = async () => (await getDoc(ref)).data();
+const vstrip = (u) => { const c = { ...u }; delete c.guest; delete c.visitSent; return c; };
+
+await vseed();
+const vb = await vboth();
+r = await leaveTrace(db, ref, U, O, 'feed', T);
+let a = await vboth();
+check('밥 주고 오기: 성공, 상대 guest에 흔적(밥 대기 1)', r.ok && a[O].guest.from === U && a[O].guest.fed === true && a[O].guest.pendingFeed === 1 && a[O].guest.seen === false, JSON.stringify(a[O].guest));
+check('밥 주고 오기: 상대 문서에서 guest 외 모든 필드 그대로(코인·꾸미기·수치·한도)', JSON.stringify(vstrip(a[O])) === JSON.stringify(vstrip(vb[O])), JSON.stringify(a[O]));
+check('밥 주고 오기: 내 문서도 visitSent 외 그대로(코인·보상 없음)', JSON.stringify(vstrip(a[U])) === JSON.stringify(vstrip(vb[U])) && a[U].visitSent.fed === true && a[U].visitSent.liked === false, JSON.stringify(a[U]));
+check('밥을 줘도 상대 수치는 주인이 정산하기 전엔 그대로(hunger 40)', a[O].hunger === 40 && a[O].love === 50);
+
+r = await leaveTrace(db, ref, U, O, 'feed', T); a = await vboth();
+check('같은 날 밥 2번째 거부, 대기 수 그대로', !r.ok && r.error === 'done' && a[O].guest.pendingFeed === 1);
+r = await leaveTrace(db, ref, U, O, 'like', T); a = await vboth();
+check('좋아요는 별개 한도로 성공, 밥 기록 유지', r.ok && a[O].guest.liked === true && a[O].guest.fed === true && a[O].guest.pendingFeed === 1 && a[U].visitSent.fed && a[U].visitSent.liked, JSON.stringify([a[O].guest, a[U].visitSent]));
+r = await leaveTrace(db, ref, U, O, 'like', T);
+check('좋아요 2번째 거부', !r.ok && r.error === 'done');
+r = await leaveTrace(db, ref, U, O, 'coins', T);
+check('허용 안 된 종류(coins) 거부', !r.ok && r.error === 'kind');
+r = await leaveTrace(db, ref, U, U, 'feed', T);
+check('자기 마을엔 불가', !r.ok && r.error === 'self');
+
+r = await leaveTrace(db, ref, U, O, 'feed', '2026-12-02'); a = await vboth();
+check('다음 날 다시 가능, 안 읽은 밥 대기 누적 2, 오늘 기준으로 흔적 갱신', r.ok && a[O].guest.day === '2026-12-02' && a[O].guest.pendingFeed === 2 && a[O].guest.liked === false && a[O].guest.fed === true, JSON.stringify(a[O].guest));
+for (const d of ['2026-12-03', '2026-12-04', '2026-12-05']) await leaveTrace(db, ref, U, O, 'feed', d);
+a = await vboth();
+check('밥 대기는 상한 3', a[O].guest.pendingFeed === VISIT.pendingCap, String(a[O].guest.pendingFeed));
+
+let vs = await settleGuest(db, ref, O); a = await vboth();
+check('주인 정산: 밥 3개 → 포만 +30·애정 +15, 대기 0', vs.ok && vs.applied === 3 && a[O].hunger === 70 && a[O].love === 65 && a[O].guest.pendingFeed === 0, JSON.stringify([vs, a[O]]));
+check('정산이 건드린 건 hunger/love/guest뿐(코인·꾸미기·한도·XP 그대로)', (() => { const f = (u) => { const c = vstrip(u); delete c.hunger; delete c.love; return JSON.stringify(Object.entries(c).sort()); }; return f(a[O]) === f(vb[O]); })());
+vs = await settleGuest(db, ref, O); a = await vboth();
+check('정산 2번째는 아무것도 안 함(이중 반영 없음)', vs.ok && vs.applied === 0 && a[O].hunger === 70 && a[O].love === 65);
+
+await vseed({ guest: { from: U, day: T, at: 1, seen: false, fed: true, liked: false, pendingFeed: 1 } });
+const vrs = await Promise.all([settleGuest(db, ref, O), settleGuest(db, ref, O), settleGuest(db, ref, O)]); a = await vboth();
+check('동시 정산 3번 → 포만 +10 한 번만', a[O].hunger === 40 + VISIT.feedHunger && a[O].guest.pendingFeed === 0 && vrs.filter((x) => x.applied > 0).length === 1, JSON.stringify([vrs, a[O]]));
+
+await vseed();
+const rv = await Promise.all([leaveTrace(db, ref, U, O, 'feed', T), leaveTrace(db, ref, U, O, 'feed', T), leaveTrace(db, ref, U, O, 'feed', T)]); a = await vboth();
+check('동시 밥 3번 → 1번만 성공, 대기 1', rv.filter((x) => x.ok).length === 1 && a[O].guest.pendingFeed === 1, JSON.stringify(rv.map((x) => x.ok)));
+
+await vseed({ guest: { from: U, day: '2026-11-30', at: 1, seen: true, fed: true, liked: false, pendingFeed: 1 } });
+const rr = await Promise.all([settleGuest(db, ref, O), leaveTrace(db, ref, U, O, 'feed', T)]); a = await vboth();
+const s3 = await settleGuest(db, ref, O); a = await vboth();
+check('정산과 방문이 겹쳐도 밥 2개 모두 한 번씩만 반영(포만 40→60)', a[O].hunger === 60 && a[O].guest.pendingFeed === 0 && rr[1].ok, JSON.stringify([rr, s3, a[O]]));
+
+await vseed({ isDead: true, hunger: 0, love: 0 });
+r = await leaveTrace(db, ref, U, O, 'feed', T);
+check('죽은 햄찌에겐 밥 불가', !r.ok && r.error === 'dead');
+r = await leaveTrace(db, ref, U, O, 'like', T);
+check('죽은 햄찌에도 좋아요(다녀감)는 가능', r.ok);
+await vseed({ isDead: true, hunger: 0, love: 0, guest: { from: U, day: T, at: 1, seen: false, fed: true, liked: false, pendingFeed: 2 } });
+vs = await settleGuest(db, ref, O); a = await vboth();
+check('죽은 뒤 정산: 수치 그대로, 대기 비움', vs.ok && vs.applied === 0 && a[O].hunger === 0 && a[O].guest.pendingFeed === 0);
+
+await vseed({ hunger: 95, love: 98, guest: { from: U, day: T, at: 1, seen: false, fed: true, liked: false, pendingFeed: 1 } });
+await settleGuest(db, ref, O); a = await vboth();
+check('정산은 100을 넘지 않는다', a[O].hunger === 100 && a[O].love === 100);
+
+await vseed({ guest: { from: U, day: T, at: 111, seen: false, fed: false, liked: true, pendingFeed: 0 } });
+let sn = await markGuestSeen(db, ref, O, 999); a = await vboth();
+check('다른(새) 흔적이면 확인 처리 안 함', !sn.ok && a[O].guest.seen === false);
+sn = await markGuestSeen(db, ref, O, 111); a = await vboth();
+check('보던 흔적이면 seen=true, 나머지 그대로', sn.ok && a[O].guest.seen === true && a[O].guest.liked === true && a[O].guest.at === 111);
+
+await vseed({}, { visitSent: { day: T, fed: true, liked: true } });
+r = await leaveTrace(db, ref, U, O, 'feed', T);
+check('서버에 오늘 기록이 있으면 거부(기기 상태 무관)', !r.ok && r.error === 'done');
+check('visitSentOf: 옛 날짜는 오늘 기준 빈 기록', JSON.stringify(visitSentOf({ visitSent: { day: '2026-01-01', fed: true, liked: true } }, T)) === JSON.stringify({ day: T, fed: false, liked: false }));
+
 
 console.log(out.join('\n'));
 await env.cleanup();

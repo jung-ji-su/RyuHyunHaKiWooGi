@@ -115,6 +115,7 @@ const ROUTE = {
   coupon_used:  `${BASE}/coupons`,
   photo:        `${BASE}/photobooth`,
   photo_done:   `${BASE}/photobooth`,
+  village_visit: `${BASE}/village`,
   jilta:        BASE,
 };
 

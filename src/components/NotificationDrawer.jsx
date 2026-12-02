@@ -23,6 +23,7 @@ const TYPE_META = {
   coupon_used:  { icon: '✅', color: '#43A047', label: '쿠폰사용' },
   photo:        { icon: '📸', color: '#FF6B9D', label: '네컷' },
   photo_done:   { icon: '🎞️', color: '#FF6B9D', label: '네컷완성' },
+  village_visit: { icon: '🏡', color: '#43A047', label: '다녀감' },
   jilta:        { icon: '😤', color: '#E53935', label: '질타' },
 };
 
@@ -61,6 +62,7 @@ const TYPE_ROUTES = {
   thermo: '/thermo', temp_diff: '/thermo', hug: '/thermo',
   coupon: '/coupons', coupon_used: '/coupons',
   photo: '/photobooth', photo_done: '/photobooth',
+  village_visit: '/village',
   jilta: '/',
 };
 

@@ -518,7 +518,7 @@ export default function HamsterVillage({ userName, main, stage, owned, pets, fil
       {TINT[bgId] && <Box aria-hidden="true" sx={{ position: 'absolute', inset: 0, bgcolor: TINT[bgId], pointerEvents: 'none', zIndex: 2500 }} />}
 
       {!hasHouse && !hasWheel && pets.length === 0 && placed.length === 0 && (
-        <Typography sx={{ position: 'absolute', left: 14, right: 14, bottom: fill ? 10 : 'auto', top: fill ? 'auto' : 12, textAlign: 'center', fontSize: '0.75rem', lineHeight: 1.45, color: alpha(B.dark, '88'), zIndex: 1, fontFamily: "'Noto Sans KR',sans-serif", pointerEvents: 'none', wordBreak: 'keep-all' }}>
+        <Typography sx={{ position: 'absolute', left: 14, right: 14, bottom: fill ? (readOnly ? 70 : 10) : 'auto', top: fill ? 'auto' : 12, textAlign: 'center', fontSize: '0.75rem', lineHeight: 1.45, color: alpha(B.dark, '88'), zIndex: 1, fontFamily: "'Noto Sans KR',sans-serif", pointerEvents: 'none', wordBreak: 'keep-all' }}>
           {readOnly ? `${userName}의 마을은 아직 비어 있어요. 집·쳇바퀴·새 햄찌가 생기면 여기서 보여요` : '햄찌를 탭하면 돌볼 수 있어요 · 위의 코인을 눌러 상점에서 마을을 꾸며요'}
         </Typography>
       )}

@@ -144,3 +144,79 @@ export function settlePoop(vp, now, hamsters, hasCleaner, removed = 0) {
   return { n, at: capped ? now : at0 + made * I };
 }
 export const villagePoopNow = (u, now) => poopCountNow(u?.villagePoop, now, hamsterCountOf(u), hasCleanerOf(u));
+
+// ── 상대 마을에 흔적 남기기(2026-12-02) ─────────────────────────────────
+// 놀러 가서 할 수 있는 건 딱 둘: 밥 주고 오기(feed) · 좋아요(like). 하루에 각각 1번(보내는 사람 기준).
+//  - 방문자가 상대 문서에 쓰는 필드는 `<상대>.guest` 하나뿐이다(+자기 `<나>.visitSent` 하루 기록). 상대의 hunger/love/coins/village/ownedItems 등은 건드리지 않는다.
+//    밥 효과는 guest.pendingFeed(받은 밥 대기 수)로만 남기고, 주인이 자기 기기에서 settleGuest 트랜잭션으로 한 번만 자기 수치에 반영한다
+//    → 주인이 옛 상태로 통째 저장해도 방문자의 쓰기가 덮이지 않고, 두 번 반영되지도 않는다.
+//  - 하루 한도는 서버 문서의 visitSent로 트랜잭션 안에서 판정(기기 상태를 믿지 않음). 상대의 밥·간식·쓰다듬기 하루 한도와는 별개라 대신 소모하지 않는다.
+//  - 코인·XP·체중은 아무에게도 안 준다(서로 눌러 주기만 해서 쌓이는 방치 수익 방지). 밥은 포만감 +10·애정 +5가 전부.
+export const VISIT = { feedHunger: 10, feedLove: 5, pendingCap: 3 };
+export const VISIT_KINDS = ['feed', 'like'];
+export const visitSentOf = (u, today) => (u?.visitSent?.day === today ? { day: today, fed: !!u.visitSent.fed, liked: !!u.visitSent.liked } : { day: today, fed: false, liked: false });
+
+// 순수 판정 — sender/owner는 각자 문서(맵). 반환 { ok, error?, sent?, guest? }
+export function planVisit(senderName, sender, owner, kind, today, now) {
+  if (!VISIT_KINDS.includes(kind)) return { ok: false, error: 'kind' };
+  const sent = visitSentOf(sender, today);
+  if (kind === 'feed' && sent.fed) return { ok: false, error: 'done' };
+  if (kind === 'like' && sent.liked) return { ok: false, error: 'done' };
+  if (kind === 'feed' && owner?.isDead) return { ok: false, error: 'dead' };
+  const g = owner?.guest, same = g?.day === today;
+  const pend = Math.max(0, Math.min(VISIT.pendingCap, Math.floor(Number(g?.pendingFeed) || 0)));
+  return {
+    ok: true,
+    sent: { ...sent, ...(kind === 'feed' ? { fed: true } : { liked: true }) },
+    guest: {
+      from: senderName, day: today, at: now, seen: false,
+      fed: (same && !!g.fed) || kind === 'feed', liked: (same && !!g.liked) || kind === 'like',
+      pendingFeed: Math.min(VISIT.pendingCap, pend + (kind === 'feed' ? 1 : 0)),
+    },
+  };
+}
+
+// 방문자 쪽 트랜잭션: 쓰는 곳은 `<상대>.guest`와 `<나>.visitSent` 두 필드뿐.
+export async function leaveTrace(db, docRef, senderName, ownerName, kind, today) {
+  if (!senderName || !ownerName || senderName === ownerName) return { ok: false, error: 'self' };
+  return runTransaction(db, async (tx) => {
+    const snap = await tx.get(docRef);
+    const all = snap.exists() ? snap.data() : null;
+    if (!all?.[senderName] || !all?.[ownerName]) return { ok: false, error: 'nodata' };
+    const plan = planVisit(senderName, all[senderName], all[ownerName], kind, today, Date.now());
+    if (!plan.ok) return { ok: false, error: plan.error, sent: visitSentOf(all[senderName], today) };
+    tx.update(docRef, { [`${senderName}.visitSent`]: plan.sent, [`${ownerName}.guest`]: plan.guest });
+    return { ok: true, sent: plan.sent, guest: plan.guest };
+  });
+}
+
+// 주인 쪽 트랜잭션: 받은 밥을 내 수치에 한 번만 반영하고 대기 수를 0으로. 죽어 있으면 반영 없이 비운다.
+export async function settleGuest(db, docRef, user) {
+  return runTransaction(db, async (tx) => {
+    const snap = await tx.get(docRef);
+    const u = snap.exists() ? snap.data()?.[user] : null;
+    if (!u) return { ok: false, error: 'nodata' };
+    const pend = Math.max(0, Math.min(VISIT.pendingCap, Math.floor(Number(u.guest?.pendingFeed) || 0)));
+    if (!pend) return { ok: true, applied: 0, user: { guest: u.guest ?? null } };
+    const upd = { [`${user}.guest.pendingFeed`]: 0 };
+    let hunger = u.hunger, love = u.love;
+    if (!u.isDead) {
+      hunger = Math.min(100, (Number(u.hunger) || 0) + pend * VISIT.feedHunger);
+      love = Math.min(100, (Number(u.love) || 0) + pend * VISIT.feedLove);
+      upd[`${user}.hunger`] = hunger; upd[`${user}.love`] = love;
+    }
+    tx.update(docRef, upd);
+    return { ok: true, applied: u.isDead ? 0 : pend, user: { hunger, love, guest: { ...u.guest, pendingFeed: 0 } } };
+  });
+}
+
+// 주인이 "다녀갔어요" 배너를 확인했을 때 — 보고 있던 그 흔적일 때만(그 사이 새 흔적이 오면 유지)
+export async function markGuestSeen(db, docRef, user, at) {
+  return runTransaction(db, async (tx) => {
+    const snap = await tx.get(docRef);
+    const g = snap.exists() ? snap.data()?.[user]?.guest : null;
+    if (!g || g.at !== at || g.seen) return { ok: false };
+    tx.update(docRef, { [`${user}.guest.seen`]: true });
+    return { ok: true };
+  });
+}
