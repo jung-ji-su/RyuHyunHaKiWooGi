@@ -5,6 +5,7 @@ import { alpha, B } from '../lib/constants';
 import { HouseArt, WheelArt, BroomArt } from './HamsterShop';
 import { poopCountNow, itemOf, DEFAULT_FLOOR, DEFAULT_BG } from '../lib/hamsterEconomy';
 import { SkyArt, GiftBoxArt } from './VillageDecor';
+import { clampGround, lerpPos, dragTarget, isDrag } from '../lib/villageDrag';
 import { DIM, SLOTS, TINT, LIT } from './villageDecorData';
 import { OBJECT_ART } from './villageObjectArt';
 
@@ -102,7 +103,7 @@ function useWander({ ids, W, H, L, active, frozen, hasHouse, hasWheel, held = nu
   const heldId = held?.id ?? '';
   const hx = held?.x, hy = held?.y;
   useEffect(() => {
-    if (!heldId || hx == null) return;
+    if (!heldId || !Number.isFinite(hx) || !Number.isFinite(hy)) return;
     setPos((p) => (p[heldId] ? { ...p, [heldId]: { ...p[heldId], x: hx, y: hy, mode: 'idle', dur: 0, hidden: false } } : p));
   }, [heldId, hx, hy]);
   const blocksRef = useRef(blocks);
@@ -119,7 +120,7 @@ function useWander({ ids, W, H, L, active, frozen, hasHouse, hasWheel, held = nu
       ids.forEach((id, i) => {
         const p = prev[id];
         const hd = heldRef.current;
-        next[id] = hd && hd.id === id && p ? { ...p, x: hd.x, y: hd.y, mode: 'idle', dur: 0, hidden: false }
+        next[id] = hd && hd.id === id && p && Number.isFinite(hd.x) && Number.isFinite(hd.y) ? { ...p, x: hd.x, y: hd.y, mode: 'idle', dur: 0, hidden: false }
           : p
           ? { ...p, x: Math.min(maxX, p.x), y: Math.min(L.yMax, Math.max(L.yMin, p.y)) }
           : { x: Math.min(maxX, Math.max(0, (maxX * (i + 1)) / (ids.length + 1) + rnd(-20, 20))), y: rnd(L.yMin, L.yMax), flip: i % 2 ? -1 : 1, mode: 'idle', hidden: false, dur: 0 };
@@ -143,7 +144,7 @@ function useWander({ ids, W, H, L, active, frozen, hasHouse, hasWheel, held = nu
       const dist = Math.hypot(to.x - from.x, to.y - from.y);
       const dur = Math.max(0.8, dist / L.speed);
       tgt[id] = { x: to.x, y: to.y };
-      const patch = { x: to.x, y: to.y, mode, dur };
+      const patch = { x: to.x, y: to.y, mode, dur, fx: from.x, fy: from.y, t0: nowMs() };
       if (to.x !== from.x) patch.flip = to.x > from.x ? 1 : -1;
       upd(id, patch);
       later(then, dur * 1000);
@@ -407,27 +408,26 @@ export default function HamsterVillage({ userName, main, stage, owned, pets, fil
   // 거의 안 움직이고 떼면 탭(기존 동작: 돌보기 메뉴/말풍선). 고정은 메뉴가 없으면 PIN_MS 뒤에 풀려 다시 돌아다닌다.
   const dragRef = useRef(null);
   const lastDragEnd = useRef(0);
-  const visualPos = (id) => {   // 지금 화면에 보이는 자리(걷는 중이면 중간 지점) — 컨테이너 기준 좌표
-    const el = ref.current?.querySelector(`[data-hid="${id}"]`), box = ref.current;
-    if (!el || !box) return pos[id] ? { x: pos[id].x, y: pos[id].y } : { x: 0, y: L.yMin };
-    const r = el.getBoundingClientRect(), c = box.getBoundingClientRect();
-    return { x: r.left - c.left - box.clientLeft, y: r.top - c.top - box.clientTop + L.sz };
+  // 좌표 계산은 전부 lib/villageDrag.js(순수 함수, 단위 테스트 있음). DOM(getBoundingClientRect 등)은 읽지 않는다.
+  const bounds = { maxX: Math.max(0, W - L.sz), yMin: L.yMin, yMax: L.yMax };
+  const curPos = (id) => {   // 지금 보이는 자리 = 저장된 걷기 정보에서 계산, 땅 안으로 가둠
+    const p = pos[id]; if (!p) return { x: 0, y: L.yMin };
+    const v = lerpPos(p, nowMs());
+    return clampGround(v.x, v.y, bounds, { x: p.x, y: p.y });
   };
-  const clampPt = (x, y) => ({ x: Math.max(0, Math.min(Math.max(0, W - L.sz), x)), y: Math.max(L.yMin, Math.min(L.yMax, y)) });
   const drag = canCare && !dead ? {
     justDragged: () => nowMs() - lastDragEnd.current < 350,
     down: (e, ent) => {
       if (e.button > 0 || pos[ent.id]?.mode === 'wheel' || pos[ent.id]?.hidden) return;
-      const v = visualPos(ent.id);
+      const v = curPos(ent.id);
       dragRef.current = { id: ent.id, sx: e.clientX, sy: e.clientY, ox: v.x, oy: v.y, moved: false };
       try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* 지원 안 함 */ }
       if (!menu) setHeld({ id: ent.id, x: v.x, y: v.y });   // 눌린 순간 제자리에 세운다
     },
     move: (e) => {
       const d = dragRef.current; if (!d) return;
-      const dx = e.clientX - d.sx, dy = e.clientY - d.sy;
-      if (!d.moved) { if (Math.hypot(dx, dy) < 8) return; d.moved = true; setMenu(false); setFb(null); setBubble(null); }
-      const c = clampPt(d.ox + dx, d.oy + dy);
+      if (!d.moved) { if (!isDrag({ x: d.sx, y: d.sy }, e.clientX, e.clientY)) return; d.moved = true; setMenu(false); setFb(null); setBubble(null); }
+      const c = dragTarget({ x: d.ox, y: d.oy }, { x: d.sx, y: d.sy }, e.clientX, e.clientY, bounds);
       setHeld({ id: d.id, x: c.x, y: c.y, drag: true });
     },
     up: (e) => {
@@ -449,7 +449,7 @@ export default function HamsterVillage({ userName, main, stage, owned, pets, fil
     if (ent.main && canCare && !dead) {
       if (menu) { closeMenu(); return; }
       if (pos.main?.mode === 'wheel') { setBubble({ id: ent.id, text: '쳇바퀴 타는 중!' }); return; }
-      const v = held?.id === 'main' ? held : visualPos('main');   // 누른 순간 세운 자리(또는 지금 보이는 자리) 그대로 — 목적지로 튀지 않게
+      const v = held?.id === 'main' ? clampGround(held.x, held.y, bounds, curPos('main')) : curPos('main');   // 누른 순간 세운 자리(또는 지금 보이는 자리) 그대로 — 목적지로 튀지 않게
       setBubble(null); setHeld({ id: 'main', x: v.x, y: v.y }); setMenu(true);
       return;
     }
