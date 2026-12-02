@@ -10,6 +10,7 @@ import { doc, getDoc, getDocs, query, where, setDoc, addDoc, collection, serverT
 import { alpha, B } from './lib/constants';
 import { DIARY_BONUS_CAP, diaryBonusFor, fetchTodayDiaryCount } from './lib/diaryBonus';
 import { toIso, isoAddDays, daysBetween } from './lib/date';
+import { claimXmasGift, XMAS_GIFT, isGiftDayKST, xmasClaimedToday } from './lib/xmas';
 import { COIN, coinsOf, villagePoopNow, planEquip, villageOf, leaveTrace, settleGuest, markGuestSeen, visitSentOf, VISIT } from './lib/hamsterEconomy';
 import { CoinPill, ShopDialog } from './components/HamsterShop';
 import VoiceGiftDialog from './components/VoiceGiftDialog';
@@ -24,7 +25,7 @@ const USERS = ['지수', '현하'];
 // village(바닥·배경·치운 물건)도 같다 — 상점의 적용/해제(equip)에서만 명시적으로 쓴다.
 // guest(상대가 남긴 흔적·받은 밥)와 visitSent(내가 오늘 남긴 흔적 기록 = 하루 한도)도 트랜잭션(leaveTrace/settleGuest)으로만 쓴다 — 통째 저장이 한도를 되살리거나 상대의 쓰기를 덮으면 안 된다.
 // giftSent(오늘 보낸 음성 선물 기록)·giftPending(마을에 쌓인 안 열린 상자 수)도 voiceGift.js 트랜잭션으로만 쓴다.
-const MONEY_KEYS = ['coins', 'ownedItems', 'pets', 'villagePoop', 'village', 'guest', 'visitSent', 'giftSent', 'giftPending'];
+const MONEY_KEYS = ['coins', 'ownedItems', 'pets', 'villagePoop', 'village', 'guest', 'visitSent', 'giftSent', 'giftPending', 'xmasClaim'];
 const withoutMoney = (d) => { const o = { ...d }; for (const k of MONEY_KEYS) delete o[k]; return o; };
 
 // [신규] 단계별 사진 경로. 실제 사진 파일은 public/assets 폴더에 넣어두세요.
@@ -1116,7 +1117,7 @@ function useHamsterCare(currentUser) {
     const resetData = makeDefault();
     resetData.lastVisitDate = today; // 되돌린 오늘은 이미 방문한 것으로 처리
     const prevU = allData[targetUser];
-    const newAllData = { ...allData, [targetUser]: { ...resetData, coins: prevU.coins, ownedItems: prevU.ownedItems, pets: prevU.pets, village: prevU.village, villagePoop: prevU.villagePoop, guest: prevU.guest, visitSent: prevU.visitSent, giftSent: prevU.giftSent, giftPending: prevU.giftPending } };   // 코인·소유품은 알로 돌아가도 그대로
+    const newAllData = { ...allData, [targetUser]: { ...resetData, coins: prevU.coins, ownedItems: prevU.ownedItems, pets: prevU.pets, village: prevU.village, villagePoop: prevU.villagePoop, guest: prevU.guest, visitSent: prevU.visitSent, giftSent: prevU.giftSent, giftPending: prevU.giftPending, xmasClaim: prevU.xmasClaim } };   // 코인·소유품은 알로 돌아가도 그대로
     commit(newAllData);
     await setDoc(docRef, { [targetUser]: resetData, updatedAt: serverTimestamp() }, { merge: true });
   };
@@ -1139,7 +1140,7 @@ function useHamsterCare(currentUser) {
       lastCheerSentDate: prev.lastCheerSentDate ?? null,
       lastVisitDate: today,
     };
-    const newAllData = { ...allData, [targetUser]: { ...revived, coins: prev.coins, ownedItems: prev.ownedItems, pets: prev.pets, village: prev.village, villagePoop: prev.villagePoop, guest: prev.guest, visitSent: prev.visitSent, giftSent: prev.giftSent, giftPending: prev.giftPending } };
+    const newAllData = { ...allData, [targetUser]: { ...revived, coins: prev.coins, ownedItems: prev.ownedItems, pets: prev.pets, village: prev.village, villagePoop: prev.villagePoop, guest: prev.guest, visitSent: prev.visitSent, giftSent: prev.giftSent, giftPending: prev.giftPending, xmasClaim: prev.xmasClaim } };
     commit(newAllData);
     await setDoc(docRef, { [targetUser]: revived, updatedAt: serverTimestamp() }, { merge: true });
   };
@@ -1222,6 +1223,15 @@ function useHamsterCare(currentUser) {
     }
     return r;
   };
+  // 12/24~25 크리스마스 선물상자 — 코인은 서버 트랜잭션(claimXmasGift)이 하루 1번만 지급
+  const claimXmas = async () => {
+    try {
+      const r = await claimXmasGift(db, docRef, currentUser);
+      if (r.user) patchMe(r.user);
+      if (r.ok) showCoinGain(r.coin);
+      return r;
+    } catch (e) { console.error('크리스마스 선물 오류:', e); return { ok: false, error: 'net' }; }
+  };
   const retry = () => {
     if (retryInFlightRef.current) return;
     retryInFlightRef.current = true;
@@ -1229,7 +1239,7 @@ function useHamsterCare(currentUser) {
   };
 
   return { allData, loading, loadError, retry, evolved, diaryBonus, coinGain, shakeControls, today, docRef, otherUser,
-    handleAction, handleResetPet, handleRevivePet, handleCheer, setVillagePoop, patchMe, equip, syncGuest, markSeen, visit };
+    handleAction, handleResetPet, handleRevivePet, handleCheer, setVillagePoop, patchMe, equip, syncGuest, markSeen, visit, claimXmas };
 }
 
 const CareContext = createContext(null);
@@ -1420,6 +1430,8 @@ export function VillagePage({ currentUser }) {
   const [vmsg, setVmsg] = useState('');
   const ready = !!care.allData;
   const syncGuest = care.syncGuest;
+  const [xmasBusy, setXmasBusy] = useState(false), [xmasMsg, setXmasMsg] = useState(null);
+  const openXmas = async () => { if (xmasBusy) return; setXmasBusy(true); setXmasMsg(null); const r = await care.claimXmas(); if (!r.ok && r.error !== 'done' && r.error !== 'closed') setXmasMsg('error'); setXmasBusy(false); };
   useEffect(() => { if (ready) syncGuest(); }, [ready]);   // eslint-disable-line react-hooks/exhaustive-deps -- 마을에 들어올 때 받은 밥 정산(트랜잭션, 여러 번 불려도 한 번만 반영)
 
   const load = async (user, set) => {
@@ -1550,6 +1562,17 @@ export function VillagePage({ currentUser }) {
               </Typography>
             </Box>
             <Button onClick={care.markSeen} sx={{ minWidth: 56, minHeight: 44, borderRadius: '12px', fontFamily: "'Jua',sans-serif", fontSize: '0.85rem', color: B.pants }}>확인</Button>
+          </Box>
+        )}
+        {!visiting && md && isGiftDayKST() && (
+          <Box role="status" sx={{ pointerEvents: 'auto', display: 'flex', alignItems: 'center', gap: '8px', px: '12px', py: '8px', borderRadius: '14px', bgcolor: alpha(B.cream, 'f6'), border: `1.5px solid ${alpha('#B3262B', '77')}`, boxShadow: '0 2px 10px rgba(0,0,0,0.16)' }}>
+            <Box sx={{ flex: 1, minWidth: 0 }}>
+              <Typography sx={{ fontFamily: "'Jua',sans-serif", color: '#B3262B', fontSize: '0.95rem', lineHeight: 1.25 }}>🎄 크리스마스 선물상자</Typography>
+              <Typography sx={{ fontSize: '0.74rem', color: xmasMsg === 'error' ? '#B3261E' : alpha(B.dark, 'cc'), fontFamily: "'Noto Sans KR',sans-serif", lineHeight: 1.35 }}>
+                {xmasMsg === 'error' ? '못 열었어요. 잠시 뒤 다시 눌러 주세요' : xmasClaimedToday(md) ? '오늘 선물은 받았어요 🎁 (12/24·12/25 하루 한 번)' : `열면 코인 ${XMAS_GIFT.coin}개!`}
+              </Typography>
+            </Box>
+            {!xmasClaimedToday(md) && <Button onClick={openXmas} disabled={xmasBusy} sx={{ minHeight: 44, px: '14px', borderRadius: '999px', fontFamily: "'Jua',sans-serif", fontSize: '0.9rem', color: '#fff', bgcolor: '#B3262B', '&:hover': { bgcolor: '#8E1B22' } }}>🎁 열기</Button>}
           </Box>
         )}
         {!visiting && player && (

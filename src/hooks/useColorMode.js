@@ -1,11 +1,16 @@
 import { useState, useEffect, useCallback } from 'react';
+import { seasonFor, kstYmd } from '../lib/xmas';
 
 const STORAGE_KEY = 'colorMode'; // 'light' | 'dark' | 'system'
 // 시즌 테마(지금은 크리스마스뿐) — 라이트/다크와 직교한다. 시즌이 켜져 있어도 낮/밤(라이트/다크)은
 // 그대로 고를 수 있고, CSS는 [data-theme] 위에 [data-season]을 겹쳐서 값만 덮어쓴다.
-// 저장된 값이 없으면 크리스마스가 기본(시즌이 끝나면 더보기에서 끄거나 DEFAULT_SEASON을 'none'으로).
-const SEASON_KEY = 'seasonTheme'; // 'christmas' | 'none'
-const DEFAULT_SEASON = 'christmas';
+// 시즌은 날짜로 자동 결정된다(lib/xmas.js seasonFor): 12월(KST)엔 크리스마스, 1/1부터 자동 해제.
+// 사용자가 더보기에서 직접 고른 값은 그 해 시즌 동안만 유효하다(SEASON_YEAR_KEY에 고른 해를 같이 저장).
+const SEASON_KEY = 'seasonTheme'; // 'christmas' | 'none' (사용자 선택)
+const SEASON_YEAR_KEY = 'seasonThemeYear';
+const readSeason = () => {
+  try { return seasonFor(Date.now(), localStorage.getItem(SEASON_KEY), localStorage.getItem(SEASON_YEAR_KEY)); } catch { return seasonFor(Date.now(), null, null); }
+};
 const THEME_COLORS = {
   'none:light': '#7B4FA6',
   'none:dark': '#241F2E',
@@ -46,9 +51,15 @@ export function useColorMode() {
     try { return localStorage.getItem(STORAGE_KEY) || 'system'; } catch { return 'system'; }
   });
   const [effective, setEffective] = useState(() => resolveEffective(mode));
-  const [season, setSeasonState] = useState(() => {
-    try { return localStorage.getItem(SEASON_KEY) || DEFAULT_SEASON; } catch { return DEFAULT_SEASON; }
-  });
+  const [season, setSeasonState] = useState(readSeason);
+
+  // 앱을 켜 둔 채 날짜가 바뀌어도(12/31→1/1) 다시 돌아왔을 때 시즌을 다시 판정
+  useEffect(() => {
+    const recheck = () => { if (document.visibilityState === 'visible') setSeasonState((cur) => { const n = readSeason(); return n === cur ? cur : n; }); };
+    document.addEventListener('visibilitychange', recheck);
+    window.addEventListener('focus', recheck);
+    return () => { document.removeEventListener('visibilitychange', recheck); window.removeEventListener('focus', recheck); };
+  }, []);
 
   useEffect(() => {
     const next = resolveEffective(mode);
@@ -76,7 +87,7 @@ export function useColorMode() {
 
   const setSeason = useCallback((next) => {
     setSeasonState(next);
-    try { localStorage.setItem(SEASON_KEY, next); } catch { /* 저장 실패해도 이번 세션엔 적용됨 */ }
+    try { localStorage.setItem(SEASON_KEY, next); localStorage.setItem(SEASON_YEAR_KEY, String(kstYmd().y)); } catch { /* 저장 실패해도 이번 세션엔 적용됨 */ }
   }, []);
 
   return { mode, effective, setMode, season, setSeason };

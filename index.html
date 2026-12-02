@@ -14,7 +14,10 @@
           var saved = localStorage.getItem('colorMode');
           var dark = saved === 'dark' || (saved !== 'light' && window.matchMedia
             && window.matchMedia('(prefers-color-scheme: dark)').matches);
-          var season = localStorage.getItem('seasonTheme') || 'christmas'; // 기본 크리스마스 (useColorMode.js와 동일)
+          // 시즌: 12월(KST)에만 크리스마스, 1/1 자동 해제. 사용자가 끈 선택은 그 해에만 유효 (lib/xmas.js seasonFor와 동일)
+          var k = new Date(Date.now() + 9 * 3600000), km = k.getUTCMonth() + 1, ky = k.getUTCFullYear();
+          var pick = localStorage.getItem('seasonTheme'), pickY = localStorage.getItem('seasonThemeYear');
+          var season = km !== 12 ? 'none' : (pick === 'none' && (pickY == null || Number(pickY) === ky) ? 'none' : 'christmas');
           var root = document.documentElement;
           root.setAttribute('data-theme', dark ? 'dark' : 'light');
           if (season !== 'none') root.setAttribute('data-season', season);

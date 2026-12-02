@@ -13,6 +13,7 @@ import { useMenuConfig } from '../hooks/useMenuConfig';
 import { buri1, buri2, buriCouple } from '../lib/buriAssets';
 import { createBuriPang, vibrate } from '../touchEffects';
 import { UserContext } from '../lib/UserContext';
+import { isSeasonKST } from '../lib/xmas';
 import { getSensorState, subscribeSensor, enableSensor, disableSensor } from '../lib/shakeSensor';
 
 const MODE_OPTIONS = [
@@ -195,7 +196,7 @@ export default function BottomNav({ logout, colorMode = 'system', setColorMode, 
           <Typography sx={{ fontSize: '0.74rem', fontWeight: 700, color: alpha(B.pants, 'cc'), letterSpacing: '2px', mb: 1, px: 0.5, fontFamily: "'Noto Sans KR',sans-serif" }}>설정</Typography>
           <Box sx={{ borderRadius: '20px', p: 1.5, display: 'flex', flexDirection: 'column', gap: 1.75, bgcolor: alpha(B.pants, '0d'), border: `1.5px solid ${alpha(B.pants, '22')}` }}>
             <SegRow label="화면 모드" options={MODE_OPTIONS} value={colorMode} onChange={setColorMode} />
-            {setSeason && (
+            {setSeason && isSeasonKST() && (
               <Box>
                 <SegRow label="시즌 테마" options={SEASON_OPTIONS} value={season} onChange={setSeason} />
                 {season === 'christmas' && <ShakeRow />}

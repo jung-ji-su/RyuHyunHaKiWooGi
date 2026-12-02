@@ -4,6 +4,7 @@ import { initializeTestEnvironment } from '@firebase/rules-unit-testing';
 import { readFileSync } from 'fs';
 import { doc, getDoc, setDoc, increment } from 'firebase/firestore';
 import { sendGiftTx, openGiftTx, deleteGiftTx, GIFT, extOf } from './src/lib/voiceGift.js';
+import { claimXmasGift, XMAS_GIFT, kstYmd, seasonFor, isGiftDayKST, isSeasonKST } from './src/lib/xmas.js';
 import { purchaseItem, planPurchase, cleanPetName, COIN, priceOf, ticketPrice, poopCountNow, settlePoop, poopCap, poopIntervalMs, CLEANER_OFFLINE_MAX, planEquip, villageOf, placedOf, SHOP_ITEMS, leaveTrace, settleGuest, markGuestSeen, visitSentOf, VISIT } from './src/lib/hamsterEconomy.js';
 const HOUSE = priceOf('house', 0), WHEEL = priceOf('wheel', 0), CLEANER = priceOf('cleaner', 0), T1 = ticketPrice(0), T2 = ticketPrice(1);
 
@@ -271,6 +272,36 @@ const gstrip = (u) => { const c = { ...u }; delete c.giftSent; delete c.giftPend
   check('GIFT 상수: 코인 10·10초·3개', GIFT.coin === 10 && GIFT.maxSec === 10 && GIFT.maxPending === 3 && extOf('audio/webm;codecs=opus') === 'webm' && extOf('audio/mp4') === 'm4a');
 }
 
+
+// ── 크리스마스 선물상자 + 시즌 날짜(KST) ─────────────────────────────
+{
+  const at = (s) => Date.parse(s);
+  const D23 = at('2026-12-23T23:59:59+09:00'), D24a = at('2026-12-24T00:00:00+09:00'), D24b = at('2026-12-24T23:59:59+09:00'), D25 = at('2026-12-25T12:00:00+09:00'), D26 = at('2026-12-26T00:00:00+09:00');
+  check('KST 날짜: UTC로는 12/23 15:00이어도 KST 12/24', kstYmd(at('2026-12-23T15:00:00Z')).iso === '2026-12-24');
+  check('이벤트 날짜: 12/23 끝=닫힘, 12/24 0시=열림, 12/25=열림, 12/26 0시=닫힘', !isGiftDayKST(D23) && isGiftDayKST(D24a) && isGiftDayKST(D24b) && isGiftDayKST(D25) && !isGiftDayKST(D26));
+  check('시즌: 12/2·12/25·12/31 23:59 켜짐, 1/1 0시 꺼짐, 11/30 꺼짐', seasonFor(at('2026-12-02T09:00:00+09:00')) === 'christmas' && seasonFor(D25) === 'christmas' && seasonFor(at('2026-12-31T23:59:59+09:00')) === 'christmas' && seasonFor(at('2027-01-01T00:00:00+09:00')) === 'none' && seasonFor(at('2026-11-30T23:59:59+09:00')) === 'none');
+  check('시즌: 기기 시간대가 달라도 KST 기준(UTC 12/31 15:00 = KST 1/1 → 꺼짐)', seasonFor(at('2026-12-31T15:00:00Z')) === 'none' && seasonFor(at('2026-12-31T14:59:59Z')) === 'christmas');
+  check('시즌: 직접 끈 선택은 같은 해에만(작년 선택은 무시, 연도 없는 예전 값은 존중), 켠 선택은 기간 밖이면 무효',
+    seasonFor(D25, 'none', 2026) === 'none' && seasonFor(at('2027-12-10T12:00:00+09:00'), 'none', 2026) === 'christmas' && seasonFor(D25, 'none', null) === 'none' && seasonFor(at('2027-02-01T12:00:00+09:00'), 'christmas', 2026) === 'none');
+  check('isSeasonKST', isSeasonKST(D25) && !isSeasonKST(at('2027-01-01T00:00:00+09:00')));
+
+  const base = { stage: 1, level: 3, xp: 5 };
+  await reset({ ...base, coins: 100 });
+  let x = await claimXmasGift(db, ref, U, D23);
+  check('이벤트 전날: 거부, 코인 그대로', !x.ok && x.error === 'closed' && (await mine()).coins === 100);
+  x = await claimXmasGift(db, ref, U, D24a); m = await mine();
+  check('12/24: 코인 +' + XMAS_GIFT.coin + ' + 기록', x.ok && m.coins === 100 + XMAS_GIFT.coin && JSON.stringify(m.xmasClaim) === '["2026-12-24"]', JSON.stringify([x, m]));
+  x = await claimXmasGift(db, ref, U, D24b); m = await mine();
+  check('12/24 두 번째: 거부(하루 1번), 코인 그대로', !x.ok && x.error === 'done' && m.coins === 100 + XMAS_GIFT.coin, JSON.stringify([x, m]));
+  const par = await Promise.all([claimXmasGift(db, ref, U, D25), claimXmasGift(db, ref, U, D25)]); m = await mine();
+  check('12/25 두 기기 동시: 정확히 1번만 지급', par.filter((p) => p.ok).length === 1 && m.coins === 100 + 2 * XMAS_GIFT.coin && m.xmasClaim.length === 2, JSON.stringify([par, m]));
+  x = await claimXmasGift(db, ref, U, D26); m = await mine();
+  check('12/26: 거부, 총 2번(12/24·25)만 받음', !x.ok && x.error === 'closed' && m.coins === 100 + 2 * XMAS_GIFT.coin);
+  const hd = (await getDoc(ref)).data()['현하'];
+  check('상대(현하) 문서는 안 건드림', hd.coins === 7 && hd.xmasClaim === undefined);
+  x = await claimXmasGift(db, ref, '없는사람', D24a);
+  check('없는 사용자 거부', !x.ok && x.error === 'nodata');
+}
 
 console.log(out.join('\n'));
 await env.cleanup();
