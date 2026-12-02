@@ -4,7 +4,6 @@ import { Box, Typography, Stack, Paper, Button, Chip, Dialog } from '@mui/materi
 import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
 import PetsIcon from '@mui/icons-material/Pets';
 import CelebrationIcon from '@mui/icons-material/Celebration';
-import RestartAltIcon from '@mui/icons-material/RestartAlt';
 import { motion, AnimatePresence, useAnimation } from 'framer-motion';
 import { db, storage } from './firebase';
 import { doc, getDoc, getDocs, query, where, setDoc, addDoc, collection, serverTimestamp, increment } from 'firebase/firestore';
@@ -644,7 +643,7 @@ function PetAura({ stageIndex, color, level, nextColor }) {
   );
 }
 // ── PetCard ───────────────────────────────────────────────────────────
-function PetCard({ user, data, isMe, today, onGoVillage, canCheer, onCheer, otherUser, onResetUser, onReviveUser, diaryBonus = 0 }) {
+function PetCard({ user, data, isMe, today, onGoVillage, canCheer, onCheer, onReviveUser, diaryBonus = 0 }) {
   const stage = STAGES[Math.min(data.stage, STAGES.length-1)];
   const [particles, setParticles] = useState([]);
   const [bouncing, setBouncing]   = useState(false);
@@ -668,7 +667,6 @@ function PetCard({ user, data, isMe, today, onGoVillage, canCheer, onCheer, othe
   const canInteract = isMe && !isDead && data.todayInteracted !== today;
   const feedsLeft   = BASE_FEEDS + diaryBonus - feedsUsedToday(data, today);
   const snackLeft   = BASE_SNACKS + diaryBonus - (data.todaySnack ?? 0);
-  const [resetTarget, setResetTarget] = useState(null); // null | 'self' | 'partner'
   const [petImgFailed, setPetImgFailed] = useState(false); // [신규] 사진 로드 실패 시 이모지로 자동 대체
   useEffect(() => { setPetImgFailed(false); }, [data.stage]); // 진화하면 새 사진으로 다시 시도
 
@@ -890,27 +888,25 @@ function PetCard({ user, data, isMe, today, onGoVillage, canCheer, onCheer, othe
             </Button>
           )}
 
-          {/* [신규] 일기 보너스 안내 — 오늘 쓴 일기 1편당 밥·간식 +1회(최대 DIARY_BONUS_CAP편). 안 썼으면 쓰면 늘어난다는 힌트 */}
-          {!isDead && (
+          {/* 일기 보너스 — 오늘 쓴 일기 1편당 밥·간식 +1회(최대 DIARY_BONUS_CAP편). 받은 날에만 한 줄(안 썼을 때의 '쓰면 늘어나요' 설명은 뺐다) */}
+          {!isDead && diaryBonus > 0 && (
             <Box sx={{
               p: '4px 8px', borderRadius: '8px',
-              bgcolor: diaryBonus > 0 ? alpha(B.pants, '14') : alpha(B.dark, '06'),
-              border: `1px solid ${diaryBonus > 0 ? alpha(B.pants, '44') : alpha(B.dark, '14')}`,
+              bgcolor: alpha(B.pants, '14'),
+              border: `1px solid ${alpha(B.pants, '44')}`,
             }}>
               <Typography sx={{
                 fontSize: '0.72rem', lineHeight: 1.4, fontFamily: "'Noto Sans KR',sans-serif",
-                fontWeight: diaryBonus > 0 ? 700 : 400,
-                color: diaryBonus > 0 ? B.pants : alpha(B.dark, '88'),
+                fontWeight: 700,
+                color: B.pants,
               }}>
-                {diaryBonus > 0
-                  ? `📝 오늘 기록 써서 밥·간식 +${diaryBonus}!${diaryBonus >= DIARY_BONUS_CAP ? ' (오늘 최대)' : ''}`
-                  : `📝 오늘 일기를 쓰면 밥·간식이 늘어나요 (1편당 +1, 최대 +${DIARY_BONUS_CAP})`}
+                {`📝 오늘 기록 써서 밥·간식 +${diaryBonus}!${diaryBonus >= DIARY_BONUS_CAP ? ' (오늘 최대)' : ''}`}
               </Typography>
             </Box>
           )}
 
           {data.weight >= 90 && (
-            // 경고 메시지(버튼 아님) — 점선 테두리는 "내 알로" 같은 실제 버튼과
+            // 경고 메시지(버튼 아님) — 점선 테두리는 실제 버튼과
             // 헷갈리므로 쓰지 않고, 왼쪽 색 바로 "눌리지 않는 안내"임을 표시
             <Box sx={{
               p: '5px 8px', borderRadius: '8px', bgcolor: '#FFF3E015',
@@ -920,56 +916,6 @@ function PetCard({ user, data, isMe, today, onGoVillage, canCheer, onCheer, othe
                 {data.weight >= OVERFED_AT ? '🚨 너무 많이 먹었어요! 이대로면 내일 몸이 아파요' : '🚨 비만 위험! 간식 그만 줘요'}
               </Typography>
             </Box>
-          )}
-
-          {/* [수정] 알로 되돌리기 — 버튼은 여전히 본인 카드에서만 노출되지만,
-              내 펫/상대방 펫 둘 중 하나를 골라 되돌릴 수 있음 */}
-          {resetTarget ? (
-            <Box sx={{ p: '6px 8px', borderRadius: '8px', bgcolor: '#00000006', border: `1px solid ${alpha(B.dark, '22')}` }}>
-              <Typography sx={{ fontSize: '0.72rem', color: alpha(B.dark, 'aa'), fontFamily: "'Noto Sans KR',sans-serif", fontWeight: 700, mb: '5px' }}>
-                정말 {resetTarget === 'self' ? '내' : otherUser} 펫을 처음부터 다시 시작할까요? 지금까지의 진행이 모두 사라져요.
-              </Typography>
-              <Stack direction="row" gap="5px">
-                <Button size="small" onClick={() => setResetTarget(null)}
-                  sx={{ flex: 1, borderRadius: '999px', fontSize: '0.72rem', py: '4px',
-                    bgcolor: alpha(B.dark, '0e'), color: alpha(B.dark, '88'), fontFamily: "'Noto Sans KR',sans-serif", fontWeight: 700 }}>
-                  취소
-                </Button>
-                <Button size="small"
-                  onClick={() => { onResetUser(resetTarget === 'self' ? user : otherUser); setResetTarget(null); }}
-                  sx={{ flex: 1, borderRadius: '999px', fontSize: '0.72rem', py: '4px',
-                    bgcolor: '#E5393515', border: '1px solid #E5393555',
-                    color: '#C62828', fontFamily: "'Noto Sans KR',sans-serif", fontWeight: 700 }}>
-                  확인
-                </Button>
-              </Stack>
-            </Box>
-          ) : (
-            // 드물고 되돌릴 수 없는(destructive) 액션이라 탭 1회로 바로 실행되지
-            // 않도록 위 확인 단계가 이미 있음 — 여기서는 점선(경고 메시지용) 대신
-            // 옅은 실선으로 "보조 버튼"임을 표시해 다른 버튼들과 구분되게 한다.
-            <Stack direction="row" gap="5px">
-              <Button size="small" onClick={() => setResetTarget('self')}
-                startIcon={<RestartAltIcon sx={{ fontSize: '0.8rem' }} />}
-                sx={{
-                  flex: 1, borderRadius: '999px', fontSize: '0.72rem', py: '4px',
-                  bgcolor: 'transparent', border: `1px solid ${alpha(B.dark, '18')}`,
-                  color: alpha(B.dark, '66'), fontFamily: "'Noto Sans KR',sans-serif", fontWeight: 700,
-                  '&:hover': { bgcolor: alpha(B.dark, '08') },
-                }}>
-                내 알로
-              </Button>
-              <Button size="small" onClick={() => setResetTarget('partner')}
-                startIcon={<RestartAltIcon sx={{ fontSize: '0.8rem' }} />}
-                sx={{
-                  flex: 1, borderRadius: '999px', fontSize: '0.72rem', py: '4px',
-                  bgcolor: 'transparent', border: `1px solid ${alpha(B.dark, '18')}`,
-                  color: alpha(B.dark, '66'), fontFamily: "'Noto Sans KR',sans-serif", fontWeight: 700,
-                  '&:hover': { bgcolor: alpha(B.dark, '08') },
-                }}>
-                {otherUser} 알로
-              </Button>
-            </Stack>
           )}
         </Stack>
       )}
@@ -1356,7 +1302,7 @@ export function CareLayout({ currentUser }) {
 // ── 햄찌 탭 ──
 export default function CoupleTamagotchi({ currentUser }) {
   const care = useCare();
-  const { allData, loading, loadError, retry, diaryBonus, coinGain, shakeControls, today, otherUser, handleResetPet, handleRevivePet, handleCheer } = care;
+  const { allData, loading, loadError, retry, diaryBonus, coinGain, shakeControls, today, otherUser, handleRevivePet, handleCheer } = care;
   const [shopOpen, setShopOpen] = useState(false);
   const navigate = useNavigate();
 
@@ -1432,8 +1378,6 @@ export default function CoupleTamagotchi({ currentUser }) {
               onGoVillage={() => navigate('/village')}
               canCheer={u !== currentUser ? (canCheerToday && !allData[u].isDead) : false}
               onCheer={u !== currentUser ? handleCheer : undefined}
-              otherUser={otherUser}
-              onResetUser={handleResetPet}
               onReviveUser={handleRevivePet}
               diaryBonus={u === currentUser ? diaryBonus : 0}
             />
@@ -1577,13 +1521,13 @@ export function VillagePage({ currentUser }) {
           <Typography sx={{ fontFamily: "'Jua',sans-serif", color: B.pants, fontSize: '1.02rem', lineHeight: 1.2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
             {visiting ? `👀 ${otherUser}의 마을` : '🏡 우리 마을'}
           </Typography>
-          {visiting && <Typography sx={{ fontSize: '0.72rem', fontWeight: 700, color: alpha(B.dark, 'aa'), fontFamily: "'Noto Sans KR',sans-serif", lineHeight: 1.3 }}>구경 중 · 밥 주기·좋아요·선물만 할 수 있어요</Typography>}
+          {visiting && <Typography sx={{ fontSize: '0.72rem', fontWeight: 700, color: alpha(B.dark, 'aa'), fontFamily: "'Noto Sans KR',sans-serif", lineHeight: 1.3 }}>놀러 온 중 🐾</Typography>}
         </Box>
         <Button onClick={toggle} disabled={visiting && partner?.state === 'loading'}
           sx={{ minHeight: 44, px: '10px', flexShrink: 0, borderRadius: '999px', fontFamily: "'Jua',sans-serif", fontSize: '0.78rem', whiteSpace: 'nowrap',
             color: visiting ? '#fff' : B.pants, bgcolor: visiting ? B.pants : 'transparent', border: `1.5px solid ${alpha(B.pants, '66')}`,
             '&:hover': { bgcolor: visiting ? B.pantsHover : alpha(B.pants, '10') } }}>
-          {visiting ? '내 마을로 돌아가기' : `${otherUser} 마을 놀러가기`}
+          {visiting ? '내 마을로' : `${otherUser} 마을 가기`}
         </Button>
       </Box>
 
@@ -1644,11 +1588,11 @@ export function VillagePage({ currentUser }) {
           <Box sx={{ position: 'absolute', left: 10, right: 10, bottom: 10, zIndex: 3000, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px', pointerEvents: 'none' }}>
             {vmsg && <Typography role="status" sx={{ px: '12px', py: '4px', borderRadius: '999px', bgcolor: alpha(B.cream, 'f2'), fontSize: '0.76rem', fontWeight: 700, color: B.dark, fontFamily: "'Noto Sans KR',sans-serif", boxShadow: '0 1px 6px rgba(0,0,0,0.16)' }}>{vmsg}</Typography>}
             <Box sx={{ display: 'flex', gap: '8px', pointerEvents: 'auto', flexWrap: 'wrap', justifyContent: 'center' }}>
-              {[{ k: 'feed', done: sent.fed, off: partnerDead, label: '🍚 밥 주고 오기', doneLabel: '🍚 오늘 밥 줬어요', offLabel: '🍚 쉬는 중' },
-                { k: 'like', done: sent.liked, off: false, label: '💗 좋아요', doneLabel: '💗 오늘 눌렀어요' },
-                { k: 'gift', done: giftSentOn(md, today), off: gifts.length >= GIFT.maxPending, label: '🎁 선물 두고 가기', doneLabel: '🎁 오늘 선물 줬어요', offLabel: '🎁 상자 가득' }].map((b) => (
+              {[{ k: 'feed', done: sent.fed, off: partnerDead, label: '🍚 밥 주기', doneLabel: '🍚 줬어요', offLabel: '🍚 쉬는 중' },
+                { k: 'like', done: sent.liked, off: false, label: '💗 좋아요', doneLabel: '💗 눌렀어요' },
+                { k: 'gift', done: giftSentOn(md, today), off: gifts.length >= GIFT.maxPending, label: '🎁 선물 두고 가기', doneLabel: '🎁 보냈어요', offLabel: '🎁 상자 가득' }].map((b) => (
                 <Button key={b.k} disabled={busy || b.done || b.off} onClick={() => (b.k === 'gift' ? setGiftOpen(true) : doVisit(b.k))}
-                  sx={{ minHeight: 44, px: '16px', borderRadius: '999px', fontFamily: "'Jua',sans-serif", fontSize: '0.9rem', whiteSpace: 'nowrap', color: '#fff', bgcolor: B.pants, boxShadow: '0 2px 8px rgba(0,0,0,0.2)',
+                  sx={{ minHeight: 44, px: '13px', borderRadius: '999px', fontFamily: "'Jua',sans-serif", fontSize: '0.85rem', whiteSpace: 'nowrap', color: '#fff', bgcolor: B.pants, boxShadow: '0 2px 8px rgba(0,0,0,0.2)',
                     '&:hover': { bgcolor: B.pantsHover }, '&.Mui-disabled': { bgcolor: alpha(B.cream, 'f2'), color: alpha(B.dark, '99'), border: `1.5px solid ${alpha(B.dark, '22')}` } }}>
                   {b.off ? b.offLabel : b.done ? b.doneLabel : b.label}
                 </Button>
