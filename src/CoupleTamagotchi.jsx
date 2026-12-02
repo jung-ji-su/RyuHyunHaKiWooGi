@@ -6,13 +6,15 @@ import PetsIcon from '@mui/icons-material/Pets';
 import CelebrationIcon from '@mui/icons-material/Celebration';
 import RestartAltIcon from '@mui/icons-material/RestartAlt';
 import { motion, AnimatePresence, useAnimation } from 'framer-motion';
-import { db } from './firebase';
-import { doc, getDoc, setDoc, addDoc, collection, serverTimestamp, increment } from 'firebase/firestore';
+import { db, storage } from './firebase';
+import { doc, getDoc, getDocs, query, where, setDoc, addDoc, collection, serverTimestamp, increment } from 'firebase/firestore';
 import { alpha, B } from './lib/constants';
 import { DIARY_BONUS_CAP, diaryBonusFor, fetchTodayDiaryCount } from './lib/diaryBonus';
 import { toIso, isoAddDays, daysBetween } from './lib/date';
 import { COIN, coinsOf, villagePoopNow, planEquip, villageOf, leaveTrace, settleGuest, markGuestSeen, visitSentOf, VISIT } from './lib/hamsterEconomy';
 import { CoinPill, ShopDialog } from './components/HamsterShop';
+import VoiceGiftDialog from './components/VoiceGiftDialog';
+import { GIFT, giftSentOn, sendVoiceGift, openGiftTx } from './lib/voiceGift';
 import HamsterVillage from './components/HamsterVillage';
 import { ownedOf, petsOf } from './lib/hamsterEconomy';
 
@@ -22,7 +24,8 @@ const USERS = ['지수', '현하'];
 // 마을 똥(villagePoop)도 같은 이유로 뺀다 — 치우기/청소부가 명시적으로만 쓴다.
 // village(바닥·배경·치운 물건)도 같다 — 상점의 적용/해제(equip)에서만 명시적으로 쓴다.
 // guest(상대가 남긴 흔적·받은 밥)와 visitSent(내가 오늘 남긴 흔적 기록 = 하루 한도)도 트랜잭션(leaveTrace/settleGuest)으로만 쓴다 — 통째 저장이 한도를 되살리거나 상대의 쓰기를 덮으면 안 된다.
-const MONEY_KEYS = ['coins', 'ownedItems', 'pets', 'villagePoop', 'village', 'guest', 'visitSent'];
+// giftSent(오늘 보낸 음성 선물 기록)·giftPending(마을에 쌓인 안 열린 상자 수)도 voiceGift.js 트랜잭션으로만 쓴다.
+const MONEY_KEYS = ['coins', 'ownedItems', 'pets', 'villagePoop', 'village', 'guest', 'visitSent', 'giftSent', 'giftPending'];
 const withoutMoney = (d) => { const o = { ...d }; for (const k of MONEY_KEYS) delete o[k]; return o; };
 
 // [신규] 단계별 사진 경로. 실제 사진 파일은 public/assets 폴더에 넣어두세요.
@@ -1167,7 +1170,7 @@ function useHamsterCare(currentUser) {
     const resetData = makeDefault();
     resetData.lastVisitDate = today; // 되돌린 오늘은 이미 방문한 것으로 처리
     const prevU = allData[targetUser];
-    const newAllData = { ...allData, [targetUser]: { ...resetData, coins: prevU.coins, ownedItems: prevU.ownedItems, pets: prevU.pets, village: prevU.village, villagePoop: prevU.villagePoop, guest: prevU.guest, visitSent: prevU.visitSent } };   // 코인·소유품은 알로 돌아가도 그대로
+    const newAllData = { ...allData, [targetUser]: { ...resetData, coins: prevU.coins, ownedItems: prevU.ownedItems, pets: prevU.pets, village: prevU.village, villagePoop: prevU.villagePoop, guest: prevU.guest, visitSent: prevU.visitSent, giftSent: prevU.giftSent, giftPending: prevU.giftPending } };   // 코인·소유품은 알로 돌아가도 그대로
     commit(newAllData);
     await setDoc(docRef, { [targetUser]: resetData, updatedAt: serverTimestamp() }, { merge: true });
   };
@@ -1190,7 +1193,7 @@ function useHamsterCare(currentUser) {
       lastCheerSentDate: prev.lastCheerSentDate ?? null,
       lastVisitDate: today,
     };
-    const newAllData = { ...allData, [targetUser]: { ...revived, coins: prev.coins, ownedItems: prev.ownedItems, pets: prev.pets, village: prev.village, villagePoop: prev.villagePoop, guest: prev.guest, visitSent: prev.visitSent } };
+    const newAllData = { ...allData, [targetUser]: { ...revived, coins: prev.coins, ownedItems: prev.ownedItems, pets: prev.pets, village: prev.village, villagePoop: prev.villagePoop, guest: prev.guest, visitSent: prev.visitSent, giftSent: prev.giftSent, giftPending: prev.giftPending } };
     commit(newAllData);
     await setDoc(docRef, { [targetUser]: revived, updatedAt: serverTimestamp() }, { merge: true });
   };
@@ -1513,6 +1516,51 @@ export function VillagePage({ currentUser }) {
     finally { setBusy(false); }
   };
   const guest = !visiting ? md?.guest : null;
+
+  // ── 음성 선물상자(보내기: 구경 모드에서 허용된 세 번째 동작 / 열기: 내 마을) ──
+  const [gifts, setGifts] = useState([]);          // 보고 있는 마을의 안 열린 상자(내 마을=내가 받은 것, 구경=내가 두고 간 것)
+  const [giftOpen, setGiftOpen] = useState(false);
+  const [player, setPlayer] = useState(null);      // { from, state: 'playing'|'ended'|'error' }
+  const playerAudio = useRef(null);
+  const opening = useRef(new Set());
+  const giftOwner = visiting ? otherUser : currentUser;
+  const loadGifts = async () => {
+    try {
+      const s = await getDocs(query(collection(db, GIFT.coll), where('to', '==', giftOwner), where('openedAt', '==', null)));
+      setGifts(s.docs.map((d) => ({ id: d.id, ...d.data() })).filter((g) => (visiting ? g.from === currentUser : true)).sort((a, b) => (a.createdAt?.toMillis?.() ?? 0) - (b.createdAt?.toMillis?.() ?? 0)).slice(0, GIFT.maxPending));
+    } catch (e) { console.error('선물상자 불러오기 오류:', e); }
+  };
+  useEffect(() => { if (ready) loadGifts(); }, [ready, view]);   // eslint-disable-line react-hooks/exhaustive-deps -- 마을(내/상대)을 볼 때마다 상자를 새로 읽는다
+  useEffect(() => () => { const a = playerAudio.current; if (a) { a.onended = null; a.onerror = null; a.pause(); } }, []);
+  const playBox = (g) => {   // 탭 이벤트 안에서 동기로 재생 시작(iOS는 비동기 뒤의 play()를 막는다)
+    const old = playerAudio.current; if (old) { old.onended = null; old.onerror = null; old.pause(); }
+    const a = new Audio(g.url); playerAudio.current = a;
+    a.onended = () => setPlayer((p) => (p ? { ...p, state: 'ended' } : p));
+    a.onerror = () => setPlayer((p) => (p ? { ...p, state: 'error' } : p));
+    setPlayer({ from: g.from, state: 'playing' });
+    a.play().catch(() => setPlayer((p) => (p ? { ...p, state: 'error' } : p)));
+  };
+  const replay = () => { const a = playerAudio.current; if (!a) return; setPlayer((p) => (p ? { ...p, state: 'playing' } : p)); a.currentTime = 0; a.play().catch(() => setPlayer((p) => (p ? { ...p, state: 'error' } : p))); };
+  const openBox = async (g) => {
+    if (visiting || opening.current.has(g.id)) return;
+    opening.current.add(g.id);
+    playBox(g);
+    setGifts((l) => l.filter((x) => x.id !== g.id));   // 상자는 사라지고(보관함으로), 코인은 아래 트랜잭션이 보낸 사람에게 한 번만
+    try {
+      const r = await openGiftTx(db, care.docRef, doc(db, GIFT.coll, g.id), currentUser);
+      if (r.ok) addDoc(collection(db, 'notifications'), { writer: currentUser, type: 'voice_gift_open', content: `${currentUser}가 선물상자를 열어 봤어요 🎁 코인 ${GIFT.coin}개가 도착했어요!`, createdAt: serverTimestamp(), isRead: false }).catch((e) => console.error('선물 열림 알림 오류:', e));
+    } catch (e) { console.error('선물 열기 오류:', e); loadGifts(); }   // 저장 실패 시 상자를 되살려 다시 열 수 있게
+    finally { opening.current.delete(g.id); }
+  };
+  const sendVoice = async ({ blob, mime, dur }) => {
+    const r = await sendVoiceGift(db, storage, care.docRef, { from: currentUser, to: otherUser, blob, mime, dur }, today);
+    if (r.ok || r.error === 'done') care.patchMe({ giftSent: { day: today } });
+    if (r.ok) {
+      addDoc(collection(db, 'notifications'), { writer: currentUser, type: 'voice_gift', content: `${currentUser}가 마을에 목소리 선물상자를 두고 갔어요 🎁 들어와서 열어 보세요!`, createdAt: serverTimestamp(), isRead: false }).catch((e) => console.error('선물 알림 오류:', e));
+      loadGifts();
+    }
+    return r;
+  };
   const careProps = md ? {
     data: md, canInteract: !md.isDead && md.todayInteracted !== today,
     feedsLeft: BASE_FEEDS + care.diaryBonus - feedsUsedToday(md, today), snackLeft: BASE_SNACKS + care.diaryBonus - (md.todaySnack ?? 0),
@@ -1529,7 +1577,7 @@ export function VillagePage({ currentUser }) {
           <Typography sx={{ fontFamily: "'Jua',sans-serif", color: B.pants, fontSize: '1.02rem', lineHeight: 1.2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
             {visiting ? `👀 ${otherUser}의 마을` : '🏡 우리 마을'}
           </Typography>
-          {visiting && <Typography sx={{ fontSize: '0.72rem', fontWeight: 700, color: alpha(B.dark, 'aa'), fontFamily: "'Noto Sans KR',sans-serif", lineHeight: 1.3 }}>구경 중 · 밥 주기·좋아요만 할 수 있어요</Typography>}
+          {visiting && <Typography sx={{ fontSize: '0.72rem', fontWeight: 700, color: alpha(B.dark, 'aa'), fontFamily: "'Noto Sans KR',sans-serif", lineHeight: 1.3 }}>구경 중 · 밥 주기·좋아요·선물만 할 수 있어요</Typography>}
         </Box>
         <Button onClick={toggle} disabled={visiting && partner?.state === 'loading'}
           sx={{ minHeight: 44, px: '10px', flexShrink: 0, borderRadius: '999px', fontFamily: "'Jua',sans-serif", fontSize: '0.78rem', whiteSpace: 'nowrap',
@@ -1546,9 +1594,10 @@ export function VillagePage({ currentUser }) {
             <CoinPill coins={coinsOf(md)} gain={care.coinGain} onClick={() => setShopOpen(true)} />
           </Box>
         )}
-        {/* 상대가 다녀갔다는 표시 — 확인하면 사라진다 */}
+        {/* 위쪽 알림 줄: 상대가 다녀갔다는 표시 + 방금 연 목소리 재생 카드 */}
+        <Box sx={{ position: 'absolute', top: 56, left: 10, right: 10, zIndex: 5000, display: 'flex', flexDirection: 'column', gap: '8px', pointerEvents: 'none' }}>
         {guest?.from && !guest.seen && (
-          <Box role="status" sx={{ position: 'absolute', top: 56, left: 10, right: 10, zIndex: 5000, display: 'flex', alignItems: 'center', gap: '8px', px: '12px', py: '8px', borderRadius: '14px',
+          <Box role="status" sx={{ pointerEvents: 'auto', display: 'flex', alignItems: 'center', gap: '8px', px: '12px', py: '8px', borderRadius: '14px',
             bgcolor: alpha(B.cream, 'f6'), border: `1.5px solid ${alpha(B.pants, '55')}`, boxShadow: '0 2px 10px rgba(0,0,0,0.16)' }}>
             <Box sx={{ flex: 1, minWidth: 0 }}>
               <Typography sx={{ fontFamily: "'Jua',sans-serif", color: B.pants, fontSize: '0.95rem', lineHeight: 1.25 }}>🏡 {guest.from}가 다녀갔어요</Typography>
@@ -1559,12 +1608,25 @@ export function VillagePage({ currentUser }) {
             <Button onClick={care.markSeen} sx={{ minWidth: 56, minHeight: 44, borderRadius: '12px', fontFamily: "'Jua',sans-serif", fontSize: '0.85rem', color: B.pants }}>확인</Button>
           </Box>
         )}
+        {!visiting && player && (
+          <Box role="status" sx={{ pointerEvents: 'auto', display: 'flex', alignItems: 'center', gap: '8px', px: '12px', py: '8px', borderRadius: '14px', bgcolor: alpha(B.cream, 'f6'), border: `1.5px solid ${alpha(B.pants, '55')}`, boxShadow: '0 2px 10px rgba(0,0,0,0.16)' }}>
+            <Box sx={{ flex: 1, minWidth: 0 }}>
+              <Typography sx={{ fontFamily: "'Jua',sans-serif", color: B.pants, fontSize: '0.95rem', lineHeight: 1.25 }}>🎁 {player.from}의 목소리 {player.state === 'playing' ? '재생 중…' : ''}</Typography>
+              <Typography sx={{ fontSize: '0.74rem', color: player.state === 'error' ? '#B3261E' : alpha(B.dark, 'cc'), fontWeight: player.state === 'error' ? 700 : 400, fontFamily: "'Noto Sans KR',sans-serif", lineHeight: 1.35 }}>
+                {player.state === 'error' ? '이 기기에서 재생하지 못했어요. 햄찌가왕에서 다시 들어 볼 수 있어요' : '햄찌가왕에 보관됐어요 👑'}
+              </Typography>
+            </Box>
+            {player.state !== 'playing' && player.state !== 'error' && <Button aria-label="다시 듣기" onClick={replay} sx={{ minWidth: 44, minHeight: 44, borderRadius: '12px', fontSize: '1rem', color: B.pants }}>▶</Button>}
+            <Button aria-label="닫기" onClick={() => { const a = playerAudio.current; if (a) a.pause(); setPlayer(null); }} sx={{ minWidth: 44, minHeight: 44, borderRadius: '12px', color: alpha(B.dark, 'aa') }}>✕</Button>
+          </Box>
+        )}
+        </Box>
         {cur?.state === 'ready' ? (
           <HamsterVillage key={view} fill readOnly={visiting} visiting={visiting} userName={who} main={cur.data}
             stage={STAGES[Math.min(cur.data.stage, STAGES.length - 1)]}
             owned={ownedOf(cur.data)} pets={petsOf(cur.data)} poop={cur.data.villagePoop} look={villageOf(cur.data)}
             onPoopChange={visiting ? null : care.setVillagePoop}
-            care={visiting ? null : careProps} />
+            care={visiting ? null : careProps} gifts={gifts} onGift={visiting ? null : openBox} />
         ) : (
           <Box sx={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', p: 3, textAlign: 'center' }}>
             <Box>
@@ -1581,10 +1643,11 @@ export function VillagePage({ currentUser }) {
         {visiting && partner?.state === 'ready' && md && (
           <Box sx={{ position: 'absolute', left: 10, right: 10, bottom: 10, zIndex: 3000, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px', pointerEvents: 'none' }}>
             {vmsg && <Typography role="status" sx={{ px: '12px', py: '4px', borderRadius: '999px', bgcolor: alpha(B.cream, 'f2'), fontSize: '0.76rem', fontWeight: 700, color: B.dark, fontFamily: "'Noto Sans KR',sans-serif", boxShadow: '0 1px 6px rgba(0,0,0,0.16)' }}>{vmsg}</Typography>}
-            <Box sx={{ display: 'flex', gap: '8px', pointerEvents: 'auto' }}>
+            <Box sx={{ display: 'flex', gap: '8px', pointerEvents: 'auto', flexWrap: 'wrap', justifyContent: 'center' }}>
               {[{ k: 'feed', done: sent.fed, off: partnerDead, label: '🍚 밥 주고 오기', doneLabel: '🍚 오늘 밥 줬어요', offLabel: '🍚 쉬는 중' },
-                { k: 'like', done: sent.liked, off: false, label: '💗 좋아요', doneLabel: '💗 오늘 눌렀어요' }].map((b) => (
-                <Button key={b.k} disabled={busy || b.done || b.off} onClick={() => doVisit(b.k)}
+                { k: 'like', done: sent.liked, off: false, label: '💗 좋아요', doneLabel: '💗 오늘 눌렀어요' },
+                { k: 'gift', done: giftSentOn(md, today), off: gifts.length >= GIFT.maxPending, label: '🎁 선물 두고 가기', doneLabel: '🎁 오늘 선물 줬어요', offLabel: '🎁 상자 가득' }].map((b) => (
+                <Button key={b.k} disabled={busy || b.done || b.off} onClick={() => (b.k === 'gift' ? setGiftOpen(true) : doVisit(b.k))}
                   sx={{ minHeight: 44, px: '16px', borderRadius: '999px', fontFamily: "'Jua',sans-serif", fontSize: '0.9rem', whiteSpace: 'nowrap', color: '#fff', bgcolor: B.pants, boxShadow: '0 2px 8px rgba(0,0,0,0.2)',
                     '&:hover': { bgcolor: B.pantsHover }, '&.Mui-disabled': { bgcolor: alpha(B.cream, 'f2'), color: alpha(B.dark, '99'), border: `1.5px solid ${alpha(B.dark, '22')}` } }}>
                   {b.off ? b.offLabel : b.done ? b.doneLabel : b.label}
@@ -1594,6 +1657,7 @@ export function VillagePage({ currentUser }) {
           </Box>
         )}
       </Box>
+      {giftOpen && <VoiceGiftDialog open={giftOpen} toName={otherUser} onSend={sendVoice} onClose={(sentOk) => { setGiftOpen(false); if (sentOk) setVmsg(`🎁 ${otherUser}의 마을에 선물상자를 두고 왔어요! 알림도 갔어요`); }} />}
       {md && <ShopDialog open={shopOpen} onClose={() => setShopOpen(false)} db={db} docRef={care.docRef} userName={currentUser} me={md} today={today} onPurchased={care.patchMe} onEquip={care.equip} />}
     </Box>
   );

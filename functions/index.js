@@ -116,6 +116,8 @@ const ROUTE = {
   photo:        `${BASE}/photobooth`,
   photo_done:   `${BASE}/photobooth`,
   village_visit: `${BASE}/village`,
+  voice_gift:   `${BASE}/village`,
+  voice_gift_open: `${BASE}/hamzzigawang`,
   jilta:        BASE,
 };
 

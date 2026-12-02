@@ -4,7 +4,7 @@ import { keyframes } from '@mui/material/styles';
 import { alpha, B } from '../lib/constants';
 import { HouseArt, WheelArt, BroomArt } from './HamsterShop';
 import { poopCountNow, itemOf, DEFAULT_FLOOR, DEFAULT_BG } from '../lib/hamsterEconomy';
-import { SkyArt } from './VillageDecor';
+import { SkyArt, GiftBoxArt } from './VillageDecor';
 import { DIM, SLOTS, TINT, LIT } from './villageDecorData';
 import { OBJECT_ART } from './villageObjectArt';
 
@@ -33,6 +33,12 @@ const hop = keyframes`
 const run = keyframes`
   0%, 100% { transform: translateY(0) rotate(-6deg); }
   50% { transform: translateY(-3px) rotate(6deg); }
+`;
+const giftHop = keyframes`
+  0%, 60%, 100% { transform: translateY(0) rotate(0); }
+  70% { transform: translateY(-6px) rotate(-6deg); }
+  80% { transform: translateY(0) rotate(5deg); }
+  90% { transform: translateY(-3px) rotate(-3deg); }
 `;
 const poopIn = keyframes`
   0% { transform: scale(0); opacity: 0; }
@@ -269,7 +275,7 @@ function Cloud({ left, top, s }) {
 // fill: 부모(전체 화면 영역)를 가득 채움. readOnly: 구경 모드(조작 없이 말풍선만). visiting: 구경 중 표시(점선 테두리).
 // care: 내 마을에서만 주는 돌봄 정보 {data, canInteract, feedsLeft, snackLeft, cardPoop, onAction(action, opts)}. 보상·한도 계산은 전혀 없고 전부 onAction(공용 handleAction)으로 위임한다. 구경 모드는 null.
 // poop: 저장된 마을 똥 {n, at}. onPoopChange: 청소부가 하나 치울 때 새 값을 저장하는 콜백(내 마을만 — 구경 모드는 null이라 화면에서만 지운다).
-export default function HamsterVillage({ userName, main, stage, owned, pets, fill = false, readOnly = false, visiting = false, poop = null, onPoopChange = null, care = null, look = null }) {
+export default function HamsterVillage({ userName, main, stage, owned, pets, fill = false, readOnly = false, visiting = false, poop = null, onPoopChange = null, care = null, look = null, gifts = [], onGift = null }) {
   const ref = useRef(null);
   const [size, setSize] = useState({ W: 0, H: 0 });
   const [bubble, setBubble] = useState(null);       // { id, text }
@@ -486,6 +492,19 @@ export default function HamsterVillage({ userName, main, stage, owned, pets, fil
       {W > 0 && list.map((p) => {
         const k = L.sz / 56, y = L.yMin + p.fy * (L.yMax - L.yMin);
         return <Poop key={p.id} k={k} x={6 + p.fx * Math.max(0, W - 12 - 24 * k)} y={y} z={Math.round(y) - 1} onTap={canCare ? () => cleanVillage(p.id) : undefined} />;
+      })}
+      {/* 음성 선물상자 — onGift가 있으면(내 마을) 탭해서 열고, 없으면(구경 모드) 내가 두고 간 상자를 보기만 한다 */}
+      {fill && W > 0 && gifts.slice(0, 3).map((g, i) => {
+        const base = L.horizon + 0.8 * Math.max(1, H - L.horizon) + (i === 0 ? 0 : 6), cx = W * [0.5, 0.3, 0.7][i];
+        return (
+          <Box key={g.id} role={onGift ? 'button' : undefined} aria-label={onGift ? '선물상자 열기' : undefined} aria-hidden={onGift ? undefined : 'true'} onClick={onGift ? (e) => { e.stopPropagation(); onGift(g); } : undefined}
+            sx={{ position: 'absolute', left: cx - 17, top: base - 32, width: 34, height: 32, zIndex: Math.round(base), cursor: onGift ? 'pointer' : 'default', pointerEvents: onGift ? 'auto' : 'none', WebkitTapHighlightColor: 'transparent',
+              '&::before': onGift ? { content: '""', position: 'absolute', left: '50%', top: '50%', width: 48, height: 48, ml: '-24px', mt: '-24px' } : undefined,
+              animation: onGift && !reduce ? `${giftHop} 1.8s ease-in-out ${i * 0.3}s infinite` : 'none', transformOrigin: '50% 100%' }}>
+            <Box sx={{ position: 'absolute', left: 4, right: 4, bottom: -2, height: 6, borderRadius: '50%', bgcolor: 'rgba(0,0,0,0.16)', zIndex: -1 }} />
+            <GiftBoxArt />
+          </Box>
+        );
       })}
       {W > 0 && canCare && care.cardPoop && !dead && (() => {   // 카드의 응가(밥 뒤 6~12시간) — 치우면 건강+XP+코인이 예전 그대로 붙는다
         const k = L.sz / 56, y = L.yMin + 0.62 * (L.yMax - L.yMin);

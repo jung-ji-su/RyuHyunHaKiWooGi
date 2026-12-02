@@ -111,6 +111,7 @@
 | `coupon` · `coupon_used` | 쿠폰 | `/coupons` |
 | `photo` · `photo_done` | 네컷 2컷 도착 / 완성 | `/photobooth` |
 | `village_visit` | 상대가 마을에 다녀감(밥 주기·좋아요) | `/village` |
+| `voice_gift` · `voice_gift_open` | 음성 선물상자가 놓임 / 상대가 열어 코인 도착 | `/village` · `/hamzzigawang` |
 | `jilta` | 질타 | `/` |
 
 ### iOS PWA 대응

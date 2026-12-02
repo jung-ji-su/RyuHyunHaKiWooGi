@@ -85,6 +85,17 @@
 - **알림**: 성공하면 `notifications`에 `type: 'village_visit'`(writer = 나) — 받는 사람은 기존 규칙대로 writer의 반대편. 푸시 링크 `/village`(`functions/index.js` ROUTE), 서랍 `TYPE_META/TYPE_ROUTES`, `App.jsx` TOAST_ROUTES에 등록. 배지는 type 무관(writer가 상대인 안 읽은 알림)이라 자동 연동. 주인 쪽 배너는 `guest.seen`이 false일 때만, [확인]은 `markGuestSeen`(보던 `at`일 때만 true — 그 사이 새 흔적이 오면 유지).
 - 검증: `economy-test.mjs`(실제 규칙+에뮬레이터)에 방문 25개 — 상대 문서에서 guest 외 필드 무변화, 한도·동시 3중·정산 동시·죽은 햄찌·100 상한·상한 3.
 
+## 음성 선물상자 + 햄찌가왕 (2026-12-02, `lib/voiceGift.js`, `components/VoiceGiftDialog.jsx`, `VoiceArchive.jsx`)
+
+- **흐름**: 상대 마을 구경 → [🎁 선물 두고 가기] → 녹음(최대 10초) → 상대 마을에 선물상자(CSS, 최대 3개 표시) → 상대가 자기 마을에서 탭 → **재생 + 상자 사라짐 + 보낸 사람에게 코인 10**. 열린 녹음은 **햄찌가왕**(`/hamzzigawang`, `NAV_CATALOG` id `hamzzigawang` — 기본은 더보기 끝, 관리자 메뉴 구성에서 탭/숨김 가능)에 보관. 구경 모드의 허용 동작은 **밥 / 좋아요 / 선물 두고 가기** 셋뿐.
+- **저장**: `voiceGifts/{id}` 문서(`from,to,path,url,mime,dur,size,day,createdAt,openedAt`) + Storage `voiceGifts/{id}.{m4a|webm|…}`. 커플 문서에는 `<보낸이>.giftSent{day}`(오늘 보냈나)·`<받는이>.giftPending`(안 열린 상자 수)만 — 둘 다 `MONEY_KEYS`(통째 저장에서 제외), `voiceGift.js` 트랜잭션으로만 쓴다. 재생 주소(download URL)를 문서에 저장해 탭 이벤트 안에서 동기로 `Audio.play()` 한다(iOS는 비동기 뒤 play를 막는다).
+- **한도(코인 농사 방지)**: 하루 1개(보내는 사람)·안 열린 상자 3개는 `sendGiftTx`가 서버 문서로 판정(두 기기 동시도 1개). 코인 10은 `openGiftTx`에서 **`openedAt`이 비어 있을 때 한 번만** 보낸 사람 `coins`에 `increment` — 재열기·동시 열기·삭제 후에도 중복/회수 없음. 상대 문서에 쓰는 건 `giftPending`뿐(열 때는 `<보낸이>.coins` increment).
+- **Storage 고아 방지**: 업로드 → 트랜잭션이 거부(`done`/`full`)하거나 실패하면 방금 올린 파일을 `deleteObject`. 삭제(`removeVoiceGift`)는 **파일 먼저 → 문서**(파일이 이미 없으면 무시)이고, 받는 사람은 안 연 상자를 못 지운다(열기 우회 방지), 보낸 사람은 안 연 상자를 거둘 수 있다(대기 수 되돌림, 오늘 한도는 그대로). 업로드 후 앱이 죽는 극히 드문 경우의 고아 1개는 남을 수 있다.
+- **녹음(iOS 포함)**: `MediaRecorder`, 형식은 `audio/mp4`(AAC) 우선 → webm/ogg(`pickMime`; 안드로이드 webm을 iOS가 못 트는 걸 줄이려고), 32kbps(10초 ≈ 40KB), 600KB 상한. 마이크 권한은 **[녹음 시작]을 누를 때만** 묻고 녹음이 끝나면 바로 `tracks.stop`. 거부/미지원이면 안내 + **음성 파일 고르기**(10초·600KB 이하, 길이는 메타데이터로 확인). 녹음 중 백그라운드로 가면 버린다. 홈 화면 앱에서 권한이 재실행마다 다시 뜰 수 있다(WebKit 알려진 동작) — 실기기 확인 필요(미검증). 재생 실패는 카드/목록에 안내.
+- **햄찌가왕**: 받은/보낸 탭, 보낸 사람·날짜·길이·재생(하나만 재생)·삭제(확인창). 안 열린 받은 상자는 재생 불가("마을에서 열기")라 열기 보상을 우회할 수 없다.
+- **알림**: 보내면 `voice_gift`(→ `/village`), 열리면 `voice_gift_open`(writer=연 사람 → 보낸 사람에게, → `/hamzzigawang`). `functions/index.js` ROUTE·서랍 `TYPE_META/ROUTES`·`App.jsx` TOAST_ROUTES 등록. 배지는 type 무관.
+- 검증: `economy-test.mjs`(규칙+에뮬레이터) 18개 — 한도 하루 1·상자 3·동시 보내기/열기·코인 중복 없음·필드 무변화·삭제 권한; `voice-storage-test.mjs`(Firestore+Storage 에뮬레이터) 7개 — 거부 시 파일 정리·삭제 시 파일 제거.
+
 ## 마을 똥과 청소부 (2026-12-01, `hamsterEconomy.js`의 poop 함수들, `HamsterVillage.jsx`)
 
 - **마을 똥은 순수 장식**(건강·XP·코인 영향 없음). 햄찌(메인+입양)가 시간이 지나면 싼다 — 간격 = 6시간 ÷ 마릿수(1마리 6h, 2마리 3h, 3마리 2h), 상한 = 3+2×마릿수(5/7/8개). CSS로 그린 똥(이모지 아님).

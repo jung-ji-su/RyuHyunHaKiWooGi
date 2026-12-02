@@ -46,6 +46,7 @@ const CoupleTamagotchi  = lazy(() => import('./CoupleTamagotchi'));
 const CareLayout        = lazy(() => import('./CoupleTamagotchi').then((m) => ({ default: m.CareLayout })));
 const VillagePage       = lazy(() => import('./CoupleTamagotchi').then((m) => ({ default: m.VillagePage })));
 const PhotoBooth        = lazy(() => import('./PhotoBooth'));
+const VoiceArchive      = lazy(() => import('./VoiceArchive'));
 const AdminPage         = lazy(() => import('./pages/AdminPage'));
 
 // ── 페이지 로딩 fallback ─────────────────────────────────────────
@@ -98,7 +99,7 @@ const TOAST_ROUTES = {
   thermo: '/thermo', hug: '/thermo', temp_diff: '/thermo',
   coupon: '/coupons', coupon_used: '/coupons',
   photo: '/photobooth', photo_done: '/photobooth',
-  village_visit: '/village',
+  village_visit: '/village', voice_gift: '/village', voice_gift_open: '/hamzzigawang',
 };
 
 // ── 앱 내부 (BrowserRouter 안에서 실행) ──────────────────────────
@@ -411,6 +412,14 @@ function AppInner() {
               </Suspense>
             } />
           </Route>
+
+          <Route path="hamzzigawang" element={
+            <SubPage title="햄찌가왕" icon="👑">
+              <Suspense fallback={<PageLoader />}>
+                <VoiceArchive currentUser={currentUser} />
+              </Suspense>
+            </SubPage>
+          } />
 
           <Route path="photobooth" element={
             <SubPage title="네컷 사진" icon="📸">

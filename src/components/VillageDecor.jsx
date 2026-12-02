@@ -46,6 +46,19 @@ export function PlantArt() {
   );
 }
 
+// 음성 선물상자 — 리본 두른 상자(CSS). 마을에서 탭하면 열린다.
+export function GiftBoxArt() {
+  return (
+    <Box aria-hidden="true" sx={{ position: 'relative', width: 34, height: 32 }}>
+      <Box sx={{ position: 'absolute', left: 2, bottom: 0, width: 30, height: 20, borderRadius: '3px 3px 5px 5px', bgcolor: '#E86A8A', boxShadow: 'inset 0 -4px 0 rgba(0,0,0,0.14), 0 1px 2px rgba(0,0,0,0.25)' }} />
+      <Box sx={{ position: 'absolute', left: 0, bottom: 17, width: 34, height: 9, borderRadius: '4px', bgcolor: '#F28BA6', boxShadow: 'inset 0 -2px 0 rgba(0,0,0,0.12)' }} />
+      <Box sx={{ position: 'absolute', left: 14, bottom: 0, width: 6, height: 26, bgcolor: '#FFE08A' }} />
+      <Box sx={{ position: 'absolute', left: 6, bottom: 24, width: 10, height: 8, borderRadius: '50% 50% 50% 0', border: '3px solid #FFE08A', boxSizing: 'border-box', transform: 'rotate(-20deg)' }} />
+      <Box sx={{ position: 'absolute', left: 18, bottom: 24, width: 10, height: 8, borderRadius: '50% 50% 0 50%', border: '3px solid #FFE08A', boxSizing: 'border-box', transform: 'rotate(20deg)' }} />
+    </Box>
+  );
+}
+
 export function BallArt() {
   return (
     <Box aria-hidden="true" sx={{ position: 'relative', width: 30, height: 30 }}>

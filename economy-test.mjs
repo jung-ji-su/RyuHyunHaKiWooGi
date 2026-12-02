@@ -3,6 +3,7 @@
 import { initializeTestEnvironment } from '@firebase/rules-unit-testing';
 import { readFileSync } from 'fs';
 import { doc, getDoc, setDoc, increment } from 'firebase/firestore';
+import { sendGiftTx, openGiftTx, deleteGiftTx, GIFT, extOf } from './src/lib/voiceGift.js';
 import { purchaseItem, planPurchase, cleanPetName, COIN, priceOf, ticketPrice, poopCountNow, settlePoop, poopCap, poopIntervalMs, CLEANER_OFFLINE_MAX, planEquip, villageOf, placedOf, SHOP_ITEMS, leaveTrace, settleGuest, markGuestSeen, visitSentOf, VISIT } from './src/lib/hamsterEconomy.js';
 const HOUSE = priceOf('house', 0), WHEEL = priceOf('wheel', 0), CLEANER = priceOf('cleaner', 0), T1 = ticketPrice(0), T2 = ticketPrice(1);
 
@@ -207,6 +208,68 @@ await vseed({}, { visitSent: { day: T, fed: true, liked: true } });
 r = await leaveTrace(db, ref, U, O, 'feed', T);
 check('서버에 오늘 기록이 있으면 거부(기기 상태 무관)', !r.ok && r.error === 'done');
 check('visitSentOf: 옛 날짜는 오늘 기준 빈 기록', JSON.stringify(visitSentOf({ visitSent: { day: '2026-01-01', fed: true, liked: true } }, T)) === JSON.stringify({ day: T, fed: false, liked: false }));
+
+
+
+// ── 음성 선물상자 ─────────────────────────────────────────────────────
+const gref = (id) => doc(db, 'voiceGifts', id);
+const gmeta = (id, o = {}) => ({ from: U, to: O, path: `voiceGifts/${id}.m4a`, url: 'https://x/' + id, mime: 'audio/mp4;codecs=mp4a.40.2', dur: 5.2, size: 40000, ...o });
+const gget = async (id) => { const s = await getDoc(gref(id)); return s.exists() ? s.data() : null; };
+const gall = async () => (await getDoc(ref)).data();
+const gstrip = (u) => { const c = { ...u }; delete c.giftSent; delete c.giftPending; return JSON.stringify(Object.entries(c).sort()); };
+{
+  await vseed();
+  const g0 = await gall();
+  let gr = await sendGiftTx(db, ref, gref('g1'), gmeta('g1'), T); let ga = await gall(); let gd = await gget('g1');
+  check('선물 보내기: 문서 생성(안 열림), 내 하루 기록·상대 대기 1', gr.ok && gd.from === U && gd.to === O && gd.openedAt === null && gd.mime === 'audio/mp4' && ga[U].giftSent.day === T && ga[O].giftPending === 1, JSON.stringify([gr, gd, ga[U].giftSent, ga[O].giftPending]));
+  check('선물 보내기: 두 문서 모두 giftSent/giftPending 외 필드 무변화(코인 포함)', gstrip(ga[U]) === gstrip(g0[U]) && gstrip(ga[O]) === gstrip(g0[O]));
+  gr = await sendGiftTx(db, ref, gref('g2'), gmeta('g2'), T); ga = await gall();
+  check('같은 날 2번째 거부(문서 안 생김, 대기 그대로)', !gr.ok && gr.error === 'done' && !(await gget('g2')) && ga[O].giftPending === 1);
+  gr = await sendGiftTx(db, ref, gref('g3'), gmeta('g3'), '2026-12-03'); ga = await gall();
+  check('다음 날 가능, 대기 2', gr.ok && ga[O].giftPending === 2);
+  await sendGiftTx(db, ref, gref('g4'), gmeta('g4'), '2026-12-04');
+  gr = await sendGiftTx(db, ref, gref('g5'), gmeta('g5'), '2026-12-05'); ga = await gall();
+  check('안 열린 상자 3개면 4번째 거부(full)', !gr.ok && gr.error === 'full' && !(await gget('g5')) && ga[O].giftPending === 3);
+  gr = await sendGiftTx(db, ref, gref('g6'), gmeta('g6', { from: O, to: O }), T);
+  check('자기에게 보내기 불가', !gr.ok && gr.error === 'self');
+
+  // 열기
+  const coins0 = (await gall())[U].coins;
+  const wrong = await openGiftTx(db, ref, gref('g1'), U);
+  check('보낸 사람은 못 연다(받는 사람만)', !wrong.ok && wrong.error === 'nobox' && (await gall())[U].coins === coins0);
+  let go = await openGiftTx(db, ref, gref('g1'), O); ga = await gall(); gd = await gget('g1');
+  check('열기: openedAt 기록, 보낸 사람 코인 +10, 대기 -1, 상대 외 필드 무변화', go.ok && !!gd.openedAt && ga[U].coins === coins0 + GIFT.coin && ga[O].giftPending === 2 && gstrip(ga[O]) === gstrip(g0[O]), JSON.stringify([go, ga[U].coins, ga[O].giftPending]));
+  go = await openGiftTx(db, ref, gref('g1'), O); ga = await gall();
+  check('이미 연 상자 재열기: 코인 중복 없음', !go.ok && go.error === 'opened' && ga[U].coins === coins0 + GIFT.coin);
+  // 동시 열기 3중
+  const c1 = (await gall())[U].coins;
+  const gp = await Promise.all([openGiftTx(db, ref, gref('g3'), O), openGiftTx(db, ref, gref('g3'), O), openGiftTx(db, ref, gref('g3'), O)]); ga = await gall();
+  check('동시 열기 3번 → 코인 +10 한 번만', gp.filter((x) => x.ok).length === 1 && ga[U].coins === c1 + GIFT.coin && ga[O].giftPending === 1, JSON.stringify([gp.map((x) => x.ok), ga[U].coins - c1, ga[O].giftPending]));
+  // 동시 보내기(두 기기)
+  await vseed();
+  const gs = await Promise.all([sendGiftTx(db, ref, gref('h1'), gmeta('h1'), T), sendGiftTx(db, ref, gref('h2'), gmeta('h2'), T), sendGiftTx(db, ref, gref('h3'), gmeta('h3'), T)]);
+  ga = await gall();
+  check('동시 보내기 3번 → 1개만, 대기 1', gs.filter((x) => x.ok).length === 1 && ga[O].giftPending === 1 && [await gget('h1'), await gget('h2'), await gget('h3')].filter(Boolean).length === 1, JSON.stringify(gs.map((x) => x.ok)));
+
+  // 삭제
+  await vseed(); await sendGiftTx(db, ref, gref('d1'), gmeta('d1'), T);
+  let gdl = await deleteGiftTx(db, ref, gref('d1'), O);
+  check('받는 사람은 안 연 상자를 못 지움(열기 우회 불가)', !gdl.ok && gdl.error === 'unopened' && !!(await gget('d1')));
+  gdl = await deleteGiftTx(db, ref, gref('d1'), U); ga = await gall();
+  check('보낸 사람은 안 연 상자를 거둘 수 있고 대기 수가 되돌아옴(오늘 한도는 그대로)', gdl.ok && !(await gget('d1')) && (ga[O].giftPending ?? 0) === 0 && ga[U].giftSent.day === T);
+  await vseed(); await sendGiftTx(db, ref, gref('d2'), gmeta('d2'), T); await openGiftTx(db, ref, gref('d2'), O);
+  const c2 = (await gall())[U].coins;
+  gdl = await deleteGiftTx(db, ref, gref('d2'), O);
+  check('열린 상자는 받는 사람이 삭제 가능, 코인은 그대로(재지급·회수 없음)', gdl.ok && !(await gget('d2')) && (await gall())[U].coins === c2);
+  gdl = await deleteGiftTx(db, ref, gref('d2'), O);
+  check('이미 없는 상자 삭제는 무해', gdl.ok);
+  gdl = await deleteGiftTx(db, ref, gref('d1'), '제3자');
+  check('없는 문서/제3자 삭제 무해·거부', gdl.ok || gdl.error === 'forbidden');
+  await vseed(); await sendGiftTx(db, ref, gref('d3'), gmeta('d3'), T);
+  gdl = await deleteGiftTx(db, ref, gref('d3'), '제3자');
+  check('제3자는 남의 상자를 못 지움', !gdl.ok && gdl.error === 'forbidden' && !!(await gget('d3')));
+  check('GIFT 상수: 코인 10·10초·3개', GIFT.coin === 10 && GIFT.maxSec === 10 && GIFT.maxPending === 3 && extOf('audio/webm;codecs=opus') === 'webm' && extOf('audio/mp4') === 'm4a');
+}
 
 
 console.log(out.join('\n'));

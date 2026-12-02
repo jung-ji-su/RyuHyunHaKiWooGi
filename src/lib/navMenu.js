@@ -19,6 +19,7 @@ export const NAV_CATALOG = [
   { id: 'bucket',     path: ROUTES.BUCKET,     emoji: '🪣', tabLabel: '버킷',   name: '버킷리스트',  sub: '같이 이루고 싶은 것',  color: 'var(--c-success)' },
   { id: 'coupons',    path: ROUTES.COUPONS,    emoji: '🎟️', tabLabel: '쿠폰',   name: '쿠폰북',      sub: '사용 가능한 쿠폰',     color: 'var(--c-accent)' },
   { id: 'letter',     path: ROUTES.LETTER,     emoji: '💌', tabLabel: '편지',   name: '몰래 편지함', sub: '깜짝 편지 보내기',     color: '#FF8FAB' },
+  { id: 'hamzzigawang', path: ROUTES.HAMZZIGAWANG, emoji: '👑', tabLabel: '가왕',   name: '햄찌가왕',    sub: '받은 목소리 모아 듣기', color: '#7B4FA6' },
   { id: 'photobooth', path: ROUTES.PHOTOBOOTH, emoji: '📸', tabLabel: '네컷',   name: '네컷 사진',   sub: '프레임 끼워 인생네컷', color: '#FF8FAB' },
 ];
 const KNOWN = new Map(NAV_CATALOG.map((i) => [i.id, i]));

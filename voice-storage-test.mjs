@@ -1,0 +1,34 @@
+// 음성 선물 Storage 흐름 테스트(업로드 정리·삭제 시 파일 제거). Firestore+Storage 에뮬레이터가 떠 있어야 한다(project demo-h, 포트 8080/9199).
+//   firebase emulators:exec --only firestore,storage --project demo-h "node voice-storage-test.mjs"
+import { initializeApp } from 'firebase/app';
+import { getFirestore, connectFirestoreEmulator, doc, setDoc, getDoc } from 'firebase/firestore';
+import { getStorage, connectStorageEmulator, ref, listAll } from 'firebase/storage';
+import { sendVoiceGift, removeVoiceGift, openGiftTx } from './src/lib/voiceGift.js';
+const app = initializeApp({ projectId: 'demo-h', apiKey: 'x', storageBucket: 'demo-h.appspot.com' });
+const db = getFirestore(app); connectFirestoreEmulator(db, '127.0.0.1', 8080);
+const st = getStorage(app); connectStorageEmulator(st, '127.0.0.1', 9199);
+const cref = doc(db, 'couple_tamagotchi/jisu_hyunha'), T = '2026-12-02';
+const count = async () => (await listAll(ref(st, 'voiceGifts'))).items.length;
+const blob = new Blob([new Uint8Array(2000)], { type: 'audio/mp4' });
+const out = [];
+await setDoc(cref, { 지수: { coins: 5, giftSent: { day: T } }, 현하: { coins: 5, giftPending: 0 } });
+let r = await sendVoiceGift(db, st, cref, { from: '지수', to: '현하', blob, mime: 'audio/mp4', dur: 3 }, T);
+out.push(['한도 걸림 → 거부 + 업로드한 파일 정리', !r.ok && r.error === 'done' && (await count()) === 0]);
+await setDoc(cref, { 지수: { coins: 5 }, 현하: { coins: 5, giftPending: 3 } });
+r = await sendVoiceGift(db, st, cref, { from: '지수', to: '현하', blob, mime: 'audio/mp4', dur: 3 }, T);
+out.push(['상자 가득 → 거부 + 파일 정리', !r.ok && r.error === 'full' && (await count()) === 0]);
+await setDoc(cref, { 지수: { coins: 5 }, 현하: { coins: 5 } });
+r = await sendVoiceGift(db, st, cref, { from: '지수', to: '현하', blob, mime: 'audio/mp4', dur: 3 }, T);
+out.push(['정상 전송 → 파일 1개', r.ok && (await count()) === 1]);
+const r2 = await Promise.all([1, 2, 3].map(() => sendVoiceGift(db, st, cref, { from: '지수', to: '현하', blob, mime: 'audio/mp4', dur: 3 }, T)));
+out.push(['같은 날 동시 3번 → 전부 거부, 파일 그대로 1개', r2.every((x) => !x.ok) && (await count()) === 1]);
+const gid = (await (await fetch('http://127.0.0.1:8080/v1/projects/demo-h/databases/(default)/documents/voiceGifts', { headers: { Authorization: 'Bearer owner' } })).json()).documents[0].name.split('/').pop();
+let d = await removeVoiceGift(db, st, cref, { id: gid }, '현하');
+out.push(['받는 사람이 안 연 상자 삭제 거부 + 파일 유지', !d.ok && d.error === 'unopened' && (await count()) === 1]);
+await openGiftTx(db, cref, doc(db, 'voiceGifts', gid), '현하');
+d = await removeVoiceGift(db, st, cref, { id: gid }, '현하');
+out.push(['열린 뒤 삭제 → 파일·문서 모두 삭제', d.ok && (await count()) === 0 && !(await getDoc(doc(db, 'voiceGifts', gid))).exists()]);
+d = await removeVoiceGift(db, st, cref, { id: gid }, '현하');
+out.push(['이미 지워진 걸 또 삭제해도 무해', d.ok]);
+console.log(out.map(([n, ok]) => (ok ? 'PASS ' : 'FAIL ') + n).join('\n'));
+process.exit(out.every(([, ok]) => ok) ? 0 : 1);
