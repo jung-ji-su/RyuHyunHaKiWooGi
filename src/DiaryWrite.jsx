@@ -5,6 +5,7 @@ import {
 } from "@mui/material";
 import { storage, db } from "./firebase.js";
 import { ref, uploadBytesResumable, getDownloadURL } from "firebase/storage";
+import { deleteStorageFile } from "./lib/storageFile";
 import { collection, addDoc, serverTimestamp } from "firebase/firestore";
 import PhotoCamera from '@mui/icons-material/PhotoCamera';
 import SendIcon from "@mui/icons-material/Send";
@@ -108,18 +109,25 @@ const DiaryWrite = ({ currentUser }) => {
     if (!content.trim() && !file) { alert("내용을 입력하거나 사진을 선택해주세요."); return; }
     setLoading(true);
     try {
-      let finalImageUrl = "";
+      let finalImageUrl = "", finalImagePath = "";
       if (file) {
-        const storageRef = ref(storage, `images/${Date.now()}_${file.name}`);
+        finalImagePath = `images/${Date.now()}_${file.name}`;
+        const storageRef = ref(storage, finalImagePath);
         const snapshot = await uploadBytesResumable(storageRef, file);
         finalImageUrl = await getDownloadURL(snapshot.ref);
       }
       const selectedEmoji = selectedEm?.emoji ?? "📝";
-      const docRef = await addDoc(collection(db, "diaries"), {
-        content, imageUrl: finalImageUrl, emoji: selectedEmoji,
-        author: currentUser || "지수", emotion,
-        createdAt: serverTimestamp(), likes: [],
-      });
+      let docRef;
+      try {
+        docRef = await addDoc(collection(db, "diaries"), {
+          content, imageUrl: finalImageUrl, imagePath: finalImagePath, emoji: selectedEmoji,
+          author: currentUser || "지수", emotion,
+          createdAt: serverTimestamp(), likes: [],
+        });
+      } catch (err) {
+        if (finalImagePath) await deleteStorageFile(storage, { path: finalImagePath }).catch(() => {});   // 문서 저장 실패 시 방금 올린 사진을 남기지 않는다
+        throw err;
+      }
       await sendNotification(currentUser, docRef.id);
       recordCheckin(currentUser).catch(console.error);
       // 햄찌 보너스 안내 — 오늘 내가 쓴 일기 1편당 밥·간식 +1회(최대 DIARY_BONUS_CAP편). 조회 실패(0)면 안내만 생략.

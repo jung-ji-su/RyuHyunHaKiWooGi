@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from "react";
 import { db } from "./firebase";
 import {
   collection, query, onSnapshot, addDoc, updateDoc,
-  deleteDoc, doc, serverTimestamp, orderBy,
+  deleteDoc, doc, serverTimestamp, orderBy, limit,
 } from "firebase/firestore";
 import {
   Box, Typography, Stack, IconButton, TextField,
@@ -230,6 +230,7 @@ const AddForm = ({ currentUser, onClose }) => {
 };
 
 // ── 메인 ─────────────────────────────────────────────────────────
+const BUCKET_LIMIT = 300;   // 둘이 쓰는 버킷리스트로는 넉넉한 상한 — 넘으면 오래된 것부터 안 불러온다
 const BucketList = ({ currentUser }) => {
   const [items,    setItems]    = useState([]);
   const [filter,   setFilter]   = useState("전체");
@@ -237,7 +238,7 @@ const BucketList = ({ currentUser }) => {
   const [loading,  setLoading]  = useState(true);
 
   useEffect(() => {
-    const q = query(collection(db, "buckets"), orderBy("createdAt", "desc"));
+    const q = query(collection(db, "buckets"), orderBy("createdAt", "desc"), limit(BUCKET_LIMIT));   // 무제한 구독 방지(단일 필드 정렬이라 인덱스 불필요)
     const unsub = onSnapshot(q, snap => {
       setItems(snap.docs.map(d => ({ id: d.id, ...d.data() })));
       setLoading(false);

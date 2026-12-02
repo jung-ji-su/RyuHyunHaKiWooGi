@@ -34,6 +34,9 @@ export function useFCM(currentUser) {
     if (!('serviceWorker' in navigator)) return;
     if (!('Notification' in window) || Notification.permission !== 'granted') return;
 
+    // run()은 비동기라 cleanup이 먼저 돌 수 있다 — 그때 unsubMessage는 아직 null이라 나중에 붙은 리스너가 영영 안 풀렸다(누수·중복 알림).
+    // cancelled 플래그로 cleanup 이후엔 리스너를 붙이지 않고, 이미 붙었다면 풀어 준다.
+    let cancelled = false;
     let unsubMessage = null;
 
     const run = async () => {
@@ -41,9 +44,11 @@ export function useFCM(currentUser) {
         const reg = await navigator.serviceWorker.ready;
         const messaging = getMessaging(getApp());
         const token = await getToken(messaging, { vapidKey: VAPID_KEY, serviceWorkerRegistration: reg });
+        if (cancelled) return;
         if (token) {
           await saveToken(currentUser, token);
         }
+        if (cancelled) return;
         unsubMessage = onMessage(messaging, (payload) => {
           window.dispatchEvent(new CustomEvent('fcm-foreground', { detail: payload }));
         });
@@ -52,7 +57,7 @@ export function useFCM(currentUser) {
       }
     };
     run();
-    return () => { unsubMessage?.(); };
+    return () => { cancelled = true; unsubMessage?.(); unsubMessage = null; };
   }, [currentUser]);
 
   // 버튼 클릭 시 호출

@@ -8,6 +8,7 @@ import AddTaskIcon      from '@mui/icons-material/AddTask';
 import SwapHorizIcon    from '@mui/icons-material/SwapHoriz';
 import { db } from './firebase';
 import { collection, onSnapshot, doc, setDoc, deleteDoc, query, where, addDoc, serverTimestamp } from 'firebase/firestore';
+import { getCalendarDays } from './lib/calendarGrid';
 import { UserContext } from './lib/UserContext';
 import { vibrate } from './touchEffects';
 import {
@@ -34,20 +35,6 @@ function isSameDay(a, b) {
     && a.getDate() === b.getDate();
 }
 
-function getCalendarDays(year, month) {
-  const firstDay = new Date(year, month, 1).getDay();
-  const lastDate = new Date(year, month + 1, 0).getDate();
-  const prevLast = new Date(year, month, 0).getDate();
-  const days = [];
-  for (let i = firstDay - 1; i >= 0; i--)
-    days.push({ date: new Date(year, month - 1, prevLast - i), current: false });
-  for (let d = 1; d <= lastDate; d++)
-    days.push({ date: new Date(year, month, d), current: true });
-  const fill = 42 - days.length;
-  for (let d = 1; d <= fill; d++)
-    days.push({ date: new Date(year, month + 1, d), current: false });
-  return days;
-}
 
 // CustomCalendar.jsx의 day cell과 같은 문법: 선 없이 여백+그림자로 구조를 만들고,
 // 일정 있는 날만 살짝 뜬 유리 표면, 오늘은 입체 그라데이션 원으로 표시.
@@ -164,14 +151,32 @@ export default function WorkScheduleCalendar({ onFlip }) {
   const [multiDates,    setMultiDates]    = useState([]);
   const touchX = useRef(null);
 
+  // 보이는 달력(6주 격자) 범위만 구독한다 — 예전엔 coupleId만 걸어 모든 달을 영원히 받아왔다.
+  // 복합 인덱스 workSchedules(coupleId ASC, date ASC)가 필요(firestore.indexes.json). 인덱스가 아직 배포 전이면
+  // failed-precondition이 오는데, 그땐 예전 방식(전체 구독)으로 물러나 화면이 비지 않게 한다.
   useEffect(() => {
-    const q = query(collection(db, 'workSchedules'), where('coupleId', '==', COUPLE_ID));
-    return onSnapshot(q, snap => {
+    const grid = getCalendarDays(viewYear, viewMonth);
+    const from = toIso(grid[0].date), to = toIso(grid[grid.length - 1].date);
+    const col = collection(db, 'workSchedules');
+    const apply = (snap) => {
       const map = {};
       snap.docs.forEach(d => { map[d.data().date] = d.data().type; });
       setSchedules(map);
-    }, err => console.error('WorkScheduleCalendar 구독 실패:', err));
-  }, []);
+    };
+    let unsub = () => {}, dead = false;
+    unsub = onSnapshot(
+      query(col, where('coupleId', '==', COUPLE_ID), where('date', '>=', from), where('date', '<=', to)),
+      apply,
+      (err) => {
+        if (dead) return;
+        if (err?.code === 'failed-precondition') {
+          console.warn('workSchedules 복합 인덱스 미배포 — 전체 구독으로 대체:', err.message);
+          unsub = onSnapshot(query(col, where('coupleId', '==', COUPLE_ID)), apply, (e2) => console.error('WorkScheduleCalendar 구독 실패:', e2));
+        } else console.error('WorkScheduleCalendar 구독 실패:', err);
+      },
+    );
+    return () => { dead = true; unsub(); };
+  }, [viewYear, viewMonth]);
 
   const navigate = (dir) => {
     setSlideDir(dir);

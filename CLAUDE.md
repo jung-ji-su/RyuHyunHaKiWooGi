@@ -76,6 +76,13 @@
 - **상점 UI**: 헤더+탭 고정, 목록만 스크롤, 탭에 (가진 수/전체). 바닥·배경 탭 맨 위에 기본 항목. 미리보기는 마을과 같은 그림(`Thumb`: 물건은 자연 크기를 줄여서, 바닥은 `FloorSwatch`, 배경은 `SkyArt`).
 - **마을 똥 [전부 치우기]**: 마을 똥이 2개 이상일 때만 오른쪽 아래에 뜨는 알약 버튼(44px, 장면을 안 가림). 하나씩 탭하는 것과 같은 경로(`rmRef`)로 전부 치움 — **무보상**, `villagePoop`은 매번 최신 개수로 저장. 카드 응가(보상 있음)는 건드리지 않는다.
 
+## 기술 부채 정리 (2026-12-02)
+
+- **useFCM 리스너 누수**: `run()`이 비동기라 cleanup이 먼저 돌면 `unsubMessage`가 아직 null이라 나중에 붙은 `onMessage` 리스너가 영영 안 풀렸다(사용자 전환·재마운트마다 foreground 알림 중복). `cancelled` 플래그로 cleanup 뒤엔 붙이지 않고, 붙었다면 푼다.
+- **일기 사진 고아 파일**: `lib/storageFile.js`(`deleteStorageFile`·`pathFromDownloadUrl`) — 일기 삭제 시 파일 먼저(없으면 통과) → 문서. 파일 삭제가 실패하면 문서를 남겨 다시 지울 수 있다. 새 일기는 `imagePath`를 같이 저장하고, 예전 일기(imageUrl만)는 다운로드 주소에서 경로를 뽑는다. 저장(addDoc) 실패 시 방금 올린 사진도 지운다. 이미 생긴 고아 파일은 그대로(정리 스크립트 없음). 테스트 `node storage-file-test.mjs`.
+- **무제한 쿼리**: 버킷리스트 `limit(300)`(단일 필드 정렬, 인덱스 불필요). 근무 스케줄은 보이는 6주 격자 범위만 구독 `where(coupleId==) + date >= from + date <= to` → **복합 인덱스 `workSchedules(coupleId ASC, date ASC)` 필요**(`firestore.indexes.json` 추가, `firebase.json`에 indexes 연결). 인덱스 배포 전엔 `failed-precondition`을 받아 예전 전체 구독으로 물러난다(화면은 정상). 인덱스 배포: `firebase deploy --only firestore:indexes`(규칙 배포와 별개).
+- **일정 목록 카테고리 색**: `ScheduleList`의 CATEGORY_META를 캘린더 토큰(`calendarColor.category`)과 이모지(💖🍕👤)로 통일. confetti는 `cssVar`로 실제 색을 읽는다.
+
 ## 크리스마스 시즌 자동 전환 + 12/24~25 선물상자 (2026-12-02, `lib/xmas.js`)
 
 - **시즌 테마(data-season)**: `seasonFor(now, stored, storedYear)` — **12월(KST)에만 christmas, 1/1 0시에 자동 해제**(하드코딩 날짜 없음, `kstYmd`는 UTC+9로 계산해 기기 시간대 무관). `useColorMode`(React)와 `index.html` 인라인 스크립트(첫 페인트)가 같은 규칙을 쓴다. 더보기에서 직접 끈('none') 선택은 `seasonThemeYear`(고른 해)와 같은 해에만 유효 → 다음 12월엔 다시 자동. 시즌 기간 밖엔 더보기의 시즌 토글을 숨긴다. 앱을 켜 둔 채 날짜가 넘어가도 포커스/visibilitychange 때 재판정. 사진 프레임 시즌(`photoFrames.js`)은 달 기준이라 12월 한정 그대로.

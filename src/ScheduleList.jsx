@@ -7,6 +7,7 @@ import confetti from "canvas-confetti";
 import { shakeElement, vibrate } from "./touchEffects";
 import { calendarColor } from "./lib/calendarTokens";
 import { alpha, B } from "./lib/constants";
+import { cssVar } from "./lib/color";
 
 import buri6 from "./assets/KakaoTalk_20260316_132934584.webp";
 import buri1 from "./assets/494ea37cf81a6a1efb5dfab1783ab487f604e7b0e6900f9ac53a43965300eb9a.webp";
@@ -14,10 +15,13 @@ import buri9 from "./assets/KakaoTalk_20260316_133007779.webp";
 import meImg  from "./assets/JS.webp";
 import gfImg  from "./assets/HY.webp";
 
+// 색은 캘린더 그리드 dot·DayPanel·ScheduleDetailDialog와 같은 토큰(calendarColor.category)을 쓴다 — 예전엔 기념일/데이트만 브랜드색이라 캘린더와 달랐다.
+// 이모지도 DayPanel/상세 다이얼로그와 동일.
+const CAT_VAR = { 기념일: "anniversary", 데이트: "date", 개인일정: "personal" };
 const CATEGORY_META = {
-  기념일:   { color: B.pants, bg: B.lavender, emoji: "💜" },
-  데이트:   { color: B.accent, bg: B.peach, emoji: "🧡" },
-  개인일정: { color: calendarColor.category.개인일정.hue, bg: "rgba(var(--cal-cat-personal-rgb), 0.14)", emoji: "📌" },
+  기념일:   { color: calendarColor.category.기념일.hue,   bg: "rgba(var(--cal-cat-anniversary-rgb), 0.16)", emoji: "💖" },
+  데이트:   { color: calendarColor.category.데이트.hue,   bg: "rgba(var(--cal-cat-date-rgb), 0.14)",        emoji: "🍕" },
+  개인일정: { color: calendarColor.category.개인일정.hue, bg: "rgba(var(--cal-cat-personal-rgb), 0.14)",    emoji: "👤" },
 };
 
 // ── 유틸 ─────────────────────────────────────────────────────────
@@ -149,7 +153,8 @@ const ScheduleItem = ({ schedule, currentUser, index }) => {
     if (isImportant && !isPast) {
       confetti({
         particleCount: 100, spread: 70, origin: { y: 0.6 },
-        colors: [meta.color, B.skin, "#FFE44D", "#ffffff"],
+        // confetti(canvas)는 var()를 못 읽으므로 카테고리 토큰의 실제 색을 읽어서 넘긴다
+        colors: [cssVar(`--cal-cat-${CAT_VAR[schedule.category] || "personal"}`, "#7B4FA6"), B.skin, "#FFE44D", "#ffffff"],
       });
       spawnParticles(cardRef.current);
       vibrate([20, 10, 30, 10, 20]);
@@ -370,9 +375,9 @@ const ScheduleList = ({ currentUser }) => {
       <Stack direction="row" gap={0.8} sx={{ mb:2.5, flexWrap:"wrap" }}>
         {[
           { key:"전체",    label:"🐷 전체",   color: B.pants },
-          { key:"기념일",  label:"💜 기념일",  color: CATEGORY_META.기념일.color },
-          { key:"데이트",  label:"🧡 데이트",  color: CATEGORY_META.데이트.color },
-          { key:"개인일정",label:"📌 개인일정", color: CATEGORY_META.개인일정.color },
+          { key:"기념일",  label:"💖 기념일",  color: CATEGORY_META.기념일.color },
+          { key:"데이트",  label:"🍕 데이트",  color: CATEGORY_META.데이트.color },
+          { key:"개인일정",label:"👤 개인일정", color: CATEGORY_META.개인일정.color },
         ].map(({ key, label, color }) => (
           <Box key={key}
             onClick={() => { setFilter(key); vibrate(12); }}

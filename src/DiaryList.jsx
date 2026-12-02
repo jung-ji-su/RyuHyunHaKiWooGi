@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useRef, useCallback, memo } from "react";
-import { db } from "./firebase.js";
+import { db, storage } from "./firebase.js";
+import { deleteStorageFile } from "./lib/storageFile";
 import {
   collection, query, orderBy, onSnapshot, deleteDoc, doc, addDoc,
   serverTimestamp, updateDoc, arrayUnion, arrayRemove, limit,
@@ -395,8 +396,12 @@ const DiaryCard = memo(({ item, index = 0, currentUser, commentText, setCommentI
       const todayMine = isMyPost && item.createdAt?.toDate && toIso(item.createdAt.toDate()) === toIso();
       const note = todayMine ? "\n\n(오늘 쓴 일기라 햄찌 밥·간식 보너스가 줄어들 수 있어요 🐹)" : "";
       if (window.confirm("이 소중한 추억을 정말 삭제하시겠습니까? 😢" + note)) {
-        try { await deleteDoc(doc(db, "diaries", item.id)); }
-        catch (e) { console.error("삭제 실패:", e); alert("삭제 중 오류가 발생했습니다."); }
+        try {
+          // 사진 파일을 먼저 지우고(이미 없으면 통과) 문서를 지운다 — 파일 삭제가 실패하면 문서를 남겨 다시 지울 수 있게(고아 파일 방지)
+          if (item.imageUrl || item.imagePath) await deleteStorageFile(storage, { path: item.imagePath, url: item.imageUrl });
+          await deleteDoc(doc(db, "diaries", item.id));
+        }
+        catch (e) { console.error("삭제 실패:", e); alert("삭제 중 오류가 발생했습니다. 잠시 뒤 다시 시도해 주세요."); }
       }
     }, 150);
   };
