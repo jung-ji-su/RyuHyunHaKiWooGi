@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { SnowEngine } from '../lib/snowEngine';
-import { startSensor, stopSensor, onShake } from '../lib/shakeSensor';
+import { onShake } from '../lib/shakeSensor';
 import { IS_LITE_DEVICE } from '../lib/xdPerf';
 
 // 크리스마스 눈 — 시즌 테마가 christmas일 때만 App이 렌더한다. canvas 2D 한 장 + 유리볼 오버레이.
@@ -47,10 +47,10 @@ export default function SnowFall({ lifted = false }) {
     document.addEventListener('visibilitychange', onVis); window.addEventListener('resize', onResize);
     const mo = new MutationObserver(layout); mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });   // 낮/밤 전환 시 눈 스프라이트 다시 그림
     const offShake = onShake(({ dx, dy, s }) => engine.shake(dx, dy, s, performance.now() / 1000));
-    startSensor();                       // 권한 프롬프트는 여기서 띄우지 않는다(더보기 › 시즌 테마의 "켜기" 칩에서만)
+    // 센서 켜기/끄기는 ShakeBurst(모든 테마에서 마운트)가 맡는다. 여기선 흔들기 이벤트만 받아 소용돌이를 일으킨다.
     if (!document.hidden) start();
     return () => {
-      stop(); offShake(); stopSensor(); mo.disconnect(); clearTimeout(rzTimer);
+      stop(); offShake(); mo.disconnect(); clearTimeout(rzTimer);
       document.removeEventListener('visibilitychange', onVis); window.removeEventListener('resize', onResize);
     };
   }, [reduce]);

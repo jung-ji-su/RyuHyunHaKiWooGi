@@ -14,6 +14,7 @@ import AmbientGlow          from './components/AmbientGlow';
 import SnowFall             from './components/SnowFall';
 import ChristmasDecor       from './components/ChristmasDecor';
 import PetalFall            from './components/PetalFall';
+import ShakeBurst           from './components/ShakeBurst';
 import LoginScreen          from './components/LoginScreen';
 import LoadingScreen        from './components/LoadingScreen';
 import SubPage              from './components/SubPage';
@@ -250,6 +251,7 @@ function AppInner() {
       <AmbientGlow />
       {season === 'christmas' && <><SnowFall /><ChristmasDecor /></>}
       {season === 'sakura' && <PetalFall />}
+      <ShakeBurst season={season} />
 
       {/* 업데이트 다이얼로그 */}
       <Dialog open={updateDialogOpen} disableEscapeKeyDown

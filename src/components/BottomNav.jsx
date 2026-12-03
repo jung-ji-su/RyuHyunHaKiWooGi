@@ -203,12 +203,10 @@ export default function BottomNav({ logout, colorMode = 'system', setColorMode, 
           <Box sx={{ borderRadius: '20px', p: 1.5, display: 'flex', flexDirection: 'column', gap: 1.75, bgcolor: alpha(B.pants, '0d'), border: `1.5px solid ${alpha(B.pants, '22')}` }}>
             {/* 화면 모드·시즌 테마는 지수만 보인다(setter가 지수에게만 넘어옴). 값은 appConfig/theme로 현하 화면에도 자동 적용. 흔들기 칩은 기기별 권한이라 둘 다 보인다. */}
             {setColorMode && <SegRow label="화면 모드" options={MODE_OPTIONS} value={colorMode} onChange={setColorMode} />}
-            {(setSeason || season === 'christmas') && (
-              <Box>
-                {setSeason && <SegRow label="시즌 테마" options={SEASON_OPTIONS.filter((o) => !o.decemberOnly || isSeasonKST())} value={season} onChange={setSeason} />}
-                {season === 'christmas' && <ShakeRow />}
-              </Box>
-            )}
+            <Box>
+              {setSeason && <SegRow label="시즌 테마" options={SEASON_OPTIONS.filter((o) => !o.decemberOnly || isSeasonKST())} value={season} onChange={setSeason} />}
+              <ShakeRow />{/* 흔들기 폭발(ShakeBurst)은 모든 테마에서 동작 → 버튼도 테마 무관, 권한 필요한 기기에서만 보임 */}
+            </Box>
             {setColorMode && <Box sx={{ height: '1px', bgcolor: alpha(B.pants, '22') }} />}
             <Box onClick={logout} role="button"
               sx={{ minHeight: 44, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 0.8, borderRadius: '12px', cursor: 'pointer', transition: 'transform 0.12s, background-color 0.12s', '&:active': { transform: 'scale(0.97)', bgcolor: alpha(B.accent, '14') } }}>
