@@ -6,7 +6,8 @@ import { doc, getDoc, setDoc, increment } from 'firebase/firestore';
 import { sendGiftTx, openGiftTx, deleteGiftTx, GIFT, extOf } from './src/lib/voiceGift.js';
 import { claimXmasGift, XMAS_GIFT, kstYmd, seasonFor, isGiftDayKST, isSeasonKST } from './src/lib/xmas.js';
 import { purgeNamelessPets, petsOf, isRealPet } from './src/lib/hamsterEconomy.js';
-import { purchaseItem, planPurchase, cleanPetName, COIN, priceOf, ticketPrice, poopCountNow, settlePoop, poopCap, poopIntervalMs, CLEANER_OFFLINE_MAX, planEquip, villageOf, placedOf, SHOP_ITEMS, leaveTrace, settleGuest, markGuestSeen, visitSentOf, VISIT } from './src/lib/hamsterEconomy.js';
+import { simulatePoop, dirtyCount, xpPenaltyFor, xpMultOf, scaleXp, userPoop, removePoops, poopCoinFor, cleanersOf, cleanerPrice, CLEANER_PRICES, POOP_COIN_DAY, POOP_V2_EPOCH, DIRTY_MS } from './src/lib/hamsterEconomy.js';
+import { purchaseItem, planPurchase, cleanPetName, COIN, priceOf, ticketPrice, poopCap, poopIntervalMs, planEquip, villageOf, placedOf, SHOP_ITEMS, leaveTrace, settleGuest, markGuestSeen, visitSentOf, VISIT } from './src/lib/hamsterEconomy.js';
 const HOUSE = priceOf('house', 0), WHEEL = priceOf('wheel', 0), CLEANER = priceOf('cleaner', 0), T1 = ticketPrice(0), T2 = ticketPrice(1);
 
 const env = await initializeTestEnvironment({ projectId: 'demo-rules', firestore: { rules: readFileSync('firestore.rules', 'utf8') } });
@@ -70,19 +71,27 @@ await reset({ coins: 100 });
 await setDoc(ref, { [U]: { stage: 4, level: 9, xp: 3, coins: increment(8) } }, { merge: true });
 check('increment 적립은 다른 필드를 안 건드림', (await mine()).coins === 108 && (await mine()).stage === 4);
 
-// 청소부
+// 청소부(2026-12-03: 햄찌 수만큼 여러 마리, 70 → 110 → 150)
 await reset({ coins: 500 });
 r = await purchaseItem(db, ref, U, 'cleaner', '', T); m = await mine();
-check('청소부 구매: 코인 차감 + 소유 기록', r.ok && m.coins === 500 - CLEANER && m.ownedItems.includes('cleaner'), JSON.stringify(m));
+check('청소부 구매: 코인 차감 + 소유 기록 + cleaners 1', r.ok && m.coins === 500 - CLEANER && m.ownedItems.includes('cleaner') && m.cleaners === 1 && CLEANER === 70, JSON.stringify(m));
 r = await purchaseItem(db, ref, U, 'cleaner', '', T); m = await mine();
-check('청소부 재구매 거부', !r.ok && r.error === 'owned' && m.coins === 500 - CLEANER, JSON.stringify([r, m]));
+check('햄찌 1마리면 청소부 2번째 거부(햄찌 수까지)', !r.ok && r.error === 'cleanerFull' && m.coins === 500 - CLEANER && m.cleaners === 1, JSON.stringify([r, m]));
+await reset({ coins: 1000, pets: [{ id: 'a', name: 'a' }, { id: 'b', name: 'b' }] });
+for (let i = 0; i < 4; i++) r = await purchaseItem(db, ref, U, 'cleaner', '', T);
+m = await mine();
+check('햄찌 3마리: 청소부 3마리까지(70+110+150), 4번째 거부, ownedItems엔 cleaner 한 번', m.cleaners === 3 && m.coins === 1000 - 70 - 110 - 150 && !r.ok && r.error === 'cleanerFull' && m.ownedItems.filter((x) => x === 'cleaner').length === 1, JSON.stringify(m));
 await reset({ coins: 1000 });
 const rc = await Promise.all([1, 2, 3].map(() => purchaseItem(db, ref, U, 'cleaner', '', T))); m = await mine();
-check('청소부 3중 동시 구매 → 1번만', rc.filter((x) => x.ok).length === 1 && m.coins === 1000 - CLEANER, JSON.stringify(m.coins));
+check('청소부 3중 동시 구매(햄찌 1마리) → 1번만', rc.filter((x) => x.ok).length === 1 && m.coins === 1000 - CLEANER && m.cleaners === 1, JSON.stringify(m.coins));
+await reset({ coins: 1000, ownedItems: ['cleaner'], pets: [{ id: 'a', name: 'a' }] });
+check('옛 데이터(ownedItems에 cleaner만) = 청소부 1마리, 다음 값 110', cleanersOf(await mine()) === 1 && priceOf('cleaner', 1, 1) === 110 && cleanerPrice(9) === CLEANER_PRICES.at(-1));
+r = await purchaseItem(db, ref, U, 'cleaner', '', T); m = await mine();
+check('옛 데이터에서 2번째 구매 → cleaners 2, 110 차감', r.ok && m.cleaners === 2 && m.coins === 890, JSON.stringify(m));
 // 마을 똥 필드는 구매 트랜잭션이 건드리지 않는다
 await reset({ coins: 500, villagePoop: { n: 3, at: 111 } });
 await purchaseItem(db, ref, U, 'house', '', T); m = await mine();
-check('구매해도 villagePoop 보존', m.villagePoop.n === 3 && m.villagePoop.at === 111, JSON.stringify(m.villagePoop));
+check('물건 구매는 villagePoop 보존', m.villagePoop.n === 3 && m.villagePoop.at === 111, JSON.stringify(m.villagePoop));
 
 
 // 꾸미기 아이템(2026-12-01)
@@ -119,17 +128,65 @@ check('villageOf: 안 산 바닥/배경이 저장돼 있어도 기본으로 안�
 check('가격 티어: 작은 물건 ≤ 80, 전부 사면 약 1,900', priceOf('bowl', 0) <= 80 && SHOP_ITEMS.filter((i) => i.price).reduce((a, i) => a + i.price, 0) + T1 + T2 > 1500, String(SHOP_ITEMS.filter((i) => i.price).reduce((a, i) => a + i.price, 0)));
 
 // 순수 함수
-// 마을 똥 모델
-const H = 3600000, t0 = 1_000_000_000_000;
-check('똥: 1마리 6시간에 1개', poopCountNow({ n: 0, at: t0 }, t0 + 6 * H, 1, false) === 1 && poopCountNow({ n: 0, at: t0 }, t0 + 5.9 * H, 1, false) === 0);
-check('똥: 마릿수가 많을수록 자주(3마리는 2시간에 1개)', poopCountNow({ n: 0, at: t0 }, t0 + 2 * H, 3, false) === 1 && poopIntervalMs(3) < poopIntervalMs(2) && poopIntervalMs(2) < poopIntervalMs(1));
-check('똥: 상한(5/7/8)을 넘지 않는다', poopCountNow({ n: 0, at: t0 }, t0 + 999 * H, 1, false) === 5 && poopCountNow({ n: 0, at: t0 }, t0 + 999 * H, 2, false) === 7 && poopCountNow({ n: 0, at: t0 }, t0 + 999 * H, 3, false) === 8 && poopCap(3) === 8);
-check('똥: 청소부가 있으면 오래 비워도 최대 ' + CLEANER_OFFLINE_MAX + '개', poopCountNow({ n: 0, at: t0 }, t0 + 999 * H, 3, true) === CLEANER_OFFLINE_MAX);
-check('똥: 저장값이 없으면(처음) 0개', poopCountNow(undefined, t0, 1, false) === 0);
-const s1 = settlePoop({ n: 0, at: t0 }, t0 + 8 * H, 1, false, 0);
-check('똥 정산: 8시간 → 1개 확정, 남은 2시간은 시계에 보존', s1.n === 1 && s1.at === t0 + 6 * H, JSON.stringify(s1));
-const s2 = settlePoop({ n: 0, at: t0 }, t0 + 999 * H, 1, false, 1);
-check('똥 정산: 상한이면 하나 치운 뒤 시계가 지금부터 다시', s2.n === 4 && s2.at === t0 + 999 * H, JSON.stringify(s2));
+// 마을 똥 모델 v2(2026-12-03): 생성 시각별 추적 · 12시간 = 오염 · XP 획득 계수 · 청소부 처리량 = 햄찌 1마리분
+const H = 3600000, t0 = POOP_V2_EPOCH + 10 * 24 * H;
+const V0 = { ts: [], gen: t0, cln: t0 };
+const sim = (n, mm, hours, vp = V0) => simulatePoop(vp, t0 + hours * H, n, mm);
+const dirtyAt = (n, mm, hours, vp = V0) => dirtyCount(sim(n, mm, hours, vp).ts, t0 + hours * H);
+check('똥: 1마리 6시간에 1개(5.9시간엔 0)', sim(1, 0, 6).ts.length === 1 && sim(1, 0, 5.9).ts.length === 0);
+check('똥: 마릿수가 많을수록 자주(3마리는 2시간에 1개)', sim(3, 0, 2).ts.length === 1 && poopIntervalMs(3) < poopIntervalMs(2) && poopIntervalMs(2) < poopIntervalMs(1));
+check('똥: 상한 2N+1(3/5/7)', sim(1, 0, 999).ts.length === 3 && sim(2, 0, 999).ts.length === 5 && sim(3, 0, 999).ts.length === 7 && poopCap(3) === 7);
+check('똥: 생성 시각이 각각 기록된다(6h·12h·18h)', JSON.stringify(sim(1, 0, 19).ts) === JSON.stringify([t0 + 6 * H, t0 + 12 * H, t0 + 18 * H]));
+check('오염: 12시간 넘은 똥만(11.9h=0, 12h=1)', dirtyAt(1, 0, 6 + 11.9) === 0 && dirtyAt(1, 0, 18) === 1);
+check('XP 계수: 오염 1개 −10%, 3개 −30%, 5개 이상 −50%(상한)', xpPenaltyFor(1) === 0.1 && Math.abs(xpPenaltyFor(3) - 0.3) < 1e-9 && xpPenaltyFor(5) === 0.5 && xpPenaltyFor(7) === 0.5 && xpPenaltyFor(0) === 0);
+check('결정적: 같은 입력이면 몇 번 불러도 같은 결과(읽기는 상태를 안 바꾼다)', JSON.stringify(sim(3, 1, 77)) === JSON.stringify(sim(3, 1, 77)) && JSON.stringify(V0) === JSON.stringify({ ts: [], gen: t0, cln: t0 }));
+// 청소부 M × 햄찌 N 장기 누적(30일 손 놓음)
+const steady = {};
+for (const n of [1, 2, 3]) for (let mm = 0; mm <= n; mm++) {
+  const maxDirty = Math.max(...Array.from({ length: 48 }, (_, k) => dirtyAt(n, mm, 30 * 24 + k)));
+  const maxN = Math.max(...Array.from({ length: 48 }, (_, k) => sim(n, mm, 30 * 24 + k).ts.length));
+  steady[`N${n}M${mm}`] = { dirty: maxDirty, n: maxN };
+}
+console.log('정상 상태(30일 손 놓음, 이후 48시간 중 최대):', JSON.stringify(steady));
+check('M = N이면 균형: 오염 0, 쌓여도 1개', [1, 2, 3].every((n) => steady[`N${n}M${n}`].dirty === 0 && steady[`N${n}M${n}`].n <= 1), JSON.stringify(steady));
+check('M < N이면 쌓인다: 오염 생김, 모자란 수가 클수록 많거나 같음', steady.N2M1.dirty > 0 && steady.N3M2.dirty > 0 && steady.N3M1.dirty >= steady.N3M2.dirty && steady.N3M0.dirty >= steady.N3M1.dirty, JSON.stringify(steady));
+check('모자란 청소부 1마리 → 약 −30%(오염 3), 2마리 이상 → −50%', [['N1M0'], ['N2M1'], ['N3M2']].every(([k]) => steady[k].dirty === 3) && xpPenaltyFor(steady.N3M1.dirty) === 0.5 && xpPenaltyFor(steady.N3M0.dirty) === 0.5, JSON.stringify(steady));
+check('청소부는 가장 오래된 똥부터(N2 M1, 7h: 3h·6h 중 3h 것이 남지 않음)', (() => { const s = simulatePoop(V0, t0 + 6 * H, 2, 1); return s.ts.length === 1 && s.ts[0] === t0 + 6 * H; })());
+check('청소부는 햄찌 수에 안 들어간다(생성 간격은 햄찌 수로만)', sim(1, 1, 999).ts.length <= 1 && sim(1, 0, 6).ts.length === 1 && poopIntervalMs(1) === 6 * H);
+check('청소부 없던 동안은 청소 시계가 멈춤(나중에 사도 과거로 안 치움)', (() => { const a = simulatePoop(V0, t0 + 30 * H, 1, 0); const b = simulatePoop(a, t0 + 30 * H + 1, 1, 1); return a.ts.length === 3 && b.ts.length === 3 && a.cln === t0 + 30 * H; })());
+check('아주 오래 비워도(400일) 계산이 끝나고 상한 유지', sim(3, 0, 400 * 24).ts.length === 7 && sim(3, 3, 400 * 24).ts.length <= 1);
+check('옛 저장값 {n, at}: 새 규칙 시작 시각에 생긴 것으로(배포 직후 갑자기 오염 안 됨)', (() => { const s = simulatePoop({ n: 3, at: 5 }, POOP_V2_EPOCH + 1, 1, 0); return s.ts.length === 3 && dirtyCount(s.ts, POOP_V2_EPOCH + 1) === 0 && dirtyCount(s.ts, POOP_V2_EPOCH + 12 * H) === 3; })());
+check('저장값이 없으면 시작 시각부터(0개에서 시작)', simulatePoop(undefined, POOP_V2_EPOCH, 1, 0).ts.length === 0);
+// XP 계수: 얻는 순간에만 곱한다 — 중복 불가
+const dirtyU = { villagePoop: { ts: [t0, t0 + H, t0 + 2 * H], gen: t0 + 2 * H, cln: t0 }, pets: [{ id: 'a', name: 'a' }, { id: 'b', name: 'b' }] };
+const now30 = t0 + 14 * H;
+check('xpMultOf: 오염 3개 → 0.7, 몇 번 읽어도 같은 값(깎지 않음)', xpMultOf(dirtyU, now30) === 0.7 && xpMultOf(dirtyU, now30) === 0.7 && JSON.stringify(dirtyU.villagePoop.ts) === JSON.stringify([t0, t0 + H, t0 + 2 * H]));
+check('scaleXp: 10×0.7=7, 10×0.5=5, 2×0.5=1(최소 1), 0은 0', scaleXp(10, 0.7) === 7 && scaleXp(10, 0.5) === 5 && scaleXp(2, 0.5) === 1 && scaleXp(3, 0.5) === 2 && scaleXp(0, 0.5) === 0 && scaleXp(10, 1) === 10);
+check('XP 계수는 이미 가진 XP를 안 건드린다: 10번 연속 행동해도 각 행동이 같은 비율(누적 곱 아님)', (() => { let xp = 0; for (let i = 0; i < 10; i++) xp += scaleXp(10, xpMultOf(dirtyU, now30)); return xp === 70; })());
+{
+  const cleaned = removePoops(dirtyU, now30, 'all');
+  check('치우면 즉시 원래대로(계수 1)', xpMultOf({ ...dirtyU, villagePoop: cleaned.vp }, now30) === 1 && cleaned.removed === 7 && cleaned.dirty === 3, JSON.stringify(cleaned));   // 2시간마다 새로 생긴 깨끗한 똥 4개 + 오염 3개
+  const once = removePoops(dirtyU, now30, [t0]); const twice = removePoops({ ...dirtyU, villagePoop: once.vp }, now30, [t0]);
+  check('같은 똥 두 번 치우기 → 두 번째는 0개(코인 중복 없음)', once.removed === 1 && twice.removed === 0);
+  // 상대가 앱을 여는 경로(evaluateOnLoad → withoutMoney 저장)는 villagePoop을 쓰지 않는다 → 계수 무변화. 여기서는 "상대 기기의 시각에 다시 계산"해도 같은 값인지 확인.
+  const partnerView = JSON.parse(JSON.stringify(dirtyU));
+  check('상대가 열어도 영향 없음: 같은 저장값이면 어느 기기에서 계산해도 같은 계수, 저장값 불변', xpMultOf(partnerView, now30) === xpMultOf(dirtyU, now30) && JSON.stringify(partnerView) === JSON.stringify(dirtyU));
+}
+check('마을 똥 코인: 하나에 +1, 하루 ' + POOP_COIN_DAY + '까지, 다음 날 다시', (() => {
+  const a = poopCoinFor({}, T, 2), b = poopCoinFor({ poopCoin: a.poopCoin }, T, 5), c = poopCoinFor({ poopCoin: b.poopCoin }, T, 1), d = poopCoinFor({ poopCoin: b.poopCoin }, '2026-12-02', 4);
+  return a.coins === 2 && b.coins === 1 && c.coins === 0 && b.poopCoin.n === 3 && d.coins === 3;
+})());
+check('MONEY_KEYS: 새 필드(cleaners·poopCoin)는 통째 저장에서 빠진다', (() => { const src = readFileSync('src/CoupleTamagotchi.jsx', 'utf8'); const line = src.split('\n').find((l) => l.startsWith('const MONEY_KEYS')); return line.includes("'cleaners'") && line.includes("'poopCoin'") && line.includes("'villagePoop'"); })());
+// 구매가 햄찌/청소부 수를 바꿀 때 지금까지의 똥을 옛 수로 확정
+{
+  const u = { coins: 999, villagePoop: { ts: [], gen: t0, cln: t0 } };
+  const p = planPurchase(u, 'cleaner', '', T, t0 + 19 * H);
+  check('청소부 구매 시 똥 상태를 옛 수(청소부 0)로 확정 후 저장', p.ok && p.patch.villagePoop.ts.length === 3 && p.patch.villagePoop.cln === t0 + 19 * H, JSON.stringify(p.patch.villagePoop));
+  const q = planPurchase(u, 'ticket', '콩', T, t0 + 7 * H);
+  check('입양 시에도 확정(1마리 기준 7시간 → 1개)', q.ok && q.patch.villagePoop.ts.length === 1);
+  check('다른 물건은 똥 필드를 안 건드림', planPurchase(u, 'house', '', T, t0).patch.villagePoop === undefined);
+}
+check('userPoop: 옛 소유(cleaner) = 1마리분 처리', userPoop({ ownedItems: ['cleaner'], villagePoop: V0 }, t0 + 999 * H).ts.length <= 1 && DIRTY_MS === 12 * H);
 check('이름 8자 제한(이모지 포함 코드포인트 단위)', cleanPetName('가나다라마바사아자차') === '가나다라마바사아' && cleanPetName('🐹🐹🐹🐹🐹🐹🐹🐹🐹') === '🐹'.repeat(8));
 check('필드 없는 옛 데이터도 안전(coins 0 → 부족)', planPurchase({}, 'house', '', T).error === 'coins');
 check('알 수 없는 아이템 거부', planPurchase({ coins: 999 }, 'castle', '', T).error === 'unknown');

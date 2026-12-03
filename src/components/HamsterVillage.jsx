@@ -3,7 +3,7 @@ import { Box, Typography } from '@mui/material';
 import { keyframes } from '@mui/material/styles';
 import { alpha, B } from '../lib/constants';
 import { HouseArt, WheelArt, BroomArt } from './HamsterShop';
-import { poopCountNow, itemOf, DEFAULT_FLOOR, DEFAULT_BG } from '../lib/hamsterEconomy';
+import { simulatePoop, DIRTY_MS, xpPenaltyFor, cleanIntervalMs, itemOf, DEFAULT_FLOOR, DEFAULT_BG } from '../lib/hamsterEconomy';
 import { SkyArt, GiftBoxArt } from './VillageDecor';
 import { DIM, SLOTS, TINT, LIT, PHOTO_AR } from './villageDecorData';
 import { OBJECT_ART } from './villageObjectArt';
@@ -54,12 +54,21 @@ const sweep = keyframes`
   0%, 100% { transform: rotate(-18deg); }
   50% { transform: rotate(22deg); }
 `;
+const flyA = keyframes`
+  0% { transform: rotate(0deg) translateX(9px) rotate(0deg); }
+  100% { transform: rotate(360deg) translateX(9px) rotate(-360deg); }
+`;
+const stink = keyframes`
+  0% { transform: translateY(0); opacity: 0; }
+  30% { opacity: 0.8; }
+  100% { transform: translateY(-10px); opacity: 0; }
+`;
 const rnd = (a, b) => a + Math.random() * (b - a);
-// 같은 시드면 같은 자리 — 처음 열었을 때 이미 쌓여 있던 똥의 위치(화면 비율 0~1)
-const scatterPoops = (n, seed, startId = 0) => {
-  let s = (Math.floor(seed) || 1) >>> 0;
+// 똥 자리(화면 비율 0~1) — 생성 시각과 순번으로 정해진다(다시 열어도, 다른 기기에서도 같은 자리)
+const poopSpot = (t, i) => {
+  let s = ((Math.floor(t / 1000) ^ (i * 0x9e3779b1)) >>> 0) || 1;
   const r = () => { s = (s + 0x6d2b79f5) >>> 0; let x = s; x = Math.imul(x ^ (x >>> 15), x | 1); x ^= x + Math.imul(x ^ (x >>> 7), x | 61); return ((x ^ (x >>> 14)) >>> 0) / 4294967296; };
-  return Array.from({ length: n }, (_, i) => ({ id: `q${startId + i}`, fx: r(), fy: r() }));
+  return { fx: r(), fy: r() };
 };
 
 // 화면에 보이고 있고 탭이 켜져 있을 때만 true
@@ -319,19 +328,32 @@ function Hamster({ ent, st, size, tint, p, L, dead, egg, stage, selected, bubble
   );
 }
 
-// 똥 — 이모지 대신 CSS로 그린 세 겹 소용돌이
-function Poop({ x, y, k, z, onTap }) {
-  const w = 24 * k, h = 20 * k;
+// 똥 — 이모지 대신 CSS로 그린 세 겹 소용돌이. dirty(12시간 넘게 방치 = 오염)면 거무튀튀하고 초록 냄새 + 파리 두 마리.
+const POOP_COL = { fresh: ['#76461F', '#8A5428', '#9B6330'], dirty: ['#3B2410', '#4A2E14', '#55361A'] };
+function Poop({ x, y, k, z, onTap, dirty = false, reduce = false }) {
+  const w = 24 * k, h = 20 * k, col = POOP_COL[dirty ? 'dirty' : 'fresh'];
   return (
-    <Box aria-hidden={onTap ? undefined : 'true'} role={onTap ? 'button' : undefined} aria-label={onTap ? '똥 치우기' : undefined} onClick={onTap ? (e) => { e.stopPropagation(); onTap(); } : undefined}
+    <Box aria-hidden={onTap ? undefined : 'true'} role={onTap ? 'button' : undefined} aria-label={onTap ? (dirty ? '오염된 똥 치우기' : '똥 치우기') : undefined} onClick={onTap ? (e) => { e.stopPropagation(); onTap(); } : undefined}
+      data-dirty={dirty ? '1' : undefined}
       style={{ transform: `translate3d(${x}px, ${y - h}px, 0)`, zIndex: z }} sx={{ position: 'absolute', left: 0, top: 0, width: w, height: h, pointerEvents: onTap ? 'auto' : 'none', cursor: onTap ? 'pointer' : 'default', WebkitTapHighlightColor: 'transparent',
       '&::before': onTap ? { content: '""', position: 'absolute', left: '50%', top: '50%', width: 44, height: 44, ml: '-22px', mt: '-22px' } : undefined }}>
       <Box sx={{ position: 'absolute', inset: 0, animation: `${poopIn} 0.35s ease-out`, transformOrigin: '50% 100%', '@media (prefers-reduced-motion: reduce)': { animation: 'none' } }}>
-        <Box sx={{ position: 'absolute', left: 0, bottom: 0, width: w, height: 9 * k, borderRadius: '50%', bgcolor: '#76461F', boxShadow: 'inset 0 -2px 0 rgba(0,0,0,0.22), 0 1px 2px rgba(0,0,0,0.25)' }} />
-        <Box sx={{ position: 'absolute', left: 4 * k, bottom: 6 * k, width: 16 * k, height: 8 * k, borderRadius: '50%', bgcolor: '#8A5428', boxShadow: 'inset 0 -2px 0 rgba(0,0,0,0.18)' }} />
-        <Box sx={{ position: 'absolute', left: 8 * k, bottom: 11 * k, width: 9 * k, height: 8 * k, borderRadius: '50% 50% 45% 45%', bgcolor: '#9B6330', boxShadow: 'inset 0 -2px 0 rgba(0,0,0,0.15)' }} />
-        <Box sx={{ position: 'absolute', left: 6 * k, bottom: 8 * k, width: 4 * k, height: 2 * k, borderRadius: '50%', bgcolor: 'rgba(255,255,255,0.35)' }} />
+        {dirty && <Box sx={{ position: 'absolute', left: -4 * k, right: -4 * k, bottom: -2 * k, height: 7 * k, borderRadius: '50%', bgcolor: 'rgba(85,110,30,0.35)' }} />}
+        <Box sx={{ position: 'absolute', left: 0, bottom: 0, width: w, height: 9 * k, borderRadius: '50%', bgcolor: col[0], boxShadow: 'inset 0 -2px 0 rgba(0,0,0,0.22), 0 1px 2px rgba(0,0,0,0.25)' }} />
+        <Box sx={{ position: 'absolute', left: 4 * k, bottom: 6 * k, width: 16 * k, height: 8 * k, borderRadius: '50%', bgcolor: col[1], boxShadow: 'inset 0 -2px 0 rgba(0,0,0,0.18)' }} />
+        <Box sx={{ position: 'absolute', left: 8 * k, bottom: 11 * k, width: 9 * k, height: 8 * k, borderRadius: '50% 50% 45% 45%', bgcolor: col[2], boxShadow: 'inset 0 -2px 0 rgba(0,0,0,0.15)' }} />
+        {!dirty && <Box sx={{ position: 'absolute', left: 6 * k, bottom: 8 * k, width: 4 * k, height: 2 * k, borderRadius: '50%', bgcolor: 'rgba(255,255,255,0.35)' }} />}
       </Box>
+      {dirty && [0, 1].map((i) => (   // 냄새 물결
+        <Box key={`s${i}`} sx={{ position: 'absolute', left: (6 + i * 8) * k, top: -8 * k, width: 3 * k, height: 9 * k, borderRadius: '2px', borderLeft: `${Math.max(1.5, 2 * k)}px solid rgba(110,150,40,0.85)`,
+          animation: reduce ? 'none' : `${stink} 1.8s ease-out ${i * 0.7}s infinite`, opacity: reduce ? 0.7 : 0 }} />
+      ))}
+      {dirty && [0, 1].map((i) => (   // 파리
+        <Box key={`f${i}`} sx={{ position: 'absolute', left: w / 2 - 2, top: -4 * k - i * 3, width: 0, height: 0 }}>
+          <Box sx={{ width: 5, height: 5, borderRadius: '50%', bgcolor: '#1B1B1B', boxShadow: '-2px -2px 0 -1px rgba(200,220,255,0.9), 2px -2px 0 -1px rgba(200,220,255,0.9)',
+            animation: reduce ? 'none' : `${flyA} ${1.1 + i * 0.5}s linear infinite${i ? ' reverse' : ''}`, transform: reduce ? `translateX(${i ? -8 : 8}px)` : undefined }} />
+        </Box>
+      ))}
     </Box>
   );
 }
@@ -349,8 +371,8 @@ function Cloud({ left, top, s }) {
 // main: 햄찌 데이터(stage/level/isDead/weight), stage: STAGES[...], pets: 입양한 햄찌 [{id,name}] — 레벨·단계는 메인을 그대로 따른다.
 // fill: 부모(전체 화면 영역)를 가득 채움. readOnly: 구경 모드(조작 없이 말풍선만). visiting: 구경 중 표시(점선 테두리).
 // care: 내 마을에서만 주는 돌봄 정보 {data, canInteract, feedsLeft, snackLeft, cardPoop, onAction(action, opts)}. 보상·한도 계산은 전혀 없고 전부 onAction(공용 handleAction)으로 위임한다. 구경 모드는 null.
-// poop: 저장된 마을 똥 {n, at}. onPoopChange: 청소부가 하나 치울 때 새 값을 저장하는 콜백(내 마을만 — 구경 모드는 null이라 화면에서만 지운다).
-export default function HamsterVillage({ userName, main, stage, owned, pets, fill = false, readOnly = false, visiting = false, poop = null, onPoopChange = null, care = null, look = null, gifts = [], onGift = null }) {
+// poop: 저장된 마을 똥(v2 {ts,gen,cln} 또는 옛 {n,at}). cleaners: 청소부 수(처리량). onPoopClean(생성시각[]): 손으로 치우기(내 마을만, 구경 모드는 null).
+export default function HamsterVillage({ userName, main, stage, owned, pets, fill = false, readOnly = false, visiting = false, poop = null, cleaners = 0, onPoopClean = null, care = null, look = null, gifts = [], onGift = null }) {
   const ref = useRef(null);
   const [size, setSize] = useState({ W: 0, H: 0 });
   const [bubble, setBubble] = useState(null);       // { id, text, catImg? } — catImg가 있으면 고양이식 말풍선
@@ -377,87 +399,73 @@ export default function HamsterVillage({ userName, main, stage, owned, pets, fil
   const { pos, act } = useWander({ ids, W, H: fill ? H : 0, L, active: active && !reduce, frozen: dead, hasHouse, hasWheel, blocks });
 
   // ── 똥 + 청소부 ──
+  // 똥 상태는 저장값(poop) + 지금 시각으로 simulatePoop이 계산한다(생성·청소부 처리 모두 시간 규칙). 화면은 20초마다 시각만 갱신.
+  // 청소부 그림은 연출일 뿐 — 실제로 치우는 속도는 처리량(6시간에 1개/마리) 규칙이 정한다. 청소부는 가장 오래된 똥 옆에서 쓸고 있다가 차례가 오면 사라진다.
   const hamsters = ents.length;
-  const hasCleaner = owned.includes('cleaner');
-  const vpRef = useRef(poop);
-  const idSeq = useRef(1000);
-  const [list, setList] = useState(() => scatterPoops(poopCountNow(poop, Date.now(), 1 + pets.length, owned.includes('cleaner')), poop?.at ?? 1));
-  const lastT = useRef(list.length);                   // 마지막으로 반영한 "시간으로 계산한 개수"
-  const listRef = useRef(list);
-  const ctx = useRef({});
-  const [cl, setCl] = useState(null);                  // 청소부 {x,y,flip,mode,dur}
-  const clRef = useRef(null);
-  const rmRef = useRef(null);
-  const canCare = !!care && !readOnly;
-  useEffect(() => {                                    // 최신 값을 타이머 콜백들이 읽도록
-    listRef.current = list; clRef.current = cl;
-    ctx.current = { hamsters, hasCleaner, W, L, pos, reduce, readOnly, onPoopChange };
-  });
-
-  // 시간이 흘러 새 똥이 생기면(마을을 보고 있는 동안) 20초마다 확인해 햄찌 근처에 하나 떨어뜨린다
+  const M = Math.max(0, cleaners | 0);
+  const [tick, setTick] = useState(() => Date.now());
   useEffect(() => {
     if (!active) return;
-    const timer = setInterval(() => {
-      const c = ctx.current, target = poopCountNow(vpRef.current, Date.now(), c.hamsters, c.hasCleaner);
-      if (target > lastT.current) {
-        const add = target - lastT.current, keys = Object.keys(c.pos), seed0 = idSeq.current;
-        idSeq.current += add;
-        setList((prev) => [...prev, ...Array.from({ length: add }, (_, i) => {
-          const p = c.pos[keys[Math.floor(Math.random() * keys.length)]];
-          const fx = p && c.W > c.L.sz ? Math.min(1, Math.max(0, p.x / (c.W - c.L.sz))) : Math.random();
-          const fy = p ? Math.min(1, Math.max(0, (p.y - c.L.yMin) / Math.max(1, c.L.yMax - c.L.yMin))) : Math.random();
-          return { id: `q${seed0 + i}`, fx, fy };
-        })]);
-      }
-      lastT.current = target;
-    }, 20000);
+    setTick(Date.now());
+    const timer = setInterval(() => setTick(Date.now()), 20000);
     return () => clearInterval(timer);
   }, [active]);
+  useEffect(() => { setTick(Date.now()); }, [poop]);   // 치운 직후 바로 반영
+  const sim = useMemo(() => simulatePoop(poop, tick, hamsters, M), [poop, tick, hamsters, M]);
+  const list = useMemo(() => sim.ts.map((t, i) => ({ id: `${t}-${i}`, t, dirty: tick - t >= DIRTY_MS, ...poopSpot(t, i) })), [sim, tick]);
+  const dirtyN = list.filter((p) => p.dirty).length;
+  const listRef = useRef(list);
+  const ctx = useRef({});
+  const [cls, setCls] = useState([]);                  // 청소부들 [{x,y,flip,mode,dur}]
+  const clsRef = useRef([]);
+  const canCare = !!care && !readOnly;
+  useEffect(() => {                                    // 최신 값을 타이머 콜백들이 읽도록
+    listRef.current = list; clsRef.current = cls;
+    ctx.current = { W, L, reduce };
+  });
 
-  useEffect(() => { rmRef.current = (id) => {          // 청소부가 똥 하나를 치웠다 — 보상 없음
-    if (!listRef.current.some((p) => p.id === id)) return;   // 청소부와 손님이 같은 똥을 동시에 치워도 한 번만
-    const len = listRef.current.length;
-    listRef.current = listRef.current.filter((p) => p.id !== id);
-    setList((prev) => prev.filter((p) => p.id !== id));
-    const c = ctx.current;
-    if (c.readOnly || !c.onPoopChange) return;         // 구경 모드: 화면에서만 지우고 저장하지 않는다
-    const nv = { n: Math.max(0, len - 1), at: Date.now() };
-    vpRef.current = nv; lastT.current = nv.n;
-    c.onPoopChange(nv);
-  }; }, []);
-
-  // 청소부: 똥이 있으면 가장 가까운 것으로 걸어가 쓸고, 없으면 마을을 느긋하게 돌아다닌다
+  // 청소부 i: i번째로 오래된 똥이 있으면 그 옆에서 쓸고(차례가 오면 규칙대로 사라진다), 없으면 느긋하게 돌아다닌다. 최대 3마리까지 그린다.
+  const shownCleaners = Math.min(M, 3);
   useEffect(() => {
-    if (!hasCleaner || !W || !active) return;
+    if (!shownCleaners || !W || !active) return;
     let alive = true;
     const timers = new Set();
     const later = (fn, ms) => { const tm = setTimeout(() => { timers.delete(tm); if (alive) fn(); }, ms); timers.add(tm); };
     const Lc = ctx.current.L;
-    const spotOf = (p) => ({ x: Math.max(0, Math.min(W - Lc.sz, p.fx * (W - Lc.sz) - Lc.sz * 0.3)), y: Lc.yMin + p.fy * (Lc.yMax - Lc.yMin) });
-    const go = (to, then) => {
-      const from = clRef.current ?? to;
+    // 똥 바로 옆(왼쪽, 자리가 없으면 오른쪽)에 선다 — 똥 위를 덮으면 손으로 치우는 탭을 가로막는다
+    const spotOf = (p) => {
+      const k = Lc.sz / 56, px = 6 + p.fx * Math.max(0, W - 12 - 24 * k), pw = 24 * k;
+      const gap = Math.max(4, 22 - pw / 2 + 2);   // 똥의 44px 탭 영역 밖으로
+      const left = px - Lc.sz - gap, x = left >= 0 ? left : Math.min(W - Lc.sz, px + pw + gap);
+      return { x, y: Lc.yMin + p.fy * (Lc.yMax - Lc.yMin) };
+    };
+    const setOne = (i, f) => setCls((arr) => { const a = [...arr]; a[i] = f(a[i]); return a; });
+    const go = (i, to, then) => {
+      const from = clsRef.current[i] ?? to;
       const dist = Math.hypot(to.x - from.x, to.y - from.y);
-      const dur = ctx.current.reduce ? 0 : Math.max(0.8, dist / (Lc.speed * 1.1));
-      setCl((c) => ({ ...(c ?? {}), x: to.x, y: to.y, flip: to.x === from.x ? (c?.flip ?? 1) : to.x > from.x ? 1 : -1, mode: dur ? 'walk' : 'idle', dur }));
+      const dur = ctx.current.reduce || dist < 2 ? 0 : Math.max(0.8, dist / (Lc.speed * 1.1));
+      setOne(i, (c) => ({ ...(c ?? {}), x: to.x, y: to.y, flip: to.x === from.x ? (c?.flip ?? 1) : to.x > from.x ? 1 : -1, mode: dur ? 'walk' : 'idle', dur }));
       later(then, Math.max(300, dur * 1000));
     };
-    const loop = () => {
-      const lst = listRef.current;
-      if (lst.length) {
-        const cur = clRef.current ?? { x: W / 2, y: Lc.yMax };
-        let best = lst[0], bd = Infinity;
-        for (const p of lst) { const s = spotOf(p), d = Math.hypot(s.x - cur.x, s.y - cur.y); if (d < bd) { bd = d; best = p; } }
-        go(spotOf(best), () => {
-          setCl((c) => c && { ...c, mode: 'sweep', dur: 0 });
-          later(() => { rmRef.current(best.id); setCl((c) => c && { ...c, mode: 'idle' }); later(loop, 700); }, 1000);
+    const loop = (i) => {
+      const target = [...listRef.current].sort((a, b) => a.t - b.t)[i];
+      if (target) {
+        go(i, spotOf(target), () => {
+          setOne(i, (c) => c && { ...c, mode: 'sweep', dur: 0 });
+          later(() => { setOne(i, (c) => c && { ...c, mode: 'idle' }); later(() => loop(i), rnd(1500, 3000)); }, 2500);
         });
       } else {
-        go({ x: rnd(0, W - Lc.sz), y: rnd(Lc.yMin, Lc.yMax) }, () => { setCl((c) => c && { ...c, mode: 'idle', dur: 0 }); later(loop, rnd(3000, 6000)); });
+        go(i, { x: rnd(0, W - Lc.sz), y: rnd(Lc.yMin, Lc.yMax) }, () => { setOne(i, (c) => c && { ...c, mode: 'idle', dur: 0 }); later(() => loop(i), rnd(3000, 6000)); });
       }
     };
-    later(() => { setCl((c) => c ?? { x: W - Lc.sz * 1.6, y: Lc.yMax, flip: -1, mode: 'idle', dur: 0 }); later(loop, 600); }, 300);
+    for (let i = 0; i < shownCleaners; i++) {
+      later(() => { setOne(i, (c) => c ?? { x: W - Lc.sz * (1.6 + i * 0.9), y: Lc.yMax - i * 6, flip: -1, mode: 'idle', dur: 0 }); later(() => loop(i), 600 + i * 400); }, 300);
+    }
     return () => { alive = false; timers.forEach(clearTimeout); };
-  }, [hasCleaner, W, H, active]);
+  }, [shownCleaners, W, H, active]);
+  const nextCleanAt = M > 0 && list.length ? sim.cln + cleanIntervalMs(M) : null;
+  const hhmm = (ms) => { const d = new Date(ms); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+  const cleanerText = () => `청소부 ${M}마리 · 6시간에 ${M}개씩 쓸어요${M < hamsters ? ` (햄찌 ${hamsters}마리라 ${hamsters - M}마리분 모자라요)` : ''}${nextCleanAt ? ` · 다음 ${hhmm(nextCleanAt)}` : ''}`;
 
   useEffect(() => {
     const el = ref.current; if (!el) return;
@@ -493,15 +501,15 @@ export default function HamsterVillage({ userName, main, stage, owned, pets, fil
     setFb({ text, key: happy + 1 }); setBubble({ id: 'main', text });
   };
   const cleanCard = () => { if (canCare) care.onAction('cleanPoop', { scope: 'card' }); };
-  const cleanVillage = (id) => { if (canCare) rmRef.current(id); };
-  const cleanAll = () => { if (canCare) [...listRef.current].forEach((p) => rmRef.current(p.id)); };   // 하나씩 치우는 것과 같은 경로 — 무보상, 저장은 매번 최신 개수로
+  const cleanVillage = (t) => { if (canCare && onPoopClean) onPoopClean([t]); };   // 하나에 코인 +1(하루 3까지) — 계산·저장은 부모(cleanVillagePoops) 한 곳
+  const cleanAll = () => { if (canCare && onPoopClean && listRef.current.length) onPoopClean(listRef.current.map((p) => p.t)); };
   const mainSize = main.weight >= 70 ? L.sz + 6 : L.sz;
   // 돌봄 버튼 줄(내 마을): 남은 횟수는 공용 훅(useHamsterCare)이 계산한 값 그대로 받는다 — 여기서 새로 세지 않는다.
   const poopN = (care?.cardPoop ? 1 : 0) + list.length;
   const cleanPoops = () => {
     if (!canCare || !poopN) return;
     if (care.cardPoop) cleanCard();   // 카드 응가: 건강+XP+코인(예전 그대로)
-    cleanAll();                       // 마을 똥: 무보상, 하나씩 치우는 것과 같은 경로
+    cleanAll();                       // 마을 똥: 하나에 코인 +1(하루 3까지), 하나씩 치우는 것과 같은 경로
     setBubble({ id: 'main', text: '깨끗해졌어요 ✨' });
   };
   const runItem = (k) => { if (k === 'poop') cleanPoops(); else doCare(k); };
@@ -552,8 +560,16 @@ export default function HamsterVillage({ userName, main, stage, owned, pets, fil
 
       {W > 0 && list.map((p) => {
         const k = L.sz / 56, y = L.yMin + p.fy * (L.yMax - L.yMin);
-        return <Poop key={p.id} k={k} x={6 + p.fx * Math.max(0, W - 12 - 24 * k)} y={y} z={Math.round(y) - 1} onTap={canCare ? () => cleanVillage(p.id) : undefined} />;
+        return <Poop key={p.id} k={k} x={6 + p.fx * Math.max(0, W - 12 - 24 * k)} y={y} z={Math.round(y) - 1} dirty={p.dirty} reduce={reduce} onTap={canCare ? () => cleanVillage(p.t) : undefined} />;
       })}
+      {/* 오염 패널티 표시 — 안 보이면 패널티가 없는 것과 같다. 탭하면 설명 */}
+      {W > 0 && dirtyN > 0 && (
+        <Box role="status" onClick={() => setBubble({ id: 'main', text: `12시간 넘은 똥 ${dirtyN}개 → XP −${Math.round(xpPenaltyFor(dirtyN) * 100)}% · 치우면 바로 회복!` })}
+          sx={{ position: 'absolute', top: 8, right: 10, zIndex: 5000, display: 'flex', alignItems: 'center', gap: '4px', minHeight: 32, px: '10px', borderRadius: '999px', cursor: 'pointer',
+            bgcolor: alpha('#3E2723', 'e6'), color: '#FFE0B2', boxShadow: '0 2px 8px rgba(0,0,0,0.25)', fontFamily: "'Noto Sans KR',sans-serif", fontSize: '0.78rem', fontWeight: 700, whiteSpace: 'nowrap' }}>
+          🪰 XP 획득 −{Math.round(xpPenaltyFor(dirtyN) * 100)}%
+        </Box>
+      )}
       {/* 음성 선물상자 — onGift가 있으면(내 마을) 탭해서 열고, 없으면(구경 모드) 내가 두고 간 상자를 보기만 한다 */}
       {fill && W > 0 && gifts.slice(0, 3).map((g, i) => {
         const base = L.horizon + 0.8 * Math.max(1, H - L.horizon) + (i === 0 ? 0 : 6), cx = W * [0.5, 0.3, 0.7][i];
@@ -579,12 +595,12 @@ export default function HamsterVillage({ userName, main, stage, owned, pets, fil
           bubble={bubble?.id === e.id ? bubble : null} onTap={() => tap(e)} happy={e.main && !!fb} W={W} />
       ))}
 
-      {W > 0 && hasCleaner && cl && (
-        <Hamster key="cleaner" ent={{ id: 'cleaner', name: '청소부' }} st={main} L={L} size={L.sz - 8} tint="grayscale(0.55) contrast(1.05)"
+      {W > 0 && cls.slice(0, shownCleaners).map((cl, i) => cl && (
+        <Hamster key={`cleaner${i}`} ent={{ id: `cleaner${i}`, name: '청소부' }} st={main} L={L} size={L.sz - 8} tint="grayscale(0.55) contrast(1.05)"
           stage={{ ...stage, image: stage.image ?? '/assets/2.hamzzi.webp' }} p={{ ...cl, hidden: false }} dead={false} egg={false} broom reduce={reduce}
-          selected={bubble?.id === 'cleaner'} bubble={bubble?.id === 'cleaner' ? bubble : null}
-          onTap={() => setBubble({ id: 'cleaner', text: '청소부 · 똥을 쓸어요' })} />
-      )}
+          selected={bubble?.id === `cleaner${i}`} bubble={bubble?.id === `cleaner${i}` ? bubble : null}
+          onTap={() => setBubble({ id: `cleaner${i}`, text: cleanerText() })} />
+      ))}
 
       {careItems.length > 0 && (
         <Box role="group" aria-label="햄찌 돌보기" sx={{ position: 'absolute', left: 10, right: 10, bottom: 10, zIndex: 3000, display: 'flex', gap: '8px' }}>

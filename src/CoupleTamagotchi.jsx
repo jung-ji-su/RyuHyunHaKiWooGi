@@ -12,7 +12,7 @@ import { DIARY_BONUS_CAP, diaryBonusFor, fetchTodayDiaryCount } from './lib/diar
 import { toIso, isoAddDays, daysBetween } from './lib/date';
 import { applyPoopPenalty, withHealthFloor } from './lib/petDecay';
 import { claimXmasGift, XMAS_GIFT, isGiftDayKST, xmasClaimedToday } from './lib/xmas';
-import { COIN, coinsOf, villagePoopNow, planEquip, villageOf, leaveTrace, settleGuest, markGuestSeen, visitSentOf, VISIT } from './lib/hamsterEconomy';
+import { COIN, coinsOf, villagePoopNow, xpMultOf, scaleXp, userPoop, dirtyCount, xpPenaltyFor, removePoops, poopCoinFor, cleanersOf, planEquip, villageOf, leaveTrace, settleGuest, markGuestSeen, visitSentOf, VISIT } from './lib/hamsterEconomy';
 import { CoinPill, ShopDialog } from './components/HamsterShop';
 import VoiceGiftDialog from './components/VoiceGiftDialog';
 import { GIFT, giftSentOn, sendVoiceGift, openGiftTx } from './lib/voiceGift';
@@ -26,7 +26,10 @@ const USERS = ['지수', '현하'];
 // village(바닥·배경·치운 물건)도 같다 — 상점의 적용/해제(equip)에서만 명시적으로 쓴다.
 // guest(상대가 남긴 흔적·받은 밥)와 visitSent(내가 오늘 남긴 흔적 기록 = 하루 한도)도 트랜잭션(leaveTrace/settleGuest)으로만 쓴다 — 통째 저장이 한도를 되살리거나 상대의 쓰기를 덮으면 안 된다.
 // giftSent(오늘 보낸 음성 선물 기록)·giftPending(마을에 쌓인 안 열린 상자 수)도 voiceGift.js 트랜잭션으로만 쓴다.
-const MONEY_KEYS = ['coins', 'ownedItems', 'pets', 'petsRemoved', 'villagePoop', 'village', 'guest', 'visitSent', 'giftSent', 'giftPending', 'xmasClaim'];
+// cleaners(청소부 수)는 구매 트랜잭션, poopCoin(마을 똥 하루 코인 기록)은 손으로 치울 때만 쓴다.
+const MONEY_KEYS = ['coins', 'ownedItems', 'pets', 'petsRemoved', 'villagePoop', 'village', 'guest', 'visitSent', 'giftSent', 'giftPending', 'xmasClaim', 'cleaners', 'poopCoin'];
+// 알로 되돌리기·되살리기에서도 그대로 남기는 필드(= MONEY_KEYS 전부)
+const keepMoney = (d) => Object.fromEntries(MONEY_KEYS.map((k) => [k, d?.[k]]));
 const withoutMoney = (d) => { const o = { ...d }; for (const k of MONEY_KEYS) delete o[k]; return o; };
 
 // [신규] 단계별 사진 경로. 실제 사진 파일은 public/assets 폴더에 넣어두세요.
@@ -227,8 +230,10 @@ function makeDefault() {
   };
 }
 
-function applyXp(data, base) {
-  const gained = Math.round(base * streakMult(data.streak));
+// mult: 마을 똥 오염 계수(xpMultOf, 1 = 패널티 없음). 이미 가진 XP를 깎지 않고 "지금 얻는 양"에만 곱한다 → 중복 감점이 생길 수 없다.
+// 응원(상대가 주는 XP)에는 곱하지 않는다 — 상대 기기의 내 마을 상태에 기대지 않게.
+function applyXp(data, base, mult = 1) {
+  const gained = scaleXp(Math.round(base * streakMult(data.streak)), mult);
   let { xp, level, stage } = data;
   xp += gained;
   let evolved = false;
@@ -657,7 +662,9 @@ function PetCard({ user, data, isMe, today, onGoVillage, onVisitVillage, canChee
   const xpPct      = Math.min(100, (data.xp / xpNeeded) * 100);
   const hasPoop    = !data.poopCleaned;
   const [nowMs]    = useState(() => Date.now());
-  const villageN   = isMe ? villagePoopNow(data, nowMs) : 0;   // 마을에 쌓인 똥(없으면 0)
+  const vpNow      = isMe ? userPoop(data, nowMs).ts : [];
+  const villageN   = vpNow.length;                         // 마을에 쌓인 똥(없으면 0)
+  const villageDirty = dirtyCount(vpNow, nowMs);           // 그중 12시간 넘은(오염) 똥 → XP 획득률 감소
   const mult       = streakMult(data.streak);
   const weightColor = data.weight >= 90 ? '#E53935' : data.weight >= 70 ? '#FF9800' : '#78909C';
 
@@ -882,7 +889,13 @@ function PetCard({ user, data, isMe, today, onGoVillage, onVisitVillage, canChee
                 {stage.btnLabel ? `${stage.btnEmoji} ${canInteract ? '가능' : '완료'} · ` : ''}🍚 {Math.max(0, feedsLeft)} · 🍪 {Math.max(0, snackLeft)}
               </Typography>
               {hasPoop && <Typography sx={{ fontSize: '0.72rem', lineHeight: 1.5, fontFamily: "'Noto Sans KR',sans-serif", fontWeight: 700, color: '#E65100' }}>💩 응가가 있어요!</Typography>}
-              {villageN > 0 && <Typography sx={{ fontSize: '0.72rem', lineHeight: 1.5, fontFamily: "'Noto Sans KR',sans-serif", color: '#E65100' }}>🧹 마을 똥 {villageN}개</Typography>}
+              {villageN > 0 && <Typography sx={{ fontSize: '0.72rem', lineHeight: 1.5, fontFamily: "'Noto Sans KR',sans-serif", color: '#E65100' }}>🧹 마을 똥 {villageN}개{villageDirty > 0 ? ` (오염 ${villageDirty})` : ''}</Typography>}
+              {villageDirty > 0 && (
+                <Typography role="status" sx={{ mt: '3px', px: '6px', py: '2px', borderRadius: '8px', bgcolor: alpha('#6D4C41', '18'), fontSize: '0.74rem', lineHeight: 1.45, fontFamily: "'Noto Sans KR',sans-serif", fontWeight: 700, color: '#5D4037' }}>
+                  🪰 XP 획득 −{Math.round(xpPenaltyFor(villageDirty) * 100)}%
+                  <Box component="span" sx={{ display: 'block', fontWeight: 400, fontSize: '0.68rem', color: alpha(B.dark, '99') }}>12시간 넘은 똥 때문에 진화가 느려져요 · 치우면 바로 원래대로</Box>
+                </Typography>
+              )}
             </Box>
           )}
           {!isDead && (
@@ -1019,7 +1032,7 @@ function useHamsterCare(currentUser) {
           // 응원 덕에 버티고 돌아왔다면 그날 한 번 알려준다(유예는 방문과 함께 리셋)
           if (graceOf(me) > 0) updated.graceThanks = { from: me.graceFrom ?? '', days: graceOf(me), date: today };
           const prevStage = updated.stage;
-          updated = applyXp(updated, 10);
+          updated = applyXp(updated, 10, xpMultOf(me, Date.now()));
           updated.coins = coinsOf(me) + COIN.visit; visitCoin = true;
           if (updated._evolved && updated.stage > prevStage) celebrateEvolution(updated.stage);
           delete updated._evolved;
@@ -1072,10 +1085,11 @@ function useHamsterCare(currentUser) {
 
     // [신규] 사망 상태에서는 액션 무시 (되돌리기는 handleResetPet이 별도로 처리)
     if (data.isDead) return;
+    const xm = xpMultOf(data, Date.now());   // 마을 똥 오염 계수 — 이번에 얻는 XP에만 곱한다
 
     if (action === 'interact') {
       if (data.todayInteracted === today || !STAGES[data.stage]?.btnLabel) return;   // 하루 1번(마을·햄찌 탭 어디서 눌러도 한 번)
-      data = applyXp(data, 5);
+      data = applyXp(data, 5, xm);
       data.love = Math.min(100, data.love+15);
       data.health = Math.min(100, data.health+3); // [추가] 소량 건강 회복
       data.todayInteracted = today;
@@ -1089,7 +1103,7 @@ function useHamsterCare(currentUser) {
       data.todayFed = today;
       data.todayFeedDate = today; data.todayFeedCount = used + 1;
       data.nextPoopTime = Date.now() + (6 + Math.random()*6) * 3600000;
-      data = applyXp(data, 3);
+      data = applyXp(data, 3, xm);
       coinsEarned = COIN.feed;
     } else if (action === 'snack') {
       if ((data.todaySnack ?? 0) >= BASE_SNACKS + diaryBonus) return;
@@ -1097,20 +1111,20 @@ function useHamsterCare(currentUser) {
       data.love   = Math.min(100, data.love+30);
       data.todaySnack = (data.todaySnack ?? 0) + 1;
       data.lastSnackDate = today; // [버그 수정] 날짜 기록 (자정 지나면 자동 리셋되도록)
-      data = applyXp(data, 2);
+      data = applyXp(data, 2, xm);
       coinsEarned = COIN.snack;
     } else if (action === 'cleanPoop') {
-      // 카드의 응가(밥 뒤 6~12시간)는 예전 그대로 건강+XP+코인. 마을 똥은 이 버튼으로 전부 사라지지만 그 자체엔 보상이 없다(청소부와 같은 원칙).
-      // opts.scope === 'card'(마을에서 카드 응가 하나만 치울 때)는 마을 똥을 건드리지 않는다. 기본(햄찌 탭 버튼)은 마을 똥도 전부 치운다.
+      // 카드의 응가(밥 뒤 6~12시간)는 예전 그대로 건강+XP+코인. opts.scope === 'card'면 카드 응가만.
+      // 기본(scope 없음, 지금은 호출처 없음)은 마을 똥도 전부 치우되 보상은 없다(마을 똥 코인은 cleanVillagePoops 한 곳에서만).
       const hadCardPoop = !data.poopCleaned;
       const clearVillage = opts.scope !== 'card';
       if (!hadCardPoop && (!clearVillage || villagePoopNow(data, Date.now()) === 0)) return;
       if (hadCardPoop) {
         data.poopCleaned = true; data.poopDate = null; data.poopPenalty = null; data.health = Math.min(100, data.health+10);
-        data = applyXp(data, 2);
+        data = applyXp(data, 2, xm);
         coinsEarned = COIN.cleanPoop;
       }
-      if (clearVillage) { data.villagePoop = { n: 0, at: Date.now() }; villageCleared = true; }
+      if (clearVillage) { data.villagePoop = removePoops(data, Date.now(), 'all').vp; villageCleared = true; }
     }
 
     if (data._evolved && data.stage > prevStage) celebrateEvolution(data.stage);
@@ -1132,7 +1146,7 @@ function useHamsterCare(currentUser) {
     const resetData = makeDefault();
     resetData.lastVisitDate = today; // 되돌린 오늘은 이미 방문한 것으로 처리
     const prevU = allData[targetUser];
-    const newAllData = { ...allData, [targetUser]: { ...resetData, coins: prevU.coins, ownedItems: prevU.ownedItems, pets: prevU.pets, village: prevU.village, villagePoop: prevU.villagePoop, guest: prevU.guest, visitSent: prevU.visitSent, giftSent: prevU.giftSent, giftPending: prevU.giftPending, xmasClaim: prevU.xmasClaim, petsRemoved: prevU.petsRemoved } };   // 코인·소유품은 알로 돌아가도 그대로
+    const newAllData = { ...allData, [targetUser]: { ...resetData, ...keepMoney(prevU) } };   // 코인·소유품은 알로 돌아가도 그대로
     commit(newAllData);
     await setDoc(docRef, { [targetUser]: resetData, updatedAt: serverTimestamp() }, { merge: true });
   };
@@ -1155,7 +1169,7 @@ function useHamsterCare(currentUser) {
       lastCheerSentDate: prev.lastCheerSentDate ?? null,
       lastVisitDate: today,
     };
-    const newAllData = { ...allData, [targetUser]: { ...revived, coins: prev.coins, ownedItems: prev.ownedItems, pets: prev.pets, village: prev.village, villagePoop: prev.villagePoop, guest: prev.guest, visitSent: prev.visitSent, giftSent: prev.giftSent, giftPending: prev.giftPending, xmasClaim: prev.xmasClaim, petsRemoved: prev.petsRemoved } };
+    const newAllData = { ...allData, [targetUser]: { ...revived, ...keepMoney(prev) } };
     commit(newAllData);
     await setDoc(docRef, { [targetUser]: revived, updatedAt: serverTimestamp() }, { merge: true });
   };
@@ -1199,11 +1213,18 @@ function useHamsterCare(currentUser) {
   };
 
 
-  // 마을 똥 개수만 저장(청소부·마을에서 똥 탭). 보상 없음, 필드 하나. 화면 상태에도 같이 반영해 햄찌 탭·재방문에서 되살아나지 않게 한다.
-  const setVillagePoop = (vp) => {
+  // 마을 똥 손으로 치우기(탭 하나 / 버튼으로 전부). which = 똥 생성 시각 배열 또는 'all'.
+  // 지금 상태(시간 계산)에서 그 똥들을 빼고 저장. 하나에 코인 +1(하루 POOP_COIN_DAY까지). 없는 똥은 무시 → 연타해도 한 번만.
+  // 청소부가 치우는 건 저장하지 않는다(시간으로 계산되는 몫이라 쓸 필요가 없다).
+  const cleanVillagePoops = (which) => {
     const all = allRef.current; if (!all) return;
-    commit({ ...all, [currentUser]: { ...all[currentUser], villagePoop: vp } });
-    setDoc(docRef, { [currentUser]: { villagePoop: vp } }, { merge: true }).catch((e) => console.error('마을 똥 저장 오류:', e));
+    const me = all[currentUser]; if (!me || me.isDead) return;
+    const r = removePoops(me, Date.now(), which); if (!r.removed) return;
+    const g = poopCoinFor(me, today, r.removed);
+    commit({ ...all, [currentUser]: { ...me, villagePoop: r.vp, poopCoin: g.poopCoin, ...(g.coins ? { coins: coinsOf(me) + g.coins } : {}) } });
+    if (g.coins) showCoinGain(g.coins);
+    setDoc(docRef, { [currentUser]: { villagePoop: r.vp, poopCoin: g.poopCoin, ...(g.coins ? { coins: increment(g.coins) } : {}) } }, { merge: true })
+      .catch((e) => console.error('마을 똥 저장 오류:', e));
   };
   // 마을 꾸미기 적용/해제(바닥·배경·물건 놓기/치우기). 산 것만 가능(planEquip). 돈과 무관, village 필드만 쓴다.
   const equip = (kind, id) => {
@@ -1254,7 +1275,7 @@ function useHamsterCare(currentUser) {
   };
 
   return { allData, loading, loadError, retry, evolved, diaryBonus, coinGain, shakeControls, today, docRef, otherUser,
-    handleAction, handleResetPet, handleRevivePet, handleCheer, setVillagePoop, patchMe, equip, syncGuest, markSeen, visit, claimXmas };
+    handleAction, handleResetPet, handleRevivePet, handleCheer, cleanVillagePoops, patchMe, equip, syncGuest, markSeen, visit, claimXmas };
 }
 
 const CareContext = createContext(null);
@@ -1603,7 +1624,7 @@ export function VillagePage({ currentUser }) {
           <HamsterVillage key={view} fill readOnly={visiting} visiting={visiting} userName={who} main={cur.data}
             stage={STAGES[Math.min(cur.data.stage, STAGES.length - 1)]}
             owned={ownedOf(cur.data)} pets={petsOf(cur.data)} poop={cur.data.villagePoop} look={villageOf(cur.data)}
-            onPoopChange={visiting ? null : care.setVillagePoop}
+            cleaners={cleanersOf(cur.data)} onPoopClean={visiting ? null : care.cleanVillagePoops}
             care={visiting ? null : careProps} gifts={gifts} onGift={visiting ? null : openBox} />
         ) : (
           <Box sx={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', p: 3, textAlign: 'center' }}>

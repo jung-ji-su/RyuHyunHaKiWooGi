@@ -31,7 +31,7 @@ export const SHOP_ITEMS = [
   { id: 'bg_night', cat: 'bg', name: '밤하늘', desc: '달이 뜬 조용한 밤.', price: 110, unique: true },
   { id: 'bg_forest', cat: 'bg', name: '숲', desc: '멀리 나무가 늘어선 숲속.', price: 150, unique: true },
   { id: 'bg_stars', cat: 'bg', name: '별빛', desc: '별이 반짝이는 깊은 밤.', price: 240, unique: true },
-  { id: 'cleaner', cat: 'family', name: '청소부 햄찌', desc: '마을에 살면서 똥을 쓸어 줘요(보상은 없어요). 한 번만 살 수 있어요.', price: 70, unique: true },
+  { id: 'cleaner', cat: 'family', name: '청소부 햄찌', desc: '6시간에 똥 1개씩 쓸어 줘요(햄찌 1마리분). 햄찌 수만큼 둘 수 있어요.', unique: false },
   { id: 'ticket', cat: 'family', name: '입양권', desc: '새 햄찌를 가족으로 맞아요. 이름도 지어줘요.', unique: false },
 ];
 export const SHOP_TABS = [{ id: 'object', label: '물건' }, { id: 'floor', label: '바닥' }, { id: 'bg', label: '배경' }, { id: 'family', label: '가족' }];
@@ -63,7 +63,7 @@ export function planEquip(u, kind, id) {
 }
 
 export const ticketPrice = (petCount) => TICKET_PRICES[Math.min(petCount, TICKET_PRICES.length - 1)];
-export const priceOf = (itemId, petCount) => (itemId === 'ticket' ? ticketPrice(petCount) : SHOP_ITEMS.find((i) => i.id === itemId)?.price);
+export const priceOf = (itemId, petCount, cleaners = 0) => (itemId === 'ticket' ? ticketPrice(petCount) : itemId === 'cleaner' ? cleanerPrice(cleaners) : SHOP_ITEMS.find((i) => i.id === itemId)?.price);
 
 // 유저 데이터에서 읽는 값(필드가 없던 옛 데이터 호환)
 export const coinsOf = (u) => Math.max(0, Math.floor(Number(u?.coins) || 0));
@@ -89,20 +89,27 @@ export async function purgeNamelessPets(db, docRef, user) {
 }
 
 // 순수 판정: 이 상태에서 이 구매가 가능한가? → { ok, error?, price, patch? }  (트랜잭션 안에서 서버 값으로 다시 부른다)
-export function planPurchase(u, itemId, name, today) {
+export function planPurchase(u, itemId, name, today, now = Date.now()) {
   const item = SHOP_ITEMS.find((i) => i.id === itemId);
   if (!item) return { ok: false, error: 'unknown' };
-  const coins = coinsOf(u), owned = ownedOf(u), pets = petsOf(u);
-  const price = priceOf(itemId, pets.length);
+  const coins = coinsOf(u), owned = ownedOf(u), pets = petsOf(u), cleaners = cleanersOf(u);
+  const price = priceOf(itemId, pets.length, cleaners);
   if (u?.isDead) return { ok: false, error: 'dead', price };
   if (item.unique && owned.includes(itemId)) return { ok: false, error: 'owned', price };
   if (itemId === 'ticket') {
     if (pets.length >= MAX_EXTRA_PETS) return { ok: false, error: 'full', price };
     if (!cleanPetName(name)) return { ok: false, error: 'name', price };
   }
+  if (itemId === 'cleaner' && cleaners >= hamsterCountOf(u)) return { ok: false, error: 'cleanerFull', price };
   if (coins < price) return { ok: false, error: 'coins', price };
   const patch = { coins: coins - price };
   if (item.unique) patch.ownedItems = [...owned, itemId];
+  if (itemId === 'cleaner') {
+    patch.cleaners = cleaners + 1;
+    if (!owned.includes('cleaner')) patch.ownedItems = [...owned, 'cleaner'];
+  }
+  // 햄찌·청소부 수가 바뀌면 똥 계산 속도도 바뀐다 → 지금까지는 옛 수로 확정해 두고, 새 수는 지금부터만 적용(과거로 거슬러 계산하지 않게)
+  if (itemId === 'cleaner' || itemId === 'ticket') patch.villagePoop = userPoop(u, now);
   if (item.cat === 'floor' || item.cat === 'bg') patch.village = { ...villageOf(u), [item.cat]: itemId };   // 사면 바로 적용(되돌리기는 상점의 [적용])
   // ⚠️ 입양권(ticket)만 햄찌를 만든다. (1.0.166~: 위 if 사이에 줄이 끼면서 else가 floor/bg 쪽에 붙어, 물건·청소부를 사도 이름 없는 햄찌가 하나씩 생겼다)
   if (itemId === 'ticket') patch.pets = [...pets, { id: `p${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, name: cleanPetName(name), adoptedAt: today }];
@@ -117,50 +124,101 @@ export async function purchaseItem(db, docRef, user, itemId, name, today) {
     const u = snap.exists() ? snap.data()?.[user] : null;
     if (!u) return { ok: false, error: 'nodata' };
     const plan = planPurchase(u, itemId, name, today);
-    if (!plan.ok) return { ok: false, error: plan.error, user: { coins: coinsOf(u), ownedItems: ownedOf(u), pets: petsOf(u), village: u.village } };
+    const cur = { coins: coinsOf(u), ownedItems: ownedOf(u), pets: petsOf(u), village: u.village ?? null, cleaners: cleanersOf(u), villagePoop: u.villagePoop ?? null };
+    if (!plan.ok) return { ok: false, error: plan.error, user: cur };
     const upd = {};
     for (const [k, v] of Object.entries(plan.patch)) upd[`${user}.${k}`] = v;
     tx.update(docRef, upd);
-    return { ok: true, user: { coins: plan.patch.coins, ownedItems: plan.patch.ownedItems ?? ownedOf(u), pets: plan.patch.pets ?? petsOf(u), village: plan.patch.village ?? u.village } };
+    return { ok: true, user: { ...cur, ...plan.patch } };
   });
 }
 
-// ── 마을 똥(2026-12-01) ─────────────────────────────────────────────
-// 마을의 햄찌들이 시간이 지나면 똥을 싼다 — 순수 장식(건강·XP·코인에 영향 없음).
-//  - 시간은 마을을 안 봐도 흐른다: 저장하는 건 {n, at}(그때의 개수와 기준 시각)뿐이고, 개수는 볼 때마다 시간으로 계산한다.
-//  - 햄찌(메인+입양) 수가 많을수록 자주: 간격 = POOP_HOURS_PER_HAMSTER / 마릿수 (1마리 6시간, 2마리 3시간, 3마리 2시간).
-//  - 상한 = 3 + 2×마릿수 (5/7/8개, 최대 POOP_CAP_MAX) — 화면이 똥으로 뒤덮이지 않게.
-//  - 청소부가 있으면 안 보는 동안에도 쓸어 둬서 돌아왔을 때 남은 건 최대 2개(CLEANER_OFFLINE_MAX). 마을을 보는 동안엔 눈앞에서 하나씩 치운다.
-//  - 청소부가 치운 똥은 XP/코인/건강 보상이 없다(방치 수익 방지). 보상은 햄찌 카드의 [응가 치우기] 버튼의 원래 응가(밥 뒤 6~12시간)에만 있다.
+// ── 마을 똥 v2(2026-12-03): 방치 패널티 + 청소부 처리량 ──────────────────
+// "그냥은 없다" — 똥을 오래 두면 진화가 느려지고(XP 획득률↓), 청소부를 사면 그걸 막아 준다.
+//  - 똥 하나하나의 생성 시각(ts)을 저장한다. 12시간(DIRTY_HOURS) 넘게 남은 똥 = "오염".
+//  - 패널티 = XP 획득률 감소: 오염 1개당 −10%, 최대 −50%. XP를 "깎지" 않고 XP를 얻는 순간에 계수를 곱한다(xpMultOf)
+//    → 같은 상태를 몇 번 읽어도·상대가 앱을 열어도 깎이는 일이 구조적으로 없다(1.0.174 응가 중복 감점 같은 일이 생길 자리가 없음). 치우면 그 즉시 원래대로.
+//  - 생성: 햄찌(메인+입양) N마리면 6시간에 N개(간격 6h/N). 청소부는 햄찌 수에 안 들어간다(자기 일을 자기가 만들지 않게).
+//  - 청소: 청소부 M마리면 6시간에 M개(간격 6h/M), 가장 오래된 똥부터. 똥이 없을 때의 청소 차례는 그냥 지나간다(쌓아 두지 않음).
+//    → M = N이면 새 똥은 6시간 안에 치워져 오염이 안 생기고, M < N이면 쌓인다. 마을을 안 보는 동안에도 같은 규칙으로 계산(simulatePoop).
+//  - 상한 = 2N+1(3/5/7). 손을 놓으면 정상 상태의 오염 수 ≈ 2(N−M)+1 → 모자란 청소부 1마리 = −30%, 2마리 이상 = −50%(상세는 CLAUDE.md).
+//  - 손으로 치우면 하나에 코인 +1(하루 3코인까지). 청소부가 치운 건 보상 없음(방치 수익 방지).
 export const POOP_HOURS_PER_HAMSTER = 6;
-export const POOP_CAP_MAX = 8;
-export const CLEANER_OFFLINE_MAX = 2;
+export const CLEAN_HOURS_PER_CLEANER = 6;            // 청소부 1마리 = 햄찌 1마리분
+export const DIRTY_HOURS = 12;
+export const DIRTY_XP_STEP = 0.1, DIRTY_XP_MAX = 0.5;
+export const POOP_COIN = 1, POOP_COIN_DAY = 3;
+export const CLEANER_PRICES = [70, 110, 150];        // 1·2·3번째 청소부(하루 약 20코인 → 3~4일 · 5~6일 · 7~8일)
+// 옛 저장값 {n, at}에는 생성 시각이 없다 → 새 규칙 시작 시각에 생긴 것으로 보고, 그 전 시간은 셈하지 않는다(배포 직후 갑자기 오염되지 않게).
+export const POOP_V2_EPOCH = Date.parse('2026-12-04T00:00:00+09:00');
 const H_MS = 3600000;
-export const poopCap = (hamsters) => Math.min(POOP_CAP_MAX, 3 + 2 * Math.max(1, hamsters));
+const SIM_MAX_MS = 60 * 24 * H_MS;                   // 이보다 오래 비운 구간은 잘라서 계산(그 전에 이미 상한/정상 상태)
+export const DIRTY_MS = DIRTY_HOURS * H_MS;
+export const poopCap = (hamsters) => 2 * Math.max(1, hamsters) + 1;
 export const poopIntervalMs = (hamsters) => (POOP_HOURS_PER_HAMSTER * H_MS) / Math.max(1, hamsters);
+export const cleanIntervalMs = (cleaners) => (cleaners > 0 ? (CLEAN_HOURS_PER_CLEANER * H_MS) / cleaners : Infinity);
 export const hamsterCountOf = (u) => 1 + petsOf(u).length;
-export const hasCleanerOf = (u) => ownedOf(u).includes('cleaner');
+// 청소부 수: 예전(1마리만 살 수 있던 때)엔 ownedItems의 'cleaner'로만 기록됐다
+export const cleanersOf = (u) => Math.max(Math.max(0, Math.floor(Number(u?.cleaners) || 0)), ownedOf(u).includes('cleaner') ? 1 : 0);
+export const cleanerPrice = (count) => CLEANER_PRICES[Math.min(Math.max(0, count), CLEANER_PRICES.length - 1)];
 
-// vp = 저장값 { n, at(ms) } (없으면 방금 시작) → 지금 마을에 있는 똥 개수
-export function poopCountNow(vp, now, hamsters, hasCleaner) {
-  const cap = poopCap(hamsters);
-  const base = Math.max(0, Math.min(cap, Math.floor(Number(vp?.n) || 0)));
-  const at = Number(vp?.at) || now;
-  const made = Math.max(0, Math.floor((now - at) / poopIntervalMs(hamsters)));
-  const raw = Math.min(cap, base + made);
-  return hasCleaner ? Math.min(raw, CLEANER_OFFLINE_MAX) : raw;
+function normPoop(vp, cap) {
+  if (vp && Array.isArray(vp.ts)) {
+    const ts = vp.ts.map(Number).filter(Number.isFinite).sort((a, b) => a - b).slice(0, cap);
+    const gen = Number(vp.gen) || POOP_V2_EPOCH;
+    return { ts, gen, cln: Number(vp.cln) || gen };
+  }
+  const t0 = Math.max(Number(vp?.at) || 0, POOP_V2_EPOCH);
+  const n = Math.max(0, Math.min(cap, Math.floor(Number(vp?.n) || 0)));
+  return { ts: Array(n).fill(t0), gen: t0, cln: t0 };
 }
-// 지금 시점의 개수를 확정해 새 저장값을 만든다(removed개를 치운 뒤). 상한에 닿아 있던 동안은 시계가 멈춘 것으로 본다.
-export function settlePoop(vp, now, hamsters, hasCleaner, removed = 0) {
-  const cap = poopCap(hamsters), I = poopIntervalMs(hamsters);
-  const n = Math.max(0, poopCountNow(vp, now, hamsters, hasCleaner) - removed);
-  const at0 = Number(vp?.at) || now;
-  const base = Math.max(0, Math.min(cap, Math.floor(Number(vp?.n) || 0)));
-  const made = Math.max(0, Math.floor((now - at0) / I));
-  const capped = base + made >= cap || hasCleaner;
-  return { n, at: capped ? now : at0 + made * I };
+
+// 저장값 → 지금(now) 마을의 똥 상태 {ts[], gen, cln}. 순수·결정적: 같은 입력이면 몇 번을 불러도 같은 결과.
+// 생성 차례(gen+k·Ig)와 청소 차례(cln+k·Ic)를 시간순으로 돌린다. 같은 시각이면 생성이 먼저.
+export function simulatePoop(vp, now, hamsters, cleaners) {
+  const cap = poopCap(hamsters), Ig = poopIntervalMs(hamsters), Ic = cleanIntervalMs(cleaners);
+  let { ts, gen, cln } = normPoop(vp, cap);
+  const lo = now - SIM_MAX_MS;
+  if (gen < lo) gen += Math.floor((lo - gen) / Ig) * Ig;
+  if (Ic !== Infinity && cln < lo) cln += Math.floor((lo - cln) / Ic) * Ic;
+  let g = gen + Ig, c = cln + Ic;
+  for (;;) {
+    if (g <= now && g <= c) { if (ts.length < cap) ts.push(g); gen = g; g += Ig; }
+    else if (c <= now) { if (ts.length) ts.shift(); cln = c; c += Ic; }
+    else break;
+  }
+  if (Ic === Infinity) cln = now;   // 청소부가 없던 동안은 청소 시계가 지금에 멈춰 있다(나중에 사도 과거로 거슬러 치우지 않게)
+  return { ts, gen, cln };
 }
-export const villagePoopNow = (u, now) => poopCountNow(u?.villagePoop, now, hamsterCountOf(u), hasCleanerOf(u));
+export const dirtyCount = (ts, now) => ts.filter((t) => now - t >= DIRTY_MS).length;
+export const xpPenaltyFor = (dirty) => Math.min(DIRTY_XP_MAX, Math.max(0, dirty) * DIRTY_XP_STEP);
+export const userPoop = (u, now) => simulatePoop(u?.villagePoop, now, hamsterCountOf(u), cleanersOf(u));
+export const villagePoopNow = (u, now) => userPoop(u, now).ts.length;
+// 지금 XP를 얻으면 곱할 계수(1 = 패널티 없음, 0.5 = 최대). 상태를 바꾸지 않는다.
+export const xpMultOf = (u, now) => Math.round((1 - xpPenaltyFor(dirtyCount(userPoop(u, now).ts, now))) * 100) / 100;
+// 기본 XP에 계수를 곱한다 — 반올림, 0보다 크면 최소 1(오염이 있어도 "아무것도 안 오르는" 일은 없게)
+export const scaleXp = (gained, mult) => (gained > 0 ? Math.max(1, Math.round(gained * mult)) : gained);
+
+// 손으로 치우기: 지금 상태에서 생성 시각이 `which`(배열, 'all'이면 전부)인 똥을 하나씩 뺀다. 없는 건 무시(같은 똥을 두 번 눌러도 한 번만).
+export function removePoops(u, now, which) {
+  const s = userPoop(u, now);
+  let removed = 0, dirty = 0;
+  const ts = [...s.ts];
+  const want = which === 'all' ? [...ts] : which;
+  for (const t of want) {
+    const i = ts.indexOf(Number(t));
+    if (i < 0) continue;
+    if (now - ts[i] >= DIRTY_MS) dirty++;
+    ts.splice(i, 1); removed++;
+  }
+  return { vp: { ts, gen: s.gen, cln: s.cln }, removed, dirty };
+}
+// 손으로 치운 개수 → 이번에 줄 코인과 새 하루 기록 {day, n}
+export function poopCoinFor(u, today, removed) {
+  const used = u?.poopCoin?.day === today ? Math.max(0, Number(u.poopCoin.n) || 0) : 0;
+  const coins = Math.max(0, Math.min(removed * POOP_COIN, POOP_COIN_DAY - used));
+  return { coins, poopCoin: { day: today, n: used + coins } };
+}
 
 // ── 상대 마을에 흔적 남기기(2026-12-02) ─────────────────────────────────
 // 놀러 가서 할 수 있는 건 딱 둘: 밥 주고 오기(feed) · 좋아요(like). 하루에 각각 1번(보내는 사람 기준).

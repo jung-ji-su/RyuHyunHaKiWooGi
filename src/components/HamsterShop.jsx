@@ -3,7 +3,7 @@ import { Box, Typography, Button, Dialog } from '@mui/material';
 import { keyframes } from '@mui/material/styles';
 import { motion, AnimatePresence } from 'framer-motion';
 import { alpha, B } from '../lib/constants';
-import { SHOP_ITEMS, SHOP_TABS, MAX_EXTRA_PETS, PET_NAME_MAX, coinsOf, ownedOf, petsOf, priceOf, cleanPetName, purchaseItem, villageOf } from '../lib/hamsterEconomy';
+import { SHOP_ITEMS, SHOP_TABS, MAX_EXTRA_PETS, PET_NAME_MAX, POOP_COIN, POOP_COIN_DAY, coinsOf, ownedOf, petsOf, priceOf, cleanersOf, hamsterCountOf, cleanPetName, purchaseItem, villageOf } from '../lib/hamsterEconomy';
 import { SkyArt, FloorSwatch } from './VillageDecor';
 import { DIM, PHOTO_AR } from './villageDecorData';
 import houseImg from '../assets/village/house.webp';
@@ -108,7 +108,7 @@ export function CoinPill({ coins, gain, onClick }) {
 }
 
 const ERR = {
-  coins: '코인이 모자라요.', owned: '이미 가지고 있어요.', full: `가족이 가득 찼어요 (추가 ${MAX_EXTRA_PETS}마리까지).`,
+  coins: '코인이 모자라요.', owned: '이미 가지고 있어요.', cleanerFull: '청소부는 햄찌 수만큼만 둘 수 있어요.', full: `가족이 가득 찼어요 (추가 ${MAX_EXTRA_PETS}마리까지).`,
   name: '이름을 지어주세요.', dead: '햄찌가 떠나 있어서 지금은 살 수 없어요.', nodata: '데이터를 아직 못 불러왔어요.', unknown: '없는 상품이에요.',
 };
 
@@ -119,7 +119,7 @@ export function ShopDialog({ open, onClose, db, docRef, userName, me, today, onP
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState(null);        // { ok, text }
-  const coins = coinsOf(me), owned = ownedOf(me), pets = petsOf(me);
+  const coins = coinsOf(me), owned = ownedOf(me), pets = petsOf(me), cleaners = cleanersOf(me), hamsters = hamsterCountOf(me);
   const dead = !!me?.isDead;
 
   const close = () => { if (busy) return; setPick(null); setName(''); setMsg(null); onClose(); };
@@ -168,12 +168,12 @@ export function ShopDialog({ open, onClose, db, docRef, userName, me, today, onP
         {dead && <Typography sx={{ fontSize: '0.8rem', color: B.error, mb: '8px', fontFamily: "'Noto Sans KR',sans-serif" }}>햄찌가 떠나 있는 동안은 살 수 없어요. 되살린 뒤에 다시 와주세요.</Typography>}
 
         {[...(FREE[tab] ? [FREE[tab]] : []), ...SHOP_ITEMS.filter((i) => i.cat === tab)].map((it) => {
-          const price = it.free ? 0 : priceOf(it.id, pets.length);
+          const price = it.free ? 0 : priceOf(it.id, pets.length, cleaners);
           const has = !!it.free || (it.unique && owned.includes(it.id));
           const vlook = villageOf(me);
           const equipKind = it.cat === 'floor' || it.cat === 'bg' ? it.cat : it.slot ? 'object' : null;
           const on = equipKind === 'floor' ? vlook.floor === it.id : equipKind === 'bg' ? vlook.bg === it.id : equipKind === 'object' ? !vlook.off.includes(it.id) : false;
-          const full = it.id === 'ticket' && pets.length >= MAX_EXTRA_PETS;
+          const full = (it.id === 'ticket' && pets.length >= MAX_EXTRA_PETS) || (it.id === 'cleaner' && cleaners >= hamsters);
           const short = !has && !full && coins < price;
           const confirming = pick === it.id;
           const state = has && !equipKind ? '보유 중' : full ? '가득 참' : null;
@@ -182,7 +182,7 @@ export function ShopDialog({ open, onClose, db, docRef, userName, me, today, onP
               <Box sx={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                 <Box sx={{ width: 56, height: 52, borderRadius: '12px', bgcolor: alpha(B.lavender, '55'), display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}><Thumb it={it} /></Box>
                 <Box sx={{ flex: 1, minWidth: 0 }}>
-                  <Typography sx={{ fontFamily: "'Jua',sans-serif", fontSize: '1rem', color: B.dark, lineHeight: 1.3 }}>{it.name}{it.id === 'ticket' && <Typography component="span" sx={{ fontSize: '0.72rem', color: alpha(B.dark, 'aa'), ml: '6px', fontFamily: "'Noto Sans KR',sans-serif" }}>{pets.length}/{MAX_EXTRA_PETS}</Typography>}</Typography>
+                  <Typography sx={{ fontFamily: "'Jua',sans-serif", fontSize: '1rem', color: B.dark, lineHeight: 1.3 }}>{it.name}{(it.id === 'ticket' || it.id === 'cleaner') && <Typography component="span" sx={{ fontSize: '0.72rem', color: alpha(B.dark, 'aa'), ml: '6px', fontFamily: "'Noto Sans KR',sans-serif" }}>{it.id === 'ticket' ? `${pets.length}/${MAX_EXTRA_PETS}` : `${cleaners}/${hamsters}`}</Typography>}</Typography>
                   <Typography sx={{ fontSize: '0.75rem', color: alpha(B.dark, 'b0'), lineHeight: 1.4, fontFamily: "'Noto Sans KR',sans-serif", wordBreak: 'keep-all' }}>{it.desc}</Typography>
                 </Box>
                 <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '4px', flexShrink: 0 }}>
@@ -242,7 +242,8 @@ export function ShopDialog({ open, onClose, db, docRef, userName, me, today, onP
           </Typography>
         </Box>
         <Typography sx={{ fontSize: '0.7rem', color: alpha(B.dark, '99'), lineHeight: 1.6, mb: '10px', fontFamily: "'Noto Sans KR',sans-serif" }}>
-          코인은 방문 +8 · 상호작용 +3 · 밥 +2 · 간식 +1 · 응가 치우기 +2 · 응원 받기 +3 으로 모여요.
+          코인은 방문 +8 · 상호작용 +3 · 밥 +2 · 간식 +1 · 응가 치우기 +2 · 마을 똥 +{POOP_COIN}(하루 {POOP_COIN_DAY}까지) · 응원 받기 +3 으로 모여요.
+          12시간 넘게 둔 마을 똥은 하나에 XP 획득 −10%(최대 −50%) — 청소부 1마리가 햄찌 1마리 몫을 치워요.
         </Typography>
         </Box>
         <Button fullWidth onClick={close} sx={{ mt: '8px', flexShrink: 0, minHeight: 44, borderRadius: '12px', fontFamily: "'Jua',sans-serif", color: B.pants, border: `1.5px solid ${alpha(B.pants, '55')}` }}>닫기</Button>
