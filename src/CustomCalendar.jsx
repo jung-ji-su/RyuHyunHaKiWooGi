@@ -50,7 +50,43 @@ function ShapeDot({ category, dim, size = 5 }) {
   return <Box sx={{ width: size, height: size, bgcolor: bg, borderRadius: '50%', flexShrink: 0, ...glow }} />;
 }
 
-function DayCell({ d, current, selectedDate, selectedDates, multiSelectMode, schedules, temperatures, capsules, today, onDateClick }) {
+// 추억 하트(2026-12-03): 그날 사진(오늘의 기록·네컷)이 있으면 칸 오른쪽 위에 작은 하트. 반짝임은 index.css .mem-heart(은은한 맥동 +
+// 가끔 반짝 ✦, 날짜마다 시작 시점을 어긋나게 해서 한꺼번에 번쩍이지 않게, reduced-motion이면 정지). 아래 줄의 일정 점·싱크 하트와 자리가 겹치지 않는다.
+function MemoryHeart({ iso, count, dayNum, onOpen }) {
+  return (
+    <Box
+      component="button" type="button"
+      aria-label={`${iso} 추억 사진 ${count}장 보기`}
+      onClick={(e) => {
+        e.stopPropagation();
+        const r = e.currentTarget.getBoundingClientRect();
+        vibrate(12);
+        onOpen(iso, { x: r.left + r.width / 2, y: r.top + r.height / 2 });
+      }}
+      sx={{
+        position: 'absolute', top: 0, right: 0, width: 22, height: 24,
+        p: 0, m: 0, border: 0, background: 'transparent', cursor: 'pointer',
+        display: 'flex', alignItems: 'flex-start', justifyContent: 'flex-end', pt: '4px', pr: '4px',
+        WebkitTapHighlightColor: 'transparent', zIndex: 1,
+      }}
+    >
+      <Box component="span" className="mem-heart" style={{ '--d': `${-(dayNum * 0.37) % 3.2}s` }} aria-hidden="true">
+        <svg width="12" height="11" viewBox="0 0 24 22" style={{ display: 'block' }}>
+          <defs>
+            <linearGradient id="memHeartG" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stopColor="#FF9EC4" />
+              <stop offset="1" stopColor="#FF4F8B" />
+            </linearGradient>
+          </defs>
+          <path d="M12 21.2 10.6 20C5.4 15.3 2 12.2 2 8.4 2 5.3 4.4 3 7.5 3c1.7 0 3.4.8 4.5 2.1C13.1 3.8 14.8 3 16.5 3 19.6 3 22 5.3 22 8.4c0 3.8-3.4 6.9-8.6 11.6L12 21.2z" fill="url(#memHeartG)" />
+          <path d="M7 6.2c-1.4.3-2.3 1.4-2.4 2.8" stroke="#fff" strokeOpacity=".75" strokeWidth="1.6" strokeLinecap="round" fill="none" />
+        </svg>
+      </Box>
+    </Box>
+  );
+}
+
+function DayCell({ d, current, selectedDate, selectedDates, multiSelectMode, schedules, temperatures, capsules, memories, onMemoryOpen, today, onDateClick }) {
   const iso = toIso(d);
   const isSelected  = !multiSelectMode && selectedDate && isSameDay(d, selectedDate);
   const isMultiSel  = multiSelectMode && selectedDates.includes(d.toDateString());
@@ -65,6 +101,7 @@ function DayCell({ d, current, selectedDate, selectedDates, multiSelectMode, sch
   const hasH       = current && temperatures.some(t => t.date === iso && t.author === '현하' && !t.isPenalty);
   const isSynced   = hasJ && hasH;
   const hasCapsule = current && capsules.some(c => c.date === iso);
+  const memCount   = current && onMemoryOpen ? (memories?.[iso] ?? 0) : 0;
 
   const sorted = [...daySchedules].sort((a, b) => PRIORITY.indexOf(a.category) - PRIORITY.indexOf(b.category));
 
@@ -144,6 +181,7 @@ function DayCell({ d, current, selectedDate, selectedDates, multiSelectMode, sch
         </Typography>
         {holidayMark && <Box aria-hidden="true" sx={{ position: 'absolute', top: -1, right: -1, width: 8, height: 8, borderRadius: '50%', bgcolor: C.holiday, border: '1.5px solid #fff', boxSizing: 'border-box' }} />}
       </Box>
+      {memCount > 0 && <MemoryHeart iso={iso} count={memCount} dayNum={d.getDate()} onOpen={onMemoryOpen} />}
 
       {/* 일정 dot + 커플싱크/타임캡슐 배지를 한 줄로 통일 — 예전엔 배지가 셀 상단에 절대위치로 떠 있어
           dot 줄과 높이가 어긋나 보였다. 이제 전부 날짜 숫자 아래 같은 행에 나란히 표시한다. */}
@@ -178,6 +216,8 @@ export default function CustomCalendar({
   multiSelectMode = false,
   onDateClick,
   onMonthChange,
+  memories = null,       // { 'YYYY-MM-DD': 사진 수 } — 추억 하트(사진 자체는 탭할 때 로드)
+  onMemoryOpen = null,   // (iso, {x,y}) => void
   leading = null,    // 월 헤더 왼쪽 끝 버튼(다중선택) — 카드 모서리에 떠 있던 버튼 쌍을 월 헤더 한 줄로 옮김(2026-12-03)
   trailing = null,   // 월 헤더 오른쪽 끝 버튼(일상↔근무 전환)
 }) {
@@ -299,6 +339,8 @@ export default function CustomCalendar({
                 schedules={schedules}
                 temperatures={temperatures}
                 capsules={capsules}
+                memories={memories}
+                onMemoryOpen={onMemoryOpen}
                 today={today}
                 onDateClick={onDateClick}
               />
@@ -342,6 +384,18 @@ export default function CustomCalendar({
             타임캡슐
           </Typography>
         </Box>
+        {onMemoryOpen && (
+          <Box sx={{
+            display: 'flex', alignItems: 'center', gap: '5px',
+            px: '9px', py: '4px', borderRadius: '999px',
+            ...glassSmallSx(),
+          }}>
+            <Box component="span" aria-hidden="true" sx={{ fontSize: 10, lineHeight: 1, color: '#FF5C93' }}>♥</Box>
+            <Typography sx={{ fontSize: F.label, color: C.textSecondary, fontFamily: "'Noto Sans KR',sans-serif" }}>
+              추억 사진
+            </Typography>
+          </Box>
+        )}
       </Box>
     </Box>
   );

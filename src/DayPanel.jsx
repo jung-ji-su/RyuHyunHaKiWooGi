@@ -64,7 +64,7 @@ function EmptyCard({ text }) {
   );
 }
 
-export default function DayPanel({ open, onClose, date, schedules, diaries, capsules = [], currentUser, onAddSchedule }) {
+export default function DayPanel({ open, onClose, date, schedules, diaries, capsules = [], currentUser, onAddSchedule, memoryCount = 0, onOpenMemories }) {
   const [capsuleMsg, setCapsuleMsg] = useState('');
   const [savingCapsule, setSavingCapsule] = useState(false);
 
@@ -147,6 +147,24 @@ export default function DayPanel({ open, onClose, date, schedules, diaries, caps
           )}
         </Box>
       </Box>
+
+      {/* 추억 사진이 있는 날: 캘린더 하트와 같은 뷰어를 여는 큰 버튼(칸 구석 하트보다 누르기 쉬운 대안) */}
+      {memoryCount > 0 && onOpenMemories && (
+        <Box sx={{ px: 2.2, pb: 1.2, flexShrink: 0 }}>
+          <Box component="button" type="button" onClick={() => { vibrate(12); onOpenMemories(); }}
+            sx={{
+              width: '100%', minHeight: 44, border: 0, borderRadius: '14px', cursor: 'pointer',
+              display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 0.8,
+              background: 'linear-gradient(135deg, #FF9EC4 0%, #FF5C93 100%)', color: '#fff',
+              fontFamily: "'Jua',sans-serif", fontSize: '0.95rem',
+              boxShadow: '0 6px 18px rgba(255, 92, 147, .35), inset 0 1px 1px rgba(255,255,255,.4)',
+              WebkitTapHighlightColor: 'transparent',
+              '&:active': { transform: 'scale(0.97)' }, transition: 'transform .15s ease',
+            }}>
+            💗 이 날의 추억 사진 {memoryCount}장 보기
+          </Box>
+        </Box>
+      )}
 
       {/* 구분선 */}
       <Box sx={{ mx: 2.5, height: 1, background: `linear-gradient(to right, transparent, ${alpha(B.pants, '22')}, transparent)`, flexShrink: 0 }} />

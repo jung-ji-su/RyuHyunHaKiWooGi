@@ -12,6 +12,8 @@ import DayPanel             from "./DayPanel";
 import AiReport             from "./AiReport";
 import CustomCalendar       from "./CustomCalendar";
 import WorkScheduleCalendar from "./WorkScheduleCalendar";
+import MemoryViewer         from "./components/MemoryViewer";
+import { useMemoryPhotos }  from "./hooks/useMemoryPhotos";
 
 import { Box, Typography, Button, Stack, Paper, IconButton, Fab } from "@mui/material";
 import AddTaskIcon          from "@mui/icons-material/AddTask";
@@ -62,6 +64,7 @@ const CoupleCalendar = ({ currentUser, showFab = false }) => {
   const [dayPanelOpen,  setDayPanelOpen] = useState(false);
   const [scheduleOpen,  setScheduleOpen] = useState(false);
   const [reportOpen,    setReportOpen]   = useState(false);
+  const [memoryView,    setMemoryView]   = useState(null);   // { iso, origin:{x,y} } — 추억 사진 뷰어
 
   const [showSchedule, setShowSchedule] = useState(false);
   const flipDirRef = useRef(1);
@@ -95,6 +98,11 @@ const CoupleCalendar = ({ currentUser, showFab = false }) => {
       if (hasImportant) confetti({ particleCount: 150, spread: 70, origin: { y: 0.6 }, colors: [B.pants, B.skin, '#ffffff'] });
     }
   }, [scheduleOpen, date, schedules, isMultiSelect]);
+
+  // 추억 하트: 사진이 있는 날 메타(이미지는 뷰어가 탭할 때 로드)
+  const memories = useMemoryPhotos(diaries, activeMonth);
+  const openMemories = (iso, origin) => setMemoryView({ iso, origin });
+  const memLabel = (iso) => { const [y, m, d] = iso.split('-').map(Number); return `${y}년 ${m}월 ${d}일`; };
 
   const handleDateClick = (clickedDate) => {
     const dateStr = clickedDate.toDateString();
@@ -271,6 +279,8 @@ const CoupleCalendar = ({ currentUser, showFab = false }) => {
                 multiSelectMode={isMultiSelect}
                 onDateClick={handleDateClick}
                 onMonthChange={setActiveMonth}
+                memories={memories.counts}
+                onMemoryOpen={isMultiSelect ? null : openMemories}
                 leading={(
                   <IconButton onClick={handleMultiToggle} aria-label="여러 날짜 선택" aria-pressed={isMultiSelect} sx={ICON_BTN_SX(isMultiSelect)}>
                     <DateRangeIcon sx={{ fontSize: '1.1rem' }} />
@@ -377,6 +387,20 @@ const CoupleCalendar = ({ currentUser, showFab = false }) => {
         capsules={capsules}
         currentUser={currentUser}
         onAddSchedule={() => setScheduleOpen(true)}
+        memoryCount={date instanceof Date ? (memories.counts[toIso(date)] ?? 0) : 0}
+        onOpenMemories={() => {
+          // 패널이 내려간 뒤 화면 아래쪽(패널 자리)에서 튀어나온다
+          const iso = toIso(date);
+          setDayPanelOpen(false);
+          setTimeout(() => openMemories(iso, { x: window.innerWidth / 2, y: window.innerHeight - 120 }), 260);
+        }}
+      />
+      <MemoryViewer
+        open={!!memoryView}
+        items={memoryView ? (memories.byDate[memoryView.iso] ?? []) : []}
+        origin={memoryView?.origin}
+        dateLabel={memoryView ? memLabel(memoryView.iso) : ''}
+        onClose={() => setMemoryView(null)}
       />
       <AiReport
         open={reportOpen}

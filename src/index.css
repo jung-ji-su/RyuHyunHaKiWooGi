@@ -887,3 +887,11 @@ h1 {
 :root[data-theme="dark"] .hv-ground.hv-ground[data-floor="floor_white"] { filter: brightness(0.62) saturate(0.4); }
 /* 사진 오브젝트(집·쳇바퀴): 다크 테마에서 사진만 밝게 뜨지 않게 */
 :root[data-theme="dark"] .hv-photo { filter: brightness(0.74) saturate(0.9); }
+
+/* 추억 캘린더 하트(2026-12-03, CustomCalendar MemoryHeart) — 은은한 맥동 + 가끔 반짝(✦). transform/opacity만.
+   --d(날짜마다 다른 음수 지연)로 칸마다 시작 시점을 어긋나게 해 한꺼번에 번쩍이지 않는다. */
+.mem-heart { position: relative; display: block; filter: drop-shadow(0 0 2.5px rgba(255, 79, 139, .55)); animation: memPulse 3.2s ease-in-out infinite; animation-delay: var(--d, 0s); }
+.mem-heart::after { content: '✦'; position: absolute; top: -5px; right: -5px; font-size: 7px; line-height: 1; color: #FFD36E; opacity: 0; animation: memTwinkle 3.2s ease-in-out infinite; animation-delay: var(--d, 0s); }
+@keyframes memPulse { 0%, 100% { transform: scale(1); opacity: .82; } 50% { transform: scale(1.14); opacity: 1; } }
+@keyframes memTwinkle { 0%, 62%, 100% { opacity: 0; transform: scale(.3) rotate(0deg); } 74% { opacity: 1; transform: scale(1) rotate(45deg); } 86% { opacity: 0; transform: scale(.5) rotate(90deg); } }
+@media (prefers-reduced-motion: reduce) { .mem-heart, .mem-heart::after { animation: none; } .mem-heart { opacity: 1; } }
