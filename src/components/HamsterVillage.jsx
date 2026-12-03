@@ -5,7 +5,6 @@ import { alpha, B } from '../lib/constants';
 import { HouseArt, WheelArt, BroomArt } from './HamsterShop';
 import { poopCountNow, itemOf, DEFAULT_FLOOR, DEFAULT_BG } from '../lib/hamsterEconomy';
 import { SkyArt, GiftBoxArt } from './VillageDecor';
-import { clampGround, lerpPos, dragTarget, isDrag } from '../lib/villageDrag';
 import { DIM, SLOTS, TINT, LIT } from './villageDecorData';
 import { OBJECT_ART } from './villageObjectArt';
 
@@ -41,8 +40,6 @@ const giftHop = keyframes`
   80% { transform: translateY(0) rotate(5deg); }
   90% { transform: translateY(-3px) rotate(-3deg); }
 `;
-const PIN_MS = 60000;   // 끌어 놓은 자리에 이만큼 머문 뒤 다시 돌아다닌다
-const nowMs = () => Date.now();
 const poopIn = keyframes`
   0% { transform: scale(0); opacity: 0; }
   70% { transform: scale(1.15); opacity: 1; }
@@ -92,20 +89,14 @@ function useReducedMotion() {
 }
 
 // 목적지 스케줄러: id별로 {x, y, flip, mode, hidden, dur} 상태를 만든다.
-function useWander({ ids, W, H, L, active, frozen, hasHouse, hasWheel, held = null, blocks = [] }) {
+function useWander({ ids, W, H, L, active, frozen, hasHouse, hasWheel, holdId = '', blocks = [] }) {
   const [pos, setPos] = useState({});
   const posRef = useRef({});
   useEffect(() => { posRef.current = pos; }, [pos]);   // 이동 계산이 최신 좌표를 읽도록
   const key = ids.join('|');
   const lkey = `${L.sz}|${L.yMax}|${L.house.base}`;
-  const heldRef = useRef(held);
-  useEffect(() => { heldRef.current = held; });
-  const heldId = held?.id ?? '';
-  const hx = held?.x, hy = held?.y;
-  useEffect(() => {
-    if (!heldId || !Number.isFinite(hx) || !Number.isFinite(hy)) return;
-    setPos((p) => (p[heldId] ? { ...p, [heldId]: { ...p[heldId], x: hx, y: hy, mode: 'idle', dur: 0, hidden: false } } : p));
-  }, [heldId, hx, hy]);
+  // holdId: 돌보기 메뉴가 열린 햄찌는 새 걸음을 시작하지 않고, 걷던 중이면 도착한 뒤 선다.
+  // 화면 좌표를 읽거나 덮어쓰지 않는다(메뉴를 열 때 위치를 "고정"하려고 좌표를 계산하다 모바일에서 순간이동하던 문제의 뿌리를 없앴다).
   const blocksRef = useRef(blocks);
   useEffect(() => { blocksRef.current = blocks; });
   const blockKey = blocks.map((b) => `${Math.round(b.cx)}:${Math.round(b.base)}`).join('|');
@@ -119,9 +110,7 @@ function useWander({ ids, W, H, L, active, frozen, hasHouse, hasWheel, held = nu
       const next = {};
       ids.forEach((id, i) => {
         const p = prev[id];
-        const hd = heldRef.current;
-        next[id] = hd && hd.id === id && p && Number.isFinite(hd.x) && Number.isFinite(hd.y) ? { ...p, x: hd.x, y: hd.y, mode: 'idle', dur: 0, hidden: false }
-          : p
+        next[id] = p
           ? { ...p, x: Math.min(maxX, p.x), y: Math.min(L.yMax, Math.max(L.yMin, p.y)) }
           : { x: Math.min(maxX, Math.max(0, (maxX * (i + 1)) / (ids.length + 1) + rnd(-20, 20))), y: rnd(L.yMin, L.yMax), flip: i % 2 ? -1 : 1, mode: 'idle', hidden: false, dur: 0 };
       });
@@ -144,7 +133,7 @@ function useWander({ ids, W, H, L, active, frozen, hasHouse, hasWheel, held = nu
       const dist = Math.hypot(to.x - from.x, to.y - from.y);
       const dur = Math.max(0.8, dist / L.speed);
       tgt[id] = { x: to.x, y: to.y };
-      const patch = { x: to.x, y: to.y, mode, dur, fx: from.x, fy: from.y, t0: nowMs() };
+      const patch = { x: to.x, y: to.y, mode, dur };
       if (to.x !== from.x) patch.flip = to.x > from.x ? 1 : -1;
       upd(id, patch);
       later(then, dur * 1000);
@@ -178,10 +167,14 @@ function useWander({ ids, W, H, L, active, frozen, hasHouse, hasWheel, held = nu
         travel(id, spot(id), () => { upd(id, { mode: 'idle', dur: 0 }); later(() => step(id), rnd(1200, 3600)); });
       }
     };
-    ids.forEach((id, i) => { if (id !== heldId) later(() => step(id), 500 + i * 900); });
+    ids.forEach((id, i) => { if (id !== holdId) later(() => step(id), 500 + i * 900); });
+    if (holdId) {                             // 걷던 중이면 도착한 뒤 서게(좌표는 그대로 — 이미 목적지가 상태에 있다)
+      const hp = posRef.current[holdId];
+      if (hp?.mode === 'walk' && hp.dur > 0) later(() => upd(holdId, { mode: 'idle', dur: 0 }), hp.dur * 1000 + 150);
+    }
     return () => { alive = false; timers.forEach(clearTimeout); if (wheel.by) wheel.by = null; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, W, H, lkey, active, frozen, hasHouse, hasWheel, heldId, blockKey]);
+  }, [key, W, H, lkey, active, frozen, hasHouse, hasWheel, holdId, blockKey]);
 
   return pos;
 }
@@ -202,7 +195,7 @@ function Tomb({ k }) {
   );
 }
 
-function Hamster({ ent, st, size, tint, p, L, dead, egg, stage, selected, bubble, onTap, reduce, broom = false, menu = null, menuDx = 0, happy = false, drag = null, dragging = false }) {
+function Hamster({ ent, st, size, tint, p, L, dead, egg, stage, selected, bubble, onTap, reduce, broom = false, menu = null, menuDx = 0, happy = false }) {
   const SZ = L.sz, k = SZ / 56;
   const depth = (L.fill ? 0.82 : 0.86) + ((p.y - L.yMin) / Math.max(1, L.yMax - L.yMin)) * (L.fill ? 0.3 : 0.2);
   const onWheel = p.mode === 'wheel';
@@ -210,11 +203,10 @@ function Hamster({ ent, st, size, tint, p, L, dead, egg, stage, selected, bubble
   const anim = reduce ? undefined : happy ? `${hop} 0.4s ease-in-out 2` : p.mode === 'walk' ? `${hop} 0.38s ease-in-out infinite` : onWheel ? `${run} 0.3s ease-in-out infinite` : undefined;
   const touch = Math.max(48, SZ * 0.85);
   return (
-    <Box data-hid={ent.id} onClick={(e) => { e.stopPropagation(); if (drag?.justDragged()) return; onTap(); }}
-      onPointerDown={drag ? (e) => drag.down(e, ent) : undefined} onPointerMove={drag ? (e) => drag.move(e) : undefined} onPointerUp={drag ? (e) => drag.up(e) : undefined} onPointerCancel={drag ? (e) => drag.up(e) : undefined}
+    <Box data-hid={ent.id} onClick={(e) => { e.stopPropagation(); onTap(); }}
       role="button" tabIndex={0} aria-label={`${ent.name} 햄찌`} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onTap(); } }}
-      style={{ transform: `translate3d(${p.x}px, ${p.y - SZ}px, 0)`, transition: `transform ${p.dur}s linear, opacity 0.35s ease`, opacity: p.hidden ? 0 : 1, zIndex: dragging ? 4800 : onWheel ? 4000 : menu ? 4500 : Math.round(p.y), pointerEvents: p.hidden ? 'none' : 'auto' }}
-      sx={{ position: 'absolute', left: 0, top: 0, width: SZ, height: SZ, cursor: drag ? (dragging ? 'grabbing' : 'grab') : 'pointer', touchAction: drag ? 'none' : undefined, userSelect: 'none', WebkitUserSelect: 'none', WebkitTouchCallout: 'none', willChange: p.dur ? 'transform' : 'auto', WebkitTapHighlightColor: 'transparent', outline: 'none' }}>
+      style={{ transform: `translate3d(${p.x}px, ${p.y - SZ}px, 0)`, transition: `transform ${p.dur}s linear, opacity 0.35s ease`, opacity: p.hidden ? 0 : 1, zIndex: onWheel ? 4000 : menu ? 4500 : Math.round(p.y), pointerEvents: p.hidden ? 'none' : 'auto' }}
+      sx={{ position: 'absolute', left: 0, top: 0, width: SZ, height: SZ, cursor: 'pointer', userSelect: 'none', WebkitUserSelect: 'none', WebkitTouchCallout: 'none', willChange: p.dur ? 'transform' : 'auto', WebkitTapHighlightColor: 'transparent', outline: 'none' }}>
       {/* 큰 터치 영역(44pt 이상) */}
       <Box sx={{ position: 'absolute', left: '50%', top: '50%', width: touch, height: touch, ml: `${-touch / 2}px`, mt: `${-touch / 2}px` }} />
       {!onWheel && <Box aria-hidden="true" sx={{ position: 'absolute', left: '50%', bottom: -2 * k, width: 36 * k * depth, height: 8 * k, ml: `${-18 * k * depth}px`, borderRadius: '50%', bgcolor: 'rgba(0,0,0,0.18)' }} />}
@@ -290,7 +282,6 @@ export default function HamsterVillage({ userName, main, stage, owned, pets, fil
   const [size, setSize] = useState({ W: 0, H: 0 });
   const [bubble, setBubble] = useState(null);       // { id, text }
   const [menu, setMenu] = useState(false);          // 내 햄찌 돌봄 메뉴
-  const [held, setHeld] = useState(null);          // 메뉴가 열려 있는 동안 제자리에 세운 좌표 {id,x,y}
   const [fb, setFb] = useState(null);               // 메뉴 위 잠깐 피드백 {text, key}
   const [happy, setHappy] = useState(0);
   const active = useSceneActive(ref);
@@ -308,7 +299,7 @@ export default function HamsterVillage({ userName, main, stage, owned, pets, fil
   const unit = Math.min(1.3, Math.max(0.8, W / 402));
   const slotAt = (id) => { const sp = SLOTS[id], G = Math.max(1, H - L.horizon); return { cx: sp.cx * W, base: sp.row === 'back' ? L.house.base : L.horizon + sp.row * G }; };
   const blocks = fill && W ? placed.filter((id) => SLOTS[id]).map((id) => ({ ...slotAt(id), hw: (DIM[id][0] * unit) / 2 })) : [];
-  const pos = useWander({ ids, W, H: fill ? H : 0, L, active: active && !reduce, frozen: dead, hasHouse, hasWheel, held, blocks });
+  const pos = useWander({ ids, W, H: fill ? H : 0, L, active: active && !reduce, frozen: dead, hasHouse, hasWheel, holdId: menu ? 'main' : '', blocks });
 
   // ── 똥 + 청소부 ──
   const hamsters = ents.length;
@@ -401,56 +392,15 @@ export default function HamsterVillage({ userName, main, stage, owned, pets, fil
   }, []);
   useEffect(() => { if (!bubble) return; const t = setTimeout(() => setBubble(null), 2200); return () => clearTimeout(t); }, [bubble]);
 
-  const closeMenu = () => { setMenu(false); setHeld(null); setFb(null); };
-
-  // ── 햄찌 끌어서 옮기기(터치/마우스) ──
-  // 누르는 순간 지금 보이는 자리에 세우고(걷던 중이어도 목적지로 튀지 않게), 8px 넘게 움직이면 드래그 — 손가락을 따라가고 놓은 자리에 고정된다.
-  // 거의 안 움직이고 떼면 탭(기존 동작: 돌보기 메뉴/말풍선). 고정은 메뉴가 없으면 PIN_MS 뒤에 풀려 다시 돌아다닌다.
-  const dragRef = useRef(null);
-  const lastDragEnd = useRef(0);
-  // 좌표 계산은 전부 lib/villageDrag.js(순수 함수, 단위 테스트 있음). DOM(getBoundingClientRect 등)은 읽지 않는다.
-  const bounds = { maxX: Math.max(0, W - L.sz), yMin: L.yMin, yMax: L.yMax };
-  const curPos = (id) => {   // 지금 보이는 자리 = 저장된 걷기 정보에서 계산, 땅 안으로 가둠
-    const p = pos[id]; if (!p) return { x: 0, y: L.yMin };
-    const v = lerpPos(p, nowMs());
-    return clampGround(v.x, v.y, bounds, { x: p.x, y: p.y });
-  };
-  const drag = canCare && !dead ? {
-    justDragged: () => nowMs() - lastDragEnd.current < 350,
-    down: (e, ent) => {
-      if (e.button > 0 || pos[ent.id]?.mode === 'wheel' || pos[ent.id]?.hidden) return;
-      const v = curPos(ent.id);
-      dragRef.current = { id: ent.id, sx: e.clientX, sy: e.clientY, ox: v.x, oy: v.y, moved: false };
-      try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* 지원 안 함 */ }
-      if (!menu) setHeld({ id: ent.id, x: v.x, y: v.y });   // 눌린 순간 제자리에 세운다
-    },
-    move: (e) => {
-      const d = dragRef.current; if (!d) return;
-      if (!d.moved) { if (!isDrag({ x: d.sx, y: d.sy }, e.clientX, e.clientY)) return; d.moved = true; setMenu(false); setFb(null); setBubble(null); }
-      const c = dragTarget({ x: d.ox, y: d.oy }, { x: d.sx, y: d.sy }, e.clientX, e.clientY, bounds);
-      setHeld({ id: d.id, x: c.x, y: c.y, drag: true });
-    },
-    up: (e) => {
-      const d = dragRef.current; dragRef.current = null; if (!d) return;
-      try { e.currentTarget.releasePointerCapture(e.pointerId); } catch { /* 이미 해제 */ }
-      if (d.moved) { lastDragEnd.current = nowMs(); setHeld((h) => (h ? { id: h.id, x: h.x, y: h.y } : h)); }   // 놓은 자리에 고정
-      else if (!menu && !(d.id === 'main' && canCare)) setHeld(null);                                           // 펫 탭: 고정 안 함(말풍선만)
-    },
-  } : null;
-  useEffect(() => {   // 메뉴 없이 고정만 된 경우(드래그로 옮긴 뒤) 일정 시간 뒤에 풀어 준다
-    if (!held || menu || dragRef.current) return;
-    const t = setTimeout(() => setHeld(null), PIN_MS);
-    return () => clearTimeout(t);
-  }, [held, menu]);
-  useEffect(() => { if (!menu) return; const t = setTimeout(() => { setMenu(false); setHeld(null); setFb(null); }, 9000); return () => clearTimeout(t); }, [menu, fb]);   // 만지지 않으면 닫힌다(조작이 있으면 다시 센다)
+  const closeMenu = () => { setMenu(false); setFb(null); };
+  useEffect(() => { if (!menu) return; const t = setTimeout(() => { setMenu(false); setFb(null); }, 9000); return () => clearTimeout(t); }, [menu, fb]);   // 만지지 않으면 닫힌다(조작이 있으면 다시 센다)
   useEffect(() => { if (!fb) return; const t = setTimeout(() => setFb(null), 1400); return () => clearTimeout(t); }, [fb]);
   const tap = (ent) => {
     const base = `${ent.name} · Lv.${main.level} ${stage.name}`;
     if (ent.main && canCare && !dead) {
       if (menu) { closeMenu(); return; }
       if (pos.main?.mode === 'wheel') { setBubble({ id: ent.id, text: '쳇바퀴 타는 중!' }); return; }
-      const v = held?.id === 'main' ? clampGround(held.x, held.y, bounds, curPos('main')) : curPos('main');   // 누른 순간 세운 자리(또는 지금 보이는 자리) 그대로 — 목적지로 튀지 않게
-      setBubble(null); setHeld({ id: 'main', x: v.x, y: v.y }); setMenu(true);
+      setBubble(null); setMenu(true);
       return;
     }
     setBubble({ id: ent.id, text: dead && ent.main ? '떠났어요…' : base });
@@ -490,7 +440,7 @@ export default function HamsterVillage({ userName, main, stage, owned, pets, fil
     );
   })() : null;
   const menuDx = (() => {   // 메뉴가 화면 밖으로 나가지 않게 가로로 밀어 준다
-    const p = held?.id === 'main' ? held : pos.main; if (!p || !W) return 0;
+    const p = pos.main; if (!p || !W) return 0;
     const half = 98, c = p.x + L.sz / 2;
     return Math.max(half + 6, Math.min(W - half - 6, c)) - c;
   })();
@@ -563,7 +513,7 @@ export default function HamsterVillage({ userName, main, stage, owned, pets, fil
         <Hamster key={e.id} ent={e} st={main} stage={stage} L={L} size={e.main ? mainSize : L.sz - 4}
           tint={e.main ? 'none' : `hue-rotate(${(ids.indexOf(e.id) % 2 ? -1 : 1) * 14}deg) saturate(0.92)`}
           p={pos[e.id]} dead={dead && e.main} egg={egg} reduce={reduce} selected={bubble?.id === e.id}
-          bubble={bubble?.id === e.id && !(e.main && menu) ? bubble.text : null} onTap={() => tap(e)} drag={drag} dragging={!!held?.drag && held.id === e.id}
+          bubble={bubble?.id === e.id && !(e.main && menu) ? bubble.text : null} onTap={() => tap(e)}
           menu={e.main ? menuNode : null} menuDx={menuDx} happy={e.main && !!fb} />
       ))}
 
