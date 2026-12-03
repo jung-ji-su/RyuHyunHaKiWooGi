@@ -384,11 +384,11 @@ exports.sendPetWarnings = onSchedule(
     // 온도계: 오늘 질문 아직 안 한 사람에게(같은 날 1번 — claimReminders가 트랜잭션으로 표시)
     try {
       const who = await thermo.claimReminders(db);
-      for (const { user, temp } of who) {
+      for (const { user, title, body } of who) {   // 문구는 thermo.reminderText(상대 답 여부·직접 만든 질문 반영)
         const snap = await db.doc(`fcmTokens/${user}`).get();
         const tokens = snap.exists ? extractTokens(snap.data()) : [];
         await Promise.all(tokens.map((token) => sendSafe(user, token, {
-          notification: { title: "🌡️ 오늘 질문 아직이에요", body: `자정이 지나면 체온이 ${thermo.LOSS}° 내려가요 (지금 ${temp}°)` },
+          notification: { title, body },
           webpush: { notification: { icon: `${BASE}/icon.svg`, badge: `${BASE}/icon.svg` }, fcmOptions: { link: `${BASE}/thermo` } },
         })));
       }

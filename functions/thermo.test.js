@@ -423,3 +423,28 @@ test("늦은 답: 아무도 안 답한 날도 남길 수 있고(공개 안 됨·
   await setUser("지수", { temp: 0, locked: true });
   await rejects(T.submitLateAnswer(db, "지수", D0, "잠김", kst(d(2))), "locked");
 });
+
+test("리마인더 문구: 상대가 답했으면 궁금증, 아니면 감점 안내, 상대가 만든 질문 반영 / 중복·잠금 규칙 유지", async () => {
+  await T.ensureToday(db, kst(D0));
+  await T.submitAnswer(db, "현하", "ㅎ", kst(d(1), "09:00"));
+  let who = await T.claimReminders(db, kst(d(1), "20:00"));
+  assert.equal(who.length, 1);
+  assert.equal(who[0].user, "지수"); assert.equal(who[0].partnerAnswered, true);
+  assert.match(who[0].title, /현하는 벌써 답했어요/); assert.match(who[0].body, /오늘 질문/);
+  assert.equal((await T.claimReminders(db, kst(d(1), "20:01"))).length, 0);     // 같은 날 1번
+  // 상대가 만든 질문 + 아무도 안 답함
+  await T.submitCustom(db, "현하", "현하 질문 ____", kst(d(2), "09:00"));
+  who = await T.claimReminders(db, kst(d(2), "20:00"));
+  const j = who.find((w) => w.user === "지수"), h = who.find((w) => w.user === "현하");
+  assert.match(j.title, /현하가 만든 질문이 와 있어요/); assert.match(j.body, /2° 내려가요/);
+  assert.match(h.title, /오늘 질문 아직이에요/);                                // 내가 만든 질문엔 "와 있어요" 안 씀
+  // 상대가 만든 질문에 상대가 이미 답함
+  await T.submitCustom(db, "지수", "지수 질문 ____", kst(d(3), "09:00"));
+  await T.submitAnswer(db, "지수", "ㅎ", kst(d(3), "10:00"));
+  who = await T.claimReminders(db, kst(d(3), "20:00"));
+  assert.equal(who.length, 1); assert.match(who[0].body, /지수가 만든 질문에 지수가 뭐라고 썼을까/);
+  // 잠긴 사람 제외
+  await setUser("지수", { temp: 0, locked: true });
+  who = await T.claimReminders(db, kst(d(4), "20:00"));
+  assert.deepEqual(who.map((w) => w.user), ["현하"]);
+});

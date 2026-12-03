@@ -273,4 +273,5 @@
 - 문답집 `components/ThermoArchive.jsx`: thermoDays를 `date < 오늘` + `orderBy(date desc)` 10개씩(단일 필드 → 복합 인덱스 불필요), 실시간 구독 없음.
 - 늦은 답 `submitLateAnswer`(callable `thermoLateAnswer`): 지난 날에 아직 안 답한 사람만, 한 번(수정 불가). 답에 `late: true` → 정산은 늦은 답을 답으로 안 침(자정~00:05 사이에 어제를 채워 감점 피하는 구멍 방지). 온도·연속·감점 변화 없음. 상대도 답해 있으면 공개 + 기다린 상대에게만 `thermo_late` 알림 1번.
 - 모든 thermo 트랜잭션은 `runTx`(재시도 래퍼) 사용.
+- 20시 리마인더 문구는 `thermo.reminderText`: 상대가 이미 답했으면 "👀 현하는 벌써 답했어요"(궁금증), 아니면 감점 안내. 상대가 만든 질문인 날은 "✍️ 현하가 만든 질문이 와 있어요".
 - 테스트 간헐 실패(원인 미상, 기록용): 동시 트랜잭션 테스트가 에뮬레이터에서 드물게 `3 INVALID_ARGUMENT: Transaction is invalid or closed`로 실패(25~40번에 1~2번). 재시도 래퍼 적용 후 재측정은 중단됨. 기능 버그로 재현된 적은 없음.

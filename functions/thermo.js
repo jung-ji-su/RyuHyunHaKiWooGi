@@ -485,15 +485,37 @@ async function claimReminders(db, now = new Date()) {
     const r = refs(db, today);
     const [st, day] = await Promise.all([tx.get(r.state), tx.get(r.day)]);
     if (!st.exists) return [];
-    const s = st.data(); const answers = day.exists ? (day.data().answers || {}) : {};
+    const s = st.data(); const d = day.exists ? day.data() : {}; const answers = d.answers || {};
     const who = USERS.filter((u) => s[u] && !s[u].locked && !answers[u] && s[u].remindDate !== today);
     if (who.length) tx.update(r.state, Object.fromEntries(who.map((u) => [`${u}.remindDate`, today])));
-    return who.map((u) => ({ user: u, temp: s[u].temp }));
+    return who.map((u) => {
+      const partnerAnswered = !!answers[other(u)];
+      const customBy = d.custom && d.custom.author ? d.custom.author : null;
+      return { user: u, temp: s[u].temp, partnerAnswered, customBy, ...reminderText(u, s[u].temp, partnerAnswered, customBy) };
+    });
   });
+}
+
+// 20시 리마인더 문구 — 상대가 이미 답했으면 궁금증 쪽으로, 아니면 기존 문구(감점 안내).
+// 상대가 만든 질문인 날은 그걸 살린다. 내가 만든 질문이면 "내 질문"이라고만.
+function reminderText(user, temp, partnerAnswered, customBy) {
+  const p = other(user);
+  const t = `${Number.isInteger(temp) ? temp : Number(temp).toFixed(1)}°`;
+  const q = customBy === p ? `${p}가 만든 질문` : customBy === user ? "내가 만든 질문" : "오늘 질문";
+  if (partnerAnswered) {
+    return {
+      title: `👀 ${p}는 벌써 답했어요`,
+      body: `${q}에 ${p}가 뭐라고 썼을까? 나도 답하면 바로 열려요`,
+    };
+  }
+  return {
+    title: customBy === p ? `✍️ ${p}가 만든 질문이 와 있어요` : "🌡️ 오늘 질문 아직이에요",
+    body: `자정이 지나면 체온이 ${LOSS}° 내려가요 (지금 ${t})`,
+  };
 }
 
 module.exports = {
   USERS, START_TEMP, MAX_TEMP, GAIN, LOSS, MAX_LEN, STATE_PATH,
   ThermoError, todayKST, addDays, activeBank, pickQuestion,
-  ensureToday, submitAnswer, settle, rescuePartner, sendSos, adminAction, claimReminders, submitCustom, changeCustom, submitLateAnswer,
+  ensureToday, submitAnswer, settle, rescuePartner, sendSos, adminAction, claimReminders, reminderText, submitCustom, changeCustom, submitLateAnswer,
 };
