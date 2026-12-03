@@ -68,9 +68,25 @@ export const priceOf = (itemId, petCount) => (itemId === 'ticket' ? ticketPrice(
 // 유저 데이터에서 읽는 값(필드가 없던 옛 데이터 호환)
 export const coinsOf = (u) => Math.max(0, Math.floor(Number(u?.coins) || 0));
 export const ownedOf = (u) => (Array.isArray(u?.ownedItems) ? u.ownedItems : []);
-export const petsOf = (u) => (Array.isArray(u?.pets) ? u.pets : []);
+// 진짜 햄찌 = id와 이름이 있는 것. 입양권(이름 필수)으로만 생기므로, 이름 없는 항목은 1.0.166~173의 구매 버그가 만든 가짜다 — 읽을 때 걸러낸다(개수·가격·그림 모두).
+export const isRealPet = (p) => !!p && typeof p.id === 'string' && p.id !== '' && cleanPetName(p.name) !== '';
+export const petsOf = (u) => (Array.isArray(u?.pets) ? u.pets.filter(isRealPet) : []);
 
 export const cleanPetName = (s) => Array.from(String(s ?? '').replace(/\s+/g, ' ').trim()).slice(0, PET_NAME_MAX).join('');
+
+// 가짜(이름 없는) 햄찌 정리 — 트랜잭션으로 그 유저의 pets만 다시 쓰고, 지운 값은 <유저>.petsRemoved에 남긴다(되돌릴 수 있게). 코인·소유품·그 밖의 필드는 건드리지 않는다.
+export async function purgeNamelessPets(db, docRef, user) {
+  return runTransaction(db, async (tx) => {
+    const snap = await tx.get(docRef);
+    const u = snap.exists() ? snap.data()?.[user] : null;
+    if (!u || !Array.isArray(u.pets)) return { ok: true, removed: [] };
+    const keep = u.pets.filter(isRealPet), removed = u.pets.filter((p) => !isRealPet(p));
+    if (!removed.length) return { ok: true, removed: [] };
+    const log = Array.isArray(u.petsRemoved) ? u.petsRemoved : [];
+    tx.update(docRef, { [`${user}.pets`]: keep, [`${user}.petsRemoved`]: [...log, ...removed.map((p) => ({ ...(p && typeof p === 'object' ? p : { raw: String(p) }), removedAt: Date.now(), why: 'nameless-pet-bug-1.0.166' }))] });
+    return { ok: true, removed, pets: keep };
+  });
+}
 
 // 순수 판정: 이 상태에서 이 구매가 가능한가? → { ok, error?, price, patch? }  (트랜잭션 안에서 서버 값으로 다시 부른다)
 export function planPurchase(u, itemId, name, today) {
@@ -88,7 +104,8 @@ export function planPurchase(u, itemId, name, today) {
   const patch = { coins: coins - price };
   if (item.unique) patch.ownedItems = [...owned, itemId];
   if (item.cat === 'floor' || item.cat === 'bg') patch.village = { ...villageOf(u), [item.cat]: itemId };   // 사면 바로 적용(되돌리기는 상점의 [적용])
-  else patch.pets = [...pets, { id: `p${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, name: cleanPetName(name), adoptedAt: today }];
+  // ⚠️ 입양권(ticket)만 햄찌를 만든다. (1.0.166~: 위 if 사이에 줄이 끼면서 else가 floor/bg 쪽에 붙어, 물건·청소부를 사도 이름 없는 햄찌가 하나씩 생겼다)
+  if (itemId === 'ticket') patch.pets = [...pets, { id: `p${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, name: cleanPetName(name), adoptedAt: today }];
   return { ok: true, price, patch };
 }
 

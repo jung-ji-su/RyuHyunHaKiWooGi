@@ -5,6 +5,7 @@ import { readFileSync } from 'fs';
 import { doc, getDoc, setDoc, increment } from 'firebase/firestore';
 import { sendGiftTx, openGiftTx, deleteGiftTx, GIFT, extOf } from './src/lib/voiceGift.js';
 import { claimXmasGift, XMAS_GIFT, kstYmd, seasonFor, isGiftDayKST, isSeasonKST } from './src/lib/xmas.js';
+import { purgeNamelessPets, petsOf, isRealPet } from './src/lib/hamsterEconomy.js';
 import { purchaseItem, planPurchase, cleanPetName, COIN, priceOf, ticketPrice, poopCountNow, settlePoop, poopCap, poopIntervalMs, CLEANER_OFFLINE_MAX, planEquip, villageOf, placedOf, SHOP_ITEMS, leaveTrace, settleGuest, markGuestSeen, visitSentOf, VISIT } from './src/lib/hamsterEconomy.js';
 const HOUSE = priceOf('house', 0), WHEEL = priceOf('wheel', 0), CLEANER = priceOf('cleaner', 0), T1 = ticketPrice(0), T2 = ticketPrice(1);
 
@@ -301,6 +302,35 @@ const gstrip = (u) => { const c = { ...u }; delete c.giftSent; delete c.giftPend
   check('상대(현하) 문서는 안 건드림', hd.coins === 7 && hd.xmasClaim === undefined);
   x = await claimXmasGift(db, ref, '없는사람', D24a);
   check('없는 사용자 거부', !x.ok && x.error === 'nodata');
+}
+
+// ── 회귀: 입양권 말고는 햄찌(pets)를 만들지 않는다(1.0.166 else 바인딩 버그) ──
+{
+  const u0 = { coins: 99999, ownedItems: [], pets: [] };
+  const bad = SHOP_ITEMS.filter((it) => it.id !== 'ticket').filter((it) => { const p = planPurchase(u0, it.id, '', T); return !p.ok || p.patch.pets !== undefined; }).map((it) => it.id);
+  check('입양권 외 모든 상품(물건·바닥·배경·청소부) 구매는 pets를 건드리지 않는다', bad.length === 0, bad.join(','));
+  const pt = planPurchase(u0, 'ticket', '콩이', T);
+  check('입양권은 이름 있는 햄찌를 정확히 1마리 만든다', pt.ok && pt.patch.pets.length === 1 && pt.patch.pets[0].name === '콩이');
+  await reset({ coins: 1000, pets: [] });
+  for (const id of ['house', 'wheel', 'lamp', 'cleaner', 'floor_white', 'bg_night']) await purchaseItem(db, ref, U, id, '', T);
+  m = await mine();
+  check('여러 상품 구매 후에도 pets 비어 있음 + 소유 6개', (m.pets ?? []).length === 0 && m.ownedItems.length === 6, JSON.stringify(m.pets));
+}
+
+// ── 가짜(이름 없는) 햄찌 정리 ──
+{
+  await reset({ coins: 50, ownedItems: ['house'], pets: [{ id: 'pfake1', name: '', adoptedAt: T }, { id: 'preal', name: '콩이', adoptedAt: T }, { id: 'pfake2', adoptedAt: T }], villagePoop: { n: 2, at: 5 } });
+  check('읽기 필터: 이름 없는 햄찌는 petsOf에서 빠진다(개수·가격·그림)', petsOf(await mine()).length === 1 && petsOf(await mine())[0].name === '콩이' && !isRealPet({ id: 'x', name: '  ' }));
+  let pr = await purgeNamelessPets(db, ref, U); m = await mine();
+  check('정리: 이름 있는 햄찌만 남고 가짜 2개 제거', pr.ok && pr.removed.length === 2 && m.pets.length === 1 && m.pets[0].id === 'preal', JSON.stringify([pr, m.pets]));
+  check('정리: 코인·소유품·마을 똥 등 다른 필드는 그대로', m.coins === 50 && JSON.stringify(m.ownedItems) === '["house"]' && m.villagePoop.n === 2);
+  check('정리: 지운 값이 petsRemoved에 기록(되돌릴 수 있게)', m.petsRemoved.length === 2 && m.petsRemoved[0].id === 'pfake1' && m.petsRemoved[1].id === 'pfake2' && !!m.petsRemoved[0].removedAt);
+  pr = await purgeNamelessPets(db, ref, U); m = await mine();
+  check('정리 두 번째 호출은 아무 일도 없음(멱등)', pr.ok && pr.removed.length === 0 && m.petsRemoved.length === 2 && m.pets.length === 1);
+  const hd2 = (await getDoc(ref)).data()['현하'];
+  check('정리: 상대 문서는 안 건드림', hd2.coins === 7 && hd2.pets === undefined);
+  pr = await purgeNamelessPets(db, ref, '없는사람');
+  check('없는 사용자/pets 없는 문서는 무해', pr.ok && pr.removed.length === 0);
 }
 
 console.log(out.join('\n'));

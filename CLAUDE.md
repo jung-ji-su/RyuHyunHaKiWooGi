@@ -76,6 +76,11 @@
 - **상점 UI**: 헤더+탭 고정, 목록만 스크롤, 탭에 (가진 수/전체). 바닥·배경 탭 맨 위에 기본 항목. 미리보기는 마을과 같은 그림(`Thumb`: 물건은 자연 크기를 줄여서, 바닥은 `FloorSwatch`, 배경은 `SkyArt`).
 - **마을 똥 [전부 치우기]**: 마을 똥이 2개 이상일 때만 오른쪽 아래에 뜨는 알약 버튼(44px, 장면을 안 가림). 하나씩 탭하는 것과 같은 경로(`rmRef`)로 전부 치움 — **무보상**, `villagePoop`은 매번 최신 개수로 저장. 카드 응가(보상 있음)는 건드리지 않는다.
 
+## 가짜 햄찌 버그 (2026-12-03, `hamsterEconomy.js` planPurchase·purgeNamelessPets)
+
+- **원인**: 1.0.166(12/2)에서 `planPurchase`에 `if (floor/bg) patch.village = …` 줄을 끼우면서 원래 `if (unique) … else patch.pets = …`의 `else`가 floor/bg `if`에 붙어 버렸다 → **입양권이 아닌 물건(집·쳇바퀴·먹이통…시소)과 청소부를 사도 이름 없는 햄찌가 `pets[]`에 하나씩 추가**됐다(코인은 정상 차감). 이제 `if (itemId === 'ticket')`로 명시. 회귀 테스트: 입양권 외 모든 상품은 pets 불변(economy-test.mjs).
+- **이미 생긴 가짜**: 진짜 햄찌는 입양권(이름 필수)으로만 생기므로 **이름 없는 항목 = 가짜**. ① `petsOf`가 읽을 때 `isRealPet`(id+이름)으로 걸러 개수·가격·그림이 바로 정상화. ② 앱을 열 때 `purgeNamelessPets` 트랜잭션이 **내 문서의 pets만** 다시 쓰고(코인·소유품 등은 안 건드림) 지운 값을 `<유저>.petsRemoved`(MONEY_KEYS)에 `{...원본, removedAt, why}`로 남긴다 — 되돌리려면 그 항목을 pets에 다시 넣으면 된다. 상대 문서는 상대가 열 때 정리된다.
+
 ## 마을 돌봄 버튼 줄 · 놀러가기 · 사망(해골) 점검 (2026-12-03)
 
 - **돌봄 버튼 줄**: 내 마을 아래에 쓰다듬기·🍚밥·🍪간식·💩똥 치우기 4개 버튼(`HamsterVillage`의 `careItems`). 남은 횟수는 공용 훅(`useHamsterCare`: feedsLeft/snackLeft/canInteract/cardPoop)이 준 값 그대로이고 똥은 카드 응가(1) + 마을 똥 개수. 알림 뱃지 스타일로 개수를 보여 주고 0이면 뱃지 없이 흐리게 disabled. 똥 버튼 = 카드 응가(건강+XP+코인, 예전 그대로) → 마을 똥(무보상, 하나씩 치우는 것과 같은 경로). 햄찌 탭은 이름·레벨 말풍선만(돌보기 팝업 메뉴는 없앴다). 땅 아래쪽(`makeLayout`의 `barH`)을 버튼 줄만큼 줄여 햄찌가 버튼 뒤로 가지 않는다. 보상·한도 계산은 여전히 `handleAction` 한 곳.

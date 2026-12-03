@@ -17,7 +17,7 @@ import { CoinPill, ShopDialog } from './components/HamsterShop';
 import VoiceGiftDialog from './components/VoiceGiftDialog';
 import { GIFT, giftSentOn, sendVoiceGift, openGiftTx } from './lib/voiceGift';
 import HamsterVillage from './components/HamsterVillage';
-import { ownedOf, petsOf } from './lib/hamsterEconomy';
+import { ownedOf, petsOf, purgeNamelessPets } from './lib/hamsterEconomy';
 
 const COUPLE_ID = 'jisu_hyunha';
 const USERS = ['지수', '현하'];
@@ -26,7 +26,7 @@ const USERS = ['지수', '현하'];
 // village(바닥·배경·치운 물건)도 같다 — 상점의 적용/해제(equip)에서만 명시적으로 쓴다.
 // guest(상대가 남긴 흔적·받은 밥)와 visitSent(내가 오늘 남긴 흔적 기록 = 하루 한도)도 트랜잭션(leaveTrace/settleGuest)으로만 쓴다 — 통째 저장이 한도를 되살리거나 상대의 쓰기를 덮으면 안 된다.
 // giftSent(오늘 보낸 음성 선물 기록)·giftPending(마을에 쌓인 안 열린 상자 수)도 voiceGift.js 트랜잭션으로만 쓴다.
-const MONEY_KEYS = ['coins', 'ownedItems', 'pets', 'villagePoop', 'village', 'guest', 'visitSent', 'giftSent', 'giftPending', 'xmasClaim'];
+const MONEY_KEYS = ['coins', 'ownedItems', 'pets', 'petsRemoved', 'villagePoop', 'village', 'guest', 'visitSent', 'giftSent', 'giftPending', 'xmasClaim'];
 const withoutMoney = (d) => { const o = { ...d }; for (const k of MONEY_KEYS) delete o[k]; return o; };
 
 // [신규] 단계별 사진 경로. 실제 사진 파일은 public/assets 폴더에 넣어두세요.
@@ -1041,6 +1041,9 @@ function useHamsterCare(currentUser) {
         await setDoc(docRef, { ...payload, updatedAt: serverTimestamp() }, { merge: true });
         if (visitCoin) showCoinGain(COIN.visit);
         syncGuest();   // 저장이 끝난 뒤에 — 상대가 준 밥을 한 번만 반영
+        purgeNamelessPets(db, docRef, currentUser).then((r) => {   // 구매 버그(1.0.166~173)로 생긴 이름 없는 가짜 햄찌 정리 — 내 문서의 pets만, 지운 값은 petsRemoved에 기록
+          if (r.removed?.length) { console.info('가짜 햄찌 정리:', JSON.stringify(r.removed)); patchMe({ pets: r.pets }); }
+        }).catch((e) => console.error('가짜 햄찌 정리 오류:', e));
       } catch (e) {
         if (activeRetryKeyRef.current !== myKey) return;
         console.error('타마고치 로드 오류:', e);
@@ -1129,7 +1132,7 @@ function useHamsterCare(currentUser) {
     const resetData = makeDefault();
     resetData.lastVisitDate = today; // 되돌린 오늘은 이미 방문한 것으로 처리
     const prevU = allData[targetUser];
-    const newAllData = { ...allData, [targetUser]: { ...resetData, coins: prevU.coins, ownedItems: prevU.ownedItems, pets: prevU.pets, village: prevU.village, villagePoop: prevU.villagePoop, guest: prevU.guest, visitSent: prevU.visitSent, giftSent: prevU.giftSent, giftPending: prevU.giftPending, xmasClaim: prevU.xmasClaim } };   // 코인·소유품은 알로 돌아가도 그대로
+    const newAllData = { ...allData, [targetUser]: { ...resetData, coins: prevU.coins, ownedItems: prevU.ownedItems, pets: prevU.pets, village: prevU.village, villagePoop: prevU.villagePoop, guest: prevU.guest, visitSent: prevU.visitSent, giftSent: prevU.giftSent, giftPending: prevU.giftPending, xmasClaim: prevU.xmasClaim, petsRemoved: prevU.petsRemoved } };   // 코인·소유품은 알로 돌아가도 그대로
     commit(newAllData);
     await setDoc(docRef, { [targetUser]: resetData, updatedAt: serverTimestamp() }, { merge: true });
   };
@@ -1152,7 +1155,7 @@ function useHamsterCare(currentUser) {
       lastCheerSentDate: prev.lastCheerSentDate ?? null,
       lastVisitDate: today,
     };
-    const newAllData = { ...allData, [targetUser]: { ...revived, coins: prev.coins, ownedItems: prev.ownedItems, pets: prev.pets, village: prev.village, villagePoop: prev.villagePoop, guest: prev.guest, visitSent: prev.visitSent, giftSent: prev.giftSent, giftPending: prev.giftPending, xmasClaim: prev.xmasClaim } };
+    const newAllData = { ...allData, [targetUser]: { ...revived, coins: prev.coins, ownedItems: prev.ownedItems, pets: prev.pets, village: prev.village, villagePoop: prev.villagePoop, guest: prev.guest, visitSent: prev.visitSent, giftSent: prev.giftSent, giftPending: prev.giftPending, xmasClaim: prev.xmasClaim, petsRemoved: prev.petsRemoved } };
     commit(newAllData);
     await setDoc(docRef, { [targetUser]: revived, updatedAt: serverTimestamp() }, { merge: true });
   };
