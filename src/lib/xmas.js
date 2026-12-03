@@ -15,10 +15,13 @@ export function kstYmd(now = Date.now()) {
 export const SEASON_MONTH = 12;                 // 12월 = 크리스마스 시즌(1/1에 자동 해제)
 export const isSeasonKST = (now = Date.now()) => kstYmd(now).m === SEASON_MONTH;
 
-// 저장된 사용자 선택(stored: 'christmas'|'none'|null, storedYear: 선택한 해)과 날짜로 지금 켜질 시즌을 정한다.
-//  - 시즌 기간 밖 → 항상 'none'
+// 저장된 사용자 선택(stored: 'christmas'|'sakura'|'none'|null, storedYear: 선택한 해)과 날짜로 지금 켜질 시즌을 정한다.
+//  - 'sakura'(벚꽃, 2026-12-03 추가)는 수동 선택 전용 — 고르면 날짜와 상관없이 켜진다(자동 전환 규칙은 아직 없음).
+//  - 크리스마스 기간 밖 → 'none'
 //  - 기간 안 → 기본 'christmas'. 'none'을 직접 골랐으면 같은 해(또는 연도 기록이 없는 예전 값)에는 존중.
+export const SEASONS = ['none', 'christmas', 'sakura'];
 export function seasonFor(now, stored, storedYear) {
+  if (stored === 'sakura') return 'sakura';
   const k = kstYmd(now);
   if (k.m !== SEASON_MONTH) return 'none';
   if (stored === 'none' && (storedYear == null || Number(storedYear) === k.y)) return 'none';

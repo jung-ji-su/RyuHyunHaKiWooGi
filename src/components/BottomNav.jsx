@@ -8,6 +8,7 @@ import DarkModeIcon from '@mui/icons-material/DarkMode';
 import SettingsBrightnessIcon from '@mui/icons-material/SettingsBrightness';
 import AcUnitIcon from '@mui/icons-material/AcUnit';
 import PaletteOutlinedIcon from '@mui/icons-material/PaletteOutlined';
+import LocalFloristIcon from '@mui/icons-material/LocalFlorist';
 import { alpha, B, ROUTES } from '../lib/constants';
 import { useMenuConfig } from '../hooks/useMenuConfig';
 import { buri1, buri2, buriCouple } from '../lib/buriAssets';
@@ -23,9 +24,11 @@ const MODE_OPTIONS = [
 ];
 
 // 시즌 테마는 라이트/다크와 별개 — 크리스마스를 켜도 낮/밤(위 화면 모드)은 그대로 고를 수 있다.
+// 크리스마스는 12월(KST)에만 고를 수 있고, 벚꽃(2026-12-03 추가)은 언제든 수동으로 고른다(자동 전환 규칙은 아직 없음).
 const SEASON_OPTIONS = [
   { value: 'none',      label: '기본',     Icon: PaletteOutlinedIcon },
-  { value: 'christmas', label: '크리스마스', Icon: AcUnitIcon },
+  { value: 'christmas', label: '크리스마스', Icon: AcUnitIcon, decemberOnly: true },
+  { value: 'sakura',    label: '벚꽃',     Icon: LocalFloristIcon },
 ];
 
 // 크리스마스 눈 "흔들기" 칩 — 권한을 묻는 유일한 곳(맥락: 시즌 테마 설정 바로 아래, 기존 UI를 가리지 않음).
@@ -196,9 +199,9 @@ export default function BottomNav({ logout, colorMode = 'system', setColorMode, 
           <Typography sx={{ fontSize: '0.74rem', fontWeight: 700, color: alpha(B.pants, 'cc'), letterSpacing: '2px', mb: 1, px: 0.5, fontFamily: "'Noto Sans KR',sans-serif" }}>설정</Typography>
           <Box sx={{ borderRadius: '20px', p: 1.5, display: 'flex', flexDirection: 'column', gap: 1.75, bgcolor: alpha(B.pants, '0d'), border: `1.5px solid ${alpha(B.pants, '22')}` }}>
             <SegRow label="화면 모드" options={MODE_OPTIONS} value={colorMode} onChange={setColorMode} />
-            {setSeason && isSeasonKST() && (
+            {setSeason && (
               <Box>
-                <SegRow label="시즌 테마" options={SEASON_OPTIONS} value={season} onChange={setSeason} />
+                <SegRow label="시즌 테마" options={SEASON_OPTIONS.filter((o) => !o.decemberOnly || isSeasonKST())} value={season} onChange={setSeason} />
                 {season === 'christmas' && <ShakeRow />}
               </Box>
             )}

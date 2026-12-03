@@ -136,6 +136,8 @@
 
 - **시즌 테마(data-season)**: `seasonFor(now, stored, storedYear)` — **12월(KST)에만 christmas, 1/1 0시에 자동 해제**(하드코딩 날짜 없음, `kstYmd`는 UTC+9로 계산해 기기 시간대 무관). `useColorMode`(React)와 `index.html` 인라인 스크립트(첫 페인트)가 같은 규칙을 쓴다. 더보기에서 직접 끈('none') 선택은 `seasonThemeYear`(고른 해)와 같은 해에만 유효 → 다음 12월엔 다시 자동. 시즌 기간 밖엔 더보기의 시즌 토글을 숨긴다. 앱을 켜 둔 채 날짜가 넘어가도 포커스/visibilitychange 때 재판정. 사진 프레임 시즌(`photoFrames.js`)은 달 기준이라 12월 한정 그대로.
 - **선물상자 이벤트**: 12/24·12/25(KST) 각 1번, 사람마다 코인 `XMAS_GIFT.coin`(30). 음성 선물상자와 **완전히 별개**(필드 `<나>.xmasClaim` = 받은 날짜 배열). `claimXmasGift` 트랜잭션이 날짜 판정 + 중복 판정 + `coins` 지급을 한 번에 한다(두 기기 동시도 1번). `xmasClaim`은 `MONEY_KEYS`(통째 저장 제외, 알로/되살리기 때도 보존). 내 마을 위쪽 알림 줄에 카드(🎁 열기). 상대 문서는 건드리지 않는다. 한계: 날짜 판정은 기기 시계(KST 변환) 기준이라 시계를 조작하면 이벤트 기간 밖 수령이 가능 — 둘뿐인 앱이라 허용. 다음 해에도 쓰려면 `xmasClaim`에 해 포함 날짜(ISO)가 들어가므로 그대로 동작.
+- **벚꽃 시즌(sakura, 2026-12-03)**: 같은 `data-season` 축의 세 번째 값(`SEASONS = ['none','christmas','sakura']`). **자동 전환 없음 — 더보기에서 직접 고를 때만**(`seasonFor`가 stored==='sakura'면 해·달 무관하게 유지). 크리스마스 옵션만 12월 한정(`decemberOnly`). 팔레트는 `index.css`의 `:root[data-season="sakura"]`(라이트/다크, 모든 `-rgb` 포함), 장식은 `components/PetalFall.jsx`(canvas 꽃잎 22개/저사양 11개, 30fps, 숨김 시 정지, reduced-motion이면 미렌더) + `.xd-card::after` 카드 모서리 벚꽃. snowEngine은 스노우볼용(입자 수천·소용돌이·흔들기)이라 재사용 안 함. 자동 전환을 넣는다면 서울 개화기 3/25~4/15(KST) 정도 권장.
+- **캘린더 네온 테두리(`.cal-neon`)**: CoupleCalendar 앞/뒷면 Paper를 감싼 래퍼. `--neon-a/b/c`(바깥 글로우)·`--neon-ring-a/b/c`(1.5px 그라데이션 링, mask-composite)를 시즌별로 정의 — 크리스마스 빨강·초록·금, 벚꽃 분홍·연분홍·라벤더, 시즌 없음은 투명(입체 그림자 `--neon-depth`만). 6초 opacity 호흡(0.6→1), reduced-motion이면 정지.
 - 테스트: `economy-test.mjs`(97 PASS)에 날짜 경계(12/23 끝·12/24 0시·12/25·12/26 0시, 12/31 23:59→1/1 0시, UTC/KST 경계)와 선물 트랜잭션 포함.
 
 ## 마을 햄찌 끌어서 옮기기 · 이동 속도 (2026-12-02, `components/HamsterVillage.jsx`)

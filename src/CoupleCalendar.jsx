@@ -29,6 +29,7 @@ import { alpha, B } from "./lib/constants";
 import { toIso } from "./lib/date";
 
 // 리퀴드 글래스 카드 — CoupleCalendar 앞/뒷면(근무 스케줄) 공용, 화면당 backdrop-filter 패널은 이거 하나뿐.
+// 감싸는 .cal-neon(index.css)이 입체 그림자 + 시즌색 네온 테두리(크리스마스 빨강·초록·금 / 벚꽃 분홍)를 얹는다.
 const CARD_SX = {
   ...glassPanelSx(calendarRadius.xl),
   p: '16px 12px 16px', boxSizing: 'border-box',
@@ -211,7 +212,7 @@ const CoupleCalendar = ({ currentUser, showFab = false }) => {
             transition={{ duration: 0.32, ease: [0.77, 0, 0.175, 1] }} // --ease-in-out(animate 스킬 토큰) — 내장 easeInOut은 UI에 쓰기엔 약함
             style={{ transformOrigin: 'center center', willChange: 'transform, opacity' }}
           >
-            <Paper elevation={0} sx={CARD_SX}>
+            <Box className="cal-neon"><Paper elevation={0} sx={CARD_SX}>
 
               {/* 다중선택 확정 버튼 */}
               {isMultiSelect && (
@@ -255,7 +256,7 @@ const CoupleCalendar = ({ currentUser, showFab = false }) => {
                 )}
               />
 
-            </Paper>
+            </Paper></Box>
           </motion.div>
         ) : (
           <motion.div
@@ -268,9 +269,9 @@ const CoupleCalendar = ({ currentUser, showFab = false }) => {
             transition={{ duration: 0.32, ease: [0.77, 0, 0.175, 1] }} // --ease-in-out(animate 스킬 토큰) — 내장 easeInOut은 UI에 쓰기엔 약함
             style={{ transformOrigin: 'center center', willChange: 'transform, opacity' }}
           >
-            <Paper elevation={0} sx={CARD_SX}>
+            <Box className="cal-neon"><Paper elevation={0} sx={CARD_SX}>
               <WorkScheduleCalendar onFlip={handleFlip} />
-            </Paper>
+            </Paper></Box>
           </motion.div>
         )}
       </AnimatePresence>

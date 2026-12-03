@@ -285,6 +285,7 @@ const gstrip = (u) => { const c = { ...u }; delete c.giftSent; delete c.giftPend
   check('시즌: 직접 끈 선택은 같은 해에만(작년 선택은 무시, 연도 없는 예전 값은 존중), 켠 선택은 기간 밖이면 무효',
     seasonFor(D25, 'none', 2026) === 'none' && seasonFor(at('2027-12-10T12:00:00+09:00'), 'none', 2026) === 'christmas' && seasonFor(D25, 'none', null) === 'none' && seasonFor(at('2027-02-01T12:00:00+09:00'), 'christmas', 2026) === 'none');
   check('isSeasonKST', isSeasonKST(D25) && !isSeasonKST(at('2027-01-01T00:00:00+09:00')));
+  check('시즌: 벚꽃은 수동 선택이면 날짜와 상관없이 켜짐(4월·12월 모두)', seasonFor(at('2027-04-05T12:00:00+09:00'), 'sakura', 2027) === 'sakura' && seasonFor(D25, 'sakura', 2026) === 'sakura' && seasonFor(at('2027-04-05T12:00:00+09:00'), null, null) === 'none');
 
   const base = { stage: 1, level: 3, xp: 5 };
   await reset({ ...base, coins: 100 });

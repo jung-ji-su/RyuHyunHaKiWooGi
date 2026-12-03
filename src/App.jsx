@@ -13,6 +13,7 @@ import GlobalStyle          from './components/GlobalStyle';
 import AmbientGlow          from './components/AmbientGlow';
 import SnowFall             from './components/SnowFall';
 import ChristmasDecor       from './components/ChristmasDecor';
+import PetalFall            from './components/PetalFall';
 import LoginScreen          from './components/LoginScreen';
 import LoadingScreen        from './components/LoadingScreen';
 import SubPage              from './components/SubPage';
@@ -239,8 +240,8 @@ function AppInner() {
     window.location.replace(window.location.pathname + '?_cb=' + Date.now());
   };
 
-  if (loading)      return <><GlobalStyle /><AmbientGlow />{season === 'christmas' && <><SnowFall lifted /><ChristmasDecor lifted /></>}<LoadingScreen /></>;
-  if (!currentUser) return <><GlobalStyle /><AmbientGlow />{season === 'christmas' && <><SnowFall lifted /><ChristmasDecor lifted /></>}<LoginScreen onLogin={login} /></>;
+  if (loading)      return <><GlobalStyle /><AmbientGlow />{season === 'christmas' && <><SnowFall lifted /><ChristmasDecor lifted /></>}{season === 'sakura' && <PetalFall lifted />}<LoadingScreen /></>;
+  if (!currentUser) return <><GlobalStyle /><AmbientGlow />{season === 'christmas' && <><SnowFall lifted /><ChristmasDecor lifted /></>}{season === 'sakura' && <PetalFall lifted />}<LoginScreen onLogin={login} /></>;
 
 
   return (
@@ -248,6 +249,7 @@ function AppInner() {
       <GlobalStyle />
       <AmbientGlow />
       {season === 'christmas' && <><SnowFall /><ChristmasDecor /></>}
+      {season === 'sakura' && <PetalFall />}
 
       {/* 업데이트 다이얼로그 */}
       <Dialog open={updateDialogOpen} disableEscapeKeyDown

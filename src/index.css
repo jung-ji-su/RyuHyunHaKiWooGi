@@ -452,14 +452,14 @@
 }
 
 /* 크리스마스: 배경은 푸른기 도는 겨울 하늘색 그라디언트 + 차가운 글로우 */
-:root[data-season="christmas"] body {
+:root[data-season="christmas"] body, :root[data-season="sakura"] body {
   background-image: var(--season-body-bg);
   background-attachment: fixed;
 }
-:root[data-season="christmas"] .ambient-blob--1 { background: radial-gradient(circle, var(--season-blob-1), transparent 70%); }
-:root[data-season="christmas"] .ambient-blob--2 { background: radial-gradient(circle, var(--season-blob-2), transparent 70%); }
-:root[data-season="christmas"] .ambient-blob--3 { background: radial-gradient(circle, var(--season-blob-3), transparent 70%); }
-:root[data-season="christmas"][data-theme="dark"] .MuiInputLabel-root.Mui-focused { color: var(--c-pants); }
+:root[data-season="christmas"] .ambient-blob--1, :root[data-season="sakura"] .ambient-blob--1 { background: radial-gradient(circle, var(--season-blob-1), transparent 70%); }
+:root[data-season="christmas"] .ambient-blob--2, :root[data-season="sakura"] .ambient-blob--2 { background: radial-gradient(circle, var(--season-blob-2), transparent 70%); }
+:root[data-season="christmas"] .ambient-blob--3, :root[data-season="sakura"] .ambient-blob--3 { background: radial-gradient(circle, var(--season-blob-3), transparent 70%); }
+:root[data-season="christmas"][data-theme="dark"] .MuiInputLabel-root.Mui-focused, :root[data-season="sakura"][data-theme="dark"] .MuiInputLabel-root.Mui-focused { color: var(--c-pants); }
 
 /* 눈 — SnowFall.jsx(canvas) + 유리볼 오버레이. 전부 pointer-events:none, 레이아웃 비영향(position:fixed).
    유리볼: 가장자리 빛 번짐 + 곡면 반사. 흔들 때 opacity만 바뀐다(will-change: opacity). */
@@ -895,3 +895,243 @@ h1 {
 @keyframes memPulse { 0%, 100% { transform: scale(1); opacity: .82; } 50% { transform: scale(1.14); opacity: 1; } }
 @keyframes memTwinkle { 0%, 62%, 100% { opacity: 0; transform: scale(.3) rotate(0deg); } 74% { opacity: 1; transform: scale(1) rotate(45deg); } 86% { opacity: 0; transform: scale(.5) rotate(90deg); } }
 @media (prefers-reduced-motion: reduce) { .mem-heart, .mem-heart::after { animation: none; } .mem-heart { opacity: 1; } }
+
+/* ============================================================
+   시즌 테마 — 벚꽃(2026-12-03). 크리스마스와 같은 방식: [data-season="sakura"]가 같은 토큰 이름에 분홍 값만 덮어쓴다.
+   팔레트: 벚꽃 핑크(primary) · 라일락(accent) · 연분홍 크림 배경. 장식은 PetalFall(꽃잎 날림 canvas) + SakuraDecor(가지·카드 모서리 꽃).
+   수동 선택 전용(더보기 › 시즌 테마) — 자동 전환 기간은 아직 없음.
+   ============================================================ */
+:root[data-season="sakura"]:not([data-theme="dark"]) {
+  --c-pants: #D46A92;
+  --c-pants-hover: #C0577F;
+  --c-pants-bright: #EC8BAE;
+  --c-accent: #9C6ADE;
+  --c-dark: #3A2A33;
+  --c-skin: #F3C4B2;
+  --c-cream: #FFF6F9;
+  --c-peach: #FDE8EF;
+  --c-lavender: #F5E9F7;
+  --c-pink: #F29DB8;
+  --c-pink-vivid: #E5678F;
+  --c-success: #4FA37F;
+  --c-success-bright: #62B57E;
+  --c-error: #D6455E;
+  --c-warning: #E9B440;
+  --c-orange: #E58A5C;
+  --c-surface-card: #FFFFFF;
+  --cal-accent: #D46A92;
+  --cal-on-accent: #FFFFFF;
+  --cal-surface: #FFFFFF;
+  --cal-border: #F1D6E0;
+  --cal-divider: #F8E6ED;
+  --cal-text-1: #3A2A33;
+  --cal-text-2: #8A6B7A;
+  --cal-text-3: #C9AAB8;
+  --cal-holiday: #D64560;
+  --cal-cat-anniversary: #E9B440;
+  --cal-cat-date: #E5678F;
+  --cal-cat-personal: #7D8FE0;
+  --cal-person-jisu-from: #EC8BAE;
+  --cal-person-jisu-to: #D46A92;
+  --cal-person-hyunha-from: #C9A2E8;
+  --cal-person-hyunha-to: #9C6ADE;
+  --cal-person-both-from: #EC8BAE;
+  --cal-person-both-to: #9C6ADE;
+  --cal-accent-soft: #D46A9226;
+
+  --c-pants-rgb: 212,106,146;
+  --c-pants-hover-rgb: 192,87,127;
+  --c-pants-bright-rgb: 236,139,174;
+  --c-accent-rgb: 156,106,222;
+  --c-dark-rgb: 58,42,51;
+  --c-skin-rgb: 243,196,178;
+  --c-cream-rgb: 255,246,249;
+  --c-peach-rgb: 253,232,239;
+  --c-lavender-rgb: 245,233,247;
+  --c-pink-rgb: 242,157,184;
+  --c-pink-vivid-rgb: 229,103,143;
+  --c-success-rgb: 79,163,127;
+  --c-success-bright-rgb: 98,181,126;
+  --c-error-rgb: 214,69,94;
+  --c-warning-rgb: 233,180,64;
+  --c-orange-rgb: 229,138,92;
+  --c-surface-card-rgb: 255,255,255;
+  --cal-accent-rgb: 212,106,146;
+  --cal-on-accent-rgb: 255,255,255;
+  --cal-surface-rgb: 255,255,255;
+  --cal-border-rgb: 241,214,224;
+  --cal-divider-rgb: 248,230,237;
+  --cal-text-1-rgb: 58,42,51;
+  --cal-text-2-rgb: 138,107,122;
+  --cal-text-3-rgb: 201,170,184;
+  --cal-holiday-rgb: 214,69,96;
+  --cal-cat-anniversary-rgb: 233,180,64;
+  --cal-cat-date-rgb: 229,103,143;
+  --cal-cat-personal-rgb: 125,143,224;
+  --cal-person-jisu-from-rgb: 236,139,174;
+  --cal-person-jisu-to-rgb: 212,106,146;
+  --cal-person-hyunha-from-rgb: 201,162,232;
+  --cal-person-hyunha-to-rgb: 156,106,222;
+  --cal-person-both-from-rgb: 236,139,174;
+  --cal-person-both-to-rgb: 156,106,222;
+
+  --glass-panel-bg: linear-gradient(135deg, rgba(255,255,255,0.72), rgba(255,240,246,0.42));
+  --glass-panel-shadow: 0 10px 34px rgba(212,106,146,0.14), 0 2px 10px rgba(212,106,146,0.08), inset 0 1px 0 rgba(255,255,255,0.9);
+  --glass-small-bg: rgba(255,255,255,0.6);
+  --glass-small-shadow: 0 2px 8px rgba(212,106,146,0.13), inset 0 1px 0 rgba(255,255,255,0.9);
+  --glass-sheet-bg: linear-gradient(165deg, rgba(255,255,255,0.86), rgba(255,242,247,0.62));
+  --glass-sheet-shadow: 0 -10px 40px rgba(212,106,146,0.22), inset 0 1px 0 rgba(255,255,255,0.9);
+  --notif-sheet-bg: linear-gradient(160deg, #FFF3F7 0%, #FFF8FB 55%, #F8EEF8 100%);
+  --notif-bar-bg: rgba(255,255,255,0.65);
+  --login-sub: rgba(var(--c-dark-rgb), 0.7);
+  --login-hint: rgba(var(--c-dark-rgb), 0.7);
+  --season-body-bg: linear-gradient(180deg, #FFEFF5 0%, #FFF6F9 45%, #FBF3FA 100%);
+  --season-blob-1: rgba(255,170,200,0.34);
+  --season-blob-2: rgba(255,205,220,0.30);
+  --season-blob-3: rgba(230,200,245,0.32);
+}
+
+:root[data-season="sakura"][data-theme="dark"] {
+  --c-pants: #E07FA3;
+  --c-pants-hover: #C96A8E;
+  --c-pants-bright: #EA94B4;
+  --c-accent: #B69AE8;
+  --c-dark: #F5E6EE;
+  --c-skin: #E3B6A3;
+  --c-cream: #1E1519;
+  --c-peach: #2C1E25;
+  --c-lavender: #261F33;
+  --c-pink: #E88FAE;
+  --c-pink-vivid: #E06A92;
+  --c-success: #4CC092;
+  --c-success-bright: #62C07C;
+  --c-error: #EE7480;
+  --c-warning: #EBC15A;
+  --c-orange: #E8926A;
+  --c-surface-card: #2A1E25;
+  --cal-accent: #F09DBC;
+  --cal-on-accent: #2A141E;
+  --cal-surface: #2A1E25;
+  --cal-border: #4A3340;
+  --cal-divider: #3A2832;
+  --cal-text-1: #F5E6EE;
+  --cal-text-2: #C2A5B4;
+  --cal-text-3: #8A6E7C;
+  --cal-holiday: #EE7480;
+  --cal-cat-anniversary: #EBC15A;
+  --cal-cat-date: #F08AA8;
+  --cal-cat-personal: #9DA9F0;
+  --cal-person-jisu-from: #F7B6CE;
+  --cal-person-jisu-to: #F09DBC;
+  --cal-person-hyunha-from: #D2B6F2;
+  --cal-person-hyunha-to: #B69AE8;
+  --cal-person-both-from: #F7B6CE;
+  --cal-person-both-to: #B69AE8;
+  --cal-accent-soft: #F09DBC26;
+
+  --c-pants-rgb: 224,127,163;
+  --c-pants-hover-rgb: 201,106,142;
+  --c-pants-bright-rgb: 234,148,180;
+  --c-accent-rgb: 182,154,232;
+  --c-dark-rgb: 245,230,238;
+  --c-skin-rgb: 227,182,163;
+  --c-cream-rgb: 30,21,25;
+  --c-peach-rgb: 44,30,37;
+  --c-lavender-rgb: 38,31,51;
+  --c-pink-rgb: 232,143,174;
+  --c-pink-vivid-rgb: 224,106,146;
+  --c-success-rgb: 76,192,146;
+  --c-success-bright-rgb: 98,192,124;
+  --c-error-rgb: 238,116,128;
+  --c-warning-rgb: 235,193,90;
+  --c-orange-rgb: 232,146,106;
+  --c-surface-card-rgb: 42,30,37;
+  --cal-accent-rgb: 240,157,188;
+  --cal-on-accent-rgb: 42,20,30;
+  --cal-surface-rgb: 42,30,37;
+  --cal-border-rgb: 74,51,64;
+  --cal-divider-rgb: 58,40,50;
+  --cal-text-1-rgb: 245,230,238;
+  --cal-text-2-rgb: 194,165,180;
+  --cal-text-3-rgb: 138,110,124;
+  --cal-holiday-rgb: 238,116,128;
+  --cal-cat-anniversary-rgb: 235,193,90;
+  --cal-cat-date-rgb: 240,138,168;
+  --cal-cat-personal-rgb: 157,169,240;
+  --cal-person-jisu-from-rgb: 247,182,206;
+  --cal-person-jisu-to-rgb: 240,157,188;
+  --cal-person-hyunha-from-rgb: 210,182,242;
+  --cal-person-hyunha-to-rgb: 182,154,232;
+  --cal-person-both-from-rgb: 247,182,206;
+  --cal-person-both-to-rgb: 182,154,232;
+
+  --glass-panel-bg: linear-gradient(135deg, rgba(64,40,54,0.78), rgba(40,26,34,0.68));
+  --glass-panel-shadow: 0 0 0 1px rgba(240,157,188,0.12), 0 10px 34px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.07);
+  --glass-small-bg: rgba(255,255,255,0.07);
+  --glass-small-shadow: 0 2px 10px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.08);
+  --glass-sheet-bg: linear-gradient(165deg, rgba(46,30,39,0.95), rgba(30,20,26,0.92));
+  --glass-sheet-shadow: 0 -4px 28px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.08);
+  --notif-sheet-bg: linear-gradient(160deg, #33222C 0%, #2A1E25 55%, #2B2233 100%);
+  --notif-bar-bg: rgba(42,30,37,0.78);
+  --login-title: #F7B6CE;
+  --login-title-shadow: 0 2px 0 rgba(0,0,0,0.45), 0 0 26px rgba(247,182,206,0.35);
+  --season-body-bg: linear-gradient(180deg, #1E1520 0%, #1E1519 55%, #1A1216 100%);
+  --season-blob-1: rgba(200,90,140,0.20);
+  --season-blob-2: rgba(150,100,200,0.16);
+  --season-blob-3: rgba(220,120,160,0.16);
+}
+
+/* 카드 모서리 벚꽃 한 송이 — 크리스마스 호랑가시와 같은 자리(SectionCard .xd-card 오른쪽 위) */
+:root[data-season="sakura"] .xd-card::after {
+  content: ''; position: absolute; top: -10px; right: -9px; width: 26px; height: 26px; z-index: 2; pointer-events: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-13 -13 26 26'%3E%3Cg fill='%23FFC2D6' stroke='%23E58AAB' stroke-width='.7'%3E%3Cpath id='p' d='M0 -1.5C-3 -4-4.6-8.4-2.4-11.2-1.4-10.2-.6-10.6 0-11.6.6-10.6 1.4-10.2 2.4-11.2 4.6-8.4 3-4 0-1.5Z'/%3E%3Cuse href='%23p' transform='rotate(72)'/%3E%3Cuse href='%23p' transform='rotate(144)'/%3E%3Cuse href='%23p' transform='rotate(216)'/%3E%3Cuse href='%23p' transform='rotate(288)'/%3E%3C/g%3E%3Ccircle r='2.2' fill='%23F7D46A'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+/* ============================================================
+   캘린더 카드 입체감 + 은은한 네온 테두리(2026-12-03) — CoupleCalendar의 앞/뒷면 Paper를 감싼 .cal-neon.
+   ::before = 카드 바깥으로 번지는 색 글로우(box-shadow, 카드 뒤), ::after = 1.5px 그라디언트 테두리(마스크로 테두리만).
+   색은 시즌 토큰(--neon-a/b/c): 기본=글로우 없음(입체감만), 크리스마스=빨강·초록·금색, 벚꽃=분홍·연분홍·라일락.
+   움직임은 opacity "숨쉬기"만(6초, 번쩍임 없음), reduced-motion이면 정지. 크기는 전부 레이아웃 그대로(transform 없음).
+   ============================================================ */
+:root {
+  --neon-a: transparent; --neon-b: transparent; --neon-c: transparent;
+  --neon-ring-a: rgba(255,255,255,0.85); --neon-ring-b: rgba(255,255,255,0.15); --neon-ring-c: rgba(var(--c-pants-rgb),0.18);
+  --neon-depth: 0 22px 40px -22px rgba(var(--c-dark-rgb),0.38), inset 0 -4px 8px rgba(var(--c-dark-rgb),0.05), inset 0 2px 0 rgba(255,255,255,0.75);
+}
+:root[data-theme="dark"] {
+  --neon-ring-a: rgba(255,255,255,0.22); --neon-ring-b: rgba(255,255,255,0.04); --neon-ring-c: rgba(var(--c-pants-rgb),0.25);
+  --neon-depth: 0 22px 44px -20px rgba(0,0,0,0.7), inset 0 -4px 10px rgba(0,0,0,0.22), inset 0 1px 0 rgba(255,255,255,0.1);
+}
+:root[data-season="christmas"] {
+  --neon-a: rgba(229,83,93,0.42); --neon-b: rgba(61,170,125,0.40); --neon-c: rgba(242,185,59,0.42);
+  --neon-ring-a: rgba(229,83,93,0.55); --neon-ring-b: rgba(242,185,59,0.5); --neon-ring-c: rgba(61,170,125,0.55);
+}
+:root[data-season="christmas"][data-theme="dark"] {
+  --neon-a: rgba(238,104,114,0.5); --neon-b: rgba(80,200,150,0.46); --neon-c: rgba(246,200,90,0.46);
+  --neon-ring-a: rgba(238,104,114,0.6); --neon-ring-b: rgba(246,200,90,0.55); --neon-ring-c: rgba(80,200,150,0.6);
+}
+:root[data-season="sakura"] {
+  --neon-a: rgba(255,143,184,0.45); --neon-b: rgba(255,196,218,0.5); --neon-c: rgba(206,165,240,0.40);
+  --neon-ring-a: rgba(255,143,184,0.6); --neon-ring-b: rgba(255,214,230,0.55); --neon-ring-c: rgba(206,165,240,0.55);
+}
+:root[data-season="sakura"][data-theme="dark"] {
+  --neon-a: rgba(255,150,190,0.48); --neon-b: rgba(240,170,205,0.40); --neon-c: rgba(190,150,240,0.42);
+  --neon-ring-a: rgba(255,150,190,0.62); --neon-ring-b: rgba(255,200,222,0.45); --neon-ring-c: rgba(190,150,240,0.58);
+}
+.cal-neon { position: relative; border-radius: 28px; isolation: isolate; }
+.cal-neon > .MuiPaper-root { position: relative; z-index: 1; box-shadow: var(--glass-panel-shadow), var(--neon-depth); }
+.cal-neon::before {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; z-index: 0; pointer-events: none;
+  box-shadow: -10px -8px 26px -10px var(--neon-a), 10px -4px 26px -10px var(--neon-b), 0 12px 28px -10px var(--neon-c), 0 0 14px -4px var(--neon-a);
+}
+.cal-neon::after {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; z-index: 2; pointer-events: none;
+  padding: 1.5px; box-sizing: border-box;
+  background: linear-gradient(140deg, var(--neon-ring-a) 0%, var(--neon-ring-b) 45%, var(--neon-ring-c) 100%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor; mask-composite: exclude;
+}
+:root[data-season] .cal-neon::before { animation: calNeonBreath 6s ease-in-out infinite alternate; }
+:root[data-season] .cal-neon::after { animation: calNeonBreath 6s ease-in-out -3s infinite alternate; }
+@keyframes calNeonBreath { from { opacity: 0.6; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .cal-neon::before, .cal-neon::after { animation: none !important; opacity: 0.85; } }
