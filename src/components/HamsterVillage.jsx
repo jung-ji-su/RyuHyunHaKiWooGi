@@ -5,12 +5,12 @@ import { alpha, B } from '../lib/constants';
 import { HouseArt, WheelArt, BroomArt } from './HamsterShop';
 import { poopCountNow, itemOf, DEFAULT_FLOOR, DEFAULT_BG } from '../lib/hamsterEconomy';
 import { SkyArt, GiftBoxArt } from './VillageDecor';
-import { DIM, SLOTS, TINT, LIT } from './villageDecorData';
+import { DIM, SLOTS, TINT, LIT, PHOTO_AR } from './villageDecorData';
 import { OBJECT_ART } from './villageObjectArt';
 import SpeechBubbleBody from './SpeechBubble';
 import { loadSpeechBubbles, randomPhrase, randomCatImg } from '../lib/speechBubbles';
 import { db } from '../firebase';
-import { OBJ_ACTIONS, planCommand, groundBounds, clampSpot } from '../lib/villageActions';
+import { OBJ_ACTIONS, planCommand, groundBounds, clampSpot, houseDoorOf, wheelSpotOf } from '../lib/villageActions';
 
 // 햄찌 마을 — 보유한 햄찌(메인 + 입양)와 산 아이템(집·쳇바퀴)이 있는 공간. 전체 화면(/village)에서 쓴다.
 // 성능: 움직임은 전부 transform/opacity. JS는 "다음 목적지"를 몇 초에 한 번 정할 뿐이고(프레임마다 도는 루프 없음),
@@ -18,16 +18,17 @@ import { OBJ_ACTIONS, planCommand, groundBounds, clampSpot } from '../lib/villag
 // prefers-reduced-motion이면 걸어 다니지 않고 제자리에 서 있는다.
 
 // 레이아웃 수치는 장면 크기(W×H)에서 계산한다. fill(전체 화면)이면 넓은 공간에 맞춰 햄찌·집·바퀴를 키우고 이동 범위를 넓힌다.
-const SMALL = { sz: 56, horizon: 104, yMin: 126, yMax: 174, speed: 48, scale: 1.5, house: { w: 66, h: 60, left: 14, base: 122 }, wheel: { w: 66, h: 60, right: 14, base: 122 }, fs: '0.72rem', sceneH: 202 };
+const SMALL = { sz: 56, horizon: 104, yMin: 126, yMax: 174, speed: 48, scale: 1.5, house: { w: 66, h: Math.round(66 / PHOTO_AR.house), left: 14, base: 122 }, wheel: { w: Math.round(66 * PHOTO_AR.wheel), h: 66, right: 14, base: 122 }, fs: '0.72rem', sceneH: 202 };
 function makeLayout(W, H, fill, barH = 0) {   // barH: 아래 돌봄 버튼 줄이 차지하는 높이(내 마을) — 햄찌가 버튼 뒤로 못 가게 땅 아래쪽을 줄인다
   if (!fill || !W || !H) return SMALL;
   const sz = Math.round(Math.min(96, Math.max(72, W * 0.21)));        // 402px → 84
   const scale = Math.min(3, Math.max(2.2, W / 150));                  // 402px → 2.68 (집·바퀴 약 118×107)
-  const w = Math.round(44 * scale), h = Math.round(40 * scale);
+  const w = Math.round(44 * scale), h = Math.round(w / PHOTO_AR.house);   // 집(사진 비율)
+  const wh = Math.round(44 * scale), ww = Math.round(wh * PHOTO_AR.wheel);   // 쳇바퀴(세로로 긴 사진)
   const horizon = Math.round(H * 0.17);                                // 하늘은 얇게, 땅(활동 영역)을 넓게
   const base = horizon + Math.round(h * 0.55);
   const edge = Math.round(W * 0.05);
-  return { sz, horizon, yMin: horizon + 20, yMax: H - 32 - barH, speed: 40, scale, house: { w, h, left: edge, base }, wheel: { w, h, right: edge, base }, fs: '0.82rem', sceneH: H, fill: true };
+  return { sz, horizon, yMin: horizon + 20, yMax: H - 32 - barH, speed: 40, scale, house: { w, h, left: edge, base }, wheel: { w: ww, h: wh, right: edge, base }, fs: '0.82rem', sceneH: H, fill: true };
 }
 
 const hop = keyframes`
@@ -98,7 +99,7 @@ function useWander({ ids, W, H, L, active, frozen, hasHouse, hasWheel, blocks = 
   const posRef = useRef({});
   useEffect(() => { posRef.current = pos; }, [pos]);   // 이동 계산이 최신 좌표를 읽도록
   const key = ids.join('|');
-  const lkey = `${L.sz}|${L.yMax}|${L.house.base}`;
+  const lkey = `${L.sz}|${L.yMax}|${L.house.base}|${L.house.w}|${L.wheel.w}|${L.wheel.h}`;
   const blocksRef = useRef(blocks);
   const ctrl = useRef(null);              // 오브젝트 탭 명령(현재 effect가 세운다)
   useEffect(() => { blocksRef.current = blocks; });
@@ -107,8 +108,7 @@ function useWander({ ids, W, H, L, active, frozen, hasHouse, hasWheel, blocks = 
   useEffect(() => {
     if (!W) return;
     const maxX = Math.max(0, W - L.sz);
-    const houseDoor = { x: L.house.left + L.house.w / 2 - L.sz / 2, y: L.house.base + L.house.h * 0.1 };
-    const wheelSpot = { x: W - L.wheel.right - L.wheel.w / 2 - L.sz / 2, y: L.wheel.base - 0.45 * L.wheel.h + 0.56 * L.sz };
+    const houseDoor = houseDoorOf(L), wheelSpot = wheelSpotOf(W, L);   // 오브젝트 탭(villageActions)과 같은 식
     const gb = groundBounds(W, L);
     setPos((prev) => {                       // 새로 생긴 햄찌만 임의 위치에 놓고, 기존 위치는 유지(화면 크기가 바뀌면 범위 안으로 당긴다)
       const next = {};
@@ -529,11 +529,11 @@ export default function HamsterVillage({ userName, main, stage, owned, pets, fil
         <Box aria-hidden="true" sx={{ position: 'absolute', left: 0, right: 0, top: L.horizon - 8, height: 30, zIndex: 1 }}><OBJECT_ART.fence /></Box>
       )}
       {fill && W > 0 && placed.filter((id) => SLOTS[id]).map((id) => {
-        const Art = OBJECT_ART[id], [w, h] = DIM[id], { cx, base } = slotAt(id);
+        const Art = OBJECT_ART[id], w = DIM[id][0] * unit, h = DIM[id][1] * unit, { cx, base } = slotAt(id);   // 크기는 px로 직접(transform: scale 금지)
         return (
-          <Box key={id} {...objProps(id)} sx={{ position: 'absolute', left: cx - w / 2, top: base - h, width: w, height: h, transform: `scale(${unit})`, transformOrigin: '50% 100%', zIndex: Math.round(base), '&::before': canObj ? { content: '""', position: 'absolute', inset: -8 } : undefined }}>
-            <Box sx={{ position: 'absolute', left: '8%', right: '8%', bottom: -2, height: 6, borderRadius: '50%', bgcolor: 'rgba(0,0,0,0.16)', zIndex: -1 }} />
-            <Art lit={LIT[bgId] ?? 0.4} />
+          <Box key={id} {...objProps(id)} sx={{ position: 'absolute', left: cx - w / 2, top: base - h, width: w, height: h, zIndex: Math.round(base), '&::before': canObj ? { content: '""', position: 'absolute', inset: -8 } : undefined }}>
+            <Box sx={{ position: 'absolute', left: '8%', right: '8%', bottom: -2 * unit, height: 6 * unit, borderRadius: '50%', bgcolor: 'rgba(0,0,0,0.16)', zIndex: -1 }} />
+            <Art lit={LIT[bgId] ?? 0.4} s={unit} />
           </Box>
         );
       })}
@@ -542,8 +542,6 @@ export default function HamsterVillage({ userName, main, stage, owned, pets, fil
         <Box {...objProps('house')} sx={{ position: 'absolute', left: L.house.left, top: L.house.base - L.house.h, width: L.house.w, height: L.house.h, zIndex: Math.round(L.house.base) }}>
           <HouseArt s={L.scale} />{/* transform: scale 금지 — 최종 크기로 직접 그린다(iPhone에서 탭 뒤 scale만 빠져 집이 쪼그라들던 버그) */}
           <Box sx={{ position: 'absolute', left: 2, right: 2, bottom: -3, height: 7 * r, borderRadius: '50%', bgcolor: 'rgba(0,0,0,0.14)', zIndex: -1 }} />
-          {/* 크리스마스엔 지붕에 눈 */}
-          <Box className="hv-snowcap" sx={{ position: 'absolute', left: 11 * r, top: 0, width: 44 * r, height: 12 * r, bgcolor: '#fff', clipPath: 'polygon(50% 0, 100% 100%, 82% 70%, 62% 100%, 40% 72%, 22% 100%, 0 100%)', opacity: 0.95 }} />
         </Box>
       )}
       {hasWheel && measured && (

@@ -6,10 +6,10 @@ const inGround = (p, b) => isNum(p.x) && isNum(p.y) && p.x >= b.minX && p.x <= b
 // 실제 레이아웃(HamsterVillage.makeLayout)과 같은 식 — 402×760(전체 화면)과 작은 카드(SMALL)
 const fullL = (W, H, barH = 0) => {
   const sz = Math.round(Math.min(96, Math.max(72, W * 0.21))), scale = Math.min(3, Math.max(2.2, W / 150));
-  const w = Math.round(44 * scale), h = Math.round(40 * scale), horizon = Math.round(H * 0.17), base = horizon + Math.round(h * 0.55), edge = Math.round(W * 0.05);
-  return { sz, horizon, yMin: horizon + 20, yMax: H - 32 - barH, speed: 30, scale, house: { w, h, left: edge, base }, wheel: { w, h, right: edge, base }, fill: true };
+  const w = Math.round(44 * scale), h = Math.round(w / (400 / 375)), wh = Math.round(44 * scale), ww = Math.round(wh * (310 / 400)), horizon = Math.round(H * 0.17), base = horizon + Math.round(h * 0.55), edge = Math.round(W * 0.05);
+  return { sz, horizon, yMin: horizon + 20, yMax: H - 32 - barH, speed: 30, scale, house: { w, h, left: edge, base }, wheel: { w: ww, h: wh, right: edge, base }, fill: true };
 };
-const SMALL = { sz: 56, horizon: 104, yMin: 126, yMax: 174, speed: 36, scale: 1.5, house: { w: 66, h: 60, left: 14, base: 122 }, wheel: { w: 66, h: 60, right: 14, base: 122 } };
+const SMALL = { sz: 56, horizon: 104, yMin: 126, yMax: 174, speed: 36, scale: 1.5, house: { w: 66, h: 62, left: 14, base: 122 }, wheel: { w: 51, h: 66, right: 14, base: 122 } };
 const SLOTS = { bowl: { cx: 0.41, row: 'back' }, bottle: { cx: 0.59, row: 'back' }, plant: { cx: 0.075, row: 0.33 }, lamp: { cx: 0.925, row: 0.33 }, ball: { cx: 0.17, row: 0.64 }, seesaw: { cx: 0.79, row: 0.62 }, tunnel: { cx: 0.3, row: 0.93 } };
 const DIM = { bowl: [46, 26], bottle: [28, 56], plant: [36, 46], ball: [30, 30], lamp: [28, 84], tunnel: [112, 54], seesaw: [104, 46] };
 const geom = (W, H, barH = 0, extra = {}) => {
@@ -42,10 +42,10 @@ ck('모든 물건 × 5개 화면 크기: 목표 자리가 땅 안·유한값', a
 { const g = { W: 300, L: SMALL, objs: {}, hasHouse: true, hasWheel: true }, b = groundBounds(300, SMALL);
   ck('작은 카드(SMALL): 집·바퀴 자리도 땅 안', inGround(spotFor('house', g), b) && inGround(spotFor('wheel', g), b), [spotFor('house', g), spotFor('wheel', g)]); }
 { const g = geom(402, 760, 78), L = g.L;   // 예전 하드코딩 자리와 같아야 한다(집 문 앞·바퀴 위) — clamp가 값을 바꾸지 않는다
-  const door = { x: L.house.left + L.house.w / 2 - L.sz / 2, y: L.house.base + L.house.h * 0.1 }, ws = { x: 402 - L.wheel.right - L.wheel.w / 2 - L.sz / 2, y: L.wheel.base - 0.45 * L.wheel.h + 0.56 * L.sz };
+  const door = { x: L.house.left + L.house.w / 2 - L.sz / 2, y: L.house.base + L.house.h * 0.1 }, ws = { x: 402 - L.wheel.right - L.wheel.w * 0.5 - L.sz / 2, y: L.wheel.base - L.wheel.h * 0.28 + L.sz * 0.25 };   // 사진 쳇바퀴(2026-12-03): 바퀴 안쪽 바닥
   const sd = spotFor('house', g), sw = spotFor('wheel', g);
   ck('집 자리 = 기존 houseDoor(402×760)', Math.abs(sd.x - door.x) < 1e-9 && Math.abs(sd.y - door.y) < 1e-9, [sd, door]);
-  ck('바퀴 자리 = 기존 wheelSpot(402×760)', Math.abs(sw.x - ws.x) < 1e-9 && Math.abs(sw.y - ws.y) < 1e-9, [sw, ws]); }
+  ck('바퀴 자리 = wheelSpotOf 식(402×760)', Math.abs(sw.x - ws.x) < 1e-9 && Math.abs(sw.y - ws.y) < 1e-9, [sw, ws]); }
 ck('안 산 집/바퀴는 자리 없음(null)', spotFor('house', geom(402, 760, 0, { hasHouse: false })) === null && spotFor('wheel', geom(402, 760, 0, { hasWheel: false })) === null);
 ck('안 놓은 물건(objs에 없음)은 null', spotFor('bowl', { ...geom(402, 760), objs: {} }) === null);
 ck('없는 id는 null', spotFor('nope', geom(402, 760)) === null);

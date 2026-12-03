@@ -5,7 +5,9 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { alpha, B } from '../lib/constants';
 import { SHOP_ITEMS, SHOP_TABS, MAX_EXTRA_PETS, PET_NAME_MAX, coinsOf, ownedOf, petsOf, priceOf, cleanPetName, purchaseItem, villageOf } from '../lib/hamsterEconomy';
 import { SkyArt, FloorSwatch } from './VillageDecor';
-import { DIM } from './villageDecorData';
+import { DIM, PHOTO_AR } from './villageDecorData';
+import houseImg from '../assets/village/house.webp';
+import wheelImg from '../assets/village/wheel.webp';
 import { OBJECT_ART } from './villageObjectArt';
 
 // ── CSS로 그린 아이템/코인 (이모지 대신) ─────────────────────────────
@@ -22,31 +24,21 @@ export function CoinIcon({ size = 16 }) {
   );
 }
 
-const spinKf = keyframes`to { transform: rotate(360deg); }`;
+const wobbleKf = keyframes`0%, 100% { transform: rotate(-1.1deg) translateY(0); } 50% { transform: rotate(1.1deg) translateY(-1px); }`;
 
-// 마을에서도 같은 그림을 쓴다(export). s = 배율: 모든 치수를 px로 직접 곱해 "최종 크기로" 그린다.
-// 바깥에서 transform: scale로 키우지 않는다(2026-12-03): iPhone(WebKit)에서 집을 탭하면 집 본체의 scale만 빠져 44×40으로 쪼그라들고
-// 왼쪽 위로 붙던 버그 — 그림자·눈 장식은 px로 직접 계산해서 멀쩡했다. 크기를 transform에 맡기지 않으면 빠질 것이 없다.
+// 마을에서도 같은 그림을 쓴다(export). 사진(누끼 WebP) — s = 배율, 크기는 px로 직접(transform: scale 금지 — iPhone에서 탭 뒤 scale이 빠져
+// 집이 쪼그라들던 버그, 2026-12-03). 기준 크기: 집 44×(44/비율), 쳇바퀴 (44×비율)×44. 다크 테마는 .hv-photo로 톤을 낮춘다.
 export function HouseArt({ s = 1 }) {
-  return (
-    <Box aria-hidden="true" sx={{ position: 'relative', width: 44 * s, height: 40 * s }}>
-      <Box sx={{ position: 'absolute', left: 6 * s, right: 6 * s, bottom: 0, height: 22 * s, bgcolor: '#E9C79A', borderRadius: `${2 * s}px ${2 * s}px ${4 * s}px ${4 * s}px`, border: `${2 * s}px solid #A9743A`, boxSizing: 'border-box' }} />
-      <Box sx={{ position: 'absolute', left: 0, right: 0, top: 0, height: 22 * s, bgcolor: '#D9695A', clipPath: 'polygon(50% 0, 100% 100%, 0 100%)' }} />
-      <Box sx={{ position: 'absolute', left: '50%', bottom: 0, width: 10 * s, height: 13 * s, ml: `${-5 * s}px`, bgcolor: '#7A4A22', borderRadius: `${5 * s}px ${5 * s}px 0 0` }} />
-    </Box>
-  );
+  const w = 44 * s;
+  return <Box component="img" src={houseImg} alt="" aria-hidden="true" draggable={false} className="hv-photo" sx={{ display: 'block', width: w, height: w / PHOTO_AR.house, userSelect: 'none', pointerEvents: 'none' }} />;
 }
 
+// 쳇바퀴: 사진이 비스듬한 원근이라 원판만 2D로 돌리면 원통이 통째로 구르는 것처럼 어색했다(시험해 봄) → 누가 타면 미세하게 흔들린다.
 export function WheelArt({ spin = false, s = 1 }) {
+  const h = 44 * s;
   return (
-    <Box aria-hidden="true" sx={{ position: 'relative', width: 44 * s, height: 40 * s }}>
-      <Box sx={{ position: 'absolute', left: 4 * s, bottom: 0, width: 36 * s, height: 36 * s, borderRadius: '50%', boxSizing: 'border-box',
-        border: `${3.5 * s}px solid #8E9AAF`,
-        background: 'repeating-conic-gradient(from 0deg, #B8C0CF 0 4deg, transparent 4deg 45deg)',
-        '@media (prefers-reduced-motion: no-preference)': spin ? { animation: `${spinKf} 0.9s linear infinite` } : undefined }} />
-      <Box sx={{ position: 'absolute', left: '50%', bottom: 15 * s, width: 6 * s, height: 6 * s, ml: `${-3 * s}px`, borderRadius: '50%', bgcolor: '#8E9AAF' }} />
-      <Box sx={{ position: 'absolute', left: 8 * s, right: 8 * s, bottom: -s, height: 3 * s, borderRadius: `${2 * s}px`, bgcolor: '#6B7488' }} />
-    </Box>
+    <Box component="img" src={wheelImg} alt="" aria-hidden="true" draggable={false} className="hv-photo" sx={{ display: 'block', width: h * PHOTO_AR.wheel, height: h, userSelect: 'none', pointerEvents: 'none', transformOrigin: '50% 92%',
+      '@media (prefers-reduced-motion: no-preference)': spin ? { animation: `${wobbleKf} 0.24s ease-in-out infinite` } : undefined }} />
   );
 }
 
@@ -84,6 +76,7 @@ function Thumb({ it }) {
   if (it.cat === 'bg') return <Box sx={{ position: 'relative', width: '100%', height: '100%', borderRadius: '12px', overflow: 'hidden' }}><SkyArt id={it.id} /></Box>;
   if (it.slot) {
     const Art = OBJECT_ART[it.id], [w0, h0] = it.id === 'fence' ? [88, 30] : DIM[it.id], s = Math.min(46 / w0, 42 / h0, 1);
+    if (it.id !== 'fence') return <Art lit={0.4} s={s} />;
     return <Box sx={{ width: w0 * s, height: h0 * s }}><Box sx={{ width: w0, height: h0, transform: `scale(${s})`, transformOrigin: '0 0' }}><Art lit={0.4} /></Box></Box>;
   }
   const Art = ART[it.id];

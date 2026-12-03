@@ -36,6 +36,11 @@ export function clampSpot(pt, b, prev) {
   return { x: pick(pt?.x, prev?.x, b.minX, b.maxX), y: pick(pt?.y, prev?.y, b.minY, b.maxY) };
 }
 
+// 집 문 앞(사진 집의 아치 입구 = 가운데)·쳇바퀴 안(사진: 바퀴 안쪽 바닥 ≈ 위에서 72%, 가로 가운데). useWander와 같은 식을 쓴다.
+// 쳇바퀴 위 햄찌는 translateY(-0.25×크기)·scale(0.62)로 그려지므로, 보이는 발끝이 바퀴 안 바닥에 오도록 y를 맞춘다.
+export const houseDoorOf = (L) => ({ x: L.house.left + L.house.w / 2 - L.sz / 2, y: L.house.base + L.house.h * 0.1 });
+export const wheelSpotOf = (W, L) => ({ x: W - L.wheel.right - L.wheel.w * 0.5 - L.sz / 2, y: L.wheel.base - L.wheel.h * 0.28 + L.sz * 0.25 });
+
 // 오브젝트 앞에 서는 자리. g = { W, L, objs: { id: {cx, base, hw} }, hasHouse, hasWheel, wheelBy }
 export function spotFor(objId, g, prev) {
   const L = g?.L; if (!L || !OBJ_ACTIONS[objId]) return null;
@@ -43,10 +48,10 @@ export function spotFor(objId, g, prev) {
   let raw;
   if (objId === 'house') {
     if (!g.hasHouse || !L.house) return null;
-    raw = { x: L.house.left + L.house.w / 2 - L.sz / 2, y: L.house.base + L.house.h * 0.1 };
+    raw = houseDoorOf(L);
   } else if (objId === 'wheel') {
     if (!g.hasWheel || !L.wheel) return null;
-    raw = { x: g.W - L.wheel.right - L.wheel.w / 2 - L.sz / 2, y: L.wheel.base - 0.45 * L.wheel.h + 0.56 * L.sz };
+    raw = wheelSpotOf(g.W, L);
   } else {
     const o = g.objs?.[objId];
     if (!o || !isNum(o.cx) || !isNum(o.base)) return null;

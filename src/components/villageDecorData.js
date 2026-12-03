@@ -15,3 +15,6 @@ export const LIT = { bg_sunset: 0.7, bg_night: 1, bg_stars: 1 };   // 가로등�
 
 export const TREES = [[2, 34, 0.9, '#5E9B57'], [11, 26, 0.68, '#6FAE63'], [20, 38, 1, '#4F8C4B'], [33, 24, 0.62, '#6FAE63'], [46, 30, 0.8, '#5E9B57'], [58, 36, 0.95, '#4F8C4B'], [70, 26, 0.7, '#6FAE63'], [80, 34, 0.92, '#5E9B57'], [91, 28, 0.74, '#4F8C4B']];
 
+
+// 사진 오브젝트(누끼 WebP, scripts/convert_village.js) 가로/세로 비율 — 마을 레이아웃·상점 미리보기 크기 계산에 쓴다
+export const PHOTO_AR = { house: 400 / 375, wheel: 310 / 400 };
