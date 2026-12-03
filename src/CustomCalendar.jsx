@@ -3,7 +3,6 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Box, Typography, IconButton } from '@mui/material';
 import ChevronLeftIcon  from '@mui/icons-material/ChevronLeft';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
-import FavoriteIcon     from '@mui/icons-material/Favorite';
 import LockIcon         from '@mui/icons-material/Lock';
 import { vibrate } from './touchEffects';
 import { alpha, calendarColor as C, calendarFont as F, TOUCH_MIN, glassSmallSx } from './lib/calendarTokens';
@@ -50,8 +49,9 @@ function ShapeDot({ category, dim, size = 5 }) {
   return <Box sx={{ width: size, height: size, bgcolor: bg, borderRadius: '50%', flexShrink: 0, ...glow }} />;
 }
 
-// 추억 하트(2026-12-03): 그날 사진(오늘의 기록·네컷)이 있으면 칸 오른쪽 위에 작은 하트. 반짝임은 index.css .mem-heart(은은한 맥동 +
-// 가끔 반짝 ✦, 날짜마다 시작 시점을 어긋나게 해서 한꺼번에 번쩍이지 않게, reduced-motion이면 정지). 아래 줄의 일정 점·싱크 하트와 자리가 겹치지 않는다.
+// 추억 하트(2026-12-03): 그날 사진(오늘의 기록·네컷)이 있으면 날짜 아래 줄(일정 점 오른쪽)에 작은 하트 — 예전 커플싱크 하트 자리.
+// 반짝임은 index.css .mem-heart(은은한 맥동 + 가끔 반짝 ✦, 날짜마다 시작 시점을 어긋나게 해서 한꺼번에 번쩍이지 않게, reduced-motion이면 정지).
+// 보이는 하트는 12px이지만 패딩+음수 마진으로 터치 영역을 32×28px로 넓힌다(줄 높이는 그대로).
 function MemoryHeart({ iso, count, dayNum, onOpen }) {
   return (
     <Box
@@ -64,9 +64,9 @@ function MemoryHeart({ iso, count, dayNum, onOpen }) {
         onOpen(iso, { x: r.left + r.width / 2, y: r.top + r.height / 2 });
       }}
       sx={{
-        position: 'absolute', top: 0, right: 0, width: 22, height: 24,
-        p: 0, m: 0, border: 0, background: 'transparent', cursor: 'pointer',
-        display: 'flex', alignItems: 'flex-start', justifyContent: 'flex-end', pt: '4px', pr: '4px',
+        position: 'relative', flexShrink: 0,
+        p: '8px 10px 8px', m: '-8px -10px -8px', border: 0, background: 'transparent', cursor: 'pointer',
+        display: 'flex', alignItems: 'center', justifyContent: 'center',
         WebkitTapHighlightColor: 'transparent', zIndex: 1,
       }}
     >
@@ -86,7 +86,7 @@ function MemoryHeart({ iso, count, dayNum, onOpen }) {
   );
 }
 
-function DayCell({ d, current, selectedDate, selectedDates, multiSelectMode, schedules, temperatures, capsules, memories, onMemoryOpen, today, onDateClick }) {
+function DayCell({ d, current, selectedDate, selectedDates, multiSelectMode, schedules, capsules, memories, onMemoryOpen, today, onDateClick }) {
   const iso = toIso(d);
   const isSelected  = !multiSelectMode && selectedDate && isSameDay(d, selectedDate);
   const isMultiSel  = multiSelectMode && selectedDates.includes(d.toDateString());
@@ -96,10 +96,6 @@ function DayCell({ d, current, selectedDate, selectedDates, multiSelectMode, sch
 
   const daySchedules = current ? schedules.filter(s => s.date === d.toDateString()) : [];
 
-  // 커플 싱크 배지 판정에만 온도 기록 존재 여부를 씀 (온도 값/색 표시는 캘린더에서 제거됨)
-  const hasJ       = current && temperatures.some(t => t.date === iso && t.author === '지수' && !t.isPenalty);
-  const hasH       = current && temperatures.some(t => t.date === iso && t.author === '현하' && !t.isPenalty);
-  const isSynced   = hasJ && hasH;
   const hasCapsule = current && capsules.some(c => c.date === iso);
   const memCount   = current && onMemoryOpen ? (memories?.[iso] ?? 0) : 0;
 
@@ -145,8 +141,8 @@ function DayCell({ d, current, selectedDate, selectedDates, multiSelectMode, sch
         display: 'flex',
         flexDirection: 'column',
         alignItems: 'center',
-        pt: '7px',
-        pb: '5px',
+        pt: '6px',
+        pb: '4px',
         borderRadius: '14px',
         opacity: current ? 1 : 0,
         pointerEvents: current ? 'auto' : 'none',
@@ -181,12 +177,11 @@ function DayCell({ d, current, selectedDate, selectedDates, multiSelectMode, sch
         </Typography>
         {holidayMark && <Box aria-hidden="true" sx={{ position: 'absolute', top: -1, right: -1, width: 8, height: 8, borderRadius: '50%', bgcolor: C.holiday, border: '1.5px solid #fff', boxSizing: 'border-box' }} />}
       </Box>
-      {memCount > 0 && <MemoryHeart iso={iso} count={memCount} dayNum={d.getDate()} onOpen={onMemoryOpen} />}
 
-      {/* 일정 dot + 커플싱크/타임캡슐 배지를 한 줄로 통일 — 예전엔 배지가 셀 상단에 절대위치로 떠 있어
-          dot 줄과 높이가 어긋나 보였다. 이제 전부 날짜 숫자 아래 같은 행에 나란히 표시한다. */}
-      {(daySchedules.length > 0 || isSynced || (hasCapsule && isFuture)) && (
-        <Box sx={{ display: 'flex', gap: '3px', mt: '5px', justifyContent: 'center', alignItems: 'center' }}>
+      {/* 일정 dot + 추억 하트 + 타임캡슐 배지를 날짜 숫자 아래 한 줄에 나란히(커플싱크 하트는 2026-12-03 삭제, 그 자리에 추억 하트).
+          줄 높이 11px 고정(칸 54px = 위 6 + 원 32 + 1 + 줄 11 + 아래 4) — 하트(12×11)가 있어도 점만 있는 칸과 높이가 같다. */}
+      {(daySchedules.length > 0 || memCount > 0 || (hasCapsule && isFuture)) && (
+        <Box sx={{ display: 'flex', gap: '3px', mt: '1px', height: 11, justifyContent: 'center', alignItems: 'center' }}>
           {sorted.slice(0, 3).map((s, i) => (
             <ShapeDot key={i} category={s.category} dim={isToday} />
           ))}
@@ -195,9 +190,7 @@ function DayCell({ d, current, selectedDate, selectedDates, multiSelectMode, sch
               +{daySchedules.length - 3}
             </Typography>
           )}
-          {isSynced && (
-            <FavoriteIcon sx={{ fontSize: 7, color: isToday ? C.onAccent : C.accent, flexShrink: 0 }} />
-          )}
+          {memCount > 0 && <MemoryHeart iso={iso} count={memCount} dayNum={d.getDate()} onOpen={onMemoryOpen} />}
           {hasCapsule && isFuture && (
             <LockIcon sx={{ fontSize: 7, color: isToday ? C.onAccent : C.textFaint, flexShrink: 0 }} />
           )}
@@ -211,7 +204,6 @@ export default function CustomCalendar({
   selectedDate,
   selectedDates = [],
   schedules     = [],
-  temperatures  = [],
   capsules      = [],
   multiSelectMode = false,
   onDateClick,
@@ -249,7 +241,9 @@ export default function CustomCalendar({
     touchX.current = null;
   };
 
-  const days = getCalendarDays(viewYear, viewMonth);
+  // 그 달에 필요한 주 수(4~6)만 그린다 — 예전엔 항상 6주라 5주짜리 달은 아래에 빈 줄이 남았다(2026-12-03)
+  const weeks = Math.ceil((new Date(viewYear, viewMonth, 1).getDay() + new Date(viewYear, viewMonth + 1, 0).getDate()) / 7);
+  const days = getCalendarDays(viewYear, viewMonth).slice(0, weeks * 7);
 
   const NAV_BTN_SX = {
     width: TOUCH_MIN, height: TOUCH_MIN, color: C.textSecondary,
@@ -314,7 +308,7 @@ export default function CustomCalendar({
 
       {/* ── 날짜 그리드: 선 없이 여백 + 그림자 깊이로만 구조를 만든다.
            (부모인 CoupleCalendar의 글래스 패널 위에 바로 얹히므로 여기서 별도 backdrop-filter/테두리 박스를 만들지 않음) */}
-      <Box sx={{ position: 'relative', height: 324, overflow: 'hidden' }}>
+      <Box sx={{ position: 'relative', height: weeks * 54 + (weeks - 1) * 2, overflow: 'hidden', transition: 'height .2s ease' }}>
         <AnimatePresence initial={false}>
           <motion.div
             key={`${viewYear}-${viewMonth}`}
@@ -337,7 +331,6 @@ export default function CustomCalendar({
                 selectedDates={selectedDates}
                 multiSelectMode={multiSelectMode}
                 schedules={schedules}
-                temperatures={temperatures}
                 capsules={capsules}
                 memories={memories}
                 onMemoryOpen={onMemoryOpen}
@@ -350,7 +343,7 @@ export default function CustomCalendar({
       </Box>
 
       {/* ── 범례: 일정 카테고리를 dot과 동일한 색+모양으로 표시. 작은 반복 요소라 backdrop-filter 없이 유리풍만.
-          커플싱크(하트)·타임캡슐(자물쇠) 배지도 그리드에 표시되므로 함께 안내한다. */}
+          추억 사진(하트)·타임캡슐(자물쇠) 배지도 그리드에 표시되므로 함께 안내한다. */}
       <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: '6px', justifyContent: 'center', mt: 1.5 }}>
         {Object.keys(C.category).map(label => (
           <Box key={label} sx={{
@@ -364,16 +357,6 @@ export default function CustomCalendar({
             </Typography>
           </Box>
         ))}
-        <Box sx={{
-          display: 'flex', alignItems: 'center', gap: '5px',
-          px: '9px', py: '4px', borderRadius: '999px',
-          ...glassSmallSx(),
-        }}>
-          <FavoriteIcon sx={{ fontSize: 9, color: C.accent }} />
-          <Typography sx={{ fontSize: F.label, color: C.textSecondary, fontFamily: "'Noto Sans KR',sans-serif" }}>
-            커플싱크
-          </Typography>
-        </Box>
         <Box sx={{
           display: 'flex', alignItems: 'center', gap: '5px',
           px: '9px', py: '4px', borderRadius: '999px',

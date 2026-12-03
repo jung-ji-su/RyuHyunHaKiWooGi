@@ -80,12 +80,13 @@
 
 - 대상 사진: 오늘의 기록(diaries.imageUrl) + 네컷(photobooth.url). 다른 사진 소스는 없음(음성 선물은 오디오).
 - 데이터: `hooks/useMemoryPhotos(diaries, activeMonth)` — 일기는 CoupleCalendar가 이미 구독 중인 최근 200편 재사용(추가 읽기 0, 보는 달이 그보다 오래됐을 때만 그 달 범위 구독), 네컷은 보는 달 `createdAt` 범위만 구독(단일 필드 범위+같은 필드 정렬 → 복합 인덱스 불필요). 캘린더는 "그날 사진 수"만 알고 이미지는 탭할 때 로드.
-- 하트: CustomCalendar `MemoryHeart` — 칸 오른쪽 위(아래 줄 일정 점·싱크 하트와 안 겹침), 반짝임은 index.css `.mem-heart`(맥동+가끔 ✦, 날짜별 음수 지연으로 엇갈림, reduced-motion이면 정지). 다중선택 중엔 숨김. DayPanel에도 "이 날의 추억 사진 n장 보기" 큰 버튼(작은 하트 대신 누를 수 있는 대안).
+- 하트: CustomCalendar `MemoryHeart` — 날짜 아래 줄, 일정 점 오른쪽(보이는 건 12px, 터치 영역 32×28), 반짝임은 index.css `.mem-heart`(맥동+가끔 ✦, 날짜별 음수 지연으로 엇갈림, reduced-motion이면 정지). 다중선택 중엔 숨김. DayPanel에도 "이 날의 추억 사진 n장 보기" 큰 버튼(작은 하트 대신 누를 수 있는 대안).
 - 뷰어: `components/MemoryViewer` — 첫 장 decode 후 하트 자리에서 스프링으로 튀어나와 가운데로(transform만), 하트 파티클. 사진은 `<img>` max-width/max-height px + width/height auto라 원본 비율 그대로(잘림 없음). 여러 장은 스와이프·화살표·점, 다음 장 미리 로드. 배경 탭·X·Esc로 닫으면 하트 자리로 돌아감.
 
 ## 캘린더 온도 제거 + 상단 버튼 재배치 (2026-12-03)
 
-- 캘린더에서 온도 표시 제거: DayPanel의 MOOD(감정 온도) 섹션, 통계 카드 "평균 온도"(카드 2개: 이번달 일정·커플 싱크), 리포트 한 줄의 평균 온도 문구. 커플싱크 하트(두 사람 다 온도 기록한 날)·AI 리포트·온도계 메뉴는 그대로.
+- 캘린더에서 온도 표시 제거: DayPanel의 MOOD(감정 온도) 섹션. 온도계 메뉴는 그대로.
+- (2026-12-03 2차) 캘린더 하단 통계 카드(이번달 일정·커플 싱크)·요약 문구·리포트 버튼과 `AiReport.jsx` 완전 삭제(다른 참조 없었음). 초록 커플싱크 하트도 삭제 → 그 자리(날짜 아래 줄)에 추억 사진 하트. CoupleCalendar의 temperatures 구독도 더는 안 씀(삭제). 그리드는 그 달 주 수(4~6)만큼만 그려 빈 줄이 없다.
 - 홈 상단: 라이트/다크 토글(왼쪽)·알림 벨(오른쪽)을 떠 있는 고정 버튼 대신 HomePage 맨 위 헤더 줄에 인라인으로 둔다(스크롤하면 같이 올라감). 벨은 App의 `NotifBell`을 HomePage에 `bell` prop으로 넘기고, 홈(`/`) 밖에서는 예전처럼 우상단 fixed.
 - 캘린더 카드의 다중선택·전환 버튼 쌍: 카드 모서리에 따로 떠 있던 줄을 없애고 월 헤더 한 줄 [다중선택] [‹ 월 ›] [전환]으로(CustomCalendar `leading`/`trailing`, WorkScheduleCalendar도 같은 구조라 뒤집어도 전환 버튼 자리가 같다).
 

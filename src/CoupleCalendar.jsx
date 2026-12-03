@@ -9,24 +9,20 @@ import { motion, AnimatePresence } from "framer-motion";
 
 import ScheduleDetailDialog from "./ScheduleDetailDialog";
 import DayPanel             from "./DayPanel";
-import AiReport             from "./AiReport";
 import CustomCalendar       from "./CustomCalendar";
 import WorkScheduleCalendar from "./WorkScheduleCalendar";
 import MemoryViewer         from "./components/MemoryViewer";
 import { useMemoryPhotos }  from "./hooks/useMemoryPhotos";
 
-import { Box, Typography, Button, Stack, Paper, IconButton, Fab } from "@mui/material";
+import { Box, Button, Paper, IconButton, Fab } from "@mui/material";
 import AddTaskIcon          from "@mui/icons-material/AddTask";
 import AddIcon               from "@mui/icons-material/Add";
 import SwapHorizIcon        from "@mui/icons-material/SwapHoriz";
 import DateRangeIcon        from "@mui/icons-material/DateRange";
-import EventIcon            from "@mui/icons-material/Event";
-import FavoriteIcon         from "@mui/icons-material/Favorite";
-import BarChartIcon         from "@mui/icons-material/BarChart";
 
 import { createBuriPang, vibrate } from "./touchEffects";
 import {
-  calendarColor as C, calendarRadius, calendarFont as F, TOUCH_MIN,
+  calendarColor as C, calendarRadius, TOUCH_MIN,
   glassPanelSx, glassBorderSx, glassSmallSx,
 } from "./lib/calendarTokens";
 import { alpha, B } from "./lib/constants";
@@ -39,15 +35,6 @@ const CARD_SX = {
   '&::before': glassBorderSx(),
 };
 
-// 캘린더에서는 온도(평균 온도) 표시를 하지 않는다(2026-12-03 사용자 요청) — 온도계 메뉴는 그대로.
-function getRecapMessage(syncRate, scheduleCount) {
-  if (syncRate >= 80) return `💑 싱크율 ${syncRate}%! 완벽한 한 달이에요 🎉`;
-  if (scheduleCount >= 10) return `📅 ${scheduleCount}개 일정! 알차게 보내고 있어요`;
-  if (syncRate >= 50) return `💜 함께 기록한 날이 ${syncRate}%예요`;
-  if (scheduleCount > 0) return `📅 이번 달 일정 ${scheduleCount}개 — 차곡차곡 채워가요`;
-  return '✨ 이번 달도 함께 채워가요!';
-}
-
 // showFab: 이 컴포넌트를 독립된 일정 전용 화면에 띄울 때만 true로 넘겨 FAB을 노출한다.
 // 기본값 false — 홈 SectionCard처럼 다른 콘텐츠(리포트 라인 등)와 같은 카드 안에서 쓰일 때
 // FAB이 그 콘텐츠를 가리는 문제가 있었다. 현재 이 컴포넌트의 호출부는 HomePage 한 곳뿐이라
@@ -56,14 +43,12 @@ const CoupleCalendar = ({ currentUser, showFab = false }) => {
   const [date,          setDate]         = useState(new Date());
   const [activeMonth,   setActiveMonth]  = useState(() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1); });
   const [schedules,     setSchedules]    = useState([]);
-  const [temperatures,  setTemperatures] = useState([]);
   const [diaries,       setDiaries]      = useState([]);
   const [capsules,      setCapsules]     = useState([]);
   const [isMultiSelect, setIsMultiSelect] = useState(false);
   const [selectedDates, setSelectedDates] = useState([]);
   const [dayPanelOpen,  setDayPanelOpen] = useState(false);
   const [scheduleOpen,  setScheduleOpen] = useState(false);
-  const [reportOpen,    setReportOpen]   = useState(false);
   const [memoryView,    setMemoryView]   = useState(null);   // { iso, origin:{x,y} } — 추억 사진 뷰어
 
   const [showSchedule, setShowSchedule] = useState(false);
@@ -86,10 +71,9 @@ const CoupleCalendar = ({ currentUser, showFab = false }) => {
   useEffect(() => {
     const onErr = (label) => (err) => console.error(`CoupleCalendar ${label} 구독 실패:`, err);
     const u1 = onSnapshot(query(collection(db, 'schedules'),    orderBy('createdAt', 'desc'),  limit(500)), s => setSchedules(s.docs.map(d => ({ id: d.id, ...d.data() }))), onErr('schedules'));
-    const u2 = onSnapshot(query(collection(db, 'temperatures'), orderBy('date', 'desc'),       limit(400)), s => setTemperatures(s.docs.map(d => ({ id: d.id, ...d.data() }))), onErr('temperatures'));
     const u3 = onSnapshot(query(collection(db, 'timeCapsules'), orderBy('createdAt', 'desc'), limit(100)), s => setCapsules(s.docs.map(d => ({ id: d.id, ...d.data() }))), onErr('timeCapsules'));
     const u4 = onSnapshot(query(collection(db, 'diaries'),      orderBy('createdAt', 'desc'), limit(200)), s => setDiaries(s.docs.map(d => ({ id: d.id, ...d.data() }))), onErr('diaries'));
-    return () => { u1(); u2(); u3(); u4(); };
+    return () => { u1(); u3(); u4(); };
   }, []);
 
   useEffect(() => {
@@ -187,27 +171,6 @@ const CoupleCalendar = ({ currentUser, showFab = false }) => {
     setScheduleOpen(true);
   };
 
-  const { monthSchedules, syncRate } = useMemo(() => {
-    const ay  = activeMonth.getFullYear();
-    const am  = activeMonth.getMonth();
-    const now = new Date();
-    const isCurrMonth  = ay === now.getFullYear() && am === now.getMonth();
-    const daysInPeriod = isCurrMonth ? now.getDate() : new Date(ay, am+1, 0).getDate();
-
-    const mSchedules = schedules.filter(s => { const sd = new Date(s.date); return sd.getFullYear() === ay && sd.getMonth() === am; });
-
-    let syncDays = 0;
-    for (let day = 1; day <= daysInPeriod; day++) {
-      const iso = `${ay}-${String(am+1).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
-      const hj = temperatures.some(t => t.date === iso && t.author === '지수' && !t.isPenalty);
-      const hh = temperatures.some(t => t.date === iso && t.author === '현하' && !t.isPenalty);
-      if (hj && hh) syncDays++;
-    }
-    const rate = daysInPeriod > 0 ? Math.round((syncDays / daysInPeriod) * 100) : 0;
-
-    return { monthSchedules: mSchedules, syncRate: rate };
-  }, [activeMonth, schedules, temperatures]);
-
   const selectedDateSchedules = useMemo(() => schedules
     .filter(s => s.date === (date instanceof Date ? date.toDateString() : date)),
     [schedules, date]);
@@ -274,7 +237,6 @@ const CoupleCalendar = ({ currentUser, showFab = false }) => {
                 selectedDate={date}
                 selectedDates={selectedDates}
                 schedules={schedules}
-                temperatures={temperatures}
                 capsules={capsules}
                 multiSelectMode={isMultiSelect}
                 onDateClick={handleDateClick}
@@ -293,46 +255,6 @@ const CoupleCalendar = ({ currentUser, showFab = false }) => {
                 )}
               />
 
-              {/* 월간 인사이트 카드 — 색은 카테고리 구분에만 쓰므로 여기는 중성 톤, 작은 반복요소라 backdrop-filter 없이 유리풍만 */}
-              <Stack direction="row" gap={1} sx={{ mt: 1.5 }}>
-                {[
-                  { Icon: EventIcon,            value: monthSchedules.length,               label: '이번달 일정' },
-                  { Icon: FavoriteIcon,         value: `${syncRate}%`,                        label: '커플 싱크' },
-                ].map((item) => (
-                  <Box key={item.label} sx={{
-                    flex: 1,
-                    ...glassSmallSx(),
-                    borderRadius: `${calendarRadius.md}px`, p: '10px 6px',
-                    textAlign: 'center',
-                  }}>
-                    <item.Icon sx={{ fontSize: '1.05rem', color: C.textSecondary, mb: 0.3 }} />
-                    <Typography sx={{
-                      fontFamily: "'Jua',sans-serif", fontSize: '1.02rem', lineHeight: 1,
-                      color: C.textPrimary,
-                    }}>
-                      {item.value}
-                    </Typography>
-                    <Typography sx={{ fontSize: F.micro, color: C.textFaint, fontFamily: "'Noto Sans KR',sans-serif", mt: 0.3 }}>
-                      {item.label}
-                    </Typography>
-                  </Box>
-                ))}
-              </Stack>
-
-              {/* 리포트 라인 */}
-              <Box sx={{ mt: 1, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                <Typography sx={{ fontSize: '0.72rem', color: C.textSecondary, fontFamily: "'Noto Sans KR',sans-serif", flex: 1 }}>
-                  {getRecapMessage(syncRate, monthSchedules.length)}
-                </Typography>
-                <Button size="small" startIcon={<BarChartIcon sx={{ fontSize: '0.85rem' }} />} onClick={() => setReportOpen(true)}
-                  sx={{
-                    fontSize: '0.72rem', color: C.accent, fontFamily: "'Noto Sans KR',sans-serif",
-                    px: 1, minWidth: TOUCH_MIN, minHeight: TOUCH_MIN, borderRadius: 2, flexShrink: 0,
-                    '&:hover': { bgcolor: C.accentSoft },
-                  }}>
-                  리포트
-                </Button>
-              </Box>
             </Paper>
           </motion.div>
         ) : (
@@ -382,7 +304,6 @@ const CoupleCalendar = ({ currentUser, showFab = false }) => {
         onClose={() => setDayPanelOpen(false)}
         date={date}
         schedules={selectedDateSchedules}
-        temperatures={temperatures}
         diaries={diaries}
         capsules={capsules}
         currentUser={currentUser}
@@ -401,13 +322,6 @@ const CoupleCalendar = ({ currentUser, showFab = false }) => {
         origin={memoryView?.origin}
         dateLabel={memoryView ? memLabel(memoryView.iso) : ''}
         onClose={() => setMemoryView(null)}
-      />
-      <AiReport
-        open={reportOpen}
-        onClose={() => setReportOpen(false)}
-        temperatures={temperatures}
-        diaries={diaries}
-        schedules={schedules}
       />
       <ScheduleDetailDialog
         open={scheduleOpen}
