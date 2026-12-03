@@ -61,9 +61,26 @@ export function startSensor() {
   if (pref === 'denied') { setState('denied'); return; }
   if (pref === 'off') { setState('off'); return; }
   if (needsPermission()) {
-    if (pref === 'on') bind();            // 이전에 허용했다면 일단 들어본다(iOS가 권한을 기억하면 값이 오고, 아니면 NO_SENSOR_MS 뒤 'needs')
+    if (pref === 'on') { bind(); armRegrant(); }   // 이전에 허용했다면 일단 들어보고, 값이 안 오면 첫 터치 때 조용히 다시 요청(아래)
     else setState('needs');
   } else bind();                          // 권한이 필요 없는 환경은 바로 듣기
+}
+// 한 번 허용한 사람은 다시 "켜기"를 누르지 않게(2026-12-03): iOS(WebKit)는 동작 센서 허용을 앱을 다시 켜면 잊는 경우가 있어
+// 값이 안 오면 화면 아무 데나 처음 터치할 때(사용자 제스처 필수) requestPermission을 대신 불러 준다.
+// iOS가 허용을 기억하고 있으면 창 없이 바로 'granted', 잊었으면 iOS가 시스템 창을 띄운다(브라우저 한계 — 우리 코드로는 못 막음).
+let regrantArmed = false;
+function armRegrant() {
+  if (regrantArmed || typeof window === 'undefined') return;
+  regrantArmed = true;
+  const fire = () => {
+    window.removeEventListener('touchend', fire, true); window.removeEventListener('click', fire, true); regrantArmed = false;
+    if (lastValid || read() !== 'on' || !needsPermission()) return;          // 이미 값이 오고 있거나 사용자가 끈 경우
+    let p; try { p = DeviceMotionEvent.requestPermission(); } catch { return; }   // 제스처 안에서 동기로 호출해야 iOS가 받아 준다
+    Promise.resolve(p).then((r) => {
+      if (r === 'granted') { if (started) bind(); } else { write('denied'); unbind(); setState('denied'); }
+    }).catch(() => { /* 제스처로 인정 안 됨 등: 칩의 "켜기"로 다시 켤 수 있음 */ });
+  };
+  window.addEventListener('touchend', fire, true); window.addEventListener('click', fire, true);
 }
 export function stopSensor() { started = false; unbind(); setState('idle'); }
 

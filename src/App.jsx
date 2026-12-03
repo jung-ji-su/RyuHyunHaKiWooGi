@@ -141,7 +141,7 @@ function AppInner() {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const { currentUser, loading, login, logout } = useAuth();
-  const { mode: colorMode, effective: effectiveColorMode, setMode: setColorMode, season, setSeason } = useColorMode();
+  const { mode: colorMode, effective: effectiveColorMode, setMode: setColorMode, season, setSeason } = useColorMode(currentUser);
   const { requestPermission } = useFCM(currentUser);
   const [updateDialogOpen, setUpdateDialogOpen] = useState(false);
 
