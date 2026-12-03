@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useContext } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Box, Typography, IconButton, Drawer, Stack, Button } from '@mui/material';
+import { Box, Typography, IconButton, Drawer, Stack, Button, CircularProgress } from '@mui/material';
 import ChevronLeftIcon  from '@mui/icons-material/ChevronLeft';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import DateRangeIcon    from '@mui/icons-material/DateRange';
@@ -28,6 +28,12 @@ const SCHEDULE_TYPES = [
 ];
 
 const SCHEDULE_MAP = Object.fromEntries(SCHEDULE_TYPES.map(s => [s.type, s]));
+
+// 근무 스케줄 기억(모듈 수준, 2026-12-03) — 일상↔근무 캘린더를 뒤집을 때마다 이 컴포넌트는 새로 마운트되고,
+// Firestore 메모리 캐시는 구독이 끊기면 문서를 버리므로 예전엔 매번 빈 달력에서 서버 응답을 기다렸다
+// (앱 복귀 직후 연결이 죽어 있으면 몇 초간 "스케줄이 사라진" 것처럼 보였음).
+// map: 지금까지 받은 날짜→근무 종류, confirmed: 서버가 확인해 준 격자 범위 키("from_to") — 확인 전엔 "불러오는 중".
+const wsCache = { map: {}, confirmed: new Set() };
 
 function isSameDay(a, b) {
   return a.getFullYear() === b.getFullYear()
@@ -144,7 +150,8 @@ export default function WorkScheduleCalendar({ onFlip }) {
   const [viewYear,      setViewYear]      = useState(today.getFullYear());
   const [viewMonth,     setViewMonth]     = useState(today.getMonth());
   const [slideDir,      setSlideDir]      = useState(1);
-  const [schedules,     setSchedules]     = useState({});
+  const [schedules,     setSchedules]     = useState(() => wsCache.map);   // 지난번 데이터로 바로 그림
+  const [doneKey,       setDoneKey]       = useState(null);
   const [selectedDate,  setSelectedDate]  = useState(null);
   const [drawerOpen,    setDrawerOpen]    = useState(false);
   const [isMultiSelect, setIsMultiSelect] = useState(false);
@@ -154,24 +161,42 @@ export default function WorkScheduleCalendar({ onFlip }) {
   // 보이는 달력(6주 격자) 범위만 구독한다 — 예전엔 coupleId만 걸어 모든 달을 영원히 받아왔다.
   // 복합 인덱스 workSchedules(coupleId ASC, date ASC)가 필요(firestore.indexes.json). 인덱스가 아직 배포 전이면
   // failed-precondition이 오는데, 그땐 예전 방식(전체 구독)으로 물러나 화면이 비지 않게 한다.
+  // 받은 결과는 wsCache에 합친다: 서버 확정 스냅샷이면 그 범위를 통째로 교체(삭제 반영), 캐시발(오프라인 등) 스냅샷이면
+  // 변경분만 반영 — 메모리 캐시가 비어 오는 빈 스냅샷이 기억해 둔 데이터를 지우거나 "일정 없음"으로 확정하지 않게.
   useEffect(() => {
     const grid = getCalendarDays(viewYear, viewMonth);
     const from = toIso(grid[0].date), to = toIso(grid[grid.length - 1].date);
+    const key = `${from}_${to}`;
     const col = collection(db, 'workSchedules');
-    const apply = (snap) => {
-      const map = {};
-      snap.docs.forEach(d => { map[d.data().date] = d.data().type; });
-      setSchedules(map);
+    const merge = (snap, lo, hi) => {
+      const next = { ...wsCache.map };
+      if (!snap.metadata.fromCache) {
+        for (const k of Object.keys(next)) if (lo == null || (k >= lo && k <= hi)) delete next[k];
+        snap.docs.forEach(d => { next[d.data().date] = d.data().type; });
+      } else {
+        snap.docChanges().forEach(ch => {
+          const v = ch.doc.data();
+          if (ch.type === 'removed') delete next[v.date]; else next[v.date] = v.type;
+        });
+      }
+      wsCache.map = next;
+      setSchedules(next);
+      if (!snap.metadata.fromCache) { wsCache.confirmed.add(key); setDoneKey(key); }
     };
+    const apply = (snap) => merge(snap, from, to);
+    // includeMetadataChanges: 오프라인에서 먼저 온 캐시발 스냅샷과 서버 결과가 같으면(예: 둘 다 0건) 기본 설정에선
+    // 서버 확인 스냅샷이 오지 않아 "불러오는 중"이 영원히 남는다 — fromCache true→false 전환도 받게 한다.
+    const META = { includeMetadataChanges: true };
     let unsub = () => {}, dead = false;
     unsub = onSnapshot(
       query(col, where('coupleId', '==', COUPLE_ID), where('date', '>=', from), where('date', '<=', to)),
+      META,
       apply,
       (err) => {
         if (dead) return;
         if (err?.code === 'failed-precondition') {
           console.warn('workSchedules 복합 인덱스 미배포 — 전체 구독으로 대체:', err.message);
-          unsub = onSnapshot(query(col, where('coupleId', '==', COUPLE_ID)), apply, (e2) => console.error('WorkScheduleCalendar 구독 실패:', e2));
+          unsub = onSnapshot(query(col, where('coupleId', '==', COUPLE_ID)), META, (snap) => merge(snap, null, null), (e2) => console.error('WorkScheduleCalendar 구독 실패:', e2));
         } else console.error('WorkScheduleCalendar 구독 실패:', err);
       },
     );
@@ -242,6 +267,8 @@ export default function WorkScheduleCalendar({ onFlip }) {
   };
 
   const days = getCalendarDays(viewYear, viewMonth);
+  const rangeKey = `${toIso(days[0].date)}_${toIso(days[days.length - 1].date)}`;
+  const confirmed = doneKey === rangeKey || wsCache.confirmed.has(rangeKey);   // 서버가 이 달 범위를 확인해 줬는지
 
   // 이번 달 집계
   const amp = `${viewYear}-${String(viewMonth + 1).padStart(2, '0')}`;
@@ -287,6 +314,19 @@ export default function WorkScheduleCalendar({ onFlip }) {
                 </Typography>
               </Box>
             ))}
+            {/* 서버 확인 전 = 불러오는 중(기억해 둔 데이터가 있으면 그걸 먼저 보여줌) / 확인 후 0건 = 진짜 없음 */}
+            {!confirmed ? (
+              <Stack direction="row" alignItems="center" gap={0.5} role="status" aria-live="polite" sx={{ py: '1.5px' }}>
+                <CircularProgress size={10} thickness={6} sx={{ color: C.textFaint }} />
+                <Typography sx={{ fontSize: '0.72rem', color: C.textFaint, fontFamily: "'Noto Sans KR',sans-serif" }}>
+                  불러오는 중…
+                </Typography>
+              </Stack>
+            ) : monthEntries.length === 0 && (
+              <Typography sx={{ fontSize: '0.72rem', color: C.textFaint, fontFamily: "'Noto Sans KR',sans-serif", py: '1.5px' }}>
+                이번 달 등록된 근무 없음
+              </Typography>
+            )}
           </Stack>
         </Box>
         <Stack direction="row" gap={0.8}>
