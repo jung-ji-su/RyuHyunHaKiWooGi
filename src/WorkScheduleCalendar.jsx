@@ -329,14 +329,6 @@ export default function WorkScheduleCalendar({ onFlip }) {
             )}
           </Stack>
         </Box>
-        <Stack direction="row" gap={0.8}>
-          <IconButton onClick={toggleMultiSelect} sx={ICON_BTN_SX(isMultiSelect, C.accent)}>
-            <DateRangeIcon sx={{ fontSize: '1.1rem' }} />
-          </IconButton>
-          <IconButton onClick={onFlip} sx={ICON_BTN_SX(true, '#16A34A')}>
-            <SwapHorizIcon sx={{ fontSize: '1.1rem' }} />
-          </IconButton>
-        </Stack>
       </Stack>
 
       {/* ── 다중선택 확정 버튼 */}
@@ -360,8 +352,14 @@ export default function WorkScheduleCalendar({ onFlip }) {
         </Button>
       )}
 
-      {/* ── 월 헤더: CustomCalendar와 동일한 대칭 구조(prev/title/next만 있는 행), 44pt 터치 타겟 */}
-      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 1, mb: 1.5 }}>
+      {/* ── 월 헤더: CustomCalendar와 같은 [다중선택] [prev/title/next] [전환] 한 줄 — 뒤집어도 전환 버튼 자리가 같다. 44pt 터치 타겟 */}
+      <Box sx={{ display: 'grid', gridTemplateColumns: `${TOUCH_MIN}px 1fr ${TOUCH_MIN}px`, alignItems: 'center', mb: 1.5 }}>
+      <Box sx={{ display: 'flex' }}>
+        <IconButton onClick={toggleMultiSelect} aria-label="여러 날짜 선택" aria-pressed={isMultiSelect} sx={ICON_BTN_SX(isMultiSelect, C.accent)}>
+          <DateRangeIcon sx={{ fontSize: '1.1rem' }} />
+        </IconButton>
+      </Box>
+      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 1 }}>
         <IconButton onClick={() => navigate(-1)} sx={{ width: TOUCH_MIN, height: TOUCH_MIN, color: C.textSecondary, ...glassSmallSx(), '&:active': { transform: 'scale(0.86)' } }}>
           <ChevronLeftIcon sx={{ fontSize: '1.05rem' }} />
         </IconButton>
@@ -382,6 +380,12 @@ export default function WorkScheduleCalendar({ onFlip }) {
         <IconButton onClick={() => navigate(1)} sx={{ width: TOUCH_MIN, height: TOUCH_MIN, color: C.textSecondary, ...glassSmallSx(), '&:active': { transform: 'scale(0.86)' } }}>
           <ChevronRightIcon sx={{ fontSize: '1.05rem' }} />
         </IconButton>
+      </Box>
+      <Box sx={{ display: 'flex', justifyContent: 'flex-end' }}>
+        <IconButton onClick={onFlip} aria-label="일상 캘린더로 전환" sx={ICON_BTN_SX(true, '#16A34A')}>
+          <SwapHorizIcon sx={{ fontSize: '1.1rem' }} />
+        </IconButton>
+      </Box>
       </Box>
 
       {/* ── 요일 헤더 */}

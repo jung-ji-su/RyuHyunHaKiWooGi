@@ -178,6 +178,8 @@ export default function CustomCalendar({
   multiSelectMode = false,
   onDateClick,
   onMonthChange,
+  leading = null,    // 월 헤더 왼쪽 끝 버튼(다중선택) — 카드 모서리에 떠 있던 버튼 쌍을 월 헤더 한 줄로 옮김(2026-12-03)
+  trailing = null,   // 월 헤더 오른쪽 끝 버튼(일상↔근무 전환)
 }) {
   const today = useRef(() => {
     const d = new Date(); d.setHours(0, 0, 0, 0); return d;
@@ -223,8 +225,10 @@ export default function CustomCalendar({
       onTouchEnd={onTouchEnd}
       sx={{ userSelect: 'none', WebkitUserSelect: 'none', touchAction: 'pan-y' }}
     >
-      {/* ── 월 헤더: prev/title/next만 있는 하나의 행 — 제목 기준 좌우 대칭 유지, 터치 타겟 44pt */}
-      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 1, mb: 1.5 }}>
+      {/* ── 월 헤더: [leading] [prev/title/next] [trailing] — 가운데 묶음은 제목 기준 좌우 대칭, 양 끝 칸은 44px 고정, 터치 타겟 44pt */}
+      <Box sx={{ display: 'grid', gridTemplateColumns: `${TOUCH_MIN}px 1fr ${TOUCH_MIN}px`, alignItems: 'center', mb: 1.5 }}>
+      <Box sx={{ display: 'flex' }}>{leading}</Box>
+      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 1 }}>
         <IconButton onClick={() => navigate(-1)} sx={NAV_BTN_SX}>
           <ChevronLeftIcon sx={{ fontSize: '1.05rem' }} />
         </IconButton>
@@ -250,6 +254,8 @@ export default function CustomCalendar({
         <IconButton onClick={() => navigate(1)} sx={NAV_BTN_SX}>
           <ChevronRightIcon sx={{ fontSize: '1.05rem' }} />
         </IconButton>
+      </Box>
+      <Box sx={{ display: 'flex', justifyContent: 'flex-end' }}>{trailing}</Box>
       </Box>
 
       {/* ── 요일 헤더 */}

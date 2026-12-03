@@ -18,16 +18,6 @@ const CATEGORY_COLORS  = {
 const CATEGORY_EMOJIS  = { 기념일: '💖', 데이트: '🍕', 개인일정: '👤' };
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
 
-function getTempMeta(v) {
-  v = parseInt(v ?? 0);
-  if (v === 0) return { emoji: '💀', label: '패널티',    color: '#888' };
-  if (v < 20)  return { emoji: '😶', label: '무기력',    color: '#B4B2A9' };
-  if (v < 40)  return { emoji: '😔', label: '우울해요',  color: '#85B7EB' };
-  if (v < 60)  return { emoji: '😊', label: '보통이에요', color: '#EF9F27' };
-  if (v < 80)  return { emoji: '😄', label: '좋아요!',   color: B.pants };
-  return        { emoji: '🥰', label: '최고예요!',       color: B.accent };
-}
-
 // index.css의 glass 토큰(라이트/다크 레시피 둘 다 이미 정의됨)을 그대로 가져다 쓴다 —
 // 예전엔 흰색 rgba를 직접 하드코딩해서 다크 모드에서 흰 카드로 떠 있었다.
 const GLASS_CARD = {
@@ -74,7 +64,7 @@ function EmptyCard({ text }) {
   );
 }
 
-export default function DayPanel({ open, onClose, date, schedules, temperatures, diaries, capsules = [], currentUser, onAddSchedule }) {
+export default function DayPanel({ open, onClose, date, schedules, diaries, capsules = [], currentUser, onAddSchedule }) {
   const [capsuleMsg, setCapsuleMsg] = useState('');
   const [savingCapsule, setSavingCapsule] = useState(false);
 
@@ -101,7 +91,6 @@ export default function DayPanel({ open, onClose, date, schedules, temperatures,
 
   const dateLabel = `${d.getFullYear()}년 ${d.getMonth()+1}월 · ${WEEKDAYS[d.getDay()]}요일`;
   const holiday  = getHoliday(isoStr);          // 공휴일이면 이름을 날짜 아래에 한 줄(예: 🎌 설날(대체공휴일))
-  const dayTemps  = temperatures.filter(t => t.date === isoStr && !t.isPenalty);
   const dayDiaries = diaries.filter(entry => {
     if (!entry.createdAt) return false;
     const dd = entry.createdAt.toDate ? entry.createdAt.toDate() : new Date(entry.createdAt);
@@ -164,37 +153,6 @@ export default function DayPanel({ open, onClose, date, schedules, temperatures,
 
       {/* 스크롤 콘텐츠 */}
       <Box sx={{ overflowY: 'auto', px: 2.2, py: 2, flex: 1 }}>
-
-        {/* 감정 온도 */}
-        {dayTemps.length > 0 && (
-          <Box sx={{ mb: 2.4 }}>
-            <SectionLabel icon="🌡️">MOOD</SectionLabel>
-            <Stack direction="row" gap={1} flexWrap="wrap">
-              {dayTemps.map((t, i) => {
-                const meta = getTempMeta(t.temp);
-                return (
-                  <Box key={i} sx={{
-                    ...GLASS_CARD,
-                    display: 'flex', alignItems: 'center', gap: 1,
-                    borderRadius: '14px', px: 1.5, py: 1,
-                    border: `1px solid ${alpha(meta.color, '28')}`,
-                    boxShadow: `0 3px 14px ${alpha(meta.color, '18')}`,
-                  }}>
-                    <Typography sx={{ fontSize: '1.5rem', lineHeight: 1 }}>{meta.emoji}</Typography>
-                    <Box>
-                      <Typography sx={{ fontSize: '0.72rem', fontFamily: "'Noto Sans KR',sans-serif", color: '#bbb', lineHeight: 1, mb: 0.2 }}>
-                        {t.author}
-                      </Typography>
-                      <Typography sx={{ fontSize: '0.8rem', fontFamily: "'Jua',sans-serif", color: meta.color, lineHeight: 1 }}>
-                        {t.temp}° {meta.label}
-                      </Typography>
-                    </Box>
-                  </Box>
-                );
-              })}
-            </Stack>
-          </Box>
-        )}
 
         {/* 일정 섹션 */}
         <Box sx={{ mb: 2.4 }}>

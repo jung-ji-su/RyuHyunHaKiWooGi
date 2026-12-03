@@ -19,7 +19,6 @@ import AddIcon               from "@mui/icons-material/Add";
 import SwapHorizIcon        from "@mui/icons-material/SwapHoriz";
 import DateRangeIcon        from "@mui/icons-material/DateRange";
 import EventIcon            from "@mui/icons-material/Event";
-import DeviceThermostatIcon from "@mui/icons-material/DeviceThermostat";
 import FavoriteIcon         from "@mui/icons-material/Favorite";
 import BarChartIcon         from "@mui/icons-material/BarChart";
 
@@ -34,17 +33,17 @@ import { toIso } from "./lib/date";
 // 리퀴드 글래스 카드 — CoupleCalendar 앞/뒷면(근무 스케줄) 공용, 화면당 backdrop-filter 패널은 이거 하나뿐.
 const CARD_SX = {
   ...glassPanelSx(calendarRadius.xl),
-  p: '14px 10px 16px', boxSizing: 'border-box',
+  p: '16px 12px 16px', boxSizing: 'border-box',
   '&::before': glassBorderSx(),
 };
 
-function getRecapMessage(syncRate, avgTemp, scheduleCount) {
+// 캘린더에서는 온도(평균 온도) 표시를 하지 않는다(2026-12-03 사용자 요청) — 온도계 메뉴는 그대로.
+function getRecapMessage(syncRate, scheduleCount) {
   if (syncRate >= 80) return `💑 싱크율 ${syncRate}%! 완벽한 한 달이에요 🎉`;
-  if (avgTemp !== null && avgTemp >= 75) return `🥰 평균 온도 ${avgTemp}°! 행복한 달이에요`;
   if (scheduleCount >= 10) return `📅 ${scheduleCount}개 일정! 알차게 보내고 있어요`;
   if (syncRate >= 50) return `💜 함께 기록한 날이 ${syncRate}%예요`;
-  if (avgTemp !== null && avgTemp >= 50) return `😊 평균 온도 ${avgTemp}° — 괜찮은 한 달이에요`;
-  return '✨ 오늘도 감정 온도 기록해봐요!';
+  if (scheduleCount > 0) return `📅 이번 달 일정 ${scheduleCount}개 — 차곡차곡 채워가요`;
+  return '✨ 이번 달도 함께 채워가요!';
 }
 
 // showFab: 이 컴포넌트를 독립된 일정 전용 화면에 띄울 때만 true로 넘겨 FAB을 노출한다.
@@ -180,17 +179,14 @@ const CoupleCalendar = ({ currentUser, showFab = false }) => {
     setScheduleOpen(true);
   };
 
-  const { monthSchedules, avgTemp, syncRate } = useMemo(() => {
+  const { monthSchedules, syncRate } = useMemo(() => {
     const ay  = activeMonth.getFullYear();
     const am  = activeMonth.getMonth();
-    const amp = `${ay}-${String(am+1).padStart(2,'0')}`;
     const now = new Date();
     const isCurrMonth  = ay === now.getFullYear() && am === now.getMonth();
     const daysInPeriod = isCurrMonth ? now.getDate() : new Date(ay, am+1, 0).getDate();
 
     const mSchedules = schedules.filter(s => { const sd = new Date(s.date); return sd.getFullYear() === ay && sd.getMonth() === am; });
-    const mTemps     = temperatures.filter(t => t.date?.startsWith(amp) && !t.isPenalty && parseInt(t.temp ?? 0) > 0);
-    const avg        = mTemps.length ? Math.round(mTemps.reduce((s, t) => s + parseInt(t.temp), 0) / mTemps.length) : null;
 
     let syncDays = 0;
     for (let day = 1; day <= daysInPeriod; day++) {
@@ -201,7 +197,7 @@ const CoupleCalendar = ({ currentUser, showFab = false }) => {
     }
     const rate = daysInPeriod > 0 ? Math.round((syncDays / daysInPeriod) * 100) : 0;
 
-    return { monthSchedules: mSchedules, avgTemp: avg, syncRate: rate };
+    return { monthSchedules: mSchedules, syncRate: rate };
   }, [activeMonth, schedules, temperatures]);
 
   const selectedDateSchedules = useMemo(() => schedules
@@ -246,16 +242,6 @@ const CoupleCalendar = ({ currentUser, showFab = false }) => {
           >
             <Paper elevation={0} sx={CARD_SX}>
 
-              {/* 아이콘 버튼 영역 */}
-              <Stack direction="row" justifyContent="flex-end" gap={0.8} sx={{ mb: 1 }}>
-                <IconButton onClick={handleMultiToggle} sx={ICON_BTN_SX(isMultiSelect)}>
-                  <DateRangeIcon sx={{ fontSize: '1.1rem' }} />
-                </IconButton>
-                <IconButton onClick={handleFlip} sx={ICON_BTN_SX(true)}>
-                  <SwapHorizIcon sx={{ fontSize: '1.1rem' }} />
-                </IconButton>
-              </Stack>
-
               {/* 다중선택 확정 버튼 */}
               {isMultiSelect && (
                 <Button fullWidth variant="contained"
@@ -285,13 +271,22 @@ const CoupleCalendar = ({ currentUser, showFab = false }) => {
                 multiSelectMode={isMultiSelect}
                 onDateClick={handleDateClick}
                 onMonthChange={setActiveMonth}
+                leading={(
+                  <IconButton onClick={handleMultiToggle} aria-label="여러 날짜 선택" aria-pressed={isMultiSelect} sx={ICON_BTN_SX(isMultiSelect)}>
+                    <DateRangeIcon sx={{ fontSize: '1.1rem' }} />
+                  </IconButton>
+                )}
+                trailing={(
+                  <IconButton onClick={handleFlip} aria-label="근무 캘린더로 전환" sx={ICON_BTN_SX(true)}>
+                    <SwapHorizIcon sx={{ fontSize: '1.1rem' }} />
+                  </IconButton>
+                )}
               />
 
               {/* 월간 인사이트 카드 — 색은 카테고리 구분에만 쓰므로 여기는 중성 톤, 작은 반복요소라 backdrop-filter 없이 유리풍만 */}
               <Stack direction="row" gap={1} sx={{ mt: 1.5 }}>
                 {[
                   { Icon: EventIcon,            value: monthSchedules.length,               label: '이번달 일정' },
-                  { Icon: DeviceThermostatIcon, value: avgTemp !== null ? `${avgTemp}°` : '—', label: '평균 온도' },
                   { Icon: FavoriteIcon,         value: `${syncRate}%`,                        label: '커플 싱크' },
                 ].map((item) => (
                   <Box key={item.label} sx={{
@@ -317,7 +312,7 @@ const CoupleCalendar = ({ currentUser, showFab = false }) => {
               {/* 리포트 라인 */}
               <Box sx={{ mt: 1, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                 <Typography sx={{ fontSize: '0.72rem', color: C.textSecondary, fontFamily: "'Noto Sans KR',sans-serif", flex: 1 }}>
-                  {getRecapMessage(syncRate, avgTemp, monthSchedules.length)}
+                  {getRecapMessage(syncRate, monthSchedules.length)}
                 </Typography>
                 <Button size="small" startIcon={<BarChartIcon sx={{ fontSize: '0.85rem' }} />} onClick={() => setReportOpen(true)}
                   sx={{

@@ -20,12 +20,17 @@ import CharacterPet from '../CharacterPet';
 // 실제로 이 섹션이 렌더될 때만 내려받게 한다.
 const DiaryList = lazy(() => import('../DiaryList'));
 
-export default function HomePage({ currentUser, effectiveColorMode, setColorMode }) {
+export default function HomePage({ currentUser, effectiveColorMode, setColorMode, bell = null }) {
   const navigate = useNavigate();
 
   return (
-    <Container maxWidth="sm" sx={{ py: 4, position: 'relative', zIndex: 1 }}>
-      {setColorMode && <ThemeQuickToggle effective={effectiveColorMode} setColorMode={setColorMode} />}
+    <Container maxWidth="sm" sx={{ pt: 1.5, pb: 4, position: 'relative', zIndex: 1 }}>
+      {/* 헤더 줄(2026-12-03): 라이트/다크 토글(왼쪽)·알림 벨(오른쪽)을 카드 위에 떠 있는 고정 버튼 대신 페이지 맨 위 한 줄에 둔다 —
+          스크롤하면 같이 올라가므로 카드 모서리를 밟지 않고, 헤더와 카드 영역이 분명히 갈린다. */}
+      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', minHeight: 44, mt: 'env(safe-area-inset-top, 0px)', mb: 1.5 }}>
+        {setColorMode ? <ThemeQuickToggle effective={effectiveColorMode} setColorMode={setColorMode} /> : <span />}
+        {bell}
+      </Box>
       <CoupleDDay />
       <Box sx={{ display: 'flex', justifyContent: 'center', mb: 1 }}>
         <NotifButton />

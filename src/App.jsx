@@ -102,9 +102,43 @@ const TOAST_ROUTES = {
   village_visit: '/village', voice_gift: '/village', voice_gift_open: '/hamzzigawang',
 };
 
+// ── 알림 벨 버튼 — 다른 화면에선 우상단 고정(fixed), 홈에선 HomePage 헤더 줄 안에 인라인으로 들어간다.
+// (2026-12-03) 홈에서 고정 벨이 스크롤되는 카드 모서리를 밟고 떠 있어서, 홈은 헤더 줄로 옮겼다.
+function NotifBell({ unreadCount, onOpen }) {
+  return (
+    <Box sx={{
+      // 무한 반복 대신 4회만 — 안 읽음 신호는 아래 Badge 숫자가 계속 담당하므로
+      // 벨 자체는 눈에 띄게 한 번 알리고 멈춘다(계속 흔들리는 걸 막음).
+      animation: unreadCount > 0 ? 'bellShake 1.2s ease-in-out 4' : 'none',
+    }}>
+      <IconButton
+        onClick={onOpen}
+        aria-label="알림"
+        sx={{
+          bgcolor: B.surface, width: 44, height: 44,
+          boxShadow: `0 2px 14px ${alpha(B.pants, '33')}`,
+          border: `1.5px solid ${alpha(B.pants, '22')}`,
+          '&:hover': { bgcolor: B.lavender },
+          '&:active': { transform: 'scale(0.92)' },
+        }}
+      >
+        <Badge
+          badgeContent={unreadCount}
+          color="error"
+          max={99}
+          sx={{ '& .MuiBadge-badge': { fontSize: '0.62rem', minWidth: 16, height: 16, p: '0 4px' } }}
+        >
+          <NotificationsIcon sx={{ color: B.pants, fontSize: '1.25rem' }} />
+        </Badge>
+      </IconButton>
+    </Box>
+  );
+}
+
 // ── 앱 내부 (BrowserRouter 안에서 실행) ──────────────────────────
 function AppInner() {
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const { currentUser, loading, login, logout } = useAuth();
   const { mode: colorMode, effective: effectiveColorMode, setMode: setColorMode, season, setSeason } = useColorMode();
   const { requestPermission } = useFCM(currentUser);
@@ -249,33 +283,10 @@ function AppInner() {
         </DialogActions>
       </Dialog>
 
-      {/* ── 알림 벨 (fixed) ──────────────────────────────────── */}
-      {!notifDrawerOpen && (
-        <Box sx={{
-          position: 'fixed', top: 'calc(env(safe-area-inset-top, 0px) + 12px)', right: 12, zIndex: 1350,
-          // 무한 반복 대신 4회만 — 안 읽음 신호는 아래 Badge 숫자가 계속 담당하므로
-          // 벨 자체는 눈에 띄게 한 번 알리고 멈춘다(계속 흔들리는 걸 막음).
-          animation: unreadCount > 0 ? 'bellShake 1.2s ease-in-out 4' : 'none',
-        }}>
-          <IconButton
-            onClick={() => setNotifDrawerOpen(true)}
-            sx={{
-              bgcolor: B.surface, width: 44, height: 44,
-              boxShadow: `0 2px 14px ${alpha(B.pants, '33')}`,
-              border: `1.5px solid ${alpha(B.pants, '22')}`,
-              '&:hover': { bgcolor: B.lavender },
-              '&:active': { transform: 'scale(0.92)' },
-            }}
-          >
-            <Badge
-              badgeContent={unreadCount}
-              color="error"
-              max={99}
-              sx={{ '& .MuiBadge-badge': { fontSize: '0.62rem', minWidth: 16, height: 16, p: '0 4px' } }}
-            >
-              <NotificationsIcon sx={{ color: B.pants, fontSize: '1.25rem' }} />
-            </Badge>
-          </IconButton>
+      {/* ── 알림 벨 (fixed) — 홈('/')에서는 HomePage 헤더 줄에 들어가므로 여기선 안 띄운다 ── */}
+      {!notifDrawerOpen && pathname !== '/' && (
+        <Box sx={{ position: 'fixed', top: 'calc(env(safe-area-inset-top, 0px) + 12px)', right: 12, zIndex: 1350 }}>
+          <NotifBell unreadCount={unreadCount} onOpen={() => setNotifDrawerOpen(true)} />
         </Box>
       )}
 
@@ -343,7 +354,8 @@ function AppInner() {
         <Route path="/" element={<Layout colorMode={colorMode} setColorMode={setColorMode} season={season} setSeason={setSeason} />}>
           <Route index element={
             <Suspense fallback={<PageLoader />}>
-              <HomePage currentUser={currentUser} effectiveColorMode={effectiveColorMode} setColorMode={setColorMode} />
+              <HomePage currentUser={currentUser} effectiveColorMode={effectiveColorMode} setColorMode={setColorMode}
+                bell={<NotifBell unreadCount={unreadCount} onOpen={() => setNotifDrawerOpen(true)} />} />
             </Suspense>
           } />
 

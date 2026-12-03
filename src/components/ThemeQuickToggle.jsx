@@ -6,9 +6,8 @@ import { vibrate } from '../touchEffects';
 import { alpha, B } from '../lib/constants';
 
 // 홈 화면 전용 라이트/다크 원탭 토글 — 더보기의 시스템/라이트/다크 3단 선택은 그대로 둔 채,
-// 자주 쓰는 라이트↔다크 전환만 홈에서 한 번에 누르도록 분리했다. 알림벨(우상단 고정)과
-// 대칭되는 좌상단에 sticky로 띄워 스크롤해도 늘 손이 닿고, height:0 트릭으로 레이아웃은
-// 전혀 밀어내지 않는다(예전 FAB이 콘텐츠를 가리던 문제 재발 방지).
+// 자주 쓰는 라이트↔다크 전환만 홈에서 한 번에 누르도록 분리했다.
+// (2026-12-03) 예전엔 좌상단에 sticky로 떠 있어 카드 모서리를 밟았다 → 홈 헤더 줄(알림 벨과 한 줄)에 인라인으로 둔다.
 export default function ThemeQuickToggle({ effective, setColorMode }) {
   const isDark = effective === 'dark';
 
@@ -18,16 +17,12 @@ export default function ThemeQuickToggle({ effective, setColorMode }) {
   };
 
   return (
-    <Box sx={{
-      position: 'sticky', top: 'calc(env(safe-area-inset-top, 0px) + 12px)',
-      height: 0, zIndex: 20,
-      display: 'flex', justifyContent: 'flex-start',
-      pointerEvents: 'none',
-    }}>
+    <Box sx={{ display: 'flex' }}>
       <Box
         onClick={handleToggle}
+        role="button"
+        aria-label={isDark ? '라이트 모드로' : '다크 모드로'}
         sx={{
-          pointerEvents: 'auto',
           width: 44, height: 44, borderRadius: '50%',
           display: 'flex', alignItems: 'center', justifyContent: 'center',
           bgcolor: B.surface,
