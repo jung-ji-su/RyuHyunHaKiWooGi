@@ -7,6 +7,9 @@ import { poopCountNow, itemOf, DEFAULT_FLOOR, DEFAULT_BG } from '../lib/hamsterE
 import { SkyArt, GiftBoxArt } from './VillageDecor';
 import { DIM, SLOTS, TINT, LIT } from './villageDecorData';
 import { OBJECT_ART } from './villageObjectArt';
+import SpeechBubbleBody from './SpeechBubble';
+import { loadSpeechBubbles, randomPhrase, randomCatImg } from '../lib/speechBubbles';
+import { db } from '../firebase';
 
 // 햄찌 마을 — 보유한 햄찌(메인 + 입양)와 산 아이템(집·쳇바퀴)이 있는 공간. 전체 화면(/village)에서 쓴다.
 // 성능: 움직임은 전부 transform/opacity. JS는 "다음 목적지"를 몇 초에 한 번 정할 뿐이고(프레임마다 도는 루프 없음),
@@ -189,17 +192,19 @@ function Tomb({ k }) {
   );
 }
 
-function Hamster({ ent, st, size, tint, p, L, dead, egg, stage, selected, bubble, onTap, reduce, broom = false, happy = false }) {
+function Hamster({ ent, st, size, tint, p, L, dead, egg, stage, selected, bubble, onTap, reduce, broom = false, happy = false, W = 0 }) {
   const SZ = L.sz, k = SZ / 56;
   const depth = (L.fill ? 0.82 : 0.86) + ((p.y - L.yMin) / Math.max(1, L.yMax - L.yMin)) * (L.fill ? 0.3 : 0.2);
   const onWheel = p.mode === 'wheel';
   const [imgFailed, setImgFailed] = useState(false);
   const anim = reduce ? undefined : happy ? `${hop} 0.4s ease-in-out 2` : p.mode === 'walk' ? `${hop} 0.38s ease-in-out infinite` : onWheel ? `${run} 0.3s ease-in-out infinite` : undefined;
   const touch = Math.max(48, SZ * 0.85);
+  const below = (p.y - SZ) < 124;
+  const bdx = W > 126 ? Math.max(63, Math.min(W - 63, p.x + SZ / 2)) - (p.x + SZ / 2) : 0;   // 말풍선(118px)이 마을 좌우 밖으로 잘리지 않게 밀어 준다   // 위쪽 줄에 있으면 말풍선이 마을 밖으로 잘리지 않게 아래에
   return (
     <Box data-hid={ent.id} onClick={(e) => { e.stopPropagation(); onTap(); }}
       role="button" tabIndex={0} aria-label={`${ent.name} 햄찌`} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onTap(); } }}
-      style={{ transform: `translate3d(${p.x}px, ${p.y - SZ}px, 0)`, transition: `transform ${p.dur}s linear, opacity 0.35s ease`, opacity: p.hidden ? 0 : 1, zIndex: onWheel ? 4000 : Math.round(p.y), pointerEvents: p.hidden ? 'none' : 'auto' }}
+      style={{ transform: `translate3d(${p.x}px, ${p.y - SZ}px, 0)`, transition: `transform ${p.dur}s linear, opacity 0.35s ease`, opacity: p.hidden ? 0 : 1, zIndex: onWheel ? 4000 : bubble ? 4600 : Math.round(p.y), pointerEvents: p.hidden ? 'none' : 'auto' }}
       sx={{ position: 'absolute', left: 0, top: 0, width: SZ, height: SZ, cursor: 'pointer', userSelect: 'none', WebkitUserSelect: 'none', WebkitTouchCallout: 'none', willChange: p.dur ? 'transform' : 'auto', WebkitTapHighlightColor: 'transparent', outline: 'none' }}>
       {/* 큰 터치 영역(44pt 이상) */}
       <Box sx={{ position: 'absolute', left: '50%', top: '50%', width: touch, height: touch, ml: `${-touch / 2}px`, mt: `${-touch / 2}px` }} />
@@ -224,12 +229,16 @@ function Hamster({ ent, st, size, tint, p, L, dead, egg, stage, selected, bubble
         bgcolor: selected ? stage.color : alpha(B.cream, 'dd'), border: `1px solid ${alpha(stage.color, '66')}` }}>
         <Typography sx={{ fontSize: L.fs, lineHeight: L.fill ? '18px' : '15px', fontFamily: "'Noto Sans KR',sans-serif", fontWeight: 700, color: selected ? '#fff' : B.dark }}>{ent.name}</Typography>
       </Box>
-      {bubble && (
+      {bubble && (bubble.catImg ? (   // 햄찌/가족 탭: 메인화면 고양이와 같은 말풍선(공용 SpeechBubbleBody + 같은 문구 목록). 땅 윗줄 근처면 햄찌 아래로.
+        <Box role="status" sx={{ position: 'absolute', left: `calc(50% + ${bdx}px)`, ...(below ? { top: SZ + 26 } : { bottom: SZ + 2 }), transform: 'translateX(-50%)', zIndex: 900, pointerEvents: 'none' }}>
+          <SpeechBubbleBody text={bubble.text} catImg={bubble.catImg} color={stage.color} tailX={`calc(50% + ${-bdx}px)`} tail={below ? 'up' : 'down'} />
+        </Box>
+      ) : (
         <Box role="status" sx={{ position: 'absolute', left: '50%', bottom: SZ + 2, transform: 'translateX(-50%)', px: '8px', py: '3px', borderRadius: '10px', whiteSpace: 'nowrap', zIndex: 900,
           bgcolor: B.cream, border: `1.5px solid ${stage.color}`, boxShadow: '0 2px 6px rgba(0,0,0,0.15)' }}>
-          <Typography sx={{ fontSize: L.fs, lineHeight: 1.3, fontFamily: "'Noto Sans KR',sans-serif", fontWeight: 700, color: B.dark }}>{bubble}</Typography>
+          <Typography sx={{ fontSize: L.fs, lineHeight: 1.3, fontFamily: "'Noto Sans KR',sans-serif", fontWeight: 700, color: B.dark }}>{bubble.text}</Typography>
         </Box>
-      )}
+      ))}
     </Box>
   );
 }
@@ -268,7 +277,8 @@ function Cloud({ left, top, s }) {
 export default function HamsterVillage({ userName, main, stage, owned, pets, fill = false, readOnly = false, visiting = false, poop = null, onPoopChange = null, care = null, look = null, gifts = [], onGift = null }) {
   const ref = useRef(null);
   const [size, setSize] = useState({ W: 0, H: 0 });
-  const [bubble, setBubble] = useState(null);       // { id, text }
+  const [bubble, setBubble] = useState(null);       // { id, text, catImg? } — catImg가 있으면 고양이식 말풍선
+  useEffect(() => { loadSpeechBubbles(db); }, []);   // 메인화면 고양이와 같은 문구 목록(편집한 것 포함)을 미리 읽어 둔다
   const [fb, setFb] = useState(null);               // 메뉴 위 잠깐 피드백 {text, key}
   const [happy, setHappy] = useState(0);
   const active = useSceneActive(ref);
@@ -378,14 +388,14 @@ export default function HamsterVillage({ userName, main, stage, owned, pets, fil
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  useEffect(() => { if (!bubble) return; const t = setTimeout(() => setBubble(null), 2200); return () => clearTimeout(t); }, [bubble]);
+  useEffect(() => { if (!bubble) return; const t = setTimeout(() => setBubble(null), 2800); return () => clearTimeout(t); }, [bubble]);
 
   useEffect(() => { if (!fb) return; const t = setTimeout(() => setFb(null), 1400); return () => clearTimeout(t); }, [fb]);
-  // 햄찌 탭 = 이름·레벨 말풍선(돌봄은 아래 버튼 줄). 좌표는 건드리지 않는다.
+  // 햄찌 탭 = 메인화면 고양이와 같은 말풍선(랜덤 문구 + 고양이 사진). 좌표는 건드리지 않는다. 돌봄은 아래 버튼 줄.
   const tap = (ent) => {
-    const base = `${ent.name} · Lv.${main.level} ${stage.name}`;
     if (ent.main && canCare && !dead && pos.main?.mode === 'wheel') { setBubble({ id: ent.id, text: '쳇바퀴 타는 중!' }); return; }
-    setBubble({ id: ent.id, text: dead && ent.main ? '떠났어요…' : base });
+    if (dead && ent.main) { setBubble({ id: ent.id, text: '떠났어요…' }); return; }
+    setBubble({ id: ent.id, text: randomPhrase(), catImg: randomCatImg() });
   };
   const doCare = (a) => {
     if (!canCare) return;
@@ -482,13 +492,13 @@ export default function HamsterVillage({ userName, main, stage, owned, pets, fil
         <Hamster key={e.id} ent={e} st={main} stage={stage} L={L} size={e.main ? mainSize : L.sz - 4}
           tint={e.main ? 'none' : `hue-rotate(${(ids.indexOf(e.id) % 2 ? -1 : 1) * 14}deg) saturate(0.92)`}
           p={pos[e.id]} dead={dead && e.main} egg={egg} reduce={reduce} selected={bubble?.id === e.id}
-          bubble={bubble?.id === e.id ? bubble.text : null} onTap={() => tap(e)} happy={e.main && !!fb} />
+          bubble={bubble?.id === e.id ? bubble : null} onTap={() => tap(e)} happy={e.main && !!fb} W={W} />
       ))}
 
       {W > 0 && hasCleaner && cl && (
         <Hamster key="cleaner" ent={{ id: 'cleaner', name: '청소부' }} st={main} L={L} size={L.sz - 8} tint="grayscale(0.55) contrast(1.05)"
           stage={{ ...stage, image: stage.image ?? '/assets/2.hamzzi.webp' }} p={{ ...cl, hidden: false }} dead={false} egg={false} broom reduce={reduce}
-          selected={bubble?.id === 'cleaner'} bubble={bubble?.id === 'cleaner' ? bubble.text : null}
+          selected={bubble?.id === 'cleaner'} bubble={bubble?.id === 'cleaner' ? bubble : null}
           onTap={() => setBubble({ id: 'cleaner', text: '청소부 · 똥을 쓸어요' })} />
       )}
 

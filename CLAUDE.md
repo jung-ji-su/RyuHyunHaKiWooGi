@@ -76,6 +76,11 @@
 - **상점 UI**: 헤더+탭 고정, 목록만 스크롤, 탭에 (가진 수/전체). 바닥·배경 탭 맨 위에 기본 항목. 미리보기는 마을과 같은 그림(`Thumb`: 물건은 자연 크기를 줄여서, 바닥은 `FloorSwatch`, 배경은 `SkyArt`).
 - **마을 똥 [전부 치우기]**: 마을 똥이 2개 이상일 때만 오른쪽 아래에 뜨는 알약 버튼(44px, 장면을 안 가림). 하나씩 탭하는 것과 같은 경로(`rmRef`)로 전부 치움 — **무보상**, `villagePoop`은 매번 최신 개수로 저장. 카드 응가(보상 있음)는 건드리지 않는다.
 
+## 햄찌 탭 말풍선 = 메인화면 고양이 말풍선 재사용 (2026-12-03)
+
+- 햄찌(메인·가족)를 탭하면 메인화면 고양이와 **같은 말풍선**(고양이 사진 + 랜덤 문구)이 뜬다. 공용 조각: `components/SpeechBubble.jsx`(말풍선 본체, CharacterPet도 이걸 쓴다), `lib/speechBubbles.js`(기본 문구·고양이 사진·`loadSpeechBubbles` — Firestore `couple_config/jisu_hyunha.speechBubbles`, 메인화면 "말풍선 문구 관리"로 편집한 목록이 그대로 반영). 문구는 마을 진입 때 미리 읽어 두고(캐시) 탭에서는 동기로 뽑는다. 위쪽 줄의 햄찌는 말풍선이 잘리지 않게 아래에, 좌우 끝은 안쪽으로 밀어서 표시. 청소부·쳇바퀴·사망·돌봄 피드백은 짧은 한 줄 문구 그대로.
+- **"탭하면 좌측 상단으로 달려간다" 재조사(1.0.175 기준)**: 탭 핸들러는 `setBubble`만 부르고 위치 state(pos)를 읽지도 쓰지도 않는다(탭 → pos 변경 경로 없음, 드래그·좌표 고정·getBoundingClientRect/DOMMatrix 전부 삭제 확인). 에뮬레이터 하네스에서 서 있을 때·걷는 중 8회 탭해도 위치가 튀지 않았다(80ms 뒤 이동 ≤3px = 원래 걷는 속도). "좌측 상단으로 달려감"은 1.0.169(getBoundingClientRect)의 증상과 같아서, 그 사용자의 기기가 옛 번들을 돌리고 있을 가능성이 크다 — 관리자 페이지 "기기 현황"(appClients)에서 그 기기의 버전을 확인할 것.
+
 ## 가짜 햄찌 버그 (2026-12-03, `hamsterEconomy.js` planPurchase·purgeNamelessPets)
 
 - **원인**: 1.0.166(12/2)에서 `planPurchase`에 `if (floor/bg) patch.village = …` 줄을 끼우면서 원래 `if (unique) … else patch.pets = …`의 `else`가 floor/bg `if`에 붙어 버렸다 → **입양권이 아닌 물건(집·쳇바퀴·먹이통…시소)과 청소부를 사도 이름 없는 햄찌가 `pets[]`에 하나씩 추가**됐다(코인은 정상 차감). 이제 `if (itemId === 'ticket')`로 명시. 회귀 테스트: 입양권 외 모든 상품은 pets 불변(economy-test.mjs).

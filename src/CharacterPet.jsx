@@ -19,34 +19,15 @@ import catGrumpy from './assets/KakaoTalk_20260518_144400884.webp'; // 마른   
 import catScruff from './assets/KakaoTalk_20260518_145513803.webp'; // 해골직전 (15-29)
 import catStatue from './assets/KakaoTalk_20260518_145131598.webp'; // 해골    (0-14)
 import { alpha, B } from './lib/constants';
+import { SPEECH_BUBBLES, CAT_IMAGES } from './lib/speechBubbles';
+import SpeechBubbleBody from './components/SpeechBubble';
 import { toIso, isoAddDays as addDays } from './lib/date';
 
 const COUPLE_ID = 'jisu_hyunha';
 const USERS = ['지수', '현하'];
 const ADMIN_USER = '지수';
 
-// ── 말풍선 문구 목록 ─────────────────────────────────────────────
-// 자유롭게 추가·삭제 가능 (10~15자 권장)
-const SPEECH_BUBBLES = [
-  '사랑해 💜',
-  '최고야 최고야 💜',
-  '빨리 보고 싶으시세소😍',
-  '칭찬해주세요 🙏',
-  '오늘 하루 어땠으여???',
-  '기록 해주세여 제발 ',
-  '오늘도 화이팅 하시소!! ✨',
-  '류덩이폼미쳤다;;',
-  '무능무능',
-  '통뼈GOAT현하',
-  '크리스티아누 류현하',
-  '불가능은 시도하지 않은 사람들의 변명이다.',
-  '위대한 일은 힘이 아니라 꾸준함으로 이루어진다.',
-  '잘떄 코좀 골지마라 😤',
-  '과자는 인류가 만들어낸 최고의 완전식품이다',
-  '오래오래 행복하게 지내자❤️',
-];
-
-const CAT_IMAGES = [catFat, catSmile, catTongue, catGrumpy, catScruff, catStatue];
+// 말풍선 문구·고양이 사진은 lib/speechBubbles.js(햄찌 마을과 공유)
 
 // HP 단계 경계: 0, 15, 30, 45, 60, 80, 100
 const STAGES = [
@@ -232,69 +213,7 @@ function UserCard({ user, hp, isCurrentUser, checkedIn, side, bubbles }) {
                 ...(isLeft ? { left: '50%' } : { right: 0 }),
               }}
             >
-              {/* 말풍선 본체 */}
-              <Box sx={{
-                position: 'relative',
-                bgcolor: B.surface,
-                border: `2px solid ${alpha(stage.color, '70')}`,
-                borderRadius: '18px',
-                px: 1.5, py: 1,
-                boxShadow: `
-                  0 6px 22px ${alpha(stage.color, '33')},
-                  0 2px 8px rgba(0,0,0,0.12),
-                  inset 0 1px 0 rgba(255,255,255,1)
-                `,
-                width: 118,
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                gap: 0.5,
-              }}>
-                {/* 반짝 하이라이트 */}
-                <Box sx={{
-                  position: 'absolute', top: 4, left: 8,
-                  width: 18, height: 4, borderRadius: '999px',
-                  bgcolor: 'rgba(255,255,255,0.7)',
-                  pointerEvents: 'none',
-                }} />
-                {/* 랜덤 고양이 이미지 */}
-                <Box component="img" src={bubble.catImg} alt=""
-                  sx={{ width: 46, height: 46, objectFit: 'contain', mt: 0.3 }} />
-                <Typography sx={{
-                  fontFamily: "'Jua',sans-serif",
-                  fontSize: '0.74rem',
-                  color: stage.color,
-                  lineHeight: 1.35,
-                  letterSpacing: 0.2,
-                  textShadow: `0 1px 2px ${alpha(stage.color, '18')}`,
-                  textAlign: 'center',
-                  wordBreak: 'break-all',
-                  overflowWrap: 'break-word',
-                }}>
-                  {bubble.text}
-                </Typography>
-                {/* 꼬리 (테두리) */}
-                <Box sx={{
-                  position: 'absolute',
-                  bottom: -8,
-                  left: isLeft ? '50%' : '68%',
-                  transform: 'translateX(-50%) rotate(45deg)',
-                  width: 12, height: 12,
-                  bgcolor: `${alpha(stage.color, '0c')}`,
-                  background: `linear-gradient(135deg, transparent 40%, ${alpha(stage.color, '0c')} 100%)`,
-                  borderRight: `2px solid ${alpha(stage.color, '70')}`,
-                  borderBottom: `2px solid ${alpha(stage.color, '70')}`,
-                }} />
-                {/* 꼬리 (채움 - 경계선 위에 덮기) */}
-                <Box sx={{
-                  position: 'absolute',
-                  bottom: -6,
-                  left: isLeft ? '50%' : '68%',
-                  transform: 'translateX(-50%) rotate(45deg)',
-                  width: 10, height: 10,
-                  bgcolor: B.surface,
-                }} />
-              </Box>
+              <SpeechBubbleBody text={bubble.text} catImg={bubble.catImg} color={stage.color} tailX={isLeft ? '50%' : '68%'} />
             </motion.div>
           )}
         </AnimatePresence>
