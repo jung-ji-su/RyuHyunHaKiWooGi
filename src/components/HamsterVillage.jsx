@@ -540,7 +540,7 @@ export default function HamsterVillage({ userName, main, stage, owned, pets, fil
 
       {hasHouse && measured && (
         <Box {...objProps('house')} sx={{ position: 'absolute', left: L.house.left, top: L.house.base - L.house.h, width: L.house.w, height: L.house.h, zIndex: Math.round(L.house.base) }}>
-          <Box sx={{ width: 44, height: 40, transform: `scale(${L.scale})`, transformOrigin: '0 0' }}><HouseArt /></Box>
+          <HouseArt s={L.scale} />{/* transform: scale 금지 — 최종 크기로 직접 그린다(iPhone에서 탭 뒤 scale만 빠져 집이 쪼그라들던 버그) */}
           <Box sx={{ position: 'absolute', left: 2, right: 2, bottom: -3, height: 7 * r, borderRadius: '50%', bgcolor: 'rgba(0,0,0,0.14)', zIndex: -1 }} />
           {/* 크리스마스엔 지붕에 눈 */}
           <Box className="hv-snowcap" sx={{ position: 'absolute', left: 11 * r, top: 0, width: 44 * r, height: 12 * r, bgcolor: '#fff', clipPath: 'polygon(50% 0, 100% 100%, 82% 70%, 62% 100%, 40% 72%, 22% 100%, 0 100%)', opacity: 0.95 }} />
@@ -548,9 +548,7 @@ export default function HamsterVillage({ userName, main, stage, owned, pets, fil
       )}
       {hasWheel && measured && (
         <Box {...objProps('wheel')} sx={{ position: 'absolute', right: L.wheel.right, top: L.wheel.base - L.wheel.h, width: L.wheel.w, height: L.wheel.h, zIndex: Math.round(L.wheel.base) }}>
-          <Box sx={{ width: 44, height: 40, transform: `scale(${L.scale})`, transformOrigin: '0 0' }}>
-            <WheelArt spin={ents.some((e) => pos[e.id]?.mode === 'wheel') && !reduce} />
-          </Box>
+          <WheelArt s={L.scale} spin={ents.some((e) => pos[e.id]?.mode === 'wheel') && !reduce} />
         </Box>
       )}
 

@@ -24,26 +24,28 @@ export function CoinIcon({ size = 16 }) {
 
 const spinKf = keyframes`to { transform: rotate(360deg); }`;
 
-// 마을에서도 같은 그림을 쓴다(export). 크기는 바깥에서 transform: scale로 키운다.
-export function HouseArt() {
+// 마을에서도 같은 그림을 쓴다(export). s = 배율: 모든 치수를 px로 직접 곱해 "최종 크기로" 그린다.
+// 바깥에서 transform: scale로 키우지 않는다(2026-12-03): iPhone(WebKit)에서 집을 탭하면 집 본체의 scale만 빠져 44×40으로 쪼그라들고
+// 왼쪽 위로 붙던 버그 — 그림자·눈 장식은 px로 직접 계산해서 멀쩡했다. 크기를 transform에 맡기지 않으면 빠질 것이 없다.
+export function HouseArt({ s = 1 }) {
   return (
-    <Box aria-hidden="true" sx={{ position: 'relative', width: 44, height: 40 }}>
-      <Box sx={{ position: 'absolute', left: 6, right: 6, bottom: 0, height: 22, bgcolor: '#E9C79A', borderRadius: '2px 2px 4px 4px', border: '2px solid #A9743A', boxSizing: 'border-box' }} />
-      <Box sx={{ position: 'absolute', left: 0, right: 0, top: 0, height: 22, bgcolor: '#D9695A', clipPath: 'polygon(50% 0, 100% 100%, 0 100%)' }} />
-      <Box sx={{ position: 'absolute', left: '50%', bottom: 0, width: 10, height: 13, ml: '-5px', bgcolor: '#7A4A22', borderRadius: '5px 5px 0 0' }} />
+    <Box aria-hidden="true" sx={{ position: 'relative', width: 44 * s, height: 40 * s }}>
+      <Box sx={{ position: 'absolute', left: 6 * s, right: 6 * s, bottom: 0, height: 22 * s, bgcolor: '#E9C79A', borderRadius: `${2 * s}px ${2 * s}px ${4 * s}px ${4 * s}px`, border: `${2 * s}px solid #A9743A`, boxSizing: 'border-box' }} />
+      <Box sx={{ position: 'absolute', left: 0, right: 0, top: 0, height: 22 * s, bgcolor: '#D9695A', clipPath: 'polygon(50% 0, 100% 100%, 0 100%)' }} />
+      <Box sx={{ position: 'absolute', left: '50%', bottom: 0, width: 10 * s, height: 13 * s, ml: `${-5 * s}px`, bgcolor: '#7A4A22', borderRadius: `${5 * s}px ${5 * s}px 0 0` }} />
     </Box>
   );
 }
 
-export function WheelArt({ spin = false }) {
+export function WheelArt({ spin = false, s = 1 }) {
   return (
-    <Box aria-hidden="true" sx={{ position: 'relative', width: 44, height: 40 }}>
-      <Box sx={{ position: 'absolute', left: 4, bottom: 0, width: 36, height: 36, borderRadius: '50%', boxSizing: 'border-box',
-        border: '3.5px solid #8E9AAF',
+    <Box aria-hidden="true" sx={{ position: 'relative', width: 44 * s, height: 40 * s }}>
+      <Box sx={{ position: 'absolute', left: 4 * s, bottom: 0, width: 36 * s, height: 36 * s, borderRadius: '50%', boxSizing: 'border-box',
+        border: `${3.5 * s}px solid #8E9AAF`,
         background: 'repeating-conic-gradient(from 0deg, #B8C0CF 0 4deg, transparent 4deg 45deg)',
         '@media (prefers-reduced-motion: no-preference)': spin ? { animation: `${spinKf} 0.9s linear infinite` } : undefined }} />
-      <Box sx={{ position: 'absolute', left: '50%', bottom: 15, width: 6, height: 6, ml: '-3px', borderRadius: '50%', bgcolor: '#8E9AAF' }} />
-      <Box sx={{ position: 'absolute', left: 8, right: 8, bottom: -1, height: 3, borderRadius: 2, bgcolor: '#6B7488' }} />
+      <Box sx={{ position: 'absolute', left: '50%', bottom: 15 * s, width: 6 * s, height: 6 * s, ml: `${-3 * s}px`, borderRadius: '50%', bgcolor: '#8E9AAF' }} />
+      <Box sx={{ position: 'absolute', left: 8 * s, right: 8 * s, bottom: -s, height: 3 * s, borderRadius: `${2 * s}px`, bgcolor: '#6B7488' }} />
     </Box>
   );
 }
