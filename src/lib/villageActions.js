@@ -1,0 +1,97 @@
+// 마을 오브젝트를 탭하면 가장 가까운 햄찌 한 마리가 그 앞까지 걸어가 동작을 한다 — 그 "계획"을 세우는 순수 함수들.
+// 규칙(2026-12-03): 화면 좌표 측정(getBoundingClientRect·DOMMatrix 등) 금지 — 입력은 전부 논리 좌표(마을 W×H, 레이아웃 L, 물건 칸 좌표)뿐.
+// 모든 목표 좌표는 땅 영역으로 clamp, NaN/undefined가 섞이면 그 축은 직전 위치를 유지한다. DOM·시계·랜덤 없음. 테스트: village-actions-test.mjs
+//
+// 좌표 약속: 햄찌의 x는 스프라이트 "왼쪽", y는 "발 선"(그리기는 y - 크기). 물건은 cx(가운데 x)·base(바닥 y)·hw(반쪽 폭).
+
+// 물건 → 동작. kind: enter(들어가 쉬기) · wheel(올라타 돌리기) · tunnel(한쪽으로 들어가 반대쪽으로 나오기) · act(앞에 서서 동작)
+// hold: 동작을 하는 시간(초) [최소, 최대]. emoji: 동작 중 머리 위에 뜨는 표시.
+export const OBJ_ACTIONS = {
+  house: { kind: 'enter', emoji: '💤', label: '집에서 쉬기', hold: [4, 7] },
+  wheel: { kind: 'wheel', emoji: '', label: '쳇바퀴 타기', hold: [4.5, 7] },
+  bowl: { kind: 'act', emoji: '🍚', label: '먹이 먹기', hold: [3, 4.5] },
+  bottle: { kind: 'act', emoji: '💧', label: '물 마시기', hold: [3, 4.5] },
+  plant: { kind: 'act', emoji: '🌱', label: '화분 킁킁', hold: [2.5, 4] },
+  ball: { kind: 'act', emoji: '⚽', label: '공 가지고 놀기', hold: [3.5, 5] },
+  tunnel: { kind: 'tunnel', emoji: '', label: '터널 통과', hold: [0.9, 0.9] },
+  seesaw: { kind: 'act', emoji: '🎠', label: '시소 타기', hold: [4, 6] },
+  lamp: { kind: 'act', emoji: '💤', label: '가로등 아래 쉬기', hold: [4, 6] },
+};
+export const TAPPABLE = Object.keys(OBJ_ACTIONS);
+
+export const isNum = (n) => typeof n === 'number' && Number.isFinite(n);
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+
+// 햄찌가 설 수 있는 땅 범위(스프라이트 왼쪽 x, 발 선 y)
+export function groundBounds(W, L) {
+  const sz = isNum(L?.sz) ? L.sz : 0;
+  const yMin = isNum(L?.yMin) ? L.yMin : 0;
+  const yMax = isNum(L?.yMax) ? Math.max(yMin, L.yMax) : yMin;
+  return { minX: 0, maxX: Math.max(0, (isNum(W) ? W : 0) - sz), minY: yMin, maxY: yMax };
+}
+
+// 점을 땅 안으로. 한 축이라도 숫자가 아니면 그 축은 prev(직전 위치)를 쓰고, prev도 없으면 땅 가운데.
+export function clampSpot(pt, b, prev) {
+  const pick = (v, pv, lo, hi) => clamp(isNum(v) ? v : isNum(pv) ? pv : (lo + hi) / 2, lo, hi);
+  return { x: pick(pt?.x, prev?.x, b.minX, b.maxX), y: pick(pt?.y, prev?.y, b.minY, b.maxY) };
+}
+
+// 오브젝트 앞에 서는 자리. g = { W, L, objs: { id: {cx, base, hw} }, hasHouse, hasWheel, wheelBy }
+export function spotFor(objId, g, prev) {
+  const L = g?.L; if (!L || !OBJ_ACTIONS[objId]) return null;
+  const b = groundBounds(g.W, L);
+  let raw;
+  if (objId === 'house') {
+    if (!g.hasHouse || !L.house) return null;
+    raw = { x: L.house.left + L.house.w / 2 - L.sz / 2, y: L.house.base + L.house.h * 0.1 };
+  } else if (objId === 'wheel') {
+    if (!g.hasWheel || !L.wheel) return null;
+    raw = { x: g.W - L.wheel.right - L.wheel.w / 2 - L.sz / 2, y: L.wheel.base - 0.45 * L.wheel.h + 0.56 * L.sz };
+  } else {
+    const o = g.objs?.[objId];
+    if (!o || !isNum(o.cx) || !isNum(o.base)) return null;
+    raw = { x: o.cx - L.sz / 2, y: o.base + 8 };
+  }
+  return clampSpot(raw, b, prev);
+}
+
+// 터널: 가까운 쪽 입구로 들어가 반대쪽 출구로 나온다. fromX = 햄찌의 지금(목적지) x
+export function tunnelPath(g, fromX, prev) {
+  const o = g?.objs?.tunnel, L = g?.L; if (!o || !L || !isNum(o.cx) || !isNum(o.base) || !isNum(o.hw)) return null;
+  const b = groundBounds(g.W, L), y = o.base + 4;
+  const a = clampSpot({ x: o.cx - o.hw * 0.6 - L.sz / 2, y }, b, prev), z = clampSpot({ x: o.cx + o.hw * 0.6 - L.sz / 2, y }, b, prev);
+  const nearA = !isNum(fromX) || Math.abs(fromX - a.x) <= Math.abs(fromX - z.x);
+  const enter = nearA ? a : z, exit = nearA ? z : a;
+  return { enter, exit, flip: exit.x >= enter.x ? 1 : -1 };
+}
+
+// 가장 가까운 햄찌 하나(세로 거리는 1.6배로 — 마을은 가로로 넓다). 같으면 앞에 있는 햄찌. cands: [{id, x, y}]
+export function nearestHamster(cands, spot) {
+  let best = null, bestD = Infinity;
+  for (const c of cands ?? []) {
+    if (!c || !isNum(c.x) || !isNum(c.y)) continue;
+    const d = Math.hypot(c.x - spot.x, (c.y - spot.y) * 1.6);
+    if (d < bestD) { best = c.id; bestD = d; }
+  }
+  return best;
+}
+
+// 탭 한 번의 계획. cands: [{id, x, y, at}] (at = 지금 그 햄찌가 맡은 오브젝트 id, 없으면 null)
+// 성공: { ok:true, id, objId, kind, spot, hold, emoji, path? }  실패: { ok:false, reason, by? }
+//   unknown(없는 물건) · nospot(안 샀거나 좌표 불량) · nohamster · already(이미 누가 하는 중/가는 중) · busy(쳇바퀴가 쓰이는 중)
+export function planCommand(objId, g, cands) {
+  const a = OBJ_ACTIONS[objId]; if (!a) return { ok: false, reason: 'unknown' };
+  const spot = spotFor(objId, g); if (!spot) return { ok: false, reason: 'nospot' };
+  const list = (cands ?? []).filter((c) => c && isNum(c.x) && isNum(c.y));
+  if (!list.length) return { ok: false, reason: 'nohamster' };
+  const mine = list.find((c) => c.at === objId);
+  if (mine) return { ok: false, reason: 'already', by: mine.id };            // 한 오브젝트에는 한 마리만 — 몰려가지 않게
+  if (objId === 'wheel' && g.wheelBy) return { ok: false, reason: 'busy', by: g.wheelBy };
+  const id = nearestHamster(list, spot); if (id == null) return { ok: false, reason: 'nohamster' };
+  const out = { ok: true, id, objId, kind: a.kind, spot, hold: a.hold, emoji: a.emoji };
+  if (a.kind === 'tunnel') {
+    const p = tunnelPath(g, list.find((c) => c.id === id).x); if (!p) return { ok: false, reason: 'nospot' };
+    out.path = p; out.spot = p.enter;
+  }
+  return out;
+}

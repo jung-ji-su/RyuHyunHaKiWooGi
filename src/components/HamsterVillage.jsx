@@ -10,6 +10,7 @@ import { OBJECT_ART } from './villageObjectArt';
 import SpeechBubbleBody from './SpeechBubble';
 import { loadSpeechBubbles, randomPhrase, randomCatImg } from '../lib/speechBubbles';
 import { db } from '../firebase';
+import { OBJ_ACTIONS, planCommand, groundBounds, clampSpot } from '../lib/villageActions';
 
 // 햄찌 마을 — 보유한 햄찌(메인 + 입양)와 산 아이템(집·쳇바퀴)이 있는 공간. 전체 화면(/village)에서 쓴다.
 // 성능: 움직임은 전부 transform/opacity. JS는 "다음 목적지"를 몇 초에 한 번 정할 뿐이고(프레임마다 도는 루프 없음),
@@ -99,20 +100,22 @@ function useWander({ ids, W, H, L, active, frozen, hasHouse, hasWheel, blocks = 
   const key = ids.join('|');
   const lkey = `${L.sz}|${L.yMax}|${L.house.base}`;
   const blocksRef = useRef(blocks);
+  const ctrl = useRef(null);              // 오브젝트 탭 명령(현재 effect가 세운다)
   useEffect(() => { blocksRef.current = blocks; });
-  const blockKey = blocks.map((b) => `${Math.round(b.cx)}:${Math.round(b.base)}`).join('|');
+  const blockKey = blocks.map((b) => `${b.id}:${Math.round(b.cx)}:${Math.round(b.base)}:${Math.round(b.hw)}`).join('|');
 
   useEffect(() => {
     if (!W) return;
     const maxX = Math.max(0, W - L.sz);
     const houseDoor = { x: L.house.left + L.house.w / 2 - L.sz / 2, y: L.house.base + L.house.h * 0.1 };
     const wheelSpot = { x: W - L.wheel.right - L.wheel.w / 2 - L.sz / 2, y: L.wheel.base - 0.45 * L.wheel.h + 0.56 * L.sz };
+    const gb = groundBounds(W, L);
     setPos((prev) => {                       // 새로 생긴 햄찌만 임의 위치에 놓고, 기존 위치는 유지(화면 크기가 바뀌면 범위 안으로 당긴다)
       const next = {};
       ids.forEach((id, i) => {
         const p = prev[id];
         next[id] = p
-          ? { ...p, x: Math.min(maxX, p.x), y: Math.min(L.yMax, Math.max(L.yMin, p.y)) }
+          ? { ...p, ...clampSpot(p, gb), hidden: false, act: null, mode: p.mode === 'wheel' || p.mode === 'act' ? 'idle' : p.mode }   // 다시 시작하면 집 안·쳇바퀴·동작 중이던 햄찌도 풀어 준다(좌표가 깨졌으면 땅 안으로)
           : { x: Math.min(maxX, Math.max(0, (maxX * (i + 1)) / (ids.length + 1) + rnd(-20, 20))), y: rnd(L.yMin, L.yMax), flip: i % 2 ? -1 : 1, mode: 'idle', hidden: false, dur: 0 };
       });
       return next;
@@ -123,21 +126,28 @@ function useWander({ ids, W, H, L, active, frozen, hasHouse, hasWheel, blocks = 
     const upd = (id, patch) => setPos((p) => (p[id] ? { ...p, [id]: { ...p[id], ...patch } } : p));
     const wheel = { by: null };
     const tgt = {};                           // id → 가는 중인 목적지
+    const tok = {};                           // id → 세대 번호: 탭으로 목표가 바뀌면 올려서, 이전 목표의 남은 타이머를 무효로 만든다
+    const cmd = {};                           // id → 탭으로 맡은 오브젝트 id(없으면 null)
+    const laterFor = (id, fn, ms) => { const g = tok[id] ?? 0; later(() => { if ((tok[id] ?? 0) === g) fn(); }, ms); };
 
     if (!active || frozen) {                  // 멈춤: 걷던 중이면 제자리로 서게 한다
       setPos((p) => Object.fromEntries(Object.entries(p).map(([id, v]) => [id, { ...v, mode: 'idle', dur: 0 }])));
+      ctrl.current = null;
       return () => { alive = false; timers.forEach(clearTimeout); };
     }
 
-    const travel = (id, to, then, mode = 'walk') => {
-      const from = posRef.current[id] ?? { x: to.x, y: to.y };
+    // 이동은 논리 좌표만: 목적지는 항상 땅 안으로 clamp하고, 숫자가 아니면 직전 위치를 유지한다(좌표가 원점으로 떨어지지 않게).
+    const travel = (id, to0, then, mode = 'walk', extra = {}) => {
+      const cur = posRef.current[id];
+      const to = clampSpot(to0, gb, cur ?? undefined);
+      const from = cur ?? { x: to.x, y: to.y };
       const dist = Math.hypot(to.x - from.x, to.y - from.y);
       const dur = Math.max(0.8, dist / L.speed);
       tgt[id] = { x: to.x, y: to.y };
-      const patch = { x: to.x, y: to.y, mode, dur };
+      const patch = { x: to.x, y: to.y, mode, dur, ...extra };
       if (to.x !== from.x) patch.flip = to.x > from.x ? 1 : -1;
       upd(id, patch);
-      later(then, dur * 1000);
+      laterFor(id, then, dur * 1000);
     };
     // 다른 햄찌의 (목적지 또는 현재) 위치에서 가장 먼 후보를 고른다 — 두 마리가 겹쳐 이름표가 가려지는 것을 줄인다
     const spot = (id) => {
@@ -152,28 +162,75 @@ function useWander({ ids, W, H, L, active, frozen, hasHouse, hasWheel, blocks = 
       return best ?? { x: rnd(0, maxX), y: rnd(L.yMin, L.yMax) };
     };
     const step = (id) => {
+      cmd[id] = null;
       const r = Math.random();
       if (hasWheel && !wheel.by && r < 0.2) {
         wheel.by = id;
         travel(id, wheelSpot, () => {
           upd(id, { mode: 'wheel', dur: 0 });
-          later(() => { upd(id, { mode: 'idle' }); wheel.by = null; later(() => step(id), rnd(1500, 3000)); }, rnd(4500, 7000));
+          laterFor(id, () => { upd(id, { mode: 'idle' }); wheel.by = null; laterFor(id, () => step(id), rnd(1500, 3000)); }, rnd(4500, 7000));
         });
       } else if (hasHouse && r < 0.32) {
         travel(id, houseDoor, () => {
           upd(id, { hidden: true, mode: 'idle', dur: 0 });
-          later(() => { upd(id, { hidden: false }); later(() => step(id), rnd(1200, 2500)); }, rnd(3500, 6000));
+          laterFor(id, () => { upd(id, { hidden: false }); laterFor(id, () => step(id), rnd(1200, 2500)); }, rnd(3500, 6000));
         });
       } else {
-        travel(id, spot(id), () => { upd(id, { mode: 'idle', dur: 0 }); later(() => step(id), rnd(1200, 3600)); });
+        travel(id, spot(id), () => { upd(id, { mode: 'idle', dur: 0 }); laterFor(id, () => step(id), rnd(1200, 3600)); });
       }
     };
-    ids.forEach((id, i) => later(() => step(id), 500 + i * 900));
-    return () => { alive = false; timers.forEach(clearTimeout); if (wheel.by) wheel.by = null; };
+
+    // ── 오브젝트 탭 → 가장 가까운 햄찌 한 마리: 걸어간다 → 도착 → 동작 → 일정 시간 뒤 복귀(다시 돌아다님) ──
+    // 상태: walk(이동 중) → act/wheel/hidden(동작) → idle → wander. 도중에 다른 오브젝트를 탭하면 세대 번호가 올라 이전 계획이 전부 무효가 된다.
+    const rest = (id) => { upd(id, { mode: 'idle', dur: 0, hidden: false, act: null }); laterFor(id, () => step(id), rnd(1200, 2500)); };
+    const run = (plan) => {
+      const { id, objId, kind } = plan, secs = () => rnd(plan.hold[0], plan.hold[1]) * 1000;
+      tok[id] = (tok[id] ?? 0) + 1;           // 이전 목표(걷기·동작·집 안 휴식)의 남은 타이머 무효화
+      if (wheel.by === id) wheel.by = null;   // 쳇바퀴를 타던 중이었다면 놓아 준다
+      cmd[id] = objId;
+      const go = { hidden: false, act: null };   // 집 안에 있었다면 나오게, 하던 동작 표시는 지운다
+      if (kind === 'enter') {
+        travel(id, plan.spot, () => {
+          upd(id, { hidden: true, mode: 'idle', dur: 0 });
+          laterFor(id, () => rest(id), secs());
+        }, 'walk', go);
+      } else if (kind === 'wheel') {
+        wheel.by = id;                         // 가는 동안에도 자리를 맡아 둔다(다른 햄찌가 가로채지 않게)
+        travel(id, plan.spot, () => {
+          upd(id, { mode: 'wheel', dur: 0 });
+          laterFor(id, () => { wheel.by = null; rest(id); }, secs());
+        }, 'walk', go);
+      } else if (kind === 'tunnel') {
+        travel(id, plan.path.enter, () => {
+          upd(id, { hidden: true, mode: 'idle', dur: 0 });          // 입구에서 사라지고
+          laterFor(id, () => {
+            upd(id, { x: plan.path.exit.x, y: plan.path.exit.y, flip: plan.path.flip, dur: 0 });   // 안 보이는 사이 출구로(걸어서 나오는 모양)
+            laterFor(id, () => { upd(id, { hidden: false }); laterFor(id, () => rest(id), 600); }, 250);
+          }, secs());
+        }, 'walk', go);
+      } else {                                 // act: 앞에 서서 동작(머리 위 표시 + 몸짓)
+        travel(id, plan.spot, () => {
+          upd(id, { mode: 'act', act: objId, dur: 0 });
+          laterFor(id, () => rest(id), secs());
+        }, 'walk', go);
+      }
+    };
+    ctrl.current = (objId) => {
+      if (!alive) return { ok: false, reason: 'off' };
+      const objs = Object.fromEntries(blocksRef.current.filter((b) => b.id).map((b) => [b.id, b]));
+      const cands = ids.map((id) => { const p = posRef.current[id]; return p && { id, x: p.x, y: p.y, at: cmd[id] ?? null }; }).filter(Boolean);
+      const plan = planCommand(objId, { W, L, objs, hasHouse, hasWheel, wheelBy: wheel.by }, cands);
+      if (plan.ok) run(plan);
+      return plan;
+    };
+
+    ids.forEach((id, i) => laterFor(id, () => step(id), 500 + i * 900));
+    return () => { alive = false; timers.forEach(clearTimeout); if (wheel.by) wheel.by = null; if (ctrl.current) ctrl.current = null; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, W, H, lkey, active, frozen, hasHouse, hasWheel, blockKey]);
 
-  return pos;
+  const act = (objId) => (ctrl.current ? ctrl.current(objId) : { ok: false, reason: 'off' });
+  return { pos, act };
 }
 
 // ── 스프라이트 ──
@@ -196,8 +253,9 @@ function Hamster({ ent, st, size, tint, p, L, dead, egg, stage, selected, bubble
   const SZ = L.sz, k = SZ / 56;
   const depth = (L.fill ? 0.82 : 0.86) + ((p.y - L.yMin) / Math.max(1, L.yMax - L.yMin)) * (L.fill ? 0.3 : 0.2);
   const onWheel = p.mode === 'wheel';
+  const acting = p.mode === 'act' && !!OBJ_ACTIONS[p.act];
   const [imgFailed, setImgFailed] = useState(false);
-  const anim = reduce ? undefined : happy ? `${hop} 0.4s ease-in-out 2` : p.mode === 'walk' ? `${hop} 0.38s ease-in-out infinite` : onWheel ? `${run} 0.3s ease-in-out infinite` : undefined;
+  const anim = reduce ? undefined : happy ? `${hop} 0.4s ease-in-out 2` : p.mode === 'walk' ? `${hop} 0.38s ease-in-out infinite` : onWheel ? `${run} 0.3s ease-in-out infinite` : acting && OBJ_ACTIONS[p.act].emoji !== '💤' ? `${run} 0.55s ease-in-out infinite` : undefined;
   const touch = Math.max(48, SZ * 0.85);
   const below = (p.y - SZ) < 124;
   const bdx = W > 126 ? Math.max(63, Math.min(W - 63, p.x + SZ / 2)) - (p.x + SZ / 2) : 0;   // 말풍선(118px)이 마을 좌우 밖으로 잘리지 않게 밀어 준다   // 위쪽 줄에 있으면 말풍선이 마을 밖으로 잘리지 않게 아래에
@@ -224,6 +282,9 @@ function Hamster({ ent, st, size, tint, p, L, dead, egg, stage, selected, bubble
           )}
         </Box>
       </Box>
+      {acting && OBJ_ACTIONS[p.act].emoji && (   // 동작 중 머리 위 표시(🍚 먹는 중, 💧 물 마시는 중, 💤 쉬는 중…)
+        <Box aria-hidden="true" sx={{ position: 'absolute', left: '50%', top: -2 * k, transform: 'translateX(-50%)', fontSize: `${0.95 * k}rem`, lineHeight: 1, pointerEvents: 'none', zIndex: 5 }}>{OBJ_ACTIONS[p.act].emoji}</Box>
+      )}
       {/* 이름표 */}
       <Box aria-hidden="true" sx={{ position: 'absolute', left: '50%', top: SZ + 3, transform: 'translateX(-50%)', px: '7px', borderRadius: '999px', whiteSpace: 'nowrap',
         bgcolor: selected ? stage.color : alpha(B.cream, 'dd'), border: `1px solid ${alpha(stage.color, '66')}` }}>
@@ -296,8 +357,8 @@ export default function HamsterVillage({ userName, main, stage, owned, pets, fil
   const placed = owned.filter((id) => itemOf(id)?.slot && !(look?.off ?? []).includes(id));
   const unit = Math.min(1.3, Math.max(0.8, W / 402));
   const slotAt = (id) => { const sp = SLOTS[id], G = Math.max(1, H - L.horizon); return { cx: sp.cx * W, base: sp.row === 'back' ? L.house.base : L.horizon + sp.row * G }; };
-  const blocks = fill && W ? placed.filter((id) => SLOTS[id]).map((id) => ({ ...slotAt(id), hw: (DIM[id][0] * unit) / 2 })) : [];
-  const pos = useWander({ ids, W, H: fill ? H : 0, L, active: active && !reduce, frozen: dead, hasHouse, hasWheel, blocks });
+  const blocks = fill && W ? placed.filter((id) => SLOTS[id]).map((id) => ({ id, ...slotAt(id), hw: (DIM[id][0] * unit) / 2 })) : [];
+  const { pos, act } = useWander({ ids, W, H: fill ? H : 0, L, active: active && !reduce, frozen: dead, hasHouse, hasWheel, blocks });
 
   // ── 똥 + 청소부 ──
   const hamsters = ents.length;
@@ -397,6 +458,15 @@ export default function HamsterVillage({ userName, main, stage, owned, pets, fil
     if (dead && ent.main) { setBubble({ id: ent.id, text: '떠났어요…' }); return; }
     setBubble({ id: ent.id, text: randomPhrase(), catImg: randomCatImg() });
   };
+  // 오브젝트 탭 = 가장 가까운 햄찌 하나가 걸어가서 동작(햄찌 탭 = 말풍선과 별개). 구경 모드·사망 시에는 아무 일도 없다.
+  const canObj = !readOnly && !visiting && !dead && W > 0;
+  const objTap = (objId) => {
+    if (!canObj) return;
+    const r = act(objId);
+    if (r.ok) setBubble(null);
+    else if (r.reason === 'busy' && r.by) setBubble({ id: r.by, text: '쳇바퀴 타는 중!' });
+  };
+  const objProps = (objId) => (canObj ? { role: 'button', tabIndex: 0, 'aria-label': OBJ_ACTIONS[objId].label, onClick: () => objTap(objId), onKeyDown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); objTap(objId); } }, style: { cursor: 'pointer', WebkitTapHighlightColor: 'transparent', outline: 'none' } } : { 'aria-hidden': 'true' });
   const doCare = (a) => {
     if (!canCare) return;
     care.onAction(a);   // 보상·하루 한도는 공용 handleAction 한 곳 — 여기는 연출만
@@ -443,7 +513,7 @@ export default function HamsterVillage({ userName, main, stage, owned, pets, fil
       {fill && W > 0 && placed.filter((id) => SLOTS[id]).map((id) => {
         const Art = OBJECT_ART[id], [w, h] = DIM[id], { cx, base } = slotAt(id);
         return (
-          <Box key={id} aria-hidden="true" sx={{ position: 'absolute', left: cx - w / 2, top: base - h, width: w, height: h, transform: `scale(${unit})`, transformOrigin: '50% 100%', zIndex: Math.round(base) }}>
+          <Box key={id} {...objProps(id)} sx={{ position: 'absolute', left: cx - w / 2, top: base - h, width: w, height: h, transform: `scale(${unit})`, transformOrigin: '50% 100%', zIndex: Math.round(base), '&::before': canObj ? { content: '""', position: 'absolute', inset: -8 } : undefined }}>
             <Box sx={{ position: 'absolute', left: '8%', right: '8%', bottom: -2, height: 6, borderRadius: '50%', bgcolor: 'rgba(0,0,0,0.16)', zIndex: -1 }} />
             <Art lit={LIT[bgId] ?? 0.4} />
           </Box>
@@ -451,7 +521,7 @@ export default function HamsterVillage({ userName, main, stage, owned, pets, fil
       })}
 
       {hasHouse && (
-        <Box aria-hidden="true" sx={{ position: 'absolute', left: L.house.left, top: L.house.base - L.house.h, width: L.house.w, height: L.house.h, zIndex: Math.round(L.house.base) }}>
+        <Box {...objProps('house')} sx={{ position: 'absolute', left: L.house.left, top: L.house.base - L.house.h, width: L.house.w, height: L.house.h, zIndex: Math.round(L.house.base) }}>
           <Box sx={{ width: 44, height: 40, transform: `scale(${L.scale})`, transformOrigin: '0 0' }}><HouseArt /></Box>
           <Box sx={{ position: 'absolute', left: 2, right: 2, bottom: -3, height: 7 * r, borderRadius: '50%', bgcolor: 'rgba(0,0,0,0.14)', zIndex: -1 }} />
           {/* 크리스마스엔 지붕에 눈 */}
@@ -459,7 +529,7 @@ export default function HamsterVillage({ userName, main, stage, owned, pets, fil
         </Box>
       )}
       {hasWheel && (
-        <Box aria-hidden="true" sx={{ position: 'absolute', right: L.wheel.right, top: L.wheel.base - L.wheel.h, width: L.wheel.w, height: L.wheel.h, zIndex: Math.round(L.wheel.base) }}>
+        <Box {...objProps('wheel')} sx={{ position: 'absolute', right: L.wheel.right, top: L.wheel.base - L.wheel.h, width: L.wheel.w, height: L.wheel.h, zIndex: Math.round(L.wheel.base) }}>
           <Box sx={{ width: 44, height: 40, transform: `scale(${L.scale})`, transformOrigin: '0 0' }}>
             <WheelArt spin={ents.some((e) => pos[e.id]?.mode === 'wheel') && !reduce} />
           </Box>
