@@ -50,6 +50,7 @@ function bind() {
 function unbind() { if (bound) { window.removeEventListener('devicemotion', onMotion); bound = false; } clearTimeout(watchTimer); }
 
 export const getSensorState = () => state;
+export const sensorNeedsPermission = () => needsPermission();
 export const subscribeSensor = (cb) => { stateCbs.add(cb); return () => stateCbs.delete(cb); };
 export const onShake = (cb) => { shakeCbs.add(cb); return () => shakeCbs.delete(cb); };
 

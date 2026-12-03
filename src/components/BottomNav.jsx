@@ -15,7 +15,7 @@ import { buri1, buri2, buriCouple } from '../lib/buriAssets';
 import { createBuriPang, vibrate } from '../touchEffects';
 import { UserContext } from '../lib/UserContext';
 import { isSeasonKST } from '../lib/xmas';
-import { getSensorState, subscribeSensor, enableSensor, disableSensor } from '../lib/shakeSensor';
+import { getSensorState, subscribeSensor, enableSensor, sensorNeedsPermission } from '../lib/shakeSensor';
 
 const MODE_OPTIONS = [
   { value: 'system', label: '시스템', Icon: SettingsBrightnessIcon },
@@ -31,31 +31,34 @@ const SEASON_OPTIONS = [
   { value: 'sakura',    label: '벚꽃',     Icon: LocalFloristIcon },
 ];
 
-// 크리스마스 눈 "흔들기" 칩 — 권한을 묻는 유일한 곳(맥락: 시즌 테마 설정 바로 아래, 기존 UI를 가리지 않음).
-// 로드 직후엔 묻지 않고 "켜기"를 누른 순간에만 iOS 권한창을 띄운다. 거부하면 다시 묻지 않고 설정에서 켜는 법만 안내한다.
+// 크리스마스 눈 "흔들기" 버튼(2026-12-03 개편) — 권한을 묻는 유일한 곳. 권한은 기기별이라 지수·현하 둘 다 보인다.
+// 홈 화면 PWA는 Safari 설정 경로가 안 맞아서 안내 문구 대신 📳 버튼으로 바로 iOS 권한창을 띄운다(탭 = 사용자 제스처).
+// requestPermission이 없는 환경(안드로이드·데스크톱)은 버튼 없이 자동으로 듣는다.
 function ShakeRow() {
   const state = useSyncExternalStore(subscribeSensor, getSensorState, () => 'idle');
-  if (state === 'idle' || state === 'unsupported' || state === 'nosensor') return null;   // 쓸 수 없는 환경(데스크톱 등)에선 숨김
-  const canToggle = state !== 'denied';
+  if (!sensorNeedsPermission()) return null;
+  if (state === 'idle' || state === 'unsupported' || state === 'nosensor') return null;
   const on = state === 'listening';
-  const text = on ? '📳 흔들기 켜짐 — 폰을 흔들어 보세요'
-    : state === 'denied' ? '📳 흔들기가 꺼져 있어요 — 설정 › Safari › 동작 및 방향 접근에서 허용하면 쓸 수 있어요'
-    : '📳 폰을 흔들면 눈이 날려요';
+  const denied = state === 'denied';
+  const font = "'Noto Sans KR',sans-serif";
   return (
-    <Box sx={{ mt: 1, display: 'flex', alignItems: 'center', gap: 1, px: 0.5 }}>
-      <Typography sx={{ flex: 1, fontSize: '0.72rem', lineHeight: 1.4, fontFamily: "'Noto Sans KR',sans-serif", color: on ? B.pants : alpha(B.dark, '88'), fontWeight: on ? 700 : 400 }}>
-        {text}
-      </Typography>
-      {canToggle && (
-        <Box onClick={() => { vibrate(10); if (on) disableSensor(); else enableSensor(); }}
-          sx={{
-            px: 1.5, py: '6px', borderRadius: '999px', cursor: 'pointer', flexShrink: 0, minHeight: 32, display: 'flex', alignItems: 'center',
-            fontSize: '0.72rem', fontWeight: 700, fontFamily: "'Noto Sans KR',sans-serif",
-            bgcolor: on ? alpha(B.pants, '14') : B.pants, color: on ? B.pants : '#fff',
-            border: `1px solid ${alpha(B.pants, '44')}`, '&:active': { transform: 'scale(0.95)' },
-          }}>
-          {on ? '끄기' : '켜기'}
-        </Box>
+    <Box sx={{ mt: 1, px: 0.5 }}>
+      <Box component="button" type="button" disabled={on}
+        onClick={() => { if (on) return; vibrate(10); enableSensor(); }}
+        sx={{
+          width: '100%', minHeight: 44, borderRadius: '999px', cursor: on ? 'default' : 'pointer',
+          display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 0.75,
+          fontSize: '0.8rem', fontWeight: 700, fontFamily: font,
+          bgcolor: on ? alpha(B.pants, '14') : B.pants, color: on ? B.pants : '#fff',
+          border: `1px solid ${alpha(B.pants, '44')}`, transition: 'transform 0.12s',
+          '&:active': on ? {} : { transform: 'scale(0.97)' },
+        }}>
+        {on ? '📳 흔들기 켜져 있어요' : denied ? '📳 흔들기 다시 허용하기' : '📳 흔들기 켜기'}
+      </Box>
+      {denied && (
+        <Typography sx={{ mt: 0.75, fontSize: '0.7rem', lineHeight: 1.45, fontFamily: font, color: alpha(B.dark, '88'), textAlign: 'center' }}>
+          눌러도 허용 창이 안 뜨면 iOS가 이전 거부를 기억하고 있는 걸 수 있어요. 그럴 땐 홈 화면 앱을 지웠다가 다시 추가해 보세요.
+        </Typography>
       )}
     </Box>
   );
