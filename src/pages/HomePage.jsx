@@ -14,6 +14,7 @@ import CoupleCalendar from '../CoupleCalendar';
 import DiaryWrite from '../DiaryWrite';
 import CoupleDDay from '../CoupleDDay';
 import CharacterPet from '../CharacterPet';
+import ThermoRescueCard from '../components/ThermoRescueCard';
 
 // DiaryList는 전체 모듈이 JS.jpg/HY.jpg(실사진) 등 큰 자산을 import하므로,
 // 홈 화면에 정적 import하면 홈 진입 즉시 같이 받아와진다 — lazy로 분리해
@@ -31,6 +32,7 @@ export default function HomePage({ currentUser, effectiveColorMode, setColorMode
         {setColorMode ? <ThemeQuickToggle effective={effectiveColorMode} setColorMode={setColorMode} /> : <span />}
         {bell}
       </Box>
+      <ThermoRescueCard currentUser={currentUser} />
       <CoupleDDay />
       <Box sx={{ display: 'flex', justifyContent: 'center', mb: 1 }}>
         <NotifButton />

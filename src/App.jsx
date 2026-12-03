@@ -15,6 +15,8 @@ import SnowFall             from './components/SnowFall';
 import ChristmasDecor       from './components/ChristmasDecor';
 import PetalFall            from './components/PetalFall';
 import ShakeBurst           from './components/ShakeBurst';
+import ThermoLockScreen     from './components/ThermoLockScreen';
+import { useThermoState, ThermoContext } from './hooks/useThermoState';
 import LoginScreen          from './components/LoginScreen';
 import LoadingScreen        from './components/LoadingScreen';
 import SubPage              from './components/SubPage';
@@ -144,6 +146,7 @@ function AppInner() {
   const { currentUser, loading, login, logout } = useAuth();
   const { mode: colorMode, effective: effectiveColorMode, setMode: setColorMode, season, setSeason } = useColorMode(currentUser);
   const { requestPermission } = useFCM(currentUser);
+  const thermoState = useThermoState(currentUser);   // 온도계 체온·잠금(서버가 판정, 여기선 구독만)
   const [updateDialogOpen, setUpdateDialogOpen] = useState(false);
 
   const {
@@ -245,8 +248,12 @@ function AppInner() {
   if (!currentUser) return <><GlobalStyle /><AmbientGlow />{season === 'christmas' && <><SnowFall lifted /><ChristmasDecor lifted /></>}{season === 'sakura' && <PetalFall lifted />}<LoginScreen onLogin={login} /></>;
 
 
+  // 체온 0° 잠금: 서버가 locked로 바꾸면 앱 대신 잠금 화면만(로그아웃·구해달라 요청만 가능)
+  if (thermoState?.[currentUser]?.locked) return <><GlobalStyle /><AmbientGlow /><ThermoLockScreen currentUser={currentUser} state={thermoState} logout={logout} /></>;
+
   return (
     <UserContext.Provider value={{ currentUser, logout }}>
+    <ThermoContext.Provider value={thermoState}>
       <GlobalStyle />
       <AmbientGlow />
       {season === 'christmas' && <><SnowFall /><ChristmasDecor /></>}
@@ -454,6 +461,7 @@ function AppInner() {
           )}
         </Route>
       </Routes>
+    </ThermoContext.Provider>
     </UserContext.Provider>
   );
 }
