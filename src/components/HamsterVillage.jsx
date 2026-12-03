@@ -131,7 +131,7 @@ function useWander({ ids, W, H, L, active, frozen, hasHouse, hasWheel, blocks = 
     const laterFor = (id, fn, ms) => { const g = tok[id] ?? 0; later(() => { if ((tok[id] ?? 0) === g) fn(); }, ms); };
 
     if (!active || frozen) {                  // 멈춤: 걷던 중이면 제자리로 서게 한다
-      setPos((p) => Object.fromEntries(Object.entries(p).map(([id, v]) => [id, { ...v, mode: 'idle', dur: 0 }])));
+      setPos((p) => Object.fromEntries(Object.entries(p).map(([id, v]) => [id, { ...v, mode: 'idle', dur: 0, hidden: false, act: null }])));
       ctrl.current = null;
       return () => { alive = false; timers.forEach(clearTimeout); };
     }
@@ -225,7 +225,22 @@ function useWander({ ids, W, H, L, active, frozen, hasHouse, hasWheel, blocks = 
     };
 
     ids.forEach((id, i) => laterFor(id, () => step(id), 500 + i * 900));
-    return () => { alive = false; timers.forEach(clearTimeout); if (wheel.by) wheel.by = null; if (ctrl.current) ctrl.current = null; };
+    const hidAt = {};                         // 안전장치: 숨은 지 12초가 넘은 햄찌는 강제로 꺼내 다시 돌아다니게 한다(정상 휴식은 최대 약 8초)
+    const dog = setInterval(() => {
+      const now = Date.now();
+      ids.forEach((id) => {
+        const p = posRef.current[id];
+        if (!p?.hidden) { delete hidAt[id]; return; }
+        if (hidAt[id] === undefined) hidAt[id] = now;
+        if (now - hidAt[id] <= 12000) return;
+        delete hidAt[id];
+        tok[id] = (tok[id] ?? 0) + 1; cmd[id] = null;
+        if (wheel.by === id) wheel.by = null;
+        upd(id, { hidden: false, mode: 'idle', dur: 0, act: null });
+        laterFor(id, () => step(id), 800);
+      });
+    }, 3000);
+    return () => { alive = false; clearInterval(dog); timers.forEach(clearTimeout); if (wheel.by) wheel.by = null; if (ctrl.current) ctrl.current = null; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, W, H, lkey, active, frozen, hasHouse, hasWheel, blockKey]);
 
@@ -352,6 +367,7 @@ export default function HamsterVillage({ userName, main, stage, owned, pets, fil
   const { W, H } = size;
   const barH = fill && !!care && !readOnly && !dead ? 78 : 0;   // 내 마을 아래 돌봄 버튼 줄
   const L = useMemo(() => makeLayout(W, H, fill, barH), [W, H, fill, barH]);
+  const measured = !fill || (W > 0 && H > 0);   // 전체 화면인데 크기를 모르면 집·쳇바퀴도 그리지 않는다
   // 꾸미기: 바닥/배경은 하나, 물건은 산 것 중 치워 두지 않은 것이 칸(SLOTS)에 자동으로 놓인다. 구경 모드는 상대의 look/owned가 그대로 온다.
   const floor = look?.floor ?? DEFAULT_FLOOR, bgId = look?.bg ?? DEFAULT_BG;
   const placed = owned.filter((id) => itemOf(id)?.slot && !(look?.off ?? []).includes(id));
@@ -445,7 +461,9 @@ export default function HamsterVillage({ userName, main, stage, owned, pets, fil
 
   useEffect(() => {
     const el = ref.current; if (!el) return;
-    const ro = new ResizeObserver(([e]) => setSize({ W: Math.round(e.contentRect.width), H: Math.round(e.contentRect.height) }));
+    const apply = (w, h) => { const W2 = Math.round(w), H2 = Math.round(h); if (W2 > 0 && H2 > 0) setSize((s) => (s.W === W2 && s.H === H2 ? s : { W: W2, H: H2 })); };   // 0·NaN(숨김/전환 중 잘못 온 값)은 버리고 마지막 정상 크기를 유지
+    apply(el.clientWidth, el.clientHeight);
+    const ro = new ResizeObserver(([e]) => apply(e.contentRect.width, e.contentRect.height));
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
@@ -466,7 +484,7 @@ export default function HamsterVillage({ userName, main, stage, owned, pets, fil
     if (r.ok) setBubble(null);
     else if (r.reason === 'busy' && r.by) setBubble({ id: r.by, text: '쳇바퀴 타는 중!' });
   };
-  const objProps = (objId) => (canObj ? { role: 'button', tabIndex: 0, 'aria-label': OBJ_ACTIONS[objId].label, onClick: () => objTap(objId), onKeyDown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); objTap(objId); } }, style: { cursor: 'pointer', WebkitTapHighlightColor: 'transparent', outline: 'none' } } : { 'aria-hidden': 'true' });
+  const objProps = (objId) => (canObj ? { 'aria-hidden': 'true', 'data-obj': objId, onClick: () => objTap(objId), style: { cursor: 'pointer', WebkitTapHighlightColor: 'transparent', userSelect: 'none', WebkitUserSelect: 'none', WebkitTouchCallout: 'none' } } : { 'aria-hidden': 'true' });
   const doCare = (a) => {
     if (!canCare) return;
     care.onAction(a);   // 보상·하루 한도는 공용 handleAction 한 곳 — 여기는 연출만
@@ -497,7 +515,7 @@ export default function HamsterVillage({ userName, main, stage, owned, pets, fil
 
   return (
     <Box ref={ref} aria-label={visiting ? `${userName}의 햄찌 마을 (구경 중)` : '햄찌 마을'} sx={{
-      position: 'relative', height: fill ? '100%' : L.sceneH, borderRadius: fill ? 0 : '14px', overflow: 'hidden', mb: fill ? 0 : '12px', touchAction: 'manipulation',
+      position: 'relative', height: fill ? '100%' : L.sceneH, borderRadius: fill ? 0 : '14px', overflow: 'hidden', '@supports (overflow: clip)': { overflow: 'clip' }, mb: fill ? 0 : '12px', touchAction: 'manipulation',
       border: fill ? 'none' : visiting ? `2px dashed ${B.pants}` : `1.5px solid ${alpha(B.pants, '22')}`,
       outline: fill && visiting ? `3px dashed ${B.pants}` : 'none', outlineOffset: -8,
     }}>
@@ -520,7 +538,7 @@ export default function HamsterVillage({ userName, main, stage, owned, pets, fil
         );
       })}
 
-      {hasHouse && (
+      {hasHouse && measured && (
         <Box {...objProps('house')} sx={{ position: 'absolute', left: L.house.left, top: L.house.base - L.house.h, width: L.house.w, height: L.house.h, zIndex: Math.round(L.house.base) }}>
           <Box sx={{ width: 44, height: 40, transform: `scale(${L.scale})`, transformOrigin: '0 0' }}><HouseArt /></Box>
           <Box sx={{ position: 'absolute', left: 2, right: 2, bottom: -3, height: 7 * r, borderRadius: '50%', bgcolor: 'rgba(0,0,0,0.14)', zIndex: -1 }} />
@@ -528,7 +546,7 @@ export default function HamsterVillage({ userName, main, stage, owned, pets, fil
           <Box className="hv-snowcap" sx={{ position: 'absolute', left: 11 * r, top: 0, width: 44 * r, height: 12 * r, bgcolor: '#fff', clipPath: 'polygon(50% 0, 100% 100%, 82% 70%, 62% 100%, 40% 72%, 22% 100%, 0 100%)', opacity: 0.95 }} />
         </Box>
       )}
-      {hasWheel && (
+      {hasWheel && measured && (
         <Box {...objProps('wheel')} sx={{ position: 'absolute', right: L.wheel.right, top: L.wheel.base - L.wheel.h, width: L.wheel.w, height: L.wheel.h, zIndex: Math.round(L.wheel.base) }}>
           <Box sx={{ width: 44, height: 40, transform: `scale(${L.scale})`, transformOrigin: '0 0' }}>
             <WheelArt spin={ents.some((e) => pos[e.id]?.mode === 'wheel') && !reduce} />
