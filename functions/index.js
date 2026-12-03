@@ -111,6 +111,11 @@ const ROUTE = {
   thermo:       `${BASE}/thermo`,
   hug:          `${BASE}/thermo`,
   temp_diff:    `${BASE}/thermo`,
+  thermo_answered: `${BASE}/thermo`,
+  thermo_reveal:   `${BASE}/thermo`,
+  thermo_frozen:   `${BASE}/thermo`,
+  thermo_rescued:  `${BASE}/thermo`,
+  thermo_sos:      `${BASE}/thermo`,
   coupon:       `${BASE}/coupons`,
   coupon_used:  `${BASE}/coupons`,
   photo:        `${BASE}/photobooth`,
@@ -374,6 +379,21 @@ exports.sendPetWarnings = onSchedule(
       }),
     }, todayKST());
     console.log("햄찌 위험 알림:", JSON.stringify(result));
+    // 온도계: 오늘 질문 아직 안 한 사람에게(같은 날 1번 — claimReminders가 트랜잭션으로 표시)
+    try {
+      const who = await thermo.claimReminders(db);
+      for (const { user, temp } of who) {
+        const snap = await db.doc(`fcmTokens/${user}`).get();
+        const tokens = snap.exists ? extractTokens(snap.data()) : [];
+        await Promise.all(tokens.map((token) => sendSafe(user, token, {
+          notification: { title: "🌡️ 오늘 질문 아직이에요", body: `자정이 지나면 체온이 ${thermo.LOSS}° 내려가요 (지금 ${temp}°)` },
+          webpush: { notification: { icon: `${BASE}/icon.svg`, badge: `${BASE}/icon.svg` }, fcmOptions: { link: `${BASE}/thermo` } },
+        })));
+      }
+      console.log("온도계 리마인더:", JSON.stringify(who));
+    } catch (e) {
+      console.error("온도계 리마인더 실패:", e);
+    }
     return null;
   }
 );
@@ -533,5 +553,38 @@ exports.verifyPinAndSignIn = onCall(
       console.error("createCustomToken 실패(PIN 검증은 통과):", e);
       throw new HttpsError("internal", "로그인 처리 중 서버 오류가 발생했어요. 잠시 후 다시 시도해주세요.");
     }
+  }
+);
+
+// ── 감정 온도계(오늘의 질문) — 로직은 thermo.js(트랜잭션, now 주입 테스트: thermo.test.js) ──────
+// 온도·잠금은 서버만 바꾼다. 날짜는 서버 KST 기준이라 클라이언트가 보낸 날짜는 아예 받지 않는다.
+const thermo = require("./thermo");
+const NAME_BY_UID = { jisu: "지수", hyunha: "현하" };
+const thermoCall = (fn) => onCall(async (request) => {
+  const me = request.auth && NAME_BY_UID[request.auth.uid];
+  if (!me) throw new HttpsError("unauthenticated", "로그인이 필요해요.");
+  try {
+    return await fn(me, request.data || {});
+  } catch (e) {
+    if (e instanceof thermo.ThermoError) throw new HttpsError("failed-precondition", e.message, { code: e.code });
+    console.error("온도계 함수 실패:", e);
+    throw new HttpsError("internal", "잠시 후 다시 시도해 주세요.");
+  }
+});
+exports.thermoToday = thermoCall(async () => ({ today: (await thermo.ensureToday(admin.firestore())).today }));
+exports.thermoAnswer = thermoCall((me, d) => thermo.submitAnswer(admin.firestore(), me, d.text));
+exports.thermoRescue = thermoCall((me) => thermo.rescuePartner(admin.firestore(), me));
+exports.thermoSos = thermoCall((me) => thermo.sendSos(admin.firestore(), me));
+exports.thermoAdmin = thermoCall((me, d) => thermo.adminAction(admin.firestore(), me, { action: d.action, user: d.user, temp: d.temp }));
+
+// 매일 00:05 KST: 어제까지 미답변 감점(−2°, 하루 1번) + 오늘 질문 고정
+exports.settleThermo = onSchedule(
+  { schedule: "5 0 * * *", timeZone: "Asia/Seoul" },
+  async () => {
+    const db = admin.firestore();
+    const settled = await thermo.settle(db);
+    const { today, day } = await thermo.ensureToday(db);
+    console.log("온도계 정산:", today, day.questionId, JSON.stringify(settled));
+    return null;
   }
 );
