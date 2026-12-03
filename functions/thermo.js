@@ -126,7 +126,7 @@ function commitDay(tx, { r, state, fresh, day, dayNew, qPatch }) {
 // 오늘 질문을 보장하고 { today, day, state } 반환(앱 열 때 호출). 상태가 없으면 36.5°로 만든다.
 async function ensureToday(db, now = new Date(), opts = {}) {
   const today = todayKST(now);
-  return db.runTransaction(async (tx) => {
+  return runTx(db, async (tx) => {
     const ctx = await readDay(tx, db, today, opts.bank);
     commitDay(tx, ctx);
     return { today, day: ctx.day, state: ctx.state };
@@ -140,7 +140,7 @@ async function submitAnswer(db, user, rawText, now = new Date(), opts = {}) {
   if (!text) throw new ThermoError("empty", "답을 적어 주세요");
   if (text.length > MAX_LEN) throw new ThermoError("too-long", `${MAX_LEN}자까지 쓸 수 있어요`);
   const today = todayKST(now);
-  return db.runTransaction(async (tx) => {
+  return runTx(db, async (tx) => {
     const ctx = await readDay(tx, db, today, opts.bank);
     const me = ctx.state[user];
     if (me.locked) throw new ThermoError("locked", "체온이 0°라 잠겨 있어요");
@@ -155,7 +155,10 @@ async function submitAnswer(db, user, rawText, now = new Date(), opts = {}) {
     const temp = clampTemp(me.temp + GAIN);
     const streak = me.lastAnswered === addDays(today, -1) ? (me.streak || 0) + 1 : 1;
     const dayPatch = { [`answers.${user}`]: { text, at: FV().serverTimestamp() } };
+    // 공개 알림은 둘 다 답한 순간 한 번만(첫 답 알림은 없음, 2026-12-03 사용자 결정). revealNotified로 중복 방지.
+    const sendReveal = !!theirs && !ctx.day.revealNotified;
     if (theirs) dayPatch.bothAt = FV().serverTimestamp();
+    if (sendReveal) dayPatch.revealNotified = true;
     if (ctx.dayNew) tx.set(ctx.r.day, { ...ctx.day, answers: { [user]: { text, at: FV().serverTimestamp() } }, bothAt: null, createdAt: FV().serverTimestamp() });
     else tx.update(ctx.r.day, dayPatch);
     const statePatch = {
@@ -166,9 +169,45 @@ async function submitAnswer(db, user, rawText, now = new Date(), opts = {}) {
       tx.set(ctx.r.state, { [user]: { ...me, temp, streak, bestStreak: Math.max(me.bestStreak || 0, streak), answered: (me.answered || 0) + 1, lastAnswered: today } }, { merge: true });
     } else tx.update(ctx.r.state, statePatch);
     logDoc(db, tx, { user, date: today, delta: GAIN, reason: "answer", tempAfter: temp, by: user });
-    notify(db, tx, user, theirs ? "thermo_reveal" : "thermo_answered",
-      theirs ? `${user}도 답했어요! 오늘 질문 답이 공개됐어요 🔓` : `${user}가 오늘 질문에 답했어요! 너도 답하면 공개돼요 💌`);
+    if (sendReveal) {
+      // 알림 수신자 = writer의 상대 → 양쪽에 하나씩
+      const first = other(user);
+      notify(db, tx, user, "thermo_reveal", `${user}도 답했어요! 오늘 질문 답이 공개됐어요 🔓`);   // → 먼저 답한 사람
+      notify(db, tx, first, "thermo_reveal", `오늘 질문 답이 공개됐어요! ${first}의 답을 확인해 봐요 🔓`);   // → 방금 답한 사람
+    }
     return { ok: true, edited: false, temp, revealed: !!theirs, today };
+  });
+}
+
+// 지난 질문에 늦게 답하기(문답집) — 그날 미션은 이미 끝났으니 온도·연속·감점은 전혀 건드리지 않는다.
+// 답만 남기고(late: true), 상대도 답해 있으면 그날이 공개된다. 이미 답한 날은 다시 못 씀(지난 기록은 고정).
+// 공개 알림: 기다리던 상대에게만 1번(늦게 답한 본인은 화면에서 바로 봄). 과거 날짜라 "늦게 열렸어요"로 조용한 문구.
+async function submitLateAnswer(db, user, date, rawText, now = new Date()) {
+  if (!USERS.includes(user)) throw new ThermoError("bad-user", "잘못된 사용자예요");
+  const text = typeof rawText === "string" ? rawText.trim() : "";
+  if (!text) throw new ThermoError("empty", "답을 적어 주세요");
+  if (text.length > MAX_LEN) throw new ThermoError("too-long", `${MAX_LEN}자까지 쓸 수 있어요`);
+  const today = todayKST(now);
+  if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new ThermoError("bad-date", "날짜가 이상해요");
+  if (date >= today) throw new ThermoError("not-past", "오늘 질문은 위에서 답해 주세요");
+  return runTx(db, async (tx) => {
+    const r = refs(db);
+    const [st, dy] = await Promise.all([tx.get(r.state), tx.get(db.doc(`thermoDays/${date}`))]);
+    if (!dy.exists) throw new ThermoError("not-found", "그날 질문이 없어요");
+    const s = st.exists ? st.data() : null;
+    if (s && s[user] && s[user].locked) throw new ThermoError("locked", "체온이 0°라 잠겨 있어요");
+    const day = dy.data();
+    const answers = day.answers || {};
+    if (answers[user]) throw new ThermoError("already", "이미 답한 날이에요");
+    const theirs = answers[other(user)];
+    const patch = { [`answers.${user}`]: { text, at: FV().serverTimestamp(), late: true } };
+    const reveal = !!theirs && !day.revealNotified;
+    if (theirs) patch.bothAt = FV().serverTimestamp();
+    if (reveal) patch.revealNotified = true;
+    tx.update(dy.ref, patch);
+    logDoc(db, tx, { user, date, delta: 0, reason: "late-answer", tempAfter: s && s[user] ? s[user].temp : null, by: user });
+    if (reveal) notify(db, tx, user, "thermo_late", `📖 ${user}가 ${Number(date.slice(5, 7))}/${Number(date.slice(8))} 질문에 늦게 답했어요. 그날 답이 열렸어요`);
+    return { ok: true, revealed: !!theirs };
   });
 }
 
@@ -176,7 +215,7 @@ async function submitAnswer(db, user, rawText, now = new Date(), opts = {}) {
 async function settle(db, now = new Date()) {
   const today = todayKST(now);
   const yesterday = addDays(today, -1);
-  const result = await db.runTransaction(async (tx) => {
+  const result = await runTx(db, async (tx) => {
     const r = refs(db);
     const stSnap = await tx.get(r.state);
     if (!stSnap.exists) { tx.set(r.state, { ...newState(today), updatedAt: FV().serverTimestamp() }); return { init: true }; }
@@ -202,7 +241,9 @@ async function settle(db, now = new Date()) {
       let missed = 0;
       for (const d of dates) {
         if (s.locked) { s.lastSettled = d; continue; }          // 잠긴 동안은 감점 없음
-        const answered = days[d] && days[d].answers && days[d].answers[u];
+        // 늦은 답(late)은 그날 답으로 치지 않는다 — 정산 전에 지난 날을 늦게 채워 감점을 피하는 구멍 방지
+        const a = days[d] && days[d].answers && days[d].answers[u];
+        const answered = a && !a.late;
         if (!answered) {
           s.temp = clampTemp(s.temp - LOSS); s.streak = 0; missed++;
           logDoc(db, tx, { user: u, date: d, delta: -LOSS, reason: "miss", tempAfter: s.temp, by: "system" });
@@ -232,7 +273,7 @@ async function rescuePartner(db, caller, now = new Date()) {
   if (!USERS.includes(caller)) throw new ThermoError("bad-user");
   const today = todayKST(now);
   const target = other(caller);
-  return db.runTransaction(async (tx) => {
+  return runTx(db, async (tx) => {
     const r = refs(db);
     const snap = await tx.get(r.state);
     if (!snap.exists) throw new ThermoError("not-locked", "잠긴 사람이 없어요");
@@ -250,7 +291,7 @@ async function rescuePartner(db, caller, now = new Date()) {
 async function sendSos(db, caller, now = new Date()) {
   if (!USERS.includes(caller)) throw new ThermoError("bad-user");
   const today = todayKST(now);
-  return db.runTransaction(async (tx) => {
+  return runTx(db, async (tx) => {
     const r = refs(db);
     const snap = await tx.get(r.state);
     const me = snap.exists ? snap.data()[caller] : null;
@@ -279,11 +320,24 @@ function unpickPatch(state, day) {
   };
 }
 
+// 동시 트랜잭션 충돌이 ABORTED가 아니라 "Transaction is invalid or closed"(INVALID_ARGUMENT)로 오는 경우가 있어(에뮬레이터에서 25번 중 1번 재현)
+// SDK가 자동 재시도를 안 한다 → 그 오류만 몇 번 다시 시도. 트랜잭션이라 다시 돌려도 결과는 한 번만 반영된다.
+const runTx = (db, fn) => retryClosedTx(() => db.runTransaction(fn));   // 모든 트랜잭션이 이걸로
+async function retryClosedTx(fn, tries = 4) {
+  for (let i = 1; ; i++) {
+    try { return await fn(); } catch (e) {
+      const closed = e && !(e instanceof ThermoError) && (e.code === 3 || e.code === 10) && /Transaction/i.test(String(e.message));
+      if (!closed || i >= tries) throw e;
+      await new Promise((r) => setTimeout(r, 40 * i + Math.random() * 60));
+    }
+  }
+}
+
 async function submitCustom(db, user, rawText, now = new Date(), opts = {}) {
   if (!USERS.includes(user)) throw new ThermoError("bad-user", "잘못된 사용자예요");
   const text = cleanQuestion(rawText);
   const today = todayKST(now);
-  return db.runTransaction(async (tx) => {
+  return runTx(db, async (tx) => {
     const ctx = await readDay(tx, db, today, opts.bank);
     if (ctx.state[user] && ctx.state[user].locked) throw new ThermoError("locked", "체온이 0°라 잠겨 있어요");
     const answered = Object.keys(ctx.day.answers || {}).length > 0;
@@ -317,7 +371,7 @@ async function changeCustom(db, caller, { op, date, text: rawText, admin = false
   const today = todayKST(now);
   if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new ThermoError("bad-date", "날짜가 이상해요");
   const text = op === "edit" ? cleanQuestion(rawText) : null;
-  return db.runTransaction(async (tx) => {
+  return runTx(db, async (tx) => {
     const r = refs(db, today);
     const [cu, dy, st, cfg] = await Promise.all([tx.get(customRef(db, date)), tx.get(db.doc(`thermoDays/${date}`)), tx.get(r.state), tx.get(r.config)]);
     if (!cu.exists) throw new ThermoError("not-found", "그 질문이 없어요");
@@ -360,7 +414,7 @@ async function adminAction(db, caller, { action, user, temp, date } = {}, now = 
     await ensureToday(db, now);
     return { ok: true, settled };
   }
-  return db.runTransaction(async (tx) => {
+  return runTx(db, async (tx) => {
     const r = refs(db);
     const snap = await tx.get(r.state);
     const st = snap.exists ? snap.data() : newState(today);
@@ -427,7 +481,7 @@ async function questionsOverview(db, today, base = QUESTIONS) {
 // 20:00 리마인더 대상 — 오늘 안 답했고 안 잠긴 사람(같은 날 1번만: remindDate 트랜잭션 클레임)
 async function claimReminders(db, now = new Date()) {
   const today = todayKST(now);
-  return db.runTransaction(async (tx) => {
+  return runTx(db, async (tx) => {
     const r = refs(db, today);
     const [st, day] = await Promise.all([tx.get(r.state), tx.get(r.day)]);
     if (!st.exists) return [];
@@ -441,5 +495,5 @@ async function claimReminders(db, now = new Date()) {
 module.exports = {
   USERS, START_TEMP, MAX_TEMP, GAIN, LOSS, MAX_LEN, STATE_PATH,
   ThermoError, todayKST, addDays, activeBank, pickQuestion,
-  ensureToday, submitAnswer, settle, rescuePartner, sendSos, adminAction, claimReminders, submitCustom, changeCustom,
+  ensureToday, submitAnswer, settle, rescuePartner, sendSos, adminAction, claimReminders, submitCustom, changeCustom, submitLateAnswer,
 };

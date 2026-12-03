@@ -168,8 +168,22 @@ test("공개 규칙: 상대 답 전엔 수정 가능(온도 그대로), 둘 다 
   await rejects(T.submitAnswer(db, "지수", "또 고침", kst(d(1), "21:00")), "revealed");
   await rejects(T.submitAnswer(db, "현하", "   ", kst(d(1), "21:00")), "empty");
   await rejects(T.submitAnswer(db, "현하", "가".repeat(101), kst(d(1), "21:00")), "too-long");
-  assert.equal(await count("notifications", (n) => n.type === "thermo_answered"), 1);
-  assert.equal(await count("notifications", (n) => n.type === "thermo_reveal"), 1);
+  // 알림: 첫 답·수정 땐 없음, 둘 다 답한 순간 양쪽에 1개씩(수신자 = writer의 상대), 그 뒤 재시도·거부에도 추가 없음
+  assert.equal(await count("notifications", (n) => n.type === "thermo_answered"), 0);
+  assert.equal(await count("notifications", (n) => n.type === "thermo_reveal"), 2);
+  assert.equal(await count("notifications", (n) => n.type === "thermo_reveal" && n.writer === "현하"), 1);   // → 지수
+  assert.equal(await count("notifications", (n) => n.type === "thermo_reveal" && n.writer === "지수"), 1);   // → 현하
+  assert.equal((await day(d(1))).revealNotified, true);
+});
+
+test("공개 알림: 두 사람이 동시에 답해도 공개 알림은 양쪽 1개씩만", async () => {
+  await T.ensureToday(db, kst(D0));
+  await Promise.all([T.submitAnswer(db, "지수", "a", kst(d(1))), T.submitAnswer(db, "현하", "b", kst(d(1))),
+    T.submitAnswer(db, "지수", "a2", kst(d(1))), T.submitAnswer(db, "현하", "b2", kst(d(1)))].map((p) => p.catch(() => null)));
+  assert.equal(await count("notifications", (n) => n.type === "thermo_reveal"), 2);
+  assert.equal(await count("notifications", (n) => n.type === "thermo_answered"), 0);
+  const s = await state();
+  assert.equal(s.지수.temp, 37.5); assert.equal(s.현하.temp, 37.5);
 });
 
 test("질문: 둘이 같은 질문, 한번 정해지면 문구를 바꿔도 그날은 고정, 다 쓰면 다음 사이클", async () => {
@@ -351,4 +365,61 @@ test("직접 질문: 관리자 삭제(현하 불가) — 예약 삭제, 오늘(�
   await rejects(T.submitCustom(db, "지수", "가".repeat(101), kst(D0)), "too-long");
   await setUser("지수", { temp: 0, locked: true });
   await rejects(T.submitCustom(db, "지수", "잠김 ____", kst(D0)), "locked");
+});
+
+// ── 늦은 답(문답집) ──
+test("늦은 답: 한 명만 답한 지난 날에 늦게 답하면 공개, 온도·연속·감점 그대로, 기다린 사람에게만 알림 1번", async () => {
+  await T.ensureToday(db, kst(D0));
+  await T.ensureToday(db, kst(d(1)));
+  await T.submitAnswer(db, "지수", "지수 답", kst(d(1), "10:00"));       // 현하는 안 답함
+  await T.settle(db, kst(d(2), "00:05"));                                 // 현하 −2
+  let s = await state();
+  assert.equal(s.현하.temp, 34.5); assert.equal(s.지수.temp, 37.5);
+  const before = { ...s.현하 };
+  const r = await T.submitLateAnswer(db, "현하", d(1), "늦은 현하 답", kst(d(3), "15:00"));
+  assert.equal(r.revealed, true);
+  const dd = await day(d(1));
+  assert.equal(dd.answers.현하.text, "늦은 현하 답"); assert.equal(dd.answers.현하.late, true); assert.ok(dd.bothAt);
+  s = await state();
+  assert.equal(s.현하.temp, before.temp); assert.equal(s.현하.streak, before.streak); assert.equal(s.현하.answered, before.answered);
+  assert.equal(s.현하.lastAnswered, before.lastAnswered);
+  // 정산을 다시 돌려도 이미 정산된 날은 그대로(중복 감점·환불 없음)
+  await T.settle(db, kst(d(3), "16:00"));
+  assert.equal((await state()).현하.temp, 34.5 - 2);                     // d(2)는 미답 → −2 한 번만
+  await T.settle(db, kst(d(3), "17:00"));
+  assert.equal((await state()).현하.temp, 32.5);
+  const late = (await db.collection("notifications").get()).docs.map((x) => x.data()).filter((n) => n.type === "thermo_late");
+  assert.equal(late.length, 1); assert.equal(late[0].writer, "현하");      // → 지수에게
+  await rejects(T.submitLateAnswer(db, "현하", d(1), "또", kst(d(3))), "already");
+  await rejects(T.submitLateAnswer(db, "지수", d(1), "또", kst(d(3))), "already");
+});
+
+test("늦은 답: 정산 전(자정~00:05)에 어제를 늦게 채워도 감점은 그대로", async () => {
+  await T.ensureToday(db, kst(D0));
+  await T.ensureToday(db, kst(d(1)));
+  await T.submitLateAnswer(db, "현하", d(1), "꼼수", kst(d(2), "00:01"));   // 날짜가 바뀐 직후, 정산 전
+  await T.settle(db, kst(d(2), "00:05"));
+  const s = await state();
+  assert.equal(s.현하.temp, 34.5); assert.equal(s.지수.temp, 34.5);
+  assert.equal(await count("thermoLog", (l) => l.reason === "miss"), 2);
+});
+
+test("늦은 답: 아무도 안 답한 날도 남길 수 있고(공개 안 됨·알림 없음), 오늘·미래·없는 날·잠긴 사람은 거부", async () => {
+  await T.ensureToday(db, kst(D0));
+  await T.ensureToday(db, kst(d(1)));
+  const r = await T.submitLateAnswer(db, "지수", d(1), "혼자 남김", kst(d(2)));
+  assert.equal(r.revealed, false);
+  const dd = await day(d(1));
+  assert.equal(dd.bothAt, null); assert.equal(dd.answers.지수.late, true);
+  assert.equal(await count("notifications", (n) => n.type === "thermo_late"), 0);
+  // 나중에 현하가 채우면 공개 + 지수에게 알림
+  await T.submitLateAnswer(db, "현하", d(1), "나도", kst(d(4)));
+  assert.ok((await day(d(1))).bothAt);
+  assert.equal(await count("notifications", (n) => n.type === "thermo_late" && n.writer === "현하"), 1);
+  await rejects(T.submitLateAnswer(db, "지수", d(2), "오늘", kst(d(2))), "not-past");
+  await rejects(T.submitLateAnswer(db, "지수", d(5), "미래", kst(d(2))), "not-past");
+  await rejects(T.submitLateAnswer(db, "지수", "2020-01-01", "옛날", kst(d(2))), "not-found");
+  await rejects(T.submitLateAnswer(db, "지수", d(1), "   ", kst(d(2))), "empty");
+  await setUser("지수", { temp: 0, locked: true });
+  await rejects(T.submitLateAnswer(db, "지수", D0, "잠김", kst(d(2))), "locked");
 });

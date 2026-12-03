@@ -23,6 +23,7 @@ export const thermoAnswer = call('thermoAnswer');
 export const thermoRescue = call('thermoRescue');
 export const thermoSos = call('thermoSos');
 export const thermoAdmin = call('thermoAdmin');
+export const thermoLateAnswer = call('thermoLateAnswer');   // { date, text } 지난 질문 늦은 답(체온 변화 없음)
 export const thermoCustom = call('thermoCustom');   // { op: 'submit'|'edit'|'cancel', text, date }
 
 // 표시용 KST 날짜(서버 응답이 오기 전 임시값 — 판정은 서버가 한다)

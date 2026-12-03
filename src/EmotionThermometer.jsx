@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Box, Typography, CircularProgress, TextField } from '@mui/material';
-import { collection, doc, getDoc, limit, onSnapshot, orderBy, query } from 'firebase/firestore';
+import { doc, getDoc, onSnapshot } from 'firebase/firestore';
 import confetti from 'canvas-confetti';
 import { db } from './firebase';
 import { alpha, B } from './lib/constants';
@@ -9,6 +9,7 @@ import { recordCheckin } from './CharacterPet';
 import { useThermo } from './hooks/useThermoState';
 import ThermoRescueCard from './components/ThermoRescueCard';
 import ThermoCustomQuestion from './components/ThermoCustomQuestion';
+import ThermoArchive from './components/ThermoArchive';
 import {
   otherOf, thermoToday, thermoAnswer, kstToday, addDays, fmtMD, fmtTemp, levelOf, fillOf, tempColor,
   START_TEMP, LOSS, MAX_LEN,
@@ -330,41 +331,6 @@ function QuestionCard({ currentUser, day, today, onAnswered }) {
   );
 }
 
-function History({ currentUser, today }) {
-  const [days, setDays] = useState(null);
-  const partner = otherOf(currentUser);
-  useEffect(() => onSnapshot(query(collection(db, 'thermoDays'), orderBy('date', 'desc'), limit(31)),
-    (snap) => setDays(snap.docs.map((d) => d.data())), () => setDays([])), []);
-  const past = (days || []).filter((d) => d.date < today).slice(0, 30);
-  if (!past.length) return null;
-  return (
-    <Box sx={card}>
-      <Typography sx={{ fontFamily: jua, fontSize: '0.95rem', color: B.pants, mb: 1.5 }}>📚 지난 질문</Typography>
-      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.75 }}>
-        {past.map((d) => {
-          const a = d.answers || {};
-          const both = !!(a[currentUser] && a[partner]);
-          return (
-            <Box key={d.date} sx={{ pb: 1.5, borderBottom: `1px dashed ${alpha(B.dark, '1a')}`, '&:last-child': { borderBottom: 'none', pb: 0 } }}>
-              <Typography sx={{ fontFamily: font, fontSize: '0.7rem', color: alpha(B.dark, '77') }}>{fmtMD(d.date)}</Typography>
-              <QuestionText text={d.text} size="0.88rem" />
-              <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5, mt: 0.6 }}>
-                <Line who={currentUser} text={a[currentUser]?.text} />
-                <Line who={partner} text={both ? a[partner].text : null} locked={!!a[partner] && !a[currentUser]} />
-              </Box>
-            </Box>
-          );
-        })}
-      </Box>
-    </Box>
-  );
-}
-const Line = ({ who, text, locked }) => (
-  <Typography sx={{ fontFamily: font, fontSize: '0.8rem', color: text ? B.dark : alpha(B.dark, '66'), lineHeight: 1.45, wordBreak: 'break-word' }}>
-    <b>{who}</b> · {text || (locked ? '🔒 내가 안 답한 날이라 못 봐요' : '안 답했어요 🥶')}
-  </Typography>
-);
-
 export default function EmotionThermometer({ currentUser }) {
   const st = useThermo();
   const partner = otherOf(currentUser);
@@ -419,7 +385,7 @@ export default function EmotionThermometer({ currentUser }) {
       {err && !day && <Typography sx={{ fontFamily: font, fontSize: '0.8rem', color: B.danger, textAlign: 'center' }}>{err}</Typography>}
       <QuestionCard currentUser={currentUser} day={day} today={today} />
       <ThermoCustomQuestion currentUser={currentUser} day={day} today={today} />
-      <History currentUser={currentUser} today={today} />
+      <ThermoArchive currentUser={currentUser} today={today} locked={!!me?.locked} />
     </Box>
   );
 }

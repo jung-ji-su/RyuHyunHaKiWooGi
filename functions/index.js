@@ -117,6 +117,7 @@ const ROUTE = {
   thermo_rescued:  `${BASE}/thermo`,
   thermo_sos:      `${BASE}/thermo`,
   thermo_custom:   `${BASE}/thermo`,
+  thermo_late:     `${BASE}/thermo`,
   coupon:       `${BASE}/coupons`,
   coupon_used:  `${BASE}/coupons`,
   photo:        `${BASE}/photobooth`,
@@ -577,6 +578,8 @@ exports.thermoAnswer = thermoCall((me, d) => thermo.submitAnswer(admin.firestore
 exports.thermoRescue = thermoCall((me) => thermo.rescuePartner(admin.firestore(), me));
 exports.thermoSos = thermoCall((me) => thermo.sendSos(admin.firestore(), me));
 exports.thermoAdmin = thermoCall((me, d) => thermo.adminAction(admin.firestore(), me, { action: d.action, user: d.user, temp: d.temp, date: d.date }));
+// 지난 질문에 늦게 답하기(문답집): 온도 변화 없음, 상대도 답했으면 그날 공개
+exports.thermoLateAnswer = thermoCall((me, d) => thermo.submitLateAnswer(admin.firestore(), me, d.date, d.text));
 // 직접 만든 질문: submit(오늘 교체 또는 예약) / edit·cancel(작성자, 아무도 답하기 전까지)
 exports.thermoCustom = thermoCall((me, d) => (d.op === "submit"
   ? thermo.submitCustom(admin.firestore(), me, d.text)
