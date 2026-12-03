@@ -259,3 +259,11 @@
 - 단계 표는 `src/lib/thermoLevels.js`(단위 테스트 `node --test src/lib/thermoLevels.test.js`). 구간 [시작, 다음 시작): 1 꽁꽁 0~ · 2 덜덜 15~ · 3 딱 좋아 36.5~ · 4 노곤노곤 50~ · 5 뜨끈 80~ · 6 후끈 120~ · 7 화끈 165~ · 8 펄펄 210~ · 9 부글부글 260~ · 10 용암 320~365.
 - 이미지 `src/assets/thermo/buri1~10.webp`(330px 투명, 10장 같은 영역으로 잘라 크기 일정). 원본 변환: `node scripts/convert_thermo.js <1>…<10>`(JPEG 흰 배경은 가장자리와 이어진 부분만 투명화).
 - 단계가 오르면 기기별로 한 번 축하(`localStorage thermoLevelSeen.<이름>`), 내려갈 땐 없음.
+
+### 직접 만든 질문 · 유리 온도계 (2026-12-03)
+- "질문 작성하기"(둘 다): 서버 `submitCustom`/`changeCustom`(callable `thermoCustom`). 저장 `thermoCustom/{YYYY-MM-DD}`(날짜당 1개).
+  - 오늘 아무도 안 답했고 오늘이 아직 직접 질문이 아니면 → 오늘 질문 즉시 교체(뽑혀 있던 자동 질문은 qUsed에서 빼서 다음에 다시 나옴).
+  - 아니면 → 내일부터 비어 있는 첫 날로 예약(최대 30일). `readDay`가 그날 문서를 만들 때 예약을 먼저 쓴다.
+  - 작성자만 아무도 답하기 전까지 수정·취소(오늘 것 취소 → 원래 자동 질문 복귀). 관리자는 `thermoAdmin deleteCustom`.
+  - 상대가 예약한 질문은 그날까지 화면에서 내용 숨김. 빈칸 표기는 서버가 `____`로 통일.
+- 수은 색 `tempColor`(thermoLevels.js): 36.5 미만 파랑, 이상 빨강(높을수록 진하게). 유리관 SVG는 `GlassThermo`(EmotionThermometer.jsx).

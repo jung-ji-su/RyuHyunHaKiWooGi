@@ -23,6 +23,7 @@ export const thermoAnswer = call('thermoAnswer');
 export const thermoRescue = call('thermoRescue');
 export const thermoSos = call('thermoSos');
 export const thermoAdmin = call('thermoAdmin');
+export const thermoCustom = call('thermoCustom');   // { op: 'submit'|'edit'|'cancel', text, date }
 
 // 표시용 KST 날짜(서버 응답이 오기 전 임시값 — 판정은 서버가 한다)
 export const kstToday = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' }).format(new Date());
@@ -34,4 +35,4 @@ export const fmtMD = (iso) => `${Number(iso.slice(5, 7))}/${Number(iso.slice(8, 
 export const fmtTemp = (t) => `${Number.isInteger(t) ? t : Number(t).toFixed(1)}°`;
 
 // 체온 10단계·수은 높이(상한 365°)는 thermoLevels.js(순수 함수, 단위 테스트 있음)
-export { LEVELS, levelOf, fillOf, MAX_TEMP } from './thermoLevels';
+export { LEVELS, levelOf, fillOf, MAX_TEMP, tempColor, isWarm } from './thermoLevels';

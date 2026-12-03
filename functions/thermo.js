@@ -46,7 +46,8 @@ function activeBank(config = {}, base = QUESTIONS) {
     .map((q) => ({ id: q.id, cat: "extra", text: q.text.trim(), extra: true }));
   return [...base.map((q) => ({ ...q })), ...extra]
     .filter((q) => !off.has(q.id))
-    .map((q) => (typeof edits[q.id] === "string" && edits[q.id].trim() ? { ...q, text: edits[q.id].trim() } : q));
+    .map((q) => (typeof edits[q.id] === "string" && edits[q.id].trim() ? { ...q, text: edits[q.id].trim() } : q))
+    .map((q) => ({ ...q, text: normBlank(q.text) }));
 }
 
 // 결정론적 해시(FNV-1a) — 같은 날짜·사이클이면 항상 같은 값
@@ -76,6 +77,10 @@ function newState(today) {
   return { startDate: today, 지수: newUser(today), 현하: newUser(today), qCycle: 1, qUsed: [], qLast: {} };
 }
 
+const customRef = (db, date) => db.doc(`thermoCustom/${date}`);
+const CUSTOM_AHEAD = 30;   // 예약은 최대 30일 뒤까지(하루 1개)
+// 빈칸 표기 통일: ___ / _____ 등 → ____ (화면이 ____로 빈칸을 그린다)
+const normBlank = (t) => t.replace(/_{3,}/g, "____");
 const refs = (db, date) => ({
   state: db.doc(STATE_PATH),
   config: db.doc(CONFIG_PATH),
@@ -88,11 +93,16 @@ const notify = (db, tx, writer, type, content) =>
 // 트랜잭션 안에서: 상태(없으면 생성 예정)와 오늘 질문 문서(없으면 생성 예정)를 읽는다. 쓰기는 commitDay가 한다.
 async function readDay(tx, db, today, bankBase) {
   const r = refs(db, today);
-  const [stSnap, daySnap, cfgSnap] = await Promise.all([tx.get(r.state), tx.get(r.day), tx.get(r.config)]);
+  const [stSnap, daySnap, cfgSnap, cuSnap] = await Promise.all([tx.get(r.state), tx.get(r.day), tx.get(r.config), tx.get(customRef(db, today))]);
   const fresh = !stSnap.exists;
   const state = fresh ? newState(today) : stSnap.data();
   let day = daySnap.exists ? daySnap.data() : null;
   let dayNew = false, qPatch = null;
+  if (!day && cuSnap.exists) {   // 예약된 직접 만든 질문이 그날 질문(자동 질문은 소모하지 않음)
+    const c = cuSnap.data();
+    day = { date: today, questionId: `c-${today}`, text: c.text, cycle: state.qCycle || 1, prevDate: null, answers: {}, bothAt: null, custom: { author: c.author } };
+    dayNew = true;
+  }
   if (!day) {
     const { q, cycle, used } = pickQuestion(today, state, activeBank(cfgSnap.exists ? cfgSnap.data() : {}, bankBase));
     const prevDate = (state.qLast || {})[q.id] || null;
@@ -252,11 +262,96 @@ async function sendSos(db, caller, now = new Date()) {
   });
 }
 
+// ── 직접 만든 질문 ─────────────────────────────────────────────
+// 아무도 안 답했고 오늘이 아직 직접 만든 질문이 아니면 → 오늘 질문을 즉시 교체(뽑혀 있던 자동 질문은 소모 취소).
+// 아니면 → 비어 있는 가장 가까운 날(내일부터)로 예약. 하루 1개. 작성자는 아무도 답하기 전까지 수정·취소.
+function cleanQuestion(raw) {
+  const t = typeof raw === "string" ? normBlank(raw.trim()) : "";
+  if (!t) throw new ThermoError("empty", "질문을 적어 주세요");
+  if (t.length > MAX_LEN) throw new ThermoError("too-long", `${MAX_LEN}자까지 쓸 수 있어요`);
+  return t;
+}
+// 자동 질문을 오늘 몫에서 빼기(qUsed에서 제거, qLast는 그 전 출제일로 되돌림)
+function unpickPatch(state, day) {
+  return {
+    qUsed: (Array.isArray(state.qUsed) ? state.qUsed : []).filter((id) => id !== day.questionId),
+    [`qLast.${day.questionId}`]: day.prevDate || FV().delete(),
+  };
+}
+
+async function submitCustom(db, user, rawText, now = new Date(), opts = {}) {
+  if (!USERS.includes(user)) throw new ThermoError("bad-user", "잘못된 사용자예요");
+  const text = cleanQuestion(rawText);
+  const today = todayKST(now);
+  return db.runTransaction(async (tx) => {
+    const ctx = await readDay(tx, db, today, opts.bank);
+    if (ctx.state[user] && ctx.state[user].locked) throw new ThermoError("locked", "체온이 0°라 잠겨 있어요");
+    const answered = Object.keys(ctx.day.answers || {}).length > 0;
+    const c = { author: user, text, createdAt: FV().serverTimestamp() };
+    if (!answered && !ctx.day.custom) {
+      const day = { date: today, questionId: `c-${today}`, text, cycle: ctx.day.cycle || ctx.state.qCycle || 1, prevDate: null, answers: {}, bothAt: null, custom: { author: user } };
+      if (ctx.fresh) tx.set(ctx.r.state, { ...ctx.state, updatedAt: FV().serverTimestamp() });       // 자동 질문은 아예 안 뽑은 것으로
+      else if (!ctx.dayNew) tx.update(ctx.r.state, { ...unpickPatch(ctx.state, ctx.day), updatedAt: FV().serverTimestamp() });
+      tx.set(ctx.r.day, { ...day, createdAt: FV().serverTimestamp() });
+      tx.set(customRef(db, today), { ...c, date: today });
+      notify(db, tx, user, "thermo_custom", `✍️ ${user}가 오늘 질문을 직접 만들었어요! "${text}"`);
+      return { ok: true, date: today, today: true };
+    }
+    // 예약: 내일부터 비어 있는 날(직접 만든 질문도, 이미 만들어진 질문 문서도 없는 날)
+    let date = null;
+    for (let i = 1; i <= CUSTOM_AHEAD && !date; i++) {
+      const d = addDays(today, i);
+      const [cu, dy] = await Promise.all([tx.get(customRef(db, d)), tx.get(db.doc(`thermoDays/${d}`))]);
+      if (!cu.exists && !dy.exists) date = d;
+    }
+    if (!date) throw new ThermoError("full", `${CUSTOM_AHEAD}일 뒤까지 예약이 꽉 찼어요`);
+    commitDay(tx, ctx);
+    tx.set(customRef(db, date), { ...c, date });
+    notify(db, tx, user, "thermo_custom", `✍️ ${user}가 질문을 만들었어요(${Number(date.slice(5, 7))}/${Number(date.slice(8))} 질문으로 예약)`);
+    return { ok: true, date, today: false };
+  });
+}
+
+// 수정·취소(작성자) / 삭제(관리자). 오늘 것은 아무도 안 답했을 때만. 오늘 것을 취소하면 자동 질문으로 돌아간다.
+async function changeCustom(db, caller, { op, date, text: rawText, admin = false }, now = new Date(), opts = {}) {
+  const today = todayKST(now);
+  if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new ThermoError("bad-date", "날짜가 이상해요");
+  const text = op === "edit" ? cleanQuestion(rawText) : null;
+  return db.runTransaction(async (tx) => {
+    const r = refs(db, today);
+    const [cu, dy, st, cfg] = await Promise.all([tx.get(customRef(db, date)), tx.get(db.doc(`thermoDays/${date}`)), tx.get(r.state), tx.get(r.config)]);
+    if (!cu.exists) throw new ThermoError("not-found", "그 질문이 없어요");
+    if (!admin && cu.data().author !== caller) throw new ThermoError("forbidden", "내가 만든 질문만 고칠 수 있어요");
+    if (date < today) {
+      if (!admin || op !== "delete") throw new ThermoError("past", "지난 질문은 못 고쳐요");
+      tx.delete(customRef(db, date));   // 기록 목록에서만 지움(그날 질문·답은 그대로)
+      return { ok: true };
+    }
+    const day = dy.exists ? dy.data() : null;
+    if (day && Object.keys(day.answers || {}).length) throw new ThermoError("answered", "이미 답한 사람이 있어서 못 바꿔요");
+    if (op === "edit") {
+      tx.update(customRef(db, date), { text, editedAt: FV().serverTimestamp() });
+      if (day) tx.update(dy.ref, { text });
+      return { ok: true };
+    }
+    tx.delete(customRef(db, date));
+    if (day && day.custom && date === today) {   // 오늘 질문을 자동 질문으로 되돌림
+      const state = st.exists ? st.data() : newState(today);
+      const { q, cycle, used } = pickQuestion(today, state, activeBank(cfg.exists ? cfg.data() : {}, opts.bank));
+      const prevDate = (state.qLast || {})[q.id] || null;
+      tx.set(dy.ref, { date: today, questionId: q.id, text: q.text, cycle, prevDate, answers: {}, bothAt: null, createdAt: FV().serverTimestamp() });
+      if (st.exists) tx.update(r.state, { qCycle: cycle, qUsed: used, [`qLast.${q.id}`]: today, updatedAt: FV().serverTimestamp() });
+    } else if (day) tx.delete(dy.ref);   // (미래 날짜 문서는 원래 없지만 혹시 있으면 같이 정리)
+    return { ok: true };
+  });
+}
+
 // 관리자(지수 전용). 지수가 잠겨 있으면 "둘 다 잠겼을 때"만 허용(혼자 잠겼을 때 스스로 푸는 것 방지).
-async function adminAction(db, caller, { action, user, temp } = {}, now = new Date()) {
+async function adminAction(db, caller, { action, user, temp, date } = {}, now = new Date()) {
   if (caller !== ADMIN) throw new ThermoError("forbidden", "관리자만 할 수 있어요");
   const today = todayKST(now);
   if (action === "questions") return questionsOverview(db, today);
+  if (action === "deleteCustom") return changeCustom(db, caller, { op: "delete", date, admin: true }, now);
   if (action === "resettle") {
     const snap = await db.doc(STATE_PATH).get();
     const st = snap.exists ? snap.data() : null;
@@ -304,24 +399,29 @@ async function adminAction(db, caller, { action, user, temp } = {}, now = new Da
 // 관리자 질문 관리용(읽기 전용): 오늘 질문, 내일 예상 질문(지금 설정 기준), 전체 목록(수정·숨김 표시)
 async function questionsOverview(db, today, base = QUESTIONS) {
   const r = refs(db, today);
-  const [stSnap, daySnap, cfgSnap] = await Promise.all([r.state.get(), r.day.get(), r.config.get()]);
+  const tomorrow = addDays(today, 1);
+  const [stSnap, daySnap, cfgSnap, cuToday, cuTomorrow, cuList] = await Promise.all([r.state.get(), r.day.get(), r.config.get(),
+    customRef(db, today).get(), customRef(db, tomorrow).get(), db.collection("thermoCustom").orderBy("date", "desc").limit(40).get()]);
   const cfg = cfgSnap.exists ? cfgSnap.data() : {};
   const st = stSnap.exists ? stSnap.data() : newState(today);
   const bank = activeBank(cfg, base);
   const todayDay = daySnap.exists ? daySnap.data() : null;
-  // 오늘 문서가 아직 없으면 오늘 몫을 먼저 뽑은 상태에서 내일을 계산
+  // 오늘 문서가 아직 없으면 오늘 몫(예약된 직접 질문 또는 자동)을 먼저 정한 상태에서 내일을 계산
   let q = { qCycle: st.qCycle, qUsed: st.qUsed };
-  let todayQ = todayDay ? { id: todayDay.questionId, text: todayDay.text } : null;
-  if (!todayDay && bank.length) { const p = pickQuestion(today, q, bank); q = { qCycle: p.cycle, qUsed: p.used }; todayQ = { id: p.q.id, text: p.q.text, expected: true }; }
-  const tomorrow = addDays(today, 1);
-  const t = bank.length ? pickQuestion(tomorrow, q, bank) : null;
+  let todayQ = todayDay ? { id: todayDay.questionId, text: todayDay.text, author: todayDay.custom ? todayDay.custom.author : null } : null;
+  if (!todayDay && cuToday.exists) todayQ = { id: `c-${today}`, text: cuToday.data().text, author: cuToday.data().author, expected: true };
+  else if (!todayDay && bank.length) { const p = pickQuestion(today, q, bank); q = { qCycle: p.cycle, qUsed: p.used }; todayQ = { id: p.q.id, text: p.q.text, expected: true }; }
+  let t = null;
+  if (cuTomorrow.exists) t = { date: tomorrow, id: `c-${tomorrow}`, text: cuTomorrow.data().text, author: cuTomorrow.data().author };
+  else if (bank.length) { const p = pickQuestion(tomorrow, q, bank); t = { date: tomorrow, id: p.q.id, text: p.q.text }; }
+  const customs = cuList.docs.map((d) => ({ date: d.id, author: d.data().author, text: d.data().text }));
   const off = new Set(Array.isArray(cfg.off) ? cfg.off : []);
   const edits = cfg.edits && typeof cfg.edits === "object" ? cfg.edits : {};
   const extra = (Array.isArray(cfg.extra) ? cfg.extra : []).filter((x) => x && typeof x.id === "string" && typeof x.text === "string");
   const used = new Set(Array.isArray(q.qUsed) ? q.qUsed : []);
   const list = [...base.map((x) => ({ id: x.id, cat: x.cat, base: x.text })), ...extra.map((x) => ({ id: x.id, cat: "extra", base: x.text }))]
     .map((x) => ({ ...x, text: typeof edits[x.id] === "string" && edits[x.id].trim() ? edits[x.id].trim() : x.base, edited: typeof edits[x.id] === "string", off: off.has(x.id), used: used.has(x.id) }));
-  return { today, todayQ, tomorrow: t ? { date: tomorrow, id: t.q.id, text: t.q.text } : null, cycle: q.qCycle || 1, active: bank.length, list };
+  return { today, todayQ, tomorrow: t, cycle: q.qCycle || 1, active: bank.length, list, customs };
 }
 
 // 20:00 리마인더 대상 — 오늘 안 답했고 안 잠긴 사람(같은 날 1번만: remindDate 트랜잭션 클레임)
@@ -341,5 +441,5 @@ async function claimReminders(db, now = new Date()) {
 module.exports = {
   USERS, START_TEMP, MAX_TEMP, GAIN, LOSS, MAX_LEN, STATE_PATH,
   ThermoError, todayKST, addDays, activeBank, pickQuestion,
-  ensureToday, submitAnswer, settle, rescuePartner, sendSos, adminAction, claimReminders,
+  ensureToday, submitAnswer, settle, rescuePartner, sendSos, adminAction, claimReminders, submitCustom, changeCustom,
 };

@@ -248,5 +248,107 @@ test("관리자 질문 미리보기: 내일 예상 = 실제 내일 질문, 수�
   assert.equal(ex.text, "추가 질문 수정본 ___"); assert.equal(ex.base, "추가 질문 ___"); assert.equal(ex.edited, true);
   assert.equal(o.tomorrow.id, "x-1");
   await T.ensureToday(db, kst(d(2)));
-  assert.equal((await day(d(2))).text, "추가 질문 수정본 ___");
+  assert.equal((await day(d(2))).text, "추가 질문 수정본 ____");   // 출제 땐 빈칸 표기 통일
+});
+
+// ── 직접 만든 질문 ──
+const cdoc = async (date) => { const s = await db.doc(`thermoCustom/${date}`).get(); return s.exists ? s.data() : null; };
+
+test("직접 질문: 아무도 안 답했으면 오늘 즉시 교체(자동 질문 소모 취소), 작성자 표시, 답하면 +1°", async () => {
+  await T.ensureToday(db, kst(D0));
+  const auto = await day(D0);
+  assert.ok((await state()).qUsed.includes(auto.questionId));
+  const r = await T.submitCustom(db, "현하", "  우리 첫 데이트 장소는 ___ 였지  ", kst(D0, "13:00"));
+  assert.deepEqual([r.date, r.today], [D0, true]);
+  const dd = await day(D0);
+  assert.equal(dd.text, "우리 첫 데이트 장소는 ____ 였지");            // 빈칸 표기 통일
+  assert.deepEqual(dd.custom, { author: "현하" });
+  assert.equal((await state()).qUsed.includes(auto.questionId), false); // 자동 질문은 다음에 다시 나올 수 있음
+  assert.equal((await cdoc(D0)).author, "현하");
+  await T.submitAnswer(db, "지수", "한강", kst(D0, "14:00"));
+  assert.equal((await state()).지수.temp, 37.5);
+  assert.ok(await count("notifications", (n) => n.type === "thermo_custom") === 1);
+});
+
+test("직접 질문: 상태·오늘 문서가 아직 없을 때도 바로 오늘 질문이 됨", async () => {
+  const r = await T.submitCustom(db, "지수", "오늘 ____ 먹자", kst(D0, "09:00"));
+  assert.equal(r.today, true);
+  assert.equal((await day(D0)).text, "오늘 ____ 먹자");
+  assert.deepEqual((await state()).qUsed, []);
+});
+
+test("직접 질문: 두 사람 동시 작성 → 하나는 오늘, 하나는 내일 예약, 예약은 다음 날 실제로 출제", async () => {
+  await T.ensureToday(db, kst(D0));
+  const [a, b] = await Promise.all([T.submitCustom(db, "지수", "지수 질문 ____", kst(D0, "10:00")), T.submitCustom(db, "현하", "현하 질문 ____", kst(D0, "10:00"))]);
+  const dates = [a.date, b.date].sort();
+  assert.deepEqual(dates, [D0, d(1)]);
+  const first = a.today ? "지수" : "현하", second = a.today ? "현하" : "지수";
+  assert.equal((await day(D0)).custom.author, first);
+  assert.equal((await day(d(1))), undefined);                      // 예약일 문서는 그날 생긴다
+  const o = await T.adminAction(db, "지수", { action: "questions" }, kst(D0, "20:00"));
+  assert.equal(o.tomorrow.text, `${second} 질문 ____`); assert.equal(o.tomorrow.author, second);
+  assert.equal(o.customs.length, 2);
+  await T.settle(db, kst(d(1), "00:05")); await T.ensureToday(db, kst(d(1), "00:05"));
+  const t = await day(d(1));
+  assert.equal(t.text, `${second} 질문 ____`); assert.deepEqual(t.custom, { author: second });
+});
+
+test("직접 질문: 이미 누가 답했으면 내일로 예약(오늘 질문·답 그대로), 내일도 차 있으면 모레", async () => {
+  await T.ensureToday(db, kst(D0));
+  const before = await day(D0);
+  await T.submitAnswer(db, "지수", "ㅎ", kst(D0, "10:00"));
+  let r = await T.submitCustom(db, "현하", "첫 번째 ____", kst(D0, "11:00"));
+  assert.deepEqual([r.date, r.today], [d(1), false]);
+  const after = await day(D0);
+  assert.equal(after.text, before.text); assert.equal(after.answers.지수.text, "ㅎ");
+  r = await T.submitCustom(db, "지수", "두 번째 ____", kst(D0, "11:01"));
+  assert.equal(r.date, d(2));
+  // 오늘이 이미 직접 질문이어도(아무도 안 답했더라도) 하루 1개 → 예약
+  await T.ensureToday(db, kst(d(1)));
+  r = await T.submitCustom(db, "지수", "세 번째 ____", kst(d(1), "09:00"));
+  assert.equal(r.date, d(3));
+});
+
+test("직접 질문: 작성자만 수정·취소, 아무도 답하기 전까지만 / 취소하면 원래 자동 질문으로", async () => {
+  await T.ensureToday(db, kst(D0));
+  const auto = await day(D0);
+  await T.submitCustom(db, "현하", "원래 ____", kst(D0, "10:00"));
+  await rejects(T.changeCustom(db, "지수", { op: "edit", date: D0, text: "남의 것 ____" }, kst(D0)), "forbidden");
+  await T.changeCustom(db, "현하", { op: "edit", date: D0, text: "고친 ____" }, kst(D0, "10:05"));
+  assert.equal((await day(D0)).text, "고친 ____"); assert.equal((await cdoc(D0)).text, "고친 ____");
+  await T.changeCustom(db, "현하", { op: "cancel", date: D0 }, kst(D0, "10:10"));
+  const back = await day(D0);
+  assert.equal(back.questionId, auto.questionId); assert.equal(back.custom, undefined);
+  assert.equal(await cdoc(D0), null);
+  assert.ok((await state()).qUsed.includes(auto.questionId));
+  // 다시 작성 → 답 달린 뒤엔 수정·취소 불가
+  await T.submitCustom(db, "현하", "다시 ____", kst(D0, "11:00"));
+  await T.submitAnswer(db, "지수", "ㅎ", kst(D0, "11:30"));
+  await rejects(T.changeCustom(db, "현하", { op: "edit", date: D0, text: "또 ____" }, kst(D0, "12:00")), "answered");
+  await rejects(T.changeCustom(db, "현하", { op: "cancel", date: D0 }, kst(D0, "12:00")), "answered");
+  // 예약은 그날 전까지 자유롭게 수정·취소, 취소하면 그날은 자동 질문
+  const r = await T.submitCustom(db, "현하", "예약 ____", kst(D0, "13:00"));
+  await T.changeCustom(db, "현하", { op: "edit", date: r.date, text: "예약 고침 ____" }, kst(D0, "13:01"));
+  assert.equal((await cdoc(r.date)).text, "예약 고침 ____");
+  await T.changeCustom(db, "현하", { op: "cancel", date: r.date }, kst(D0, "13:02"));
+  await T.ensureToday(db, kst(r.date));
+  assert.equal((await day(r.date)).custom, undefined);
+  // 지난 날짜는 작성자도 못 고침
+  await rejects(T.changeCustom(db, "현하", { op: "edit", date: D0, text: "x ____" }, kst(d(1))), "past");
+});
+
+test("직접 질문: 관리자 삭제(현하 불가) — 예약 삭제, 오늘(답 없음) 삭제는 자동 질문 복귀, 잠긴 사람·빈 글·긴 글 거부", async () => {
+  await T.ensureToday(db, kst(D0));
+  const auto = await day(D0);
+  await T.submitCustom(db, "현하", "오늘 것 ____", kst(D0));
+  const r = await T.submitCustom(db, "현하", "예약 것 ____", kst(D0));
+  await rejects(T.adminAction(db, "현하", { action: "deleteCustom", date: r.date }, kst(D0)), "forbidden");
+  await T.adminAction(db, "지수", { action: "deleteCustom", date: r.date }, kst(D0));
+  assert.equal(await cdoc(r.date), null);
+  await T.adminAction(db, "지수", { action: "deleteCustom", date: D0 }, kst(D0));
+  assert.equal((await day(D0)).questionId, auto.questionId);
+  await rejects(T.submitCustom(db, "지수", "   ", kst(D0)), "empty");
+  await rejects(T.submitCustom(db, "지수", "가".repeat(101), kst(D0)), "too-long");
+  await setUser("지수", { temp: 0, locked: true });
+  await rejects(T.submitCustom(db, "지수", "잠김 ____", kst(D0)), "locked");
 });

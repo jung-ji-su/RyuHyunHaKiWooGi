@@ -154,12 +154,28 @@ export default function AdminThermo() {
       {qs && (
         <>
           <div style={{ fontSize: 12, lineHeight: 1.6, background: '#fafafa', borderRadius: 8, padding: '8px 10px' }}>
-            <div><b>오늘</b>{qs.todayQ?.expected ? ' (예상)' : ''} · {qs.todayQ?.text || '—'}</div>
-            <div><b>내일 예상</b> · {qs.tomorrow?.text || '—'}</div>
+            <div><b>오늘</b>{qs.todayQ?.expected ? ' (예상)' : ''} · {qs.todayQ?.text || '—'}{qs.todayQ?.author ? ` ✍️${qs.todayQ.author}` : ''}</div>
+            <div><b>내일 예상</b> · {qs.tomorrow?.text || '—'}{qs.tomorrow?.author ? ` ✍️${qs.tomorrow.author}(예약)` : ''}</div>
             <div style={{ color: '#999' }}>{qs.cycle}바퀴째 · 출제 가능 {qs.active}개 · 오늘 질문은 이미 고정돼 수정해도 내일부터 반영</div>
           </div>
+          <div style={{ ...sub, marginTop: 12 }}>✍️ 둘이 만든 질문 ({qs.customs?.length || 0})</div>
+          <div style={{ maxHeight: 200, overflowY: 'auto' }}>
+            {(qs.customs || []).length === 0 ? <div style={{ fontSize: 12, color: '#bbb' }}>아직 없어요</div> : qs.customs.map((c) => (
+              <div key={c.date} style={{ display: 'flex', gap: 6, alignItems: 'flex-start', padding: '6px 0', borderBottom: '1px solid #f3f3f3' }}>
+                <div style={{ flex: 1, minWidth: 0, fontSize: 12.5, lineHeight: 1.45 }}>
+                  {c.text}
+                  <div style={{ fontSize: 10.5, color: '#aaa' }}>{c.date} · {c.author}{c.date > qs.today ? ' · 예약' : c.date === qs.today ? ' · 오늘' : ''}</div>
+                </div>
+                <button style={b('#C0392B', !!busy)} disabled={!!busy}
+                  onClick={() => window.confirm(c.date < qs.today ? '목록에서만 지울까요? (그날 질문·답은 그대로)' : c.date === qs.today ? '오늘 질문을 원래 자동 질문으로 되돌릴까요? (답이 있으면 안 돼요)' : '이 예약을 지울까요?')
+                    && run('delc', async () => { await thermoAdmin({ action: 'deleteCustom', date: c.date }); setQs(await thermoAdmin({ action: 'questions' })); }, `${c.date} 삭제`)}>
+                  삭제
+                </button>
+              </div>
+            ))}
+          </div>
           <div style={{ display: 'flex', gap: 6, marginTop: 8 }}>
-            <input style={input} placeholder="새 질문 (빈칸은 ___ )" value={newQ} maxLength={80} onChange={(e) => setNewQ(e.target.value)} />
+            <input style={input} placeholder="새 질문 (빈칸은 ____ )" value={newQ} maxLength={80} onChange={(e) => setNewQ(e.target.value)} />
             <button style={b('#E8630A', !!busy)} disabled={!!busy} onClick={addQ}>추가</button>
           </div>
           <div style={{ display: 'flex', gap: 6, marginTop: 8 }}>

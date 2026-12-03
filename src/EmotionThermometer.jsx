@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Box, Typography, CircularProgress, TextField } from '@mui/material';
 import { collection, doc, getDoc, limit, onSnapshot, orderBy, query } from 'firebase/firestore';
 import confetti from 'canvas-confetti';
@@ -8,8 +8,9 @@ import { vibrate } from './touchEffects';
 import { recordCheckin } from './CharacterPet';
 import { useThermo } from './hooks/useThermoState';
 import ThermoRescueCard from './components/ThermoRescueCard';
+import ThermoCustomQuestion from './components/ThermoCustomQuestion';
 import {
-  otherOf, thermoToday, thermoAnswer, kstToday, addDays, fmtMD, fmtTemp, levelOf, fillOf,
+  otherOf, thermoToday, thermoAnswer, kstToday, addDays, fmtMD, fmtTemp, levelOf, fillOf, tempColor,
   START_TEMP, LOSS, MAX_LEN,
 } from './lib/thermoClient';
 import buri1 from './assets/thermo/buri1.webp';
@@ -63,17 +64,95 @@ function QuestionText({ text, size = '1.08rem' }) {
   );
 }
 
-// 세로 수은 온도계
+// 색 섞기(입체 음영용): k만큼 target(흰/검)으로
+const mixHex = (hex, target, k) => {
+  const a = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  const b = target === 'white' ? [255, 255, 255] : [0, 0, 0];
+  return `#${a.map((v, i) => Math.round(v + (b[i] - v) * k).toString(16).padStart(2, '0')).join('')}`;
+};
+
+// 유리관 온도계(SVG) — 둥근 유리관(좌우 음영·하이라이트), 원통형 수은(가로 그라데이션), 구슬 모양 구근(방사형 그라데이션).
+// 관 안쪽엔 옅은 눈금 띠(아래 파랑 → 36.5° 눈금에서 자연스럽게 → 위 빨강). 수은 색은 36.5 미만 파랑 / 이상 빨강(tempColor).
+// 크기는 고정 px(transform scale 없음).
+function GlassThermo({ temp, color }) {
+  const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
+  const W = 64, H = 136, cx = 32, tubeTop = 6, tubeW = 18, bulbR = 17, bulbCy = H - 22;
+  const innerTop = tubeTop + 6, innerBot = bulbCy - bulbR + 6, innerH = innerBot - innerTop;
+  const fill = fillOf(temp);
+  const mY = innerTop + innerH * (1 - fill);
+  const baseY = innerTop + innerH * (1 - fillOf(START_TEMP));
+  const light = mixHex(color, 'white', 0.45), dark = mixHex(color, 'black', 0.28);
+  const tr = { transition: 'stop-color .8s ease, fill .8s ease' };
+  const id = (n) => `${n}${uid}`;
+  return (
+    <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} style={{ display: 'block', overflow: 'visible' }}>
+      <defs>
+        <linearGradient id={id('glass')} x1="0" x2="1" y1="0" y2="0">
+          <stop offset="0" stopColor="#fff" stopOpacity="0.5" />
+          <stop offset="0.35" stopColor="#fff" stopOpacity="0.14" />
+          <stop offset="0.75" stopColor="#fff" stopOpacity="0.05" />
+          <stop offset="1" stopColor="#000" stopOpacity="0.1" />
+        </linearGradient>
+        <linearGradient id={id('scale')} x1="0" x2="0" y1={innerBot} y2={innerTop} gradientUnits="userSpaceOnUse">
+          <stop offset="0" stopColor="#3478D8" />
+          <stop offset={Math.max(0, (innerBot - baseY) / innerH - 0.08)} stopColor="#6FA3EC" />
+          <stop offset={Math.min(1, (innerBot - baseY) / innerH + 0.08)} stopColor="#EC6666" />
+          <stop offset="1" stopColor="#8C0C1A" />
+        </linearGradient>
+        <linearGradient id={id('merc')} x1="0" x2="1" y1="0" y2="0">
+          <stop offset="0" stopColor={dark} style={tr} />
+          <stop offset="0.38" stopColor={light} style={tr} />
+          <stop offset="0.6" stopColor={color} style={tr} />
+          <stop offset="1" stopColor={dark} style={tr} />
+        </linearGradient>
+        <radialGradient id={id('bulb')} cx="0.38" cy="0.34" r="0.7">
+          <stop offset="0" stopColor={light} style={tr} />
+          <stop offset="0.55" stopColor={color} style={tr} />
+          <stop offset="1" stopColor={dark} style={tr} />
+        </radialGradient>
+        <linearGradient id={id('shine')} x1="0" x2="0" y1="0" y2="1">
+          <stop offset="0" stopColor="#fff" stopOpacity="0.85" />
+          <stop offset="1" stopColor="#fff" stopOpacity="0.1" />
+        </linearGradient>
+      </defs>
+      {/* 바닥 그림자 */}
+      <ellipse cx={cx} cy={H - 3} rx="15" ry="3" fill="#000" opacity="0.12" />
+      {/* 유리관 뒤판 + 눈금 띠 */}
+      <rect x={cx - tubeW / 2} y={tubeTop} width={tubeW} height={bulbCy - tubeTop} rx={tubeW / 2} fill={alpha(B.dark, '0d')} />
+      <rect x={cx - 4} y={innerTop} width="8" height={innerH} rx="4" fill={`url(#${id('scale')})`} opacity="0.16" />
+      {/* 수은 기둥(구근과 이어짐) */}
+      <rect x={cx - 4} y={mY} width="8" height={Math.max(0, bulbCy - mY)} rx="4" fill={`url(#${id('merc')})`}
+        style={{ transition: 'y .8s ease, height .8s ease' }} />
+      {/* 구근 */}
+      <circle cx={cx} cy={bulbCy} r={bulbR - 3} fill={`url(#${id('bulb')})`} />
+      {/* 유리(앞판): 관 + 구근 테두리·음영 */}
+      <rect x={cx - tubeW / 2} y={tubeTop} width={tubeW} height={bulbCy - tubeTop} rx={tubeW / 2} fill={`url(#${id('glass')})`} stroke={alpha(B.dark, '33')} strokeWidth="1.5" />
+      <circle cx={cx} cy={bulbCy} r={bulbR} fill={`url(#${id('glass')})`} stroke={alpha(B.dark, '33')} strokeWidth="1.5" />
+      {/* 관·구근이 만나는 곳의 테두리 선 지우기(유리가 한 덩어리로 보이게) */}
+      <rect x={cx - tubeW / 2 + 1} y={bulbCy - bulbR - 2} width={tubeW - 2} height="8" fill={`url(#${id('glass')})`} />
+      {/* 하이라이트 */}
+      <rect x={cx - tubeW / 2 + 3} y={tubeTop + 5} width="3" height={bulbCy - bulbR - tubeTop - 6} rx="1.5" fill={`url(#${id('shine')})`} />
+      <ellipse cx={cx - 6} cy={bulbCy - 6} rx="4.5" ry="3" fill="#fff" opacity="0.75" transform={`rotate(-35 ${cx - 6} ${bulbCy - 6})`} />
+      <circle cx={cx + 7} cy={bulbCy + 6} r="1.6" fill="#fff" opacity="0.35" />
+      {/* 눈금: 36.5° 굵게 */}
+      {[0.15, 0.3, 0.5, 0.7, 0.9].map((f) => {
+        const y = innerTop + innerH * (1 - f); const major = f === 0.3;
+        return <line key={f} x1={cx + tubeW / 2 + 2} x2={cx + tubeW / 2 + (major ? 10 : 6)} y1={y} y2={y} stroke={major ? '#E5737A' : alpha(B.dark, '44')} strokeWidth={major ? 2 : 1.3} strokeLinecap="round" />;
+      })}
+      <text x={cx + tubeW / 2 + 12} y={baseY + 3} fontSize="8" fontWeight="700" fill={alpha(B.dark, '88')} fontFamily="sans-serif">36.5</text>
+    </svg>
+  );
+}
+
+// 세로 수은 온도계 + 단계 캐릭터
 function Thermometer({ name, s, today, me }) {
   const temp = s?.temp ?? START_TEMP;
-  const st = levelOf(temp);
-  const fill = fillOf(temp);
+  const st = { ...levelOf(temp), color: tempColor(temp) };
   const answeredToday = s?.lastAnswered === today;
   const up = useLevelUp(s ? name : null, st.level);
   useEffect(() => {
     if (up && me) confetti({ particleCount: 40, spread: 55, startVelocity: 25, origin: { y: 0.3 }, colors: [st.color, '#FFD54F', '#ffffff'], disableForReducedMotion: true });
   }, [up, me, st.color]);
-  const H = 128, tubeTop = 8, tubeH = 92;
   return (
     <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', minWidth: 0 }}>
       <Typography sx={{ fontFamily: jua, fontSize: '0.95rem', color: me ? B.pants : B.accent }}>{name}{me ? ' (나)' : ''}</Typography>
@@ -92,17 +171,10 @@ function Thermometer({ name, s, today, me }) {
           </Box>
         )}
       </Box>
-      <Box sx={{ position: 'relative', width: 64, height: H }} aria-label={`${name} 체온 ${fmtTemp(temp)}`}>
-        <svg width="64" height={H} viewBox={`0 0 64 ${H}`}>
-          <rect x="22" y={tubeTop} width="20" height={tubeH + 8} rx="10" fill={alpha(st.color, '1a')} stroke={alpha(st.color, '66')} strokeWidth="2" />
-          <rect x="27" y={tubeTop + 4 + tubeH * (1 - fill)} width="10" height={tubeH * fill + 6} rx="5" fill={st.color}
-            style={{ transition: 'y .8s ease, height .8s ease' }} />
-          <circle cx="32" cy={H - 18} r="15" fill={st.color} stroke={alpha(st.color, '66')} strokeWidth="2" />
-          <circle cx="27" cy={H - 23} r="4" fill="#fff" opacity="0.55" />
-          {[0.3, 0.6].map((f) => <line key={f} x1="44" x2="50" y1={tubeTop + 4 + tubeH * (1 - f)} y2={tubeTop + 4 + tubeH * (1 - f)} stroke={alpha(B.dark, '44')} strokeWidth="1.5" />)}
-        </svg>
+      <Box sx={{ position: 'relative', width: 64, height: 136, mt: 0.25 }} role="img" aria-label={`${name} 체온 ${fmtTemp(temp)}`}>
+        <GlassThermo temp={temp} color={st.color} />
       </Box>
-      <Typography sx={{ fontFamily: jua, fontSize: '1.5rem', color: st.color, lineHeight: 1 }}>{fmtTemp(temp)}</Typography>
+      <Typography sx={{ fontFamily: jua, fontSize: '1.5rem', color: st.color, lineHeight: 1, mt: 0.5, transition: 'color .8s ease' }}>{fmtTemp(temp)}</Typography>
       <Typography sx={{ fontFamily: font, fontSize: '0.74rem', color: alpha(B.dark, '88'), mt: 0.4 }}>Lv.{st.level} {st.label}</Typography>
       <Box sx={{ display: 'flex', gap: 0.5, mt: 0.75, flexWrap: 'wrap', justifyContent: 'center' }}>
         {(s?.streak || 0) > 0 && <Chip text={`🔥 ${s.streak}일 연속`} color={B.accent} />}
@@ -216,6 +288,9 @@ function QuestionCard({ currentUser, day, today, onAnswered }) {
         <Typography sx={{ fontFamily: jua, fontSize: '0.95rem', color: B.pants }}>💌 오늘의 질문</Typography>
         <Chip text={`${fmtMD(day.date)}${day.cycle > 1 ? ` · ${day.cycle}회차` : ''}`} color={B.pants} />
       </Box>
+      {day.custom?.author && (
+        <Box sx={{ mb: 0.75 }}><Chip text={`${day.custom.author}가 만든 질문 ✍️`} color={B.accent} /></Box>
+      )}
       <QuestionText text={day.text} />
 
       {!mine && (
@@ -343,6 +418,7 @@ export default function EmotionThermometer({ currentUser }) {
 
       {err && !day && <Typography sx={{ fontFamily: font, fontSize: '0.8rem', color: B.danger, textAlign: 'center' }}>{err}</Typography>}
       <QuestionCard currentUser={currentUser} day={day} today={today} />
+      <ThermoCustomQuestion currentUser={currentUser} day={day} today={today} />
       <History currentUser={currentUser} today={today} />
     </Box>
   );

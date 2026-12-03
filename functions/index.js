@@ -116,6 +116,7 @@ const ROUTE = {
   thermo_frozen:   `${BASE}/thermo`,
   thermo_rescued:  `${BASE}/thermo`,
   thermo_sos:      `${BASE}/thermo`,
+  thermo_custom:   `${BASE}/thermo`,
   coupon:       `${BASE}/coupons`,
   coupon_used:  `${BASE}/coupons`,
   photo:        `${BASE}/photobooth`,
@@ -575,7 +576,11 @@ exports.thermoToday = thermoCall(async () => ({ today: (await thermo.ensureToday
 exports.thermoAnswer = thermoCall((me, d) => thermo.submitAnswer(admin.firestore(), me, d.text));
 exports.thermoRescue = thermoCall((me) => thermo.rescuePartner(admin.firestore(), me));
 exports.thermoSos = thermoCall((me) => thermo.sendSos(admin.firestore(), me));
-exports.thermoAdmin = thermoCall((me, d) => thermo.adminAction(admin.firestore(), me, { action: d.action, user: d.user, temp: d.temp }));
+exports.thermoAdmin = thermoCall((me, d) => thermo.adminAction(admin.firestore(), me, { action: d.action, user: d.user, temp: d.temp, date: d.date }));
+// 직접 만든 질문: submit(오늘 교체 또는 예약) / edit·cancel(작성자, 아무도 답하기 전까지)
+exports.thermoCustom = thermoCall((me, d) => (d.op === "submit"
+  ? thermo.submitCustom(admin.firestore(), me, d.text)
+  : thermo.changeCustom(admin.firestore(), me, { op: d.op === "edit" ? "edit" : "cancel", date: d.date, text: d.text })));
 
 // 매일 00:05 KST: 어제까지 미답변 감점(−2°, 하루 1번) + 오늘 질문 고정
 exports.settleThermo = onSchedule(
