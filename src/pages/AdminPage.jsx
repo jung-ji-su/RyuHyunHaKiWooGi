@@ -9,6 +9,7 @@ import { db } from '../firebase';
 import { onSnapshot } from 'firebase/firestore';
 import { UserContext } from '../lib/UserContext';
 import MenuEditor from './AdminMenuEditor';
+import AdminThermo from './AdminThermo';
 import { BUNDLE_VERSION } from '../lib/clientHeartbeat';
 import { alpha } from '../lib/color';
 
@@ -172,7 +173,7 @@ export default function AdminPage() {
         getCountFromServer(collection(db, 'coupons')),
         getCountFromServer(query(collection(db, 'coupons'), where('status', '==', 'available'))),
         getCountFromServer(query(collection(db, 'coupons'), where('status', '==', 'used'))),
-        getCountFromServer(collection(db, 'temperatures')),
+        getCountFromServer(collection(db, 'thermoDays')),
         getCountFromServer(collection(db, 'notifications')),
       ]);
       setStats({
@@ -181,7 +182,7 @@ export default function AdminPage() {
         importantSchedules: importantCnt.data().count,
         buckets: { total: bucketsCnt.data().count, done: bucketsDoneCnt.data().count },
         coupons: { total: couponsCnt.data().count, available: couponsAvailCnt.data().count, used: couponsUsedCnt.data().count },
-        temperatures: tempsCnt.data().count,
+        thermoDays: tempsCnt.data().count,
         notifications: notifCnt.data().count,
       });
     } catch (e) { addLog(`❌ 통계 로드 오류: ${e.message}`); }
@@ -352,6 +353,8 @@ export default function AdminPage() {
 
       <ClientsCard />
 
+      <AdminThermo />
+
       {/* ── 앱 통계 ── */}
       <div style={S.card}>
         <div style={{ ...S.h, justifyContent: 'space-between' }}>
@@ -367,7 +370,7 @@ export default function AdminPage() {
               { label: '일정', value: stats.schedules, emoji: '📅', color: '#1D9E75', sub: `기념일 ${stats.importantSchedules}개` },
               { label: '버킷', value: stats.buckets.total, emoji: '🎯', color: '#E8630A', sub: `완료 ${stats.buckets.done}개` },
               { label: '쿠폰', value: stats.coupons.total, emoji: '🎟️', color: '#FFB300', sub: `사용가능 ${stats.coupons.available}개` },
-              { label: '감정온도', value: stats.temperatures, emoji: '🌡️', color: '#E91E8C' },
+              { label: '오늘의 질문', value: stats.thermoDays, emoji: '🌡️', color: '#E91E8C', sub: '출제된 날' },
               { label: '알림', value: stats.notifications, emoji: '🔔', color: '#7B4FA6', sub: `미읽음 ${unreadCount}개` },
             ].map(item => (
               <div key={item.label} style={{

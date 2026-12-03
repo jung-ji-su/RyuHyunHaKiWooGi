@@ -225,3 +225,28 @@ test("리마인더는 같은 날 1번, 답했거나 잠긴 사람은 제외", as
   who = await T.claimReminders(db, kst(d(2), "20:00"));
   assert.deepEqual(who.map((w) => w.user), ["지수"]);
 });
+
+test("관리자 질문 미리보기: 내일 예상 = 실제 내일 질문, 수정·숨김·추가 반영, 읽기 전용, 현하 불가", async () => {
+  await rejects(T.adminAction(db, "현하", { action: "questions" }, kst(D0)), "forbidden");
+  // 상태가 없을 때도 아무것도 쓰지 않는다
+  let o = await T.adminAction(db, "지수", { action: "questions" }, kst(D0));
+  assert.equal((await db.doc(T.STATE_PATH).get()).exists, false);
+  assert.equal(o.todayQ.expected, true); assert.equal(o.list.length, 300); assert.equal(o.active, 300);
+  await T.ensureToday(db, kst(D0));
+  assert.equal((await day(D0)).questionId, o.todayQ.id);          // 오늘 예상 = 실제
+  o = await T.adminAction(db, "지수", { action: "questions" }, kst(D0, "23:00"));
+  assert.equal(o.todayQ.id, (await day(D0)).questionId);
+  await T.ensureToday(db, kst(d(1)));
+  assert.equal((await day(d(1))).questionId, o.tomorrow.id);     // 내일 예상 = 실제
+  // 숨김·수정·추가 → 미리보기와 실제 출제에 반영(추가 질문 우선)
+  const hideId = o.list.find((x) => !x.used).id;
+  await db.doc("appConfig/thermoQuestions").set({ off: [hideId], edits: { "x-1": "추가 질문 수정본 ___" }, extra: [{ id: "x-1", text: "추가 질문 ___" }] });
+  o = await T.adminAction(db, "지수", { action: "questions" }, kst(d(1)));
+  assert.equal(o.active, 300);                                     // 300 − 1 숨김 + 1 추가
+  assert.equal(o.list.find((x) => x.id === hideId).off, true);
+  const ex = o.list.find((x) => x.id === "x-1");
+  assert.equal(ex.text, "추가 질문 수정본 ___"); assert.equal(ex.base, "추가 질문 ___"); assert.equal(ex.edited, true);
+  assert.equal(o.tomorrow.id, "x-1");
+  await T.ensureToday(db, kst(d(2)));
+  assert.equal((await day(d(2))).text, "추가 질문 수정본 ___");
+});

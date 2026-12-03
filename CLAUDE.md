@@ -235,3 +235,22 @@
 ### 참고
 - 이 기능들이 쓰던 Firestore 컬렉션과 기존 데이터는 삭제하지 않았다.
 - `functions/index.js` 푸시 알림 `ROUTE` 매핑에는 원래 이 6개가 없어 영향 없음.
+
+## 감정 온도계 = 오늘의 질문 (2026-12 리뉴얼)
+
+설계: `docs/thermo-renewal/DESIGN.md`. 온도·잠금은 **서버만** 바꾼다(`functions/thermo.js`, 트랜잭션). 날짜는 서버 KST — 클라이언트는 날짜를 안 보낸다.
+- 규칙: 시작 36.5°, 답하면 +1°(상한 1000°), 안 답한 날은 다음 날 00:05 정산에서 −2°(`lastSettled`로 하루 1번), 0°면 잠금. 둘 다 답해야 서로 답 공개(화면 숨김만, 규칙 변경 없음). 수정은 상대가 답하기 전까지.
+- 데이터: `thermoState/jisu_hyunha`(두 사람 상태 + 질문 사이클), `thermoDays/{YYYY-MM-DD}`(그날 질문·답), `thermoLog`(온도 변화 기록), `appConfig/thermoQuestions`(관리자 질문 덮어쓰기 `edits`/`off`/`extra`).
+- 질문 300개: `functions/thermoQuestions.js`. 관리자가 추가한 질문이 먼저 나오고, 다 쓰면 다음 바퀴.
+- 함수: `thermoToday`·`thermoAnswer`·`thermoRescue`·`thermoSos`·`thermoAdmin`(callable), `settleThermo`(00:05), 20시 리마인더는 `sendPetWarnings` 안.
+- 클라이언트: `EmotionThermometer.jsx`, `ThermoLockScreen`(잠금 시 앱 전체 대체: SOS·로그아웃, 둘 다 잠기면 지수에게 관리자 복구), `ThermoRescueCard`(홈·온도계), 관리자 패널 `pages/AdminThermo.jsx`.
+- 테스트: `functions/thermo.test.js`(에뮬레이터, now 주입). 실행: `npx firebase emulators:exec --only firestore --project demo-thermo --config <8085 포트 설정> "node --test functions/thermo.test.js"`.
+
+### 잠금 복구 경로
+1. 상대가 홈/온도계의 "구해주기"(무제한).
+2. 지수가 관리자 패널에서 강제 해제/온도 설정(지수 본인이 혼자 잠겼을 땐 불가).
+3. 둘 다 잠기면 지수 잠금 화면의 "관리자 복구".
+4. 최후 수단: Firebase 콘솔에서 `thermoState/jisu_hyunha` 문서의 `<이름>.locked = false`, `<이름>.temp = 36.5`, `<이름>.lastSettled = 어제 날짜(YYYY-MM-DD)`로 직접 수정.
+
+### 옛 데이터
+- 옛 `temperatures` 컬렉션은 아직 남겨 둠(삭제는 사용자 확인 후). 관리자 패널 "옛 기록 JSON 백업"으로 먼저 내려받는다.

@@ -256,6 +256,7 @@ async function sendSos(db, caller, now = new Date()) {
 async function adminAction(db, caller, { action, user, temp } = {}, now = new Date()) {
   if (caller !== ADMIN) throw new ThermoError("forbidden", "관리자만 할 수 있어요");
   const today = todayKST(now);
+  if (action === "questions") return questionsOverview(db, today);
   if (action === "resettle") {
     const snap = await db.doc(STATE_PATH).get();
     const st = snap.exists ? snap.data() : null;
@@ -298,6 +299,29 @@ async function adminAction(db, caller, { action, user, temp } = {}, now = new Da
     }
     throw new ThermoError("bad-action", "알 수 없는 작업");
   });
+}
+
+// 관리자 질문 관리용(읽기 전용): 오늘 질문, 내일 예상 질문(지금 설정 기준), 전체 목록(수정·숨김 표시)
+async function questionsOverview(db, today, base = QUESTIONS) {
+  const r = refs(db, today);
+  const [stSnap, daySnap, cfgSnap] = await Promise.all([r.state.get(), r.day.get(), r.config.get()]);
+  const cfg = cfgSnap.exists ? cfgSnap.data() : {};
+  const st = stSnap.exists ? stSnap.data() : newState(today);
+  const bank = activeBank(cfg, base);
+  const todayDay = daySnap.exists ? daySnap.data() : null;
+  // 오늘 문서가 아직 없으면 오늘 몫을 먼저 뽑은 상태에서 내일을 계산
+  let q = { qCycle: st.qCycle, qUsed: st.qUsed };
+  let todayQ = todayDay ? { id: todayDay.questionId, text: todayDay.text } : null;
+  if (!todayDay && bank.length) { const p = pickQuestion(today, q, bank); q = { qCycle: p.cycle, qUsed: p.used }; todayQ = { id: p.q.id, text: p.q.text, expected: true }; }
+  const tomorrow = addDays(today, 1);
+  const t = bank.length ? pickQuestion(tomorrow, q, bank) : null;
+  const off = new Set(Array.isArray(cfg.off) ? cfg.off : []);
+  const edits = cfg.edits && typeof cfg.edits === "object" ? cfg.edits : {};
+  const extra = (Array.isArray(cfg.extra) ? cfg.extra : []).filter((x) => x && typeof x.id === "string" && typeof x.text === "string");
+  const used = new Set(Array.isArray(q.qUsed) ? q.qUsed : []);
+  const list = [...base.map((x) => ({ id: x.id, cat: x.cat, base: x.text })), ...extra.map((x) => ({ id: x.id, cat: "extra", base: x.text }))]
+    .map((x) => ({ ...x, text: typeof edits[x.id] === "string" && edits[x.id].trim() ? edits[x.id].trim() : x.base, edited: typeof edits[x.id] === "string", off: off.has(x.id), used: used.has(x.id) }));
+  return { today, todayQ, tomorrow: t ? { date: tomorrow, id: t.q.id, text: t.q.text } : null, cycle: q.qCycle || 1, active: bank.length, list };
 }
 
 // 20:00 리마인더 대상 — 오늘 안 답했고 안 잠긴 사람(같은 날 1번만: remindDate 트랜잭션 클레임)
