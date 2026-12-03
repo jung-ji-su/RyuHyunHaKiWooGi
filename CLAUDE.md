@@ -239,7 +239,7 @@
 ## 감정 온도계 = 오늘의 질문 (2026-12 리뉴얼)
 
 설계: `docs/thermo-renewal/DESIGN.md`. 온도·잠금은 **서버만** 바꾼다(`functions/thermo.js`, 트랜잭션). 날짜는 서버 KST — 클라이언트는 날짜를 안 보낸다.
-- 규칙: 시작 36.5°, 답하면 +1°(상한 1000°), 안 답한 날은 다음 날 00:05 정산에서 −2°(`lastSettled`로 하루 1번), 0°면 잠금. 둘 다 답해야 서로 답 공개(화면 숨김만, 규칙 변경 없음). 수정은 상대가 답하기 전까지.
+- 규칙: 시작 36.5°, 답하면 +1°(상한 365° — 약 1년), 안 답한 날은 다음 날 00:05 정산에서 −2°(`lastSettled`로 하루 1번), 0°면 잠금. 둘 다 답해야 서로 답 공개(화면 숨김만, 규칙 변경 없음). 수정은 상대가 답하기 전까지.
 - 데이터: `thermoState/jisu_hyunha`(두 사람 상태 + 질문 사이클), `thermoDays/{YYYY-MM-DD}`(그날 질문·답), `thermoLog`(온도 변화 기록), `appConfig/thermoQuestions`(관리자 질문 덮어쓰기 `edits`/`off`/`extra`).
 - 질문 300개: `functions/thermoQuestions.js`. 관리자가 추가한 질문이 먼저 나오고, 다 쓰면 다음 바퀴.
 - 함수: `thermoToday`·`thermoAnswer`·`thermoRescue`·`thermoSos`·`thermoAdmin`(callable), `settleThermo`(00:05), 20시 리마인더는 `sendPetWarnings` 안.
@@ -254,3 +254,8 @@
 
 ### 옛 데이터
 - 옛 `temperatures` 컬렉션은 아직 남겨 둠(삭제는 사용자 확인 후). 관리자 패널 "옛 기록 JSON 백업"으로 먼저 내려받는다.
+
+### 체온 10단계 캐릭터 (2026-12-03)
+- 단계 표는 `src/lib/thermoLevels.js`(단위 테스트 `node --test src/lib/thermoLevels.test.js`). 구간 [시작, 다음 시작): 1 꽁꽁 0~ · 2 덜덜 15~ · 3 딱 좋아 36.5~ · 4 노곤노곤 50~ · 5 뜨끈 80~ · 6 후끈 120~ · 7 화끈 165~ · 8 펄펄 210~ · 9 부글부글 260~ · 10 용암 320~365.
+- 이미지 `src/assets/thermo/buri1~10.webp`(330px 투명, 10장 같은 영역으로 잘라 크기 일정). 원본 변환: `node scripts/convert_thermo.js <1>…<10>`(JPEG 흰 배경은 가장자리와 이어진 부분만 투명화).
+- 단계가 오르면 기기별로 한 번 축하(`localStorage thermoLevelSeen.<이름>`), 내려갈 땐 없음.

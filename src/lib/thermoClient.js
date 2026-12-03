@@ -33,20 +33,5 @@ export function addDays(iso, n) {
 export const fmtMD = (iso) => `${Number(iso.slice(5, 7))}/${Number(iso.slice(8, 10))}`;
 export const fmtTemp = (t) => `${Number.isInteger(t) ? t : Number(t).toFixed(1)}°`;
 
-// 체온 단계(36.5° 시작, 상한 1000°)
-export function stageOf(t = START_TEMP) {
-  if (t <= 0) return { label: '꽁꽁', emoji: '🧊', color: '#6FA8DC' };
-  if (t < 20) return { label: '오들오들', emoji: '🥶', color: '#7FB3E6' };
-  if (t < START_TEMP) return { label: '쌀쌀', emoji: '🌬️', color: '#85B7EB' };
-  if (t < 50) return { label: '따끈', emoji: '☺️', color: '#EF9F27' };
-  if (t < 100) return { label: '뜨끈', emoji: '🔥', color: '#F07A3A' };
-  if (t < 300) return { label: '펄펄', emoji: '♨️', color: '#E5484D' };
-  return { label: '용암', emoji: '🌋', color: '#C2185B' };
-}
-// 수은 높이(0~1) — 0~36.5는 아래 30%, ~100은 60%까지, 그 위는 로그로 1000에서 꽉 참
-export function fillOf(t = START_TEMP) {
-  const v = Math.max(0, t);
-  if (v <= START_TEMP) return 0.04 + 0.26 * (v / START_TEMP);
-  if (v <= 100) return 0.3 + 0.3 * ((v - START_TEMP) / (100 - START_TEMP));
-  return Math.min(1, 0.6 + 0.4 * (Math.log10(v / 100)));
-}
+// 체온 10단계·수은 높이(상한 365°)는 thermoLevels.js(순수 함수, 단위 테스트 있음)
+export { LEVELS, levelOf, fillOf, MAX_TEMP } from './thermoLevels';

@@ -9,9 +9,38 @@ import { recordCheckin } from './CharacterPet';
 import { useThermo } from './hooks/useThermoState';
 import ThermoRescueCard from './components/ThermoRescueCard';
 import {
-  otherOf, thermoToday, thermoAnswer, kstToday, addDays, fmtMD, fmtTemp, stageOf, fillOf,
+  otherOf, thermoToday, thermoAnswer, kstToday, addDays, fmtMD, fmtTemp, levelOf, fillOf,
   START_TEMP, LOSS, MAX_LEN,
 } from './lib/thermoClient';
+import buri1 from './assets/thermo/buri1.webp';
+import buri2 from './assets/thermo/buri2.webp';
+import buri3 from './assets/thermo/buri3.webp';
+import buri4 from './assets/thermo/buri4.webp';
+import buri5 from './assets/thermo/buri5.webp';
+import buri6 from './assets/thermo/buri6.webp';
+import buri7 from './assets/thermo/buri7.webp';
+import buri8 from './assets/thermo/buri8.webp';
+import buri9 from './assets/thermo/buri9.webp';
+import buri10 from './assets/thermo/buri10.webp';
+
+// 단계별 부리부리(나무통) — 1·2 얼음물, 3 기준(36.5°), 4~10 점점 빨개지다 끓어오름
+const BURI = [null, buri1, buri2, buri3, buri4, buri5, buri6, buri7, buri8, buri9, buri10];
+
+// 단계가 올라가면 한 번만 축하(사람별로 마지막으로 본 단계를 기기에 기억 — 처음 볼 땐 기억만 하고 축하 안 함)
+function useLevelUp(name, level) {
+  const [up, setUp] = useState(false);
+  useEffect(() => {
+    if (!name || !level) return undefined;
+    const key = `thermoLevelSeen.${name}`;
+    let seen = null;
+    try { seen = Number(localStorage.getItem(key)) || null; localStorage.setItem(key, String(level)); } catch { /* 저장 불가: 축하 생략 */ }
+    if (!seen || level <= seen) return undefined;
+    const t0 = setTimeout(() => setUp(true), 0);
+    const t1 = setTimeout(() => setUp(false), 2600);
+    return () => { clearTimeout(t0); clearTimeout(t1); };
+  }, [name, level]);
+  return up;
+}
 
 // 감정 온도계 — 리뉴얼(2026-12-03): 매일 둘에게 같은 "오늘의 질문". 답하면 +1°, 안 하면 다음 날 0시 정산에서 −2°, 0°면 앱 잠금.
 // 온도·잠금·날짜 판정은 전부 서버(functions/thermo.js). 이 화면은 질문을 보여주고 답을 보내기만 한다.
@@ -37,14 +66,33 @@ function QuestionText({ text, size = '1.08rem' }) {
 // 세로 수은 온도계
 function Thermometer({ name, s, today, me }) {
   const temp = s?.temp ?? START_TEMP;
-  const st = stageOf(temp);
+  const st = levelOf(temp);
   const fill = fillOf(temp);
   const answeredToday = s?.lastAnswered === today;
-  const H = 150, tubeTop = 10, tubeH = 112;
+  const up = useLevelUp(s ? name : null, st.level);
+  useEffect(() => {
+    if (up && me) confetti({ particleCount: 40, spread: 55, startVelocity: 25, origin: { y: 0.3 }, colors: [st.color, '#FFD54F', '#ffffff'], disableForReducedMotion: true });
+  }, [up, me, st.color]);
+  const H = 128, tubeTop = 8, tubeH = 92;
   return (
     <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', minWidth: 0 }}>
       <Typography sx={{ fontFamily: jua, fontSize: '0.95rem', color: me ? B.pants : B.accent }}>{name}{me ? ' (나)' : ''}</Typography>
-      <Box sx={{ position: 'relative', width: 64, height: H, my: 0.5 }} aria-label={`${name} 체온 ${fmtTemp(temp)}`}>
+      <Box sx={{ position: 'relative', width: 108, height: 108, mt: 0.5 }}>
+        <Box component="img" src={BURI[st.level]} alt={`${st.level}단계 ${st.label}`} width={108} height={108} draggable={false}
+          sx={{ display: 'block', width: 108, height: 108, objectFit: 'contain', userSelect: 'none',
+            animation: up ? 'thermoLvUp 0.9s ease-out' : 'none',
+            '@keyframes thermoLvUp': { '0%': { transform: 'translateY(0) rotate(0)' }, '30%': { transform: 'translateY(-10px) rotate(-6deg)' }, '60%': { transform: 'translateY(0) rotate(5deg)' }, '100%': { transform: 'translateY(0) rotate(0)' } },
+            '@media (prefers-reduced-motion: reduce)': { animation: 'none' } }} />
+        {up && (
+          <Box sx={{ position: 'absolute', top: -4, right: -6, px: 0.9, py: '2px', borderRadius: '999px', bgcolor: st.color, color: '#fff',
+            fontFamily: jua, fontSize: '0.72rem', whiteSpace: 'nowrap', boxShadow: `0 2px 8px ${alpha(st.color, '66')}`,
+            animation: 'thermoLvBadge 2.6s ease forwards',
+            '@keyframes thermoLvBadge': { '0%': { opacity: 0, transform: 'translateY(6px)' }, '12%': { opacity: 1, transform: 'translateY(0)' }, '80%': { opacity: 1 }, '100%': { opacity: 0 } } }}>
+            ⬆ Lv.{st.level}!
+          </Box>
+        )}
+      </Box>
+      <Box sx={{ position: 'relative', width: 64, height: H }} aria-label={`${name} 체온 ${fmtTemp(temp)}`}>
         <svg width="64" height={H} viewBox={`0 0 64 ${H}`}>
           <rect x="22" y={tubeTop} width="20" height={tubeH + 8} rx="10" fill={alpha(st.color, '1a')} stroke={alpha(st.color, '66')} strokeWidth="2" />
           <rect x="27" y={tubeTop + 4 + tubeH * (1 - fill)} width="10" height={tubeH * fill + 6} rx="5" fill={st.color}
@@ -55,7 +103,7 @@ function Thermometer({ name, s, today, me }) {
         </svg>
       </Box>
       <Typography sx={{ fontFamily: jua, fontSize: '1.5rem', color: st.color, lineHeight: 1 }}>{fmtTemp(temp)}</Typography>
-      <Typography sx={{ fontFamily: font, fontSize: '0.74rem', color: alpha(B.dark, '88'), mt: 0.4 }}>{st.emoji} {st.label}</Typography>
+      <Typography sx={{ fontFamily: font, fontSize: '0.74rem', color: alpha(B.dark, '88'), mt: 0.4 }}>Lv.{st.level} {st.label}</Typography>
       <Box sx={{ display: 'flex', gap: 0.5, mt: 0.75, flexWrap: 'wrap', justifyContent: 'center' }}>
         {(s?.streak || 0) > 0 && <Chip text={`🔥 ${s.streak}일 연속`} color={B.accent} />}
         <Chip text={s?.locked ? '🧊 얼어붙음' : answeredToday ? '✓ 오늘 답함' : '… 아직'} color={answeredToday ? B.successBright : alpha(B.dark, '77')} />

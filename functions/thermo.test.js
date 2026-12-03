@@ -135,7 +135,7 @@ test("관리자: 현하는 불가, 지수 혼자 잠기면 불가, 둘 다 잠�
   let s = await state();
   assert.equal(s.현하.temp, 120.3); assert.equal(s.현하.locked, false);
   await T.adminAction(db, "지수", { action: "setTemp", user: "현하", temp: 5000 }, kst(d(1)));
-  assert.equal((await state()).현하.temp, 1000);
+  assert.equal((await state()).현하.temp, 365);
   // 지수 혼자 잠김 → 자기 자신 해제 불가
   await setUser("지수", { temp: 0, locked: true });
   await rejects(T.adminAction(db, "지수", { action: "unlock", user: "지수" }, kst(d(2))), "forbidden");
@@ -199,7 +199,7 @@ test("실제 300개 은행: 300일 동안 중복 없이 출제", async () => {
   assert.equal(seen.size, 300);
 });
 
-test("스트릭: 연속 답변 +1, 하루 빼먹으면 정산 때 0, 다시 1부터 / 상한 1000°", async () => {
+test("스트릭: 연속 답변 +1, 하루 빼먹으면 정산 때 0, 다시 1부터 / 상한 365°", async () => {
   await T.ensureToday(db, kst(D0));
   for (const i of [1, 2, 3]) await T.submitAnswer(db, "지수", "ㅎ", kst(d(i)));
   let s = await state();
@@ -209,9 +209,9 @@ test("스트릭: 연속 답변 +1, 하루 빼먹으면 정산 때 0, 다시 1부
   await T.submitAnswer(db, "지수", "ㅎ", kst(d(5)));
   s = await state();
   assert.equal(s.지수.streak, 1); assert.equal(s.지수.bestStreak, 3);
-  await setUser("지수", { temp: 999.5 });
+  await setUser("지수", { temp: 364.5 });
   await T.submitAnswer(db, "지수", "ㅎ", kst(d(6)));
-  assert.equal((await state()).지수.temp, 1000);
+  assert.equal((await state()).지수.temp, 365);
 });
 
 test("리마인더는 같은 날 1번, 답했거나 잠긴 사람은 제외", async () => {
