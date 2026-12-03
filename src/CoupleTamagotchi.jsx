@@ -10,6 +10,7 @@ import { doc, getDoc, getDocs, query, where, setDoc, addDoc, collection, serverT
 import { alpha, B } from './lib/constants';
 import { DIARY_BONUS_CAP, diaryBonusFor, fetchTodayDiaryCount } from './lib/diaryBonus';
 import { toIso, isoAddDays, daysBetween } from './lib/date';
+import { applyPoopPenalty, withHealthFloor } from './lib/petDecay';
 import { claimXmasGift, XMAS_GIFT, isGiftDayKST, xmasClaimedToday } from './lib/xmas';
 import { COIN, coinsOf, villagePoopNow, planEquip, villageOf, leaveTrace, settleGuest, markGuestSeen, visitSentOf, VISIT } from './lib/hamsterEconomy';
 import { CoinPill, ShopDialog } from './components/HamsterShop';
@@ -243,7 +244,9 @@ function applyXp(data, base) {
   return { ...data, xp, level, stage, _evolved: evolved };
 }
 
-function evaluateOnLoad(raw, today) {
+// isOwner: 이 데이터의 주인이 지금 앱을 연 사람인가. 미방문 벌칙(아래)은 주인이 돌아온 그 로드에서만 한 번 적용한다 —
+// 로드는 두 사람 문서를 함께 평가·저장하므로, 상대(주인 아님)가 열 때마다 또 적용하면 내 수치가 계속 깎인다.
+function evaluateOnLoad(raw, today, isOwner = true) {
   if (!raw) return makeDefault();
   let d = { ...raw };
   // 이전 버전 데이터 호환 (필드가 없던 유저 보정)
@@ -263,7 +266,7 @@ function evaluateOnLoad(raw, today) {
   // [수정] 장기 육성(최장 90일)에 맞춰 미방문 벌칙을 완화.
   // 기존: 3~4일 미방문 → 레벨 다운, 5일 이상 → 완전 초기화 (너무 가혹함)
   // 변경: 레벨/단계는 절대 깎이지 않고, 오래 방치될수록 스탯/XP 손실만 커짐
-  if (lastVisit < yesterday) {
+  if (isOwner && lastVisit < yesterday) {
     const missed = daysBetween(lastVisit, yesterday);
     if (missed >= 14) {
       d.xp = Math.max(0, d.xp - Math.round(xpForLevel(d.stage, d.level) * 0.3));
@@ -281,10 +284,9 @@ function evaluateOnLoad(raw, today) {
   }
 
   // [수정] 응가 방치 벌칙에서 레벨 다운 제거, 건강 감소만 적용
-  if (!d.poopCleaned && d.poopDate) {
-    const h = (Date.now() - new Date(d.poopDate).getTime()) / 3600000;
-    if (h >= 24) { d.health = Math.max(0, d.health-25); }
-    else if (h >= 12) { d.health = Math.max(0, d.health-12); }
+  {   // 응가 방치 벌칙 — 단계(12h/24h)마다 한 번만(lib/petDecay.js). 예전엔 로드할 때마다 또 깎여 건강이 금방 0이 됐다.
+    const pp = applyPoopPenalty(d, Date.now());
+    d.health = pp.health; d.poopPenalty = pp.poopPenalty;
   }
   if (d.poopCleaned && d.nextPoopTime && Date.now() >= d.nextPoopTime) {
     d.poopCleaned = false; d.poopDate = new Date(d.nextPoopTime).toISOString(); d.nextPoopTime = null;
@@ -327,6 +329,8 @@ function evaluateOnLoad(raw, today) {
   }
   if (d.isDead) {
     d.health = 0;
+  } else {
+    d.health = withHealthFloor(d.health, false);   // 벌칙만으로는 💀(건강 0)가 되지 않는다 — 사망은 위의 미방문 판정만
   }
 
   return d;
@@ -644,7 +648,7 @@ function PetAura({ stageIndex, color, level, nextColor }) {
   );
 }
 // ── PetCard ───────────────────────────────────────────────────────────
-function PetCard({ user, data, isMe, today, onGoVillage, canCheer, onCheer, onReviveUser, diaryBonus = 0 }) {
+function PetCard({ user, data, isMe, today, onGoVillage, onVisitVillage, canCheer, onCheer, onReviveUser, diaryBonus = 0 }) {
   const stage = STAGES[Math.min(data.stage, STAGES.length-1)];
   const [particles, setParticles] = useState([]);
   const [bouncing, setBouncing]   = useState(false);
@@ -938,6 +942,14 @@ function PetCard({ user, data, isMe, today, onGoVillage, canCheer, onCheer, onRe
           응원 보내기{isDead ? ' (되돌리기 필요)' : (!canCheer ? ' (완료)' : (canGraceNow ? ' · 하루 더 버텨요 💗' : ''))}
         </Button>
       )}
+      {/* 상대 마을로 놀러가기 — 이름은 카드의 user(= 상대)라서 로그인한 사람에 따라 자동으로 바뀐다 */}
+      {!isMe && onVisitVillage && (
+        <Button size="small" onClick={onVisitVillage}
+          sx={{ width: '100%', borderRadius: '999px', fontSize: '0.8rem', py: '7px', mt: '6px', minHeight: 44, bgcolor: B.pants, color: 'white', fontFamily: "'Jua',sans-serif",
+            boxShadow: `0 2px 8px ${alpha(B.pants, '44')}`, '&:hover': { bgcolor: alpha(B.pants, 'dd') }, '&:active': { transform: 'scale(0.96)' } }}>
+          🏡 {user} 마을로 놀러가기
+        </Button>
+      )}
     </Box>
   );
 }
@@ -996,7 +1008,7 @@ function useHamsterCare(currentUser) {
         const snap = await getDoc(docRef);
         const raw  = snap.exists() ? snap.data() : {};
         const evaluated = {};
-        for (const u of USERS) evaluated[u] = evaluateOnLoad(raw[u] ?? null, today);
+        for (const u of USERS) evaluated[u] = evaluateOnLoad(raw[u] ?? null, today, u === currentUser);
 
         const me = evaluated[currentUser];
         let visitCoin = false;
@@ -1091,7 +1103,7 @@ function useHamsterCare(currentUser) {
       const clearVillage = opts.scope !== 'card';
       if (!hadCardPoop && (!clearVillage || villagePoopNow(data, Date.now()) === 0)) return;
       if (hadCardPoop) {
-        data.poopCleaned = true; data.poopDate = null; data.health = Math.min(100, data.health+10);
+        data.poopCleaned = true; data.poopDate = null; data.poopPenalty = null; data.health = Math.min(100, data.health+10);
         data = applyXp(data, 2);
         coinsEarned = COIN.cleanPoop;
       }
@@ -1386,6 +1398,7 @@ export default function CoupleTamagotchi({ currentUser }) {
               isMe={u === currentUser}
               today={today}
               onGoVillage={() => navigate('/village')}
+              onVisitVillage={u !== currentUser ? () => navigate('/village', { state: { visit: true } }) : undefined}
               canCheer={u !== currentUser ? (canCheerToday && !allData[u].isDead) : false}
               onCheer={u !== currentUser ? handleCheer : undefined}
               onReviveUser={handleRevivePet}
@@ -1394,13 +1407,6 @@ export default function CoupleTamagotchi({ currentUser }) {
           ))}
         </Stack>
 
-        {/* 마을은 독립 화면(/village)으로 뺐다 — 여기엔 입구 버튼만 */}
-        <Button fullWidth onClick={() => navigate('/village')}
-          sx={{ mt: '14px', minHeight: 52, borderRadius: '14px', fontFamily: "'Jua',sans-serif", fontSize: '1.05rem', color: '#fff',
-            background: `linear-gradient(135deg, ${B.pants} 0%, ${B.pantsBright} 100%)`, boxShadow: `0 3px 10px ${alpha(B.pants, '44')}`,
-            '&:active': { transform: 'scale(0.98)' } }}>
-          🏡 마을 가기 · 돌보고 놀아요
-        </Button>
 
       </Paper>
       </motion.div>
@@ -1419,8 +1425,9 @@ export function VillagePage({ currentUser }) {
   const location = useLocation();
   const rootRef = useRef(null);
   const [H, setH] = useState(0);
-  const [view, setView] = useState('mine');                 // 'mine' | 'partner'
-  const [partner, setPartner] = useState(null);
+  const [startVisit] = useState(() => !!location.state?.visit);   // 햄찌 탭의 "놀러가기"로 들어오면 상대 마을부터
+  const [view, setView] = useState(startVisit ? 'partner' : 'mine');   // 'mine' | 'partner'
+  const [partner, setPartner] = useState(startVisit ? { state: 'loading' } : null);
   const care = useCare();
   const [shopOpen, setShopOpen] = useState(false);
   const today = care.today;
@@ -1434,13 +1441,14 @@ export function VillagePage({ currentUser }) {
   const openXmas = async () => { if (xmasBusy) return; setXmasBusy(true); setXmasMsg(null); const r = await care.claimXmas(); if (!r.ok && r.error !== 'done' && r.error !== 'closed') setXmasMsg('error'); setXmasBusy(false); };
   useEffect(() => { if (ready) syncGuest(); }, [ready]);   // eslint-disable-line react-hooks/exhaustive-deps -- 마을에 들어올 때 받은 밥 정산(트랜잭션, 여러 번 불려도 한 번만 반영)
 
-  const load = async (user, set) => {
-    set({ state: 'loading' });
+  const load = async (user, set, quiet = false) => {
+    if (!quiet) set({ state: 'loading' });
     try {
       const snap = await getDoc(doc(db, 'couple_tamagotchi', COUPLE_ID));
-      set({ state: 'ready', data: evaluateOnLoad((snap.exists() ? snap.data() : {})[user] ?? null, today) });
+      set({ state: 'ready', data: evaluateOnLoad((snap.exists() ? snap.data() : {})[user] ?? null, today, false) });
     } catch (e) { console.error('마을 불러오기 오류:', e); set({ state: 'error' }); }
   };
+  useEffect(() => { if (startVisit) load(otherUser, setPartner, true); }, []);   // eslint-disable-line react-hooks/exhaustive-deps -- 들어올 때 한 번: 상대 마을 불러오기
   // 앱의 스크롤 영역(탭바 위쪽 전부) 높이만큼 채운다
   useEffect(() => {
     const sc = rootRef.current?.closest('[data-app-scroll]'); if (!sc) return;
