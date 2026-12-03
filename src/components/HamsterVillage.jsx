@@ -18,7 +18,7 @@ import { OBJ_ACTIONS, planCommand, groundBounds, clampSpot } from '../lib/villag
 // prefers-reduced-motion이면 걸어 다니지 않고 제자리에 서 있는다.
 
 // 레이아웃 수치는 장면 크기(W×H)에서 계산한다. fill(전체 화면)이면 넓은 공간에 맞춰 햄찌·집·바퀴를 키우고 이동 범위를 넓힌다.
-const SMALL = { sz: 56, horizon: 104, yMin: 126, yMax: 174, speed: 36, scale: 1.5, house: { w: 66, h: 60, left: 14, base: 122 }, wheel: { w: 66, h: 60, right: 14, base: 122 }, fs: '0.72rem', sceneH: 202 };
+const SMALL = { sz: 56, horizon: 104, yMin: 126, yMax: 174, speed: 48, scale: 1.5, house: { w: 66, h: 60, left: 14, base: 122 }, wheel: { w: 66, h: 60, right: 14, base: 122 }, fs: '0.72rem', sceneH: 202 };
 function makeLayout(W, H, fill, barH = 0) {   // barH: 아래 돌봄 버튼 줄이 차지하는 높이(내 마을) — 햄찌가 버튼 뒤로 못 가게 땅 아래쪽을 줄인다
   if (!fill || !W || !H) return SMALL;
   const sz = Math.round(Math.min(96, Math.max(72, W * 0.21)));        // 402px → 84
@@ -27,7 +27,7 @@ function makeLayout(W, H, fill, barH = 0) {   // barH: 아래 돌봄 버튼 줄�
   const horizon = Math.round(H * 0.17);                                // 하늘은 얇게, 땅(활동 영역)을 넓게
   const base = horizon + Math.round(h * 0.55);
   const edge = Math.round(W * 0.05);
-  return { sz, horizon, yMin: horizon + 20, yMax: H - 32 - barH, speed: 30, scale, house: { w, h, left: edge, base }, wheel: { w, h, right: edge, base }, fs: '0.82rem', sceneH: H, fill: true };
+  return { sz, horizon, yMin: horizon + 20, yMax: H - 32 - barH, speed: 40, scale, house: { w, h, left: edge, base }, wheel: { w, h, right: edge, base }, fs: '0.82rem', sceneH: H, fill: true };
 }
 
 const hop = keyframes`
