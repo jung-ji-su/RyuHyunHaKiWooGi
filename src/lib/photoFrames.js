@@ -11,6 +11,7 @@
 //   ink    하단 글자색   font 'jua'|'serif'|'mono'   footer 'both'(이름+날짜)|'date'(날짜만)|'text'(문구만)   defaultText 기본 문구
 //   face   { art, hole? } 얼굴 끼우기 — 칸마다 사진 위에 구멍 뚫린 그림판을 얹는다(faceFrames.js). art가 배열이면 칸마다 다른 그림
 //   deco   ['snow','lights','holly','stars','sakura', 'dots'…]  dot 모서리 점 색
+const HG_HOLE = { strip: { cx: 0.5, cy: 0.5, r: 0.23 }, grid: { cx: 0.5, cy: 0.43, r: 0.27 } };
 export const FRAMES = [
   // ── 기본 ──
   { id: 'pink',     group: 'basic', name: '핑크',   bg: ['#FFD6E3', '#FFB8D0'], edge: '#FFFFFF', ink: '#8A2A52', dot: '#FFFFFF' },
@@ -35,6 +36,12 @@ export const FRAMES = [
   { id: 'buri_santa',  group: 'face', name: '부리 산타',  face: { art: 'santa' },  bg: ['#B3262B', '#8E1B22'], deco: ['snow'], edge: '#FFF8EC', edgeW: 9, ink: '#FFF8EC', defaultText: 'Merry Buri-mas' },
   { id: 'buri_flower', group: 'face', name: '부리 꽃받침', face: { art: 'flower' }, bg: ['#FFF7D9', '#FFE3A0'], edge: '#FFFFFF', ink: '#A0522D', defaultText: '꽃보다 부리' },
   { id: 'buri_mix',    group: 'face', name: '부리 4종 모음', face: { art: ['basic', 'bath', 'santa', 'flower'] }, bg: ['#FFE6EE', '#FFF7D9'], edge: '#FFFFFF', ink: '#8A3A2A', defaultText: '부리부리 4종 세트' },
+  // 한교동(오늘의 기록 기분 캐릭터): 얼굴 아래쪽은 분홍 부리가 덮는다(사람 눈·코 + 한교동 부리). 볏·모자가 칸 위로 잘리지 않게 구멍을 조금 작고 낮게(HG_HOLE).
+  { id: 'hg_party', group: 'face', name: '한교동 신남',  face: { art: 'hg_party', hole: HG_HOLE }, bg: ['#FFF3D6', '#FFE0EC'], edge: '#FFFFFF', ink: '#2E6A82', defaultText: '오늘은 파티다!' },
+  { id: 'hg_angry', group: 'face', name: '한교동 화남',  face: { art: 'hg_angry', hole: HG_HOLE }, bg: ['#FFE3D1', '#FFB997'], edge: '#FFFFFF', ink: '#B23A12', defaultText: '화났어 흥' },
+  { id: 'hg_love',  group: 'face', name: '한교동 설렘',  face: { art: 'hg_love', hole: HG_HOLE },  bg: ['#FFE8F1', '#FFC6DC'], edge: '#FFFFFF', ink: '#C2185B', defaultText: '두근두근 한교동' },
+  { id: 'hg_lucky', group: 'face', name: '한교동 최고',  face: { art: 'hg_lucky', hole: HG_HOLE }, bg: ['#E9F7E4', '#CBEBC2'], edge: '#FFFFFF', ink: '#2E7D32', defaultText: '오늘 최고 행운' },
+  { id: 'hg_mix',   group: 'face', name: '한교동 4종 모음', face: { art: ['hg_party', 'hg_angry', 'hg_love', 'hg_lucky'], hole: HG_HOLE }, bg: ['#E3F6F6', '#FFE8F1'], edge: '#FFFFFF', ink: '#22313A', defaultText: '한교동 기분 4종' },
 
   // ── 시즌(해당 시즌 테마가 켜져 있거나 그 달에만 노출) ──
   { id: 'xmasred',   group: 'season', season: 'christmas', name: '크리스마스 레드', bg: ['#B3262B', '#8E1B22'], top: 96, deco: ['snow', 'lights', 'drift'], edge: '#FFF8EC', edgeW: 9, ink: '#FFF8EC', defaultText: 'Merry Christmas' },

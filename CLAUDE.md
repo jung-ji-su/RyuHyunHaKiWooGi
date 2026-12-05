@@ -291,3 +291,4 @@
 - 구멍 좌표는 **데이터 하나(`FACE_HOLES`, 프레임별 `face.hole`로 덮어쓰기)**: cx·cy=칸 폭·높이 비율, r=min(cw,ch) 비율. `faceHole(F, layoutId, cw, ch)`가 촬영 가이드·저장 합성 양쪽에서 쓰는 유일한 계산.
 - 합성 순서: 칸 클립 안에서 사진 → `faceOverlay`(구멍 `destination-out`으로 뚫린 캐시 캔버스) → 칸 밖 장식/텍스트. 칸 인덱스 i로 `art` 배열 순환(듀오 이어찍기는 starter 컷 수만큼 오프셋).
 - 촬영 화면: 비디오 박스가 칸과 같은 비율 + captureCut이 cover 중앙 크롭이라, 오버레이 `<img>`를 inset 0·100%로 깔고 가이드 원은 % 좌표로 배치하면 저장본과 정확히 일치. transform scale 금지. 얼굴 인식 없음.
+- 한교동(hg_party·hg_angry·hg_love·hg_lucky + hg_mix): art가 `{ rim, front }`를 돌려 구멍을 뚫은 **뒤** 분홍 부리(입술)를 얼굴 아래쪽(입·턱)에 덮어 얹는다 — 사람 눈·코 + 한교동 부리. 볏·모자가 칸 밖으로 안 잘리게 프레임별 `hole: HG_HOLE`(strip r .23 cy .5 / grid r .27 cy .43).
