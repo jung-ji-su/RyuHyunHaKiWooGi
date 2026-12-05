@@ -285,3 +285,9 @@
 - 모든 thermo 트랜잭션은 `runTx`(재시도 래퍼) 사용.
 - 20시 리마인더 문구는 `thermo.reminderText`: 상대가 이미 답했으면 "👀 현하는 벌써 답했어요"(궁금증), 아니면 감점 안내. 상대가 만든 질문인 날은 "✍️ 현하가 만든 질문이 와 있어요".
 - 테스트 간헐 실패(원인 미상, 기록용): 동시 트랜잭션 테스트가 에뮬레이터에서 드물게 `3 INVALID_ARGUMENT: Transaction is invalid or closed`로 실패(25~40번에 1~2번). 재시도 래퍼 적용 후 재측정은 중단됨. 기능 버그로 재현된 적은 없음.
+
+## 네컷 얼굴 끼우기 프레임 (`lib/faceFrames.js`)
+- 프레임에 `face: { art: 'basic'|'bath'|'santa'|'flower' | [칸별 배열], hole?: { strip|grid: {cx,cy,r} } }`. 그룹 `face`(🐷). 이미지 에셋 없이 캔버스로 그림(기존 프레임과 동일).
+- 구멍 좌표는 **데이터 하나(`FACE_HOLES`, 프레임별 `face.hole`로 덮어쓰기)**: cx·cy=칸 폭·높이 비율, r=min(cw,ch) 비율. `faceHole(F, layoutId, cw, ch)`가 촬영 가이드·저장 합성 양쪽에서 쓰는 유일한 계산.
+- 합성 순서: 칸 클립 안에서 사진 → `faceOverlay`(구멍 `destination-out`으로 뚫린 캐시 캔버스) → 칸 밖 장식/텍스트. 칸 인덱스 i로 `art` 배열 순환(듀오 이어찍기는 starter 컷 수만큼 오프셋).
+- 촬영 화면: 비디오 박스가 칸과 같은 비율 + captureCut이 cover 중앙 크롭이라, 오버레이 `<img>`를 inset 0·100%로 깔고 가이드 원은 % 좌표로 배치하면 저장본과 정확히 일치. transform scale 금지. 얼굴 인식 없음.

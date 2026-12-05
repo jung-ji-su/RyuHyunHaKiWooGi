@@ -1,4 +1,5 @@
 import { getFrame, getLayout } from './photoFrames';
+import { faceOverlay } from './faceFrames';
 
 // 컷 하나를 해당 레이아웃 칸 크기(cw×ch)로 잘라 canvas에 담는다. 원본은 어디에도 저장하지 않는다.
 // mirror: 전면 카메라는 미리보기가 거울상이라 저장본도 같은 방향으로 맞춘다.
@@ -14,12 +15,19 @@ export function captureCut(video, cw, ch, mirror) {
 }
 
 // 프레임 선택 화면 미리보기용 가짜 컷(실제 사진 없이 느낌만 보여준다)
-export function placeholderCut(cw, ch, i) {
+// face: {x, y, r}(얼굴 끼우기 구멍)이면 가짜 얼굴을 구멍 자리에 둔다.
+export function placeholderCut(cw, ch, i, face = null) {
   const c = document.createElement('canvas'); c.width = cw; c.height = ch;
   const x = c.getContext('2d'), hue = [210, 190, 230, 200][i % 4];
   const g = x.createLinearGradient(0, 0, 0, ch); g.addColorStop(0, `hsl(${hue},45%,82%)`); g.addColorStop(1, `hsl(${hue},40%,66%)`);
   x.fillStyle = g; x.fillRect(0, 0, cw, ch);
   x.fillStyle = 'rgba(255,255,255,.75)';
+  if (face) {
+    x.fillStyle = '#FFE1CC'; x.beginPath(); x.arc(face.x, face.y, face.r * 0.82, 0, Math.PI * 2); x.fill();
+    x.fillStyle = '#5A3326'; [-1, 1].forEach((s) => { x.beginPath(); x.arc(face.x + s * face.r * 0.3, face.y - face.r * 0.1, face.r * 0.08, 0, Math.PI * 2); x.fill(); });
+    x.lineWidth = face.r * 0.06; x.strokeStyle = '#5A3326'; x.beginPath(); x.arc(face.x, face.y + face.r * 0.15, face.r * 0.28, 0.2, Math.PI - 0.2); x.stroke();
+    return c;
+  }
   x.beginPath(); x.arc(cw / 2, ch * 0.42, Math.min(cw, ch) * 0.2, 0, Math.PI * 2); x.fill();
   x.beginPath(); x.ellipse(cw / 2, ch * 1.02, cw * 0.36, ch * 0.34, 0, 0, Math.PI * 2); x.fill();
   return c;
@@ -116,7 +124,9 @@ export async function composeStrip({ cuts, frameId, layoutId, names, dateText, c
     rr(ctx, x - ew, y - ew, L.cw + ew * 2, L.ch + ew * 2, rad + ew * 0.6); ctx.fill();
     ctx.restore();
     if (F.double) { ctx.save(); ctx.strokeStyle = F.double.color; ctx.lineWidth = F.double.w; const o = ew + F.double.gap; rr(ctx, x - o, y - o, L.cw + o * 2, L.ch + o * 2, rad + o * 0.5); ctx.stroke(); ctx.restore(); }
-    ctx.save(); rr(ctx, x, y, L.cw, L.ch, rad); ctx.clip(); ctx.drawImage(cut, x, y); ctx.restore();
+    ctx.save(); rr(ctx, x, y, L.cw, L.ch, rad); ctx.clip(); ctx.drawImage(cut, x, y);
+    if (F.face) ctx.drawImage(faceOverlay(F, L.id, L.cw, L.ch, i), x, y);   // 얼굴 끼우기: 사진 위에 구멍 뚫린 그림판(촬영 화면과 같은 칸 좌표)
+    ctx.restore();
   });
 
   // 장식(사진 위가 아니라 여백에만)

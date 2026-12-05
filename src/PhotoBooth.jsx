@@ -5,7 +5,8 @@ import { ref as sRef, uploadBytes, getDownloadURL, deleteObject } from 'firebase
 import { Box, Typography, Button, Dialog, CircularProgress } from '@mui/material';
 import { alpha, B } from './lib/constants';
 import { vibrate } from './touchEffects';
-import { FRAMES, GROUPS, LAYOUTS, getLayout, visibleFrames } from './lib/photoFrames';
+import { FRAMES, GROUPS, LAYOUTS, getLayout, getFrame, visibleFrames } from './lib/photoFrames';
+import { faceHole, faceOverlay } from './lib/faceFrames';
 import { captureCut, composeStrip, canvasToBlob, placeholderCut } from './lib/photoCompose';
 
 const COLL = 'photobooth';
@@ -56,6 +57,16 @@ export default function PhotoBooth({ currentUser }) {
   const videoRef = useRef(null), streamRef = useRef(null), tokenRef = useRef(0);
 
   const layout = getLayout(layoutId);
+  // 얼굴 끼우기: 지금 찍을 칸(둘이 찍기 이어받기면 앞사람 컷 수만큼 뒤)의 그림판을 카메라 위에 그대로 깐다.
+  // 저장 합성과 같은 faceOverlay·faceHole(칸 좌표 cw×ch) → 촬영 박스가 같은 비율이라 %로 놓으면 위치가 일치한다(transform 없음).
+  const frameNow = getFrame(frameId);
+  const cutIndex = (cfg.role === 'finisher' ? cfg.starterCuts?.length || 0 : 0) + Math.min(cuts.length, cfg.need - 1);
+  const faceNow = useMemo(() => {
+    if (!frameNow.face || view !== 'shoot') return null;
+    const h = faceHole(frameNow, layout.id, layout.cw, layout.ch);
+    return { src: faceOverlay(frameNow, layout.id, layout.cw, layout.ch, cutIndex).toDataURL('image/png'),
+      left: ((h.x - h.r) / layout.cw) * 100, top: ((h.y - h.r) / layout.ch) * 100, w: ((2 * h.r) / layout.cw) * 100, h: ((2 * h.r) / layout.ch) * 100, below: ((h.y + h.r) / layout.ch) * 100 };
+  }, [frameNow, layout, cutIndex, view]);
 
   // 갤러리 구독(최신 순 40장)
   useEffect(() => {
@@ -74,8 +85,9 @@ export default function PhotoBooth({ currentUser }) {
     if (view !== 'setup') return undefined;
     let dead = false;
     const t = setTimeout(async () => {
-      const L = getLayout(layoutId), ph = [0, 1, 2, 3].map((i) => placeholderCut(L.cw, L.ch, i)), thumbs = {};
+      const L = getLayout(layoutId), thumbs = {};
       for (const f of visible) {
+        const ph = [0, 1, 2, 3].map((i) => placeholderCut(L.cw, L.ch, i, f.face ? faceHole(f, layoutId, L.cw, L.ch) : null));   // 얼굴 끼우기는 구멍 자리에 가짜 얼굴
         const c = await composeStrip({ cuts: ph, frameId: f.id, layoutId, names: NAMES, dateText: todayText(), scale: 0.1 });
         if (dead) return; thumbs[f.id] = c.toDataURL('image/png');
       }
@@ -87,7 +99,7 @@ export default function PhotoBooth({ currentUser }) {
     if (view !== 'setup') return undefined;
     let dead = false;
     const t = setTimeout(async () => {
-      const L = getLayout(layoutId), ph = [0, 1, 2, 3].map((i) => placeholderCut(L.cw, L.ch, i));
+      const L = getLayout(layoutId), F = getFrame(frameId), ph = [0, 1, 2, 3].map((i) => placeholderCut(L.cw, L.ch, i, F.face ? faceHole(F, layoutId, L.cw, L.ch) : null));
       const c = await composeStrip({ cuts: ph, frameId, layoutId, names: NAMES, dateText: todayText(), caption, scale: 0.4 });
       if (!dead) setPrev((p) => ({ ...p, big: c.toDataURL('image/jpeg', 0.85) }));
     }, 200);
@@ -250,6 +262,11 @@ export default function PhotoBooth({ currentUser }) {
       ) : (<>
         <Box sx={{ position: 'relative', width: '100%', maxWidth: 360, aspectRatio: aspect, borderRadius: '18px', overflow: 'hidden', bgcolor: '#000', border: `3px solid ${alpha(B.pants, '66')}` }}>
           <video ref={videoRef} playsInline muted autoPlay style={{ width: '100%', height: '100%', objectFit: 'cover', transform: facing === 'user' ? 'scaleX(-1)' : 'none' }} />
+          {faceNow && (<>
+            <Box component="img" src={faceNow.src} alt="" aria-hidden="true" sx={{ position: 'absolute', inset: 0, width: '100%', height: '100%', display: 'block', pointerEvents: 'none' }} />
+            <Box aria-hidden="true" sx={{ position: 'absolute', left: `${faceNow.left}%`, top: `${faceNow.top}%`, width: `${faceNow.w}%`, height: `${faceNow.h}%`, boxSizing: 'border-box', borderRadius: '50%', border: '2.5px dashed rgba(255,255,255,.85)', bgcolor: 'rgba(255,255,255,.08)', pointerEvents: 'none', opacity: shooting ? 0.45 : 1, transition: 'opacity .3s' }} />
+            {!shooting && <Typography sx={{ position: 'absolute', left: '50%', top: `calc(${faceNow.below}% + 6px)`, transform: 'translateX(-50%)', px: 1.2, py: 0.3, borderRadius: '999px', bgcolor: 'rgba(0,0,0,.55)', color: '#fff', fontFamily: font, fontSize: '0.75rem', fontWeight: 700, whiteSpace: 'nowrap', pointerEvents: 'none' }}>얼굴을 여기에 맞춰주세요</Typography>}
+          </>)}
           {!camReady && <Box sx={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center' }}><CircularProgress size={28} sx={{ color: '#fff' }} /></Box>}
           {count > 0 && <Box sx={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', pointerEvents: 'none' }}>
             <Typography key={count} sx={{ fontFamily: "'Jua',sans-serif", fontSize: '6rem', color: '#fff', textShadow: '0 2px 16px rgba(0,0,0,.55)' }}>{count}</Typography></Box>}
@@ -324,7 +341,7 @@ export default function PhotoBooth({ currentUser }) {
         </Box>
         <Box sx={{ display: 'flex', gap: 0.8, mb: 1 }}>
           {shownGroups.map((g) => (
-            <Box key={g.id} onClick={() => setGroup(g.id)} sx={{ px: 1.6, py: 0.6, borderRadius: '999px', cursor: 'pointer', fontFamily: font, fontSize: '0.78rem', fontWeight: 700, border: `1.5px solid ${group === g.id ? B.pants : alpha(B.pants, '33')}`, bgcolor: group === g.id ? alpha(B.pants, '14') : 'transparent', color: B.pants }}>{g.id === 'season' ? '🎄 ' : ''}{g.name}</Box>
+            <Box key={g.id} onClick={() => setGroup(g.id)} sx={{ px: 1.6, py: 0.6, borderRadius: '999px', cursor: 'pointer', fontFamily: font, fontSize: '0.78rem', fontWeight: 700, border: `1.5px solid ${group === g.id ? B.pants : alpha(B.pants, '33')}`, bgcolor: group === g.id ? alpha(B.pants, '14') : 'transparent', color: B.pants }}>{g.id === 'season' ? '🎄 ' : g.id === 'face' ? '🐷 ' : ''}{g.name}</Box>
           ))}
         </Box>
         <Box sx={{ display: 'flex', gap: 1, overflowX: 'auto', pb: 1, mx: -0.5, px: 0.5 }}>

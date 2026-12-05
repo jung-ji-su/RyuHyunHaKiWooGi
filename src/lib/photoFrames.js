@@ -9,6 +9,7 @@
 //   kind   'plain' | 'polaroid'(아래 여백 넓게) | 'film'(양옆 필름 구멍)
 //   pad/gap/top/footerH  여백·사진 간격·위쪽 장식 띠 높이·아래 문구 영역 높이
 //   ink    하단 글자색   font 'jua'|'serif'|'mono'   footer 'both'(이름+날짜)|'date'(날짜만)|'text'(문구만)   defaultText 기본 문구
+//   face   { art, hole? } 얼굴 끼우기 — 칸마다 사진 위에 구멍 뚫린 그림판을 얹는다(faceFrames.js). art가 배열이면 칸마다 다른 그림
 //   deco   ['snow','lights','holly','stars','sakura', 'dots'…]  dot 모서리 점 색
 export const FRAMES = [
   // ── 기본 ──
@@ -28,6 +29,13 @@ export const FRAMES = [
   { id: 'film',     group: 'style', name: '필름',   kind: 'film', bg: ['#16151A'], edge: '#2B2A31', edgeW: 6, radius: 2, ink: '#FF9A3C', font: 'mono', footer: 'date' },
   { id: 'night',    group: 'style', name: '별밤',   bg: ['#141B3D', '#2B2B6B'], deco: ['stars'], edge: '#E9E6FF', ink: '#E9E6FF', dot: '#FFE08A' },
 
+  // ── 얼굴 끼우기(포토존): 부리부리 몸통 그림판의 원형 구멍에 얼굴을 맞춰 찍는다. 그림·구멍 좌표는 faceFrames.js ──
+  { id: 'buri_basic',  group: 'face', name: '부리 기본',  face: { art: 'basic' },  bg: ['#FFE6EE', '#FFC9DA'], edge: '#FFFFFF', ink: '#8A3A2A', dot: '#FFFFFF', defaultText: '부리부리 포토존' },
+  { id: 'buri_bath',   group: 'face', name: '부리 목욕통', face: { art: 'bath' },   bg: ['#E6F6FC', '#BFE4F2'], edge: '#FFFFFF', ink: '#2E6A82', defaultText: '부리부리 목욕탕' },
+  { id: 'buri_santa',  group: 'face', name: '부리 산타',  face: { art: 'santa' },  bg: ['#B3262B', '#8E1B22'], deco: ['snow'], edge: '#FFF8EC', edgeW: 9, ink: '#FFF8EC', defaultText: 'Merry Buri-mas' },
+  { id: 'buri_flower', group: 'face', name: '부리 꽃받침', face: { art: 'flower' }, bg: ['#FFF7D9', '#FFE3A0'], edge: '#FFFFFF', ink: '#A0522D', defaultText: '꽃보다 부리' },
+  { id: 'buri_mix',    group: 'face', name: '부리 4종 모음', face: { art: ['basic', 'bath', 'santa', 'flower'] }, bg: ['#FFE6EE', '#FFF7D9'], edge: '#FFFFFF', ink: '#8A3A2A', defaultText: '부리부리 4종 세트' },
+
   // ── 시즌(해당 시즌 테마가 켜져 있거나 그 달에만 노출) ──
   { id: 'xmasred',   group: 'season', season: 'christmas', name: '크리스마스 레드', bg: ['#B3262B', '#8E1B22'], top: 96, deco: ['snow', 'lights', 'drift'], edge: '#FFF8EC', edgeW: 9, ink: '#FFF8EC', defaultText: 'Merry Christmas' },
   { id: 'xmasgreen', group: 'season', season: 'christmas', name: '크리스마스 그린', bg: ['#1F6B45', '#13472E'], deco: ['snow', 'holly', 'drift'], edge: '#FFF8EC', edgeW: 9, double: { color: '#E8C25A', gap: 9, w: 3 }, ink: '#FFF8EC', defaultText: 'Merry Christmas' },
@@ -38,6 +46,7 @@ export const FRAMES = [
 export const GROUPS = [
   { id: 'basic', name: '기본' },
   { id: 'style', name: '스타일' },
+  { id: 'face', name: '얼굴 끼우기' },
   { id: 'season', name: '시즌' },
 ];
 
