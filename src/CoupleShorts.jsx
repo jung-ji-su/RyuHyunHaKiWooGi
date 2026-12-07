@@ -63,6 +63,8 @@ export default function CoupleShorts({ currentUser }) {
   const [pool, setPool] = useState(null);
   const [poolErr, setPoolErr] = useState(false);
   const [pics, setPics] = useState([]);
+  const [chosen, setChosen] = useState(null);     // 내가 고른 사진(고른 순서). null = 랜덤
+  const [picking, setPicking] = useState(false);
   const [mixKey, setMixKey] = useState(0);
   const [saving, setSaving] = useState(false);
   const [savedKey, setSavedKey] = useState('');
@@ -85,7 +87,9 @@ export default function CoupleShorts({ currentUser }) {
   }, []);
   useEffect(() => { if (!toast) return undefined; const t = setTimeout(() => setToast(''), 2400); return () => clearTimeout(t); }, [toast]);
 
-  const mix = (st = style) => {
+  // 내가 고른 사진이 있으면 그 사진들만 쓴다(다시 섞기 = 순서만 섞기, 버전을 바꾸면 고른 순서 그대로)
+  const mix = (st = style, sel = chosen, reorder = true) => {
+    if (sel?.length) { setPics(reorder ? shuffle(sel) : sel); setMixKey((k) => k + 1); return; }
     if (!pool?.length) return;
     let list = shuffle(pool);
     const want = styleOf(st).count;
@@ -105,7 +109,8 @@ export default function CoupleShorts({ currentUser }) {
   };
 
   const choose = (s) => { setSong(s); mix(); };
-  const pickStyle = (id) => { if (id === style) return; setStyle(id); mix(id); };
+  const pickStyle = (id) => { if (id === style) return; setStyle(id); mix(id, chosen, false); };
+  const applyPicked = (list) => { setPicking(false); setChosen(list.length ? list : null); mix(style, list.length ? list : null, false); };
 
   const curKey = `${mixKey}_${style}_${song?.id}`;
   const save = async () => {
@@ -238,10 +243,14 @@ export default function CoupleShorts({ currentUser }) {
               <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 1, mt: 1.5 }}>
                 <Button variant="outlined" onClick={() => mix()} disabled={!pool?.length}
                   sx={{ ...btn, minWidth: 0, whiteSpace: 'nowrap', fontSize: 14, borderColor: alpha(B.pants, 0.4), color: B.pants }}>🔀 다시 섞기</Button>
+                <Button variant="outlined" onClick={() => setPicking(true)} disabled={!pool?.length}
+                  sx={{ ...btn, minWidth: 0, whiteSpace: 'nowrap', fontSize: 14, borderColor: alpha(B.pants, 0.4), color: B.pants, bgcolor: chosen ? alpha(B.pants, 0.1) : 'transparent' }}>
+                  {chosen ? `🖼 고른 사진 ${chosen.length}` : '🖼 사진 고르기'}
+                </Button>
                 <Button variant="outlined" onClick={() => { setSong(null); setPics([]); }}
                   sx={{ ...btn, minWidth: 0, whiteSpace: 'nowrap', fontSize: 14, borderColor: alpha(B.pants, 0.4), color: B.pants }}>🎵 다른 노래</Button>
                 <Button variant="contained" onClick={save} disabled={!pics.length || saving || savedKey === curKey}
-                  sx={{ ...btn, gridColumn: '1 / -1', whiteSpace: 'nowrap', fontSize: 15, bgcolor: B.pants, boxShadow: 'none' }}>
+                  sx={{ ...btn, minWidth: 0, whiteSpace: 'nowrap', fontSize: 14, bgcolor: B.pants, boxShadow: 'none' }}>
                   {saving ? <CircularProgress size={18} sx={{ color: '#fff' }} /> : savedKey === curKey ? '저장됨 ✓' : '💾 저장하기'}
                 </Button>
               </Box>
@@ -250,11 +259,44 @@ export default function CoupleShorts({ currentUser }) {
         </>
       )}
 
+      {picking && pool && <PhotoPicker pool={pool} initial={chosen || []} onCancel={() => setPicking(false)} onDone={applyPicked} />}
+
       {toast && (
         <Box sx={{ position: 'fixed', left: '50%', bottom: 'calc(96px + env(safe-area-inset-bottom))', transform: 'translateX(-50%)', zIndex: 1500, px: 2, py: 1, borderRadius: 99, bgcolor: 'rgba(0,0,0,.78)', color: '#fff', fontSize: 13, fontWeight: 700, whiteSpace: 'nowrap' }}>
           {toast}
         </Box>
       )}
+    </Box>
+  );
+}
+
+const PICK_MAX = 30;
+// 사진 고르기 — 전체 화면 위에 격자로 띄운다. 누른 순서대로 번호가 붙고 그 순서로 재생된다. 0장으로 완료하면 랜덤으로 돌아간다.
+function PhotoPicker({ pool, initial, onCancel, onDone }) {
+  const [sel, setSel] = useState(() => initial.filter((u) => pool.includes(u)));
+  const toggle = (u) => setSel((l) => (l.includes(u) ? l.filter((x) => x !== u) : l.length >= PICK_MAX ? l : [...l, u]));
+  return (
+    <Box sx={{ position: 'fixed', inset: 0, zIndex: 1450, bgcolor: B.surface, display: 'flex', flexDirection: 'column', pt: 'env(safe-area-inset-top)' }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, px: 1.5, height: 56, flexShrink: 0, borderBottom: `1px solid ${alpha(B.pants, 0.15)}` }}>
+        <Button onClick={onCancel} sx={{ minWidth: 0, height: 44, px: 1.5, fontWeight: 700, color: 'text.secondary', whiteSpace: 'nowrap' }}>취소</Button>
+        <Typography sx={{ flex: 1, textAlign: 'center', fontSize: 16, fontWeight: 800, whiteSpace: 'nowrap' }}>사진 고르기 {sel.length}/{PICK_MAX}</Typography>
+        <Button onClick={() => onDone(sel)} sx={{ minWidth: 0, height: 44, px: 1.5, fontWeight: 800, color: B.pants, whiteSpace: 'nowrap' }}>{sel.length ? '완료' : '랜덤으로'}</Button>
+      </Box>
+      <Box sx={{ flex: 1, overflowY: 'auto', WebkitOverflowScrolling: 'touch', p: 0.5, pb: 'calc(12px + env(safe-area-inset-bottom))' }}>
+        <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 0.5 }}>
+          {pool.map((u) => {
+            const n = sel.indexOf(u) + 1;
+            return (
+              <Box key={u} component="button" type="button" onClick={() => toggle(u)} aria-pressed={n > 0}
+                sx={{ position: 'relative', p: 0, border: 'none', aspectRatio: '1 / 1', overflow: 'hidden', borderRadius: '6px', cursor: 'pointer', bgcolor: alpha(B.pants, 0.08), WebkitTapHighlightColor: 'transparent' }}>
+                <Box component="img" src={u} alt="" loading="lazy" decoding="async" sx={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', display: 'block', opacity: n ? 0.75 : 1 }} />
+                {n > 0 && <Box sx={{ position: 'absolute', inset: 0, border: `3px solid ${B.pants}`, borderRadius: '6px' }} />}
+                <Box sx={{ position: 'absolute', top: 6, right: 6, width: 26, height: 26, borderRadius: '50%', border: '2px solid #fff', bgcolor: n ? B.pants : 'rgba(0,0,0,.25)', color: '#fff', fontSize: 13, fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 1px 3px rgba(0,0,0,.3)' }}>{n || ''}</Box>
+              </Box>
+            );
+          })}
+        </Box>
+      </Box>
     </Box>
   );
 }
