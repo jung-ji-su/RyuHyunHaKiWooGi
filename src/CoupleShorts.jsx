@@ -221,13 +221,14 @@ export default function CoupleShorts({ currentUser }) {
 
           {song && (
             <Box>
-              {/* 스타일 */}
-              <Box sx={{ display: 'flex', gap: 0.75, mb: 1.25 }}>
+              {/* 스타일(4칸 × 2줄) */}
+              <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 0.75, mb: 1.25 }}>
                 {Object.values(SHORT_STYLES).map((s) => (
-                  <Box key={s.id} component="button" type="button" onClick={() => pickStyle(s.id)}
-                    sx={{ flex: 1, minWidth: 0, height: 44, whiteSpace: 'nowrap', border: `1.5px solid ${style === s.id ? B.pants : alpha(B.pants, 0.2)}`, borderRadius: '12px', font: 'inherit', cursor: 'pointer',
-                      bgcolor: style === s.id ? alpha(B.pants, 0.1) : B.surface, color: 'inherit', p: 0.5 }}>
-                    <Typography sx={{ fontSize: 14, fontWeight: 800, color: style === s.id ? B.pants : 'inherit' }}>{s.emoji} {s.label}</Typography>
+                  <Box key={s.id} component="button" type="button" onClick={() => pickStyle(s.id)} aria-pressed={style === s.id}
+                    sx={{ minWidth: 0, height: 54, p: 0.25, border: `1.5px solid ${style === s.id ? B.pants : alpha(B.pants, 0.2)}`, borderRadius: '12px', font: 'inherit', cursor: 'pointer',
+                      bgcolor: style === s.id ? alpha(B.pants, 0.1) : B.surface, color: 'inherit', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '2px' }}>
+                    <Box sx={{ fontSize: 18, lineHeight: 1 }}>{s.emoji}</Box>
+                    <Typography sx={{ fontSize: 12, fontWeight: 800, lineHeight: 1.1, whiteSpace: 'nowrap', color: style === s.id ? B.pants : 'inherit' }}>{s.label}</Typography>
                   </Box>
                 ))}
               </Box>

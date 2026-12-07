@@ -1,6 +1,9 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { Box, Typography } from '@mui/material';
 import { keyframes } from '@mui/material/styles';
+import { transitionFor, TR_SEC } from '../lib/shortsFx';
+import { styleOf } from '../lib/shortStyles';
+import { CyScene, TrailerScene, NewsScene, BuriScene, PolaroidScene } from './ShortsScenes';
 
 // 우리 숏폼 재생기 — 노래(30초 미리듣기) + 사진 목록 + 스타일로 앱 안에서만 재생한다(저장·내보내기 없음).
 //  스타일: basic(기본 줌·페이드) / jungti(중티: 0.7초 컷, 번쩍임·글리치·스티커·네온) / emo(감성: 느린 블러 전환, 필름 노이즈, 빛 번짐).
@@ -20,16 +23,6 @@ const KB = [
 ];
 
 // ── 중티 ────────────────────────────────────────────────
-const JT_IN = [
-  keyframes`from { transform: scale(1.7) rotate(-8deg); opacity: .2 } to { transform: none; opacity: 1 }`,
-  keyframes`from { transform: translateX(100%) skewX(-14deg) } to { transform: none }`,
-  keyframes`from { transform: rotate(220deg) scale(.15) } to { transform: none }`,
-  keyframes`0% { transform: scale(1.25) translate(-6%,4%) } 20% { transform: scale(1.2) translate(6%,-4%) } 40% { transform: scale(1.15) translate(-4%,3%) } 60% { transform: scale(1.1) translate(3%,-2%) } 100% { transform: none }`,
-  keyframes`0% { transform: translateY(-100%) } 70% { transform: translateY(5%) } 100% { transform: none }`,
-  keyframes`from { transform: scale(2); filter: blur(14px) } to { transform: none; filter: blur(0) }`,
-  keyframes`from { transform: perspective(700px) rotateY(95deg) } to { transform: perspective(700px) rotateY(0) }`,
-  keyframes`from { transform: translateX(-100%) rotate(-10deg) } to { transform: none }`,
-];
 const jtDrift = keyframes`from { transform: scale(1.02) } to { transform: scale(1.12) }`;
 const jtFlash = keyframes`from { opacity: .9 } to { opacity: 0 }`;
 const jtSliceA = keyframes`0% { transform: translateX(-9%) } 40% { transform: translateX(7%) } 70% { transform: translateX(-4%) } 100% { transform: none; opacity: 0 }`;
@@ -128,13 +121,18 @@ export default function ShortsPlayer({ song, pics, style = 'basic', dateLabel })
         {n > 0 && style === 'basic' && <BasicScene pics={pics} idx={idx} per={per} started={started} />}
         {n > 0 && style === 'emo' && <EmoScene pics={pics} idx={idx} per={per} started={started} song={song} dateLabel={dateLabel} />}
         {n > 0 && style === 'jungti' && <JungtiScene pics={pics} cut={started ? cut : 0} started={started} song={song} />}
+        {n > 0 && style === 'cy' && <CyScene pics={pics} idx={idx} per={per} started={started} song={song} t={t} dur={dur} />}
+        {n > 0 && style === 'trailer' && <TrailerScene pics={pics} started={started} t={t} dur={dur} dateLabel={dateLabel} />}
+        {n > 0 && style === 'news' && <NewsScene pics={pics} idx={idx} per={per} started={started} />}
+        {n > 0 && style === 'buri' && <BuriScene pics={pics} idx={idx} per={per} started={started} />}
+        {n > 0 && style === 'polaroid' && <PolaroidScene pics={pics} idx={idx} started={started} song={song} dateLabel={dateLabel} />}
 
         {/* 진행 막대 */}
         <Box sx={{ position: 'absolute', top: 10, left: 10, right: 10, height: 3, borderRadius: 2, bgcolor: 'rgba(255,255,255,.3)', zIndex: 20, overflow: 'hidden' }}>
           <Box sx={{ height: '100%', width: `${progress * 100}%`, bgcolor: '#fff', transition: 'width .12s linear' }} />
         </Box>
 
-        {style !== 'emo' && (
+        {styleOf(style).footer && (
           <Box sx={{ position: 'absolute', left: 0, right: 0, bottom: 0, zIndex: 20, p: 1.5, pt: 5, display: 'flex', alignItems: 'center', gap: 1, background: 'linear-gradient(transparent, rgba(0,0,0,.6))', pointerEvents: 'none' }}>
             {song.small && <Box component="img" src={song.small} alt="" sx={{ width: 36, height: 36, borderRadius: '6px', flexShrink: 0 }} />}
             <Box sx={{ minWidth: 0 }}>
@@ -223,7 +221,7 @@ function JungtiScene({ pics, cut, started, song }) {
   const n = pics.length;
   const cur = pics[cut % n];
   const prev = cut > 0 ? pics[(cut - 1) % n] : null;
-  const fx = JT_IN[cut % JT_IN.length];
+  const [fxIn, fxOut] = transitionFor(cut);
   const glitch = started && cut % 4 === 3;
   const sticker = started && cut % 3 === 0 ? STICKERS[Math.floor(cut / 3) % STICKERS.length] : '';
   const burst = started && cut % 5 === 2;
@@ -231,8 +229,12 @@ function JungtiScene({ pics, cut, started, song }) {
   return (
     <>
       <Box sx={{ ...LAYER, filter: 'saturate(1.35) contrast(1.1)' }}>
-        {prev && <Box component="img" src={prev} alt="" draggable={false} sx={{ ...IMG, transform: 'scale(1.12)' }} />}
-        <Box key={cut} sx={{ ...LAYER, overflow: 'hidden', animation: started ? `${fx} .42s cubic-bezier(.2,.9,.3,1.2) both` : 'none' }}>
+        {prev && (
+          <Box key={`p${cut}`} sx={{ ...LAYER, overflow: 'hidden', zIndex: 1, animation: started ? `${fxOut} ${TR_SEC}s ease-in both` : 'none' }}>
+            <Box component="img" src={prev} alt="" draggable={false} sx={IMG} />
+          </Box>
+        )}
+        <Box key={cut} sx={{ ...LAYER, overflow: 'hidden', zIndex: 2, animation: started ? `${fxIn} ${TR_SEC}s cubic-bezier(.2,.9,.3,1.15) both` : 'none' }}>
           <Box component="img" src={cur} alt="" draggable={false} sx={{ ...IMG, animation: started ? `${jtDrift} ${JT_CUT}s linear both` : 'none' }} />
           {glitch && (
             <>
