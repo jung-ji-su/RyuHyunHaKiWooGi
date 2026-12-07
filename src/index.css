@@ -1164,3 +1164,6 @@ h1 {
   --hr-floor: #6E5638; --hr-plank: #594429; --hr-wood: #8A6236; --hr-door: #4B4740; --hr-heart: #B86E88;
   --hr-pic: #3F5566; --hr-pic2: #4A5A3E; --hr-fence: #6B5A42;
 }
+
+/* 미니룸 도트 캔버스 — 다크 테마는 어둡게 */
+:root[data-theme="dark"] .hv-room-cv { filter: brightness(0.62) saturate(0.85); }

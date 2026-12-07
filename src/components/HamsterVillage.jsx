@@ -28,7 +28,7 @@ function makeLayout(W, H, fill, barH = 0) {   // barH: 아래 돌봄 버튼 줄�
   const w = Math.round(44 * scale), h = Math.round(w / PHOTO_AR.house);   // 집(사진 비율)
   const wh = Math.round(44 * scale), ww = Math.round(wh * PHOTO_AR.wheel);   // 쳇바퀴(세로로 긴 사진)
   // 미니룸(싸이월드 방 시점): 가운데 모서리에서 바닥이 시작하는 높이 cy, 벽 밑선 기울기 s(양옆으로 갈수록 내려감). 방 그림은 VillageRoom.
-  const cy = Math.round(Math.min(H * 0.22, 190)), s = 0.38;
+  const cy = Math.round(Math.min(H * 0.22, 190)), s = 0.5;
   const side = cy + (W / 2) * s;                                       // 양 끝 벽 밑선
   const horizon = cy;                                                  // 바닥이 시작하는 가장 높은 곳(물건 칸 row 비율의 기준)
   const base = Math.round(side + 10);                                  // 집·쳇바퀴는 양쪽 벽 앞에 붙여 둔다
@@ -534,8 +534,7 @@ export default function HamsterVillage({ userName, main, stage, owned, pets, fil
       outline: fill && visiting ? `3px dashed ${B.pants}` : 'none', outlineOffset: -8,
     }}>
       {L.room ? (   // 미니룸: 벽 두 면 + 마루 + 창밖(산 배경) + 깔개(산 바닥) + 울타리(벽 밑선)
-        <VillageRoom W={W} H={H} room={L.room} bg={bgId} floor={floor} fence={placed.includes('fence')}
-          rug={{ cx: W / 2, cy: L.yMin + (L.yMax - L.yMin) * 0.48, a: W * 0.43 }} />
+        <VillageRoom W={W} H={H} room={L.room} bg={bgId} wall={look?.wall} floor={floor} door={look?.door} fence={placed.includes('fence')} />
       ) : (<>
         <Box sx={{ position: 'absolute', left: 0, right: 0, top: 0, height: L.horizon }}><SkyArt id={bgId} /></Box>
         {fill && W > 0 && bgId === 'day' && <><Cloud left="6%" top={L.horizon * 0.2} s={1} /><Cloud left="70%" top={L.horizon * 0.3} s={0.8} /></>}

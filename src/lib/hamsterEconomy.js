@@ -23,10 +23,32 @@ export const SHOP_ITEMS = [
   { id: 'lamp', cat: 'object', name: '가로등', desc: '밤과 노을엔 더 환하게 켜져요.', price: 120, unique: true, slot: true },
   { id: 'tunnel', cat: 'object', name: '터널', desc: '주황색 놀이 터널.', price: 150, unique: true, slot: true },
   { id: 'seesaw', cat: 'object', name: '시소', desc: '끼익끼익 놀이 시소.', price: 200, unique: true, slot: true },
+  // 벽지·바닥·문(2026-12-07 미니룸) — 하나씩 사서 섞으면 공주방(핑크·장미·레이스·대리석·로열 문), 상남자방(벽돌·콘크리트·고무 매트·철문), 캠핑(통나무·잔디·아치 문) 느낌이 난다. 테마 묶음은 없다(사용자 결정).
+  { id: 'wall_cream', cat: 'wall', name: '크림 줄무늬 벽지', desc: '깔끔한 크림색 세로 줄무늬.', price: 40, unique: true },
+  { id: 'wall_mint', cat: 'wall', name: '민트 체크 벽지', desc: '산뜻한 민트 깅엄 체크.', price: 60, unique: true },
+  { id: 'wall_pink', cat: 'wall', name: '핑크 하트 벽지', desc: '하트가 콕콕, 핑크핑크한 벽.', price: 70, unique: true },
+  { id: 'wall_sky', cat: 'wall', name: '하늘 구름 벽지', desc: '방 안에도 뭉게구름.', price: 70, unique: true },
+  { id: 'wall_concrete', cat: 'wall', name: '노출 콘크리트', desc: '거칠고 묵직한 회색 벽.', price: 80, unique: true },
+  { id: 'wall_brick', cat: 'wall', name: '빨간 벽돌', desc: '단단한 붉은 벽돌 벽.', price: 90, unique: true },
+  { id: 'wall_log', cat: 'wall', name: '통나무 벽', desc: '캠핑장 오두막 같은 통나무.', price: 90, unique: true },
+  { id: 'wall_lace', cat: 'wall', name: '라벤더 레이스 벽지', desc: '레이스 무늬가 하늘하늘.', price: 110, unique: true },
+  { id: 'wall_rose', cat: 'wall', name: '장미 벽지', desc: '장미꽃이 가득한 공주님 벽지.', price: 120, unique: true },
+  { id: 'wall_navy', cat: 'wall', name: '별밤 벽지', desc: '남색 벽에 노란 별이 반짝.', price: 120, unique: true },
+  { id: 'floor_sawdust', cat: 'floor', name: '톱밥', desc: '햄찌가 좋아하는 폭신한 톱밥.', price: 30, unique: true },
   { id: 'floor_white', cat: 'floor', name: '흰 톱밥', desc: '포슬포슬 밝은 톱밥 바닥.', price: 40, unique: true },
+  { id: 'floor_honey', cat: 'floor', name: '꿀색 원목 마루', desc: '반들반들 새 원목 마루.', price: 50, unique: true },
   { id: 'floor_hay', cat: 'floor', name: '건초', desc: '노랗게 바삭한 건초 바닥.', price: 70, unique: true },
+  { id: 'floor_checker', cat: 'floor', name: '체크 타일', desc: '흑백 체크무늬 카페 타일.', price: 80, unique: true },
+  { id: 'floor_pink', cat: 'floor', name: '핑크 카펫', desc: '하트가 숨어 있는 폭신한 카펫.', price: 90, unique: true },
+  { id: 'floor_gym', cat: 'floor', name: '고무 매트', desc: '헬스장 바닥 같은 검은 매트.', price: 90, unique: true },
   { id: 'floor_grass', cat: 'floor', name: '잔디', desc: '푸릇푸릇 잔디 바닥.', price: 110, unique: true },
+  { id: 'floor_marble', cat: 'floor', name: '대리석', desc: '결이 고운 하얀 대리석.', price: 140, unique: true },
   { id: 'floor_petal', cat: 'floor', name: '꽃잎', desc: '분홍 꽃잎이 깔린 바닥.', price: 160, unique: true },
+  { id: 'door_white', cat: 'door', name: '흰 문', desc: '새로 칠한 하얀 문.', price: 40, unique: true },
+  { id: 'door_pink', cat: 'door', name: '핑크 하트 문', desc: '하트가 달린 분홍 문.', price: 70, unique: true },
+  { id: 'door_iron', cat: 'door', name: '철문', desc: '리벳이 박힌 튼튼한 철문.', price: 70, unique: true },
+  { id: 'door_arch', cat: 'door', name: '아치 나무 문', desc: '둥근 머리의 오두막 문.', price: 90, unique: true },
+  { id: 'door_royal', cat: 'door', name: '로열 문', desc: '금테에 보석이 박힌 공주님 문.', price: 150, unique: true },
   { id: 'bg_sunset', cat: 'bg', name: '노을', desc: '주황빛으로 물드는 저녁 하늘.', price: 70, unique: true },
   { id: 'bg_night', cat: 'bg', name: '밤하늘', desc: '달이 뜬 조용한 밤.', price: 110, unique: true },
   { id: 'bg_forest', cat: 'bg', name: '숲', desc: '멀리 나무가 늘어선 숲속.', price: 150, unique: true },
@@ -34,25 +56,26 @@ export const SHOP_ITEMS = [
   { id: 'cleaner', cat: 'family', name: '청소부 햄찌', desc: '6시간에 똥 1개씩 쓸어 줘요(햄찌 1마리분). 햄찌 수만큼 둘 수 있어요.', unique: false },
   { id: 'ticket', cat: 'family', name: '입양권', desc: '새 햄찌를 가족으로 맞아요. 이름도 지어줘요.', unique: false },
 ];
-export const SHOP_TABS = [{ id: 'object', label: '물건' }, { id: 'floor', label: '바닥' }, { id: 'bg', label: '배경' }, { id: 'family', label: '가족' }];
+export const SHOP_TABS = [{ id: 'object', label: '물건' }, { id: 'wall', label: '벽지' }, { id: 'floor', label: '바닥' }, { id: 'door', label: '문' }, { id: 'bg', label: '배경' }, { id: 'family', label: '가족' }];
 export const itemOf = (id) => SHOP_ITEMS.find((i) => i.id === id);
 
-// 마을 모양: 바닥·배경은 하나만, 물건은 산 것 중 "치워 둔 것"(off)만 빼고 전부 놓인다. 기본 바닥(sawdust)·배경(day)은 공짜.
-export const DEFAULT_FLOOR = 'sawdust', DEFAULT_BG = 'day';
+// 마을 모양: 벽지·바닥·문·배경은 종류마다 하나만, 물건은 산 것 중 "치워 둔 것"(off)만 빼고 전부 놓인다.
+// 기본(공짜)은 낡은 벽지·마루·문(worn)과 낮 하늘(day). 2026-12-07 전의 기본 바닥 'sawdust'는 이제 산 게 아니라서 낡은 마루로 보인다(톱밥은 floor_sawdust로 판다).
+export const LOOK_KINDS = ['wall', 'floor', 'door', 'bg'];
+export const DEFAULT_LOOK = { wall: 'worn', floor: 'worn', door: 'worn', bg: 'day' };
+export const DEFAULT_FLOOR = DEFAULT_LOOK.floor, DEFAULT_BG = DEFAULT_LOOK.bg;
 export const villageOf = (u) => {
-  const v = u?.village ?? {}, owned = ownedOf(u);
-  const floor = v.floor === DEFAULT_FLOOR || (owned.includes(v.floor) && itemOf(v.floor)?.cat === 'floor') ? v.floor : DEFAULT_FLOOR;
-  const bg = v.bg === DEFAULT_BG || (owned.includes(v.bg) && itemOf(v.bg)?.cat === 'bg') ? v.bg : DEFAULT_BG;
-  return { floor, bg, off: Array.isArray(v.off) ? v.off.filter((id) => itemOf(id)?.slot) : [] };
+  const v = u?.village ?? {}, owned = ownedOf(u), out = {};
+  for (const k of LOOK_KINDS) out[k] = v[k] === DEFAULT_LOOK[k] || (owned.includes(v[k]) && itemOf(v[k])?.cat === k) ? v[k] : DEFAULT_LOOK[k];
+  return { ...out, off: Array.isArray(v.off) ? v.off.filter((id) => itemOf(id)?.slot) : [] };
 };
 // 마을에 놓인 물건 id들(산 것 중 치워 두지 않은 것, 칸이 있는 것만)
 export const placedOf = (u) => { const off = villageOf(u).off; return ownedOf(u).filter((id) => itemOf(id)?.slot && !off.includes(id)); };
-// 적용/해제 판정(순수). kind: 'floor' | 'bg' | 'object'. 산 것만 가능. → { ok, village? }
+// 적용/해제 판정(순수). kind: 'wall' | 'floor' | 'door' | 'bg' | 'object'. 산 것만 가능. → { ok, village? }
 export function planEquip(u, kind, id) {
   const v = villageOf(u), owned = ownedOf(u);
-  if (kind === 'floor' || kind === 'bg') {
-    const def = kind === 'floor' ? DEFAULT_FLOOR : DEFAULT_BG;
-    if (id !== def && !(owned.includes(id) && itemOf(id)?.cat === kind)) return { ok: false };
+  if (LOOK_KINDS.includes(kind)) {
+    if (id !== DEFAULT_LOOK[kind] && !(owned.includes(id) && itemOf(id)?.cat === kind)) return { ok: false };
     return { ok: true, village: { ...v, [kind]: id } };
   }
   if (kind === 'object') {
@@ -110,7 +133,7 @@ export function planPurchase(u, itemId, name, today, now = Date.now()) {
   }
   // 햄찌·청소부 수가 바뀌면 똥 계산 속도도 바뀐다 → 지금까지는 옛 수로 확정해 두고, 새 수는 지금부터만 적용(과거로 거슬러 계산하지 않게)
   if (itemId === 'cleaner' || itemId === 'ticket') patch.villagePoop = userPoop(u, now);
-  if (item.cat === 'floor' || item.cat === 'bg') patch.village = { ...villageOf(u), [item.cat]: itemId };   // 사면 바로 적용(되돌리기는 상점의 [적용])
+  if (LOOK_KINDS.includes(item.cat)) patch.village = { ...villageOf(u), [item.cat]: itemId };   // 사면 바로 적용(되돌리기는 상점의 [적용])
   // ⚠️ 입양권(ticket)만 햄찌를 만든다. (1.0.166~: 위 if 사이에 줄이 끼면서 else가 floor/bg 쪽에 붙어, 물건·청소부를 사도 이름 없는 햄찌가 하나씩 생겼다)
   if (itemId === 'ticket') patch.pets = [...pets, { id: `p${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, name: cleanPetName(name), adoptedAt: today }];
   return { ok: true, price, patch };

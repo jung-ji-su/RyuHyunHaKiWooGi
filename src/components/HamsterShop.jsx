@@ -3,8 +3,9 @@ import { Box, Typography, Button, Dialog } from '@mui/material';
 import { keyframes } from '@mui/material/styles';
 import { motion, AnimatePresence } from 'framer-motion';
 import { alpha, B } from '../lib/constants';
-import { SHOP_ITEMS, SHOP_TABS, MAX_EXTRA_PETS, PET_NAME_MAX, POOP_COIN, POOP_COIN_DAY, coinsOf, ownedOf, petsOf, priceOf, cleanersOf, hamsterCountOf, cleanPetName, purchaseItem, villageOf } from '../lib/hamsterEconomy';
-import { SkyArt, FloorSwatch } from './VillageDecor';
+import { SHOP_ITEMS, SHOP_TABS, MAX_EXTRA_PETS, PET_NAME_MAX, POOP_COIN, POOP_COIN_DAY, coinsOf, ownedOf, petsOf, priceOf, cleanersOf, hamsterCountOf, cleanPetName, purchaseItem, villageOf, LOOK_KINDS } from '../lib/hamsterEconomy';
+import { SkyArt } from './VillageDecor';
+import { RoomSwatch } from './VillageRoom';
 import { DIM, PHOTO_AR } from './villageDecorData';
 import houseImg from '../assets/village/house.webp';
 import wheelImg from '../assets/village/wheel.webp';
@@ -68,11 +69,11 @@ function TicketArt() {
 const eulReul = (w) => { const c = w.charCodeAt(w.length - 1) - 0xac00; return c >= 0 && c % 28 !== 0 ? '을' : '를'; };
 
 const ART = { house: HouseArt, wheel: WheelArt, cleaner: BroomArt, ticket: TicketArt };
-const FREE = { floor: { id: 'sawdust', cat: 'floor', name: '톱밥 (기본)', desc: '처음부터 있는 톱밥 바닥.', free: true }, bg: { id: 'day', cat: 'bg', name: '낮 (기본)', desc: '처음부터 있는 푸른 하늘.', free: true } };
+const FREE = { wall: { id: 'worn', cat: 'wall', name: '낡은 벽지 (기본)', desc: '빛바래고 군데군데 벗겨진 벽지.', free: true }, floor: { id: 'worn', cat: 'floor', name: '낡은 마루 (기본)', desc: '긁히고 얼룩진 오래된 마루.', free: true }, door: { id: 'worn', cat: 'door', name: '낡은 문 (기본)', desc: '칠이 벗겨진 오래된 문.', free: true }, bg: { id: 'day', cat: 'bg', name: '낮 (기본)', desc: '처음부터 있는 푸른 하늘.', free: true } };
 
 // 상점 미리보기 그림(56×52 칸) — 물건은 자연 크기를 칸에 맞춰 줄이고, 바닥/배경은 마을과 같은 그림을 작게
 function Thumb({ it }) {
-  if (it.cat === 'floor') return <Box sx={{ position: 'relative', width: '100%', height: '100%', borderRadius: '12px', overflow: 'hidden' }}><FloorSwatch id={it.id} /></Box>;
+  if (it.cat === 'floor' || it.cat === 'wall' || it.cat === 'door') return <RoomSwatch kind={it.cat} id={it.id} />;
   if (it.cat === 'bg') return <Box sx={{ position: 'relative', width: '100%', height: '100%', borderRadius: '12px', overflow: 'hidden' }}><SkyArt id={it.id} /></Box>;
   if (it.slot) {
     const Art = OBJECT_ART[it.id], [w0, h0] = it.id === 'fence' ? [88, 30] : DIM[it.id], s = Math.min(46 / w0, 42 / h0, 1);
@@ -171,8 +172,8 @@ export function ShopDialog({ open, onClose, db, docRef, userName, me, today, onP
           const price = it.free ? 0 : priceOf(it.id, pets.length, cleaners);
           const has = !!it.free || (it.unique && owned.includes(it.id));
           const vlook = villageOf(me);
-          const equipKind = it.cat === 'floor' || it.cat === 'bg' ? it.cat : it.slot ? 'object' : null;
-          const on = equipKind === 'floor' ? vlook.floor === it.id : equipKind === 'bg' ? vlook.bg === it.id : equipKind === 'object' ? !vlook.off.includes(it.id) : false;
+          const equipKind = LOOK_KINDS.includes(it.cat) ? it.cat : it.slot ? 'object' : null;
+          const on = LOOK_KINDS.includes(equipKind) ? vlook[equipKind] === it.id : equipKind === 'object' ? !vlook.off.includes(it.id) : false;
           const full = (it.id === 'ticket' && pets.length >= MAX_EXTRA_PETS) || (it.id === 'cleaner' && cleaners >= hamsters);
           const short = !has && !full && coins < price;
           const confirming = pick === it.id;
