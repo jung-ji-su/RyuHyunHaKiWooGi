@@ -51,6 +51,7 @@ const CareLayout        = lazy(() => import('./CoupleTamagotchi').then((m) => ({
 const VillagePage       = lazy(() => import('./CoupleTamagotchi').then((m) => ({ default: m.VillagePage })));
 const PhotoBooth        = lazy(() => import('./PhotoBooth'));
 const VoiceArchive      = lazy(() => import('./VoiceArchive'));
+const CoupleShorts      = lazy(() => import('./CoupleShorts'));
 const AdminPage         = lazy(() => import('./pages/AdminPage'));
 
 // ── 페이지 로딩 fallback ─────────────────────────────────────────
@@ -448,6 +449,14 @@ function AppInner() {
             <SubPage title="네컷 사진" icon="📸">
               <Suspense fallback={<PageLoader />}>
                 <PhotoBooth currentUser={currentUser} />
+              </Suspense>
+            </SubPage>
+          } />
+
+          <Route path="shorts" element={
+            <SubPage title="우리 숏폼" icon="🎬">
+              <Suspense fallback={<PageLoader />}>
+                <CoupleShorts />
               </Suspense>
             </SubPage>
           } />

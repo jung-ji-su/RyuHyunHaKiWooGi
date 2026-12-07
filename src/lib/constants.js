@@ -34,6 +34,7 @@ export const ROUTES = {
   VILLAGE: "/village",
   PHOTOBOOTH: "/photobooth",
   HAMZZIGAWANG: "/hamzzigawang",
+  SHORTS: "/shorts",
 };
 
 // 여행지도·연애통계·오늘의메뉴·미니게임·가계부·이상형월드컵은 2026-11-23에 코드째 제거됨.

@@ -21,6 +21,7 @@ export const NAV_CATALOG = [
   { id: 'letter',     path: ROUTES.LETTER,     emoji: '💌', tabLabel: '편지',   name: '몰래 편지함', sub: '깜짝 편지 보내기',     color: '#FF8FAB' },
   { id: 'hamzzigawang', path: ROUTES.HAMZZIGAWANG, emoji: '👑', tabLabel: '가왕',   name: '햄찌가왕',    sub: '받은 목소리 모아 듣기', color: '#7B4FA6' },
   { id: 'photobooth', path: ROUTES.PHOTOBOOTH, emoji: '📸', tabLabel: '네컷',   name: '네컷 사진',   sub: '프레임 끼워 인생네컷', color: '#FF8FAB' },
+  { id: 'shorts',     path: ROUTES.SHORTS,     emoji: '🎬', tabLabel: '숏폼',   name: '우리 숏폼',   sub: '노래 + 우리 사진 30초', color: '#FF8FAB' },
 ];
 const KNOWN = new Map(NAV_CATALOG.map((i) => [i.id, i]));
 
