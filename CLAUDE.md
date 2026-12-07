@@ -343,3 +343,11 @@
 - 합성 순서: 칸 클립 안에서 사진 → `faceOverlay`(구멍 `destination-out`으로 뚫린 캐시 캔버스) → 칸 밖 장식/텍스트. 칸 인덱스 i로 `art` 배열 순환(듀오 이어찍기는 starter 컷 수만큼 오프셋).
 - 촬영 화면: 비디오 박스가 칸과 같은 비율 + captureCut이 cover 중앙 크롭이라, 오버레이 `<img>`를 inset 0·100%로 깔고 가이드 원은 % 좌표로 배치하면 저장본과 정확히 일치. transform scale 금지. 얼굴 인식 없음.
 - 한교동(hg_party·hg_angry·hg_love·hg_lucky + hg_mix): art가 `{ rim, front }`를 돌려 구멍을 뚫은 **뒤** 분홍 부리(입술)를 얼굴 아래쪽(입·턱)에 덮어 얹는다 — 사람 눈·코 + 한교동 부리. 볏·모자가 칸 밖으로 안 잘리게 프레임별 `hole: HG_HOLE`(strip r .23 cy .5 / grid r .27 cy .43).
+
+## 우리 숏폼 (2026-12-07, `src/CoupleShorts.jsx`, `components/ShortsPlayer.jsx`·`ShortsScenes.jsx`, `lib/shortStyles.js`·`shortsFx.js`)
+- 노래(30초 미리듣기) + 우리 사진(오늘의 기록 imageUrl + 네컷 url)으로 앱 안에서만 재생하는 슬라이드쇼. **영상 내보내기·외부 공유 없음(사용자 결정).**
+- 노래 검색은 Cloud Function `songSearch`(iTunes Search API, country=US) — **아이폰 브라우저가 itunes.apple.com을 직접 부르면 301로 musics:// 앱 주소로 넘겨 fetch가 실패**한다(1.0.200 실기기 실패, 아이폰 UA curl로 재현). CSP img-src에 `*.mzstatic.com`. 국내 곡 제목이 영어로 나올 수 있음.
+- 가사 표시는 안 한다: 미리듣기가 곡의 몇 초 구간인지 API가 주지 않아 싱크 불가.
+- 버전 8종(`SHORT_STYLES`): 기본·중티·감성·싸이월드·예고편·뉴스·부리부리·폴라로이드. 사진 넘김은 오디오 currentTime 기준. 중티·부리부리 전환은 `shortsFx.TRANSITIONS`(들어오기/나가기 짝 14종). 부리부리 버전은 `buriAssets` 그림만 씀(새로 그리지 않음).
+- 사진 직접 고르기(최대 30장, 누른 순서로 재생, 0장 완료 = 랜덤 복귀).
+- 저장 = Firestore `shorts/{id}` {by, createdAt, style, song, pics[](원래 사진 주소)} — 두 사람 보관함 탭에서 재생, 지우기는 만든 사람만(화면 기준), 저장 시 `shorts` 알림(→ /shorts). 규칙 변경 없음.
