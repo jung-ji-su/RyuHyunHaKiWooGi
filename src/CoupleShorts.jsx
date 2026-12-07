@@ -2,19 +2,21 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { Box, Typography, Button, InputBase, CircularProgress } from '@mui/material';
 import { keyframes } from '@mui/material/styles';
 import { collection, getDocs, orderBy, query, limit } from 'firebase/firestore';
-import { db } from './firebase';
+import { httpsCallable } from 'firebase/functions';
+import { db, functions } from './firebase';
 import { B, alpha } from './lib/constants';
 
 // 우리 숏폼(2026-12-07) — 노래를 직접 골라, 30초 미리듣기에 맞춰 둘이 올린 사진을 랜덤으로 넘기는 슬라이드쇼.
 //  - 앱 안에서 재생만 한다. 저장·내보내기·공유·Firestore 쓰기 없음(읽기만).
-//  - 노래: iTunes Search API(키 없음, CORS 허용). country=KR은 결과가 0이라 US 스토어로 검색(국내 곡 원곡 확인, 2026-12-07).
-//    firebase.json CSP: connect-src https://itunes.apple.com, img-src https://*.mzstatic.com 필요. 미리듣기 오디오는 media-src 제한 없음.
+//  - 노래: iTunes Search API를 Cloud Function `songSearch`로 대신 부른다 — 아이폰 브라우저에서 직접 부르면 301로 musics:// 앱 주소로
+//    보내 fetch가 실패한다(1.0.200에서 실기기 검색 실패, curl로 아이폰 UA 재현). country=KR은 결과 0이라 US 스토어(국내 곡 원곡 확인).
+//    firebase.json CSP img-src에 https://*.mzstatic.com 필요(앨범 그림). 미리듣기 오디오는 media-src 제한 없음.
 //  - 사진: 오늘의 기록(diaries.imageUrl) 최근 300편 + 네컷(photobooth.url) 최근 120장에서 무작위 SLIDES장.
 //  - 화면 크기는 실제 px/퍼센트로. transform은 줌 애니메이션(장식)에만 쓴다 — 빠져도 사진은 cover로 꽉 찬다.
 
 const SLIDES = 10;
 const FALLBACK_SEC = 30;
-const ITUNES = 'https://itunes.apple.com/search';
+const songSearch = httpsCallable(functions, 'songSearch');
 
 let poolCache = null;   // 페이지를 오가도 다시 읽지 않게(새로고침하면 다시 읽음)
 async function loadPool() {
@@ -45,16 +47,8 @@ const KB = [
 ];
 
 async function searchSongs(term) {
-  const url = `${ITUNES}?term=${encodeURIComponent(term)}&country=US&media=music&entity=song&limit=20`;
-  const r = await fetch(url);
-  if (!r.ok) throw new Error(`HTTP ${r.status}`);
-  const j = await r.json();
-  return (j.results || [])
-    .filter((x) => x.previewUrl)
-    .map((x) => ({
-      id: x.trackId, title: x.trackName, artist: x.artistName, preview: x.previewUrl,
-      art: (x.artworkUrl100 || '').replace('100x100', '300x300'), small: x.artworkUrl100 || '',
-    }));
+  const r = await songSearch({ term });
+  return (r.data?.results || []).filter((x) => x && x.preview);
 }
 
 export default function CoupleShorts() {

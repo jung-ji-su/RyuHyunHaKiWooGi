@@ -596,3 +596,24 @@ exports.settleThermo = onSchedule(
     return null;
   }
 );
+// ── 우리 숏폼 노래 검색 프록시(2026-12-07) ──────────────────────────────
+// iTunes Search API는 아이폰 브라우저(User-Agent)로 부르면 301로 musics:// 앱 주소로 보내서 fetch가 실패한다.
+// 그래서 서버에서 대신 검색해 필요한 필드만 돌려준다. 미리듣기(audio-ssl)·앨범 그림(mzstatic)은 아이폰에서도 바로 열린다.
+exports.songSearch = onCall(async (request) => {
+  if (!(request.auth && NAME_BY_UID[request.auth.uid])) throw new HttpsError("unauthenticated", "로그인이 필요해요.");
+  const term = String((request.data && request.data.term) || "").trim().slice(0, 80);
+  if (!term) return { results: [] };
+  const url = `https://itunes.apple.com/search?term=${encodeURIComponent(term)}&country=US&media=music&entity=song&limit=20`;
+  try {
+    const r = await fetch(url, { redirect: "error" });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const j = await r.json();
+    const results = (j.results || []).filter((x) => x.previewUrl).map((x) => ({
+      id: x.trackId, title: x.trackName, artist: x.artistName, preview: x.previewUrl, small: x.artworkUrl100 || "",
+    }));
+    return { results };
+  } catch (e) {
+    console.error("노래 검색 실패:", e);
+    throw new HttpsError("unavailable", "잠시 후 다시 시도해 주세요.");
+  }
+});
