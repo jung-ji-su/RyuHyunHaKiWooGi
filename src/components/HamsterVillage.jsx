@@ -21,8 +21,9 @@ import { OBJ_ACTIONS, planCommand, groundBounds, clampSpot, houseDoorOf, wheelSp
 const SMALL = { sz: 56, horizon: 104, yMin: 126, yMax: 174, speed: 48, scale: 1.5, house: { w: 66, h: Math.round(66 / PHOTO_AR.house), left: 14, base: 122 }, wheel: { w: Math.round(66 * PHOTO_AR.wheel), h: 66, right: 14, base: 122 }, fs: '0.72rem', sceneH: 202 };
 function makeLayout(W, H, fill, barH = 0) {   // barH: 아래 돌봄 버튼 줄이 차지하는 높이(내 마을) — 햄찌가 버튼 뒤로 못 가게 땅 아래쪽을 줄인다
   if (!fill || !W || !H) return SMALL;
-  const sz = Math.round(Math.min(96, Math.max(72, W * 0.21)));        // 402px → 84
-  const scale = Math.min(3, Math.max(2.2, W / 150));                  // 402px → 2.68 (집·바퀴 약 118×107)
+  // 2026-12-07 미니홈피 미니룸: 창 테두리 안(폭 약 378px)에 들어가면서 햄찌·집·바퀴를 조금 줄였다(예전 W×0.21 / W÷150)
+  const sz = Math.round(Math.min(88, Math.max(60, W * 0.185)));       // 378px → 70
+  const scale = Math.min(2.8, Math.max(2.0, W / 165));                // 378px → 2.29 (집·바퀴 약 101×92)
   const w = Math.round(44 * scale), h = Math.round(w / PHOTO_AR.house);   // 집(사진 비율)
   const wh = Math.round(44 * scale), ww = Math.round(wh * PHOTO_AR.wheel);   // 쳇바퀴(세로로 긴 사진)
   const horizon = Math.round(H * 0.17);                                // 하늘은 얇게, 땅(활동 영역)을 넓게
@@ -393,7 +394,7 @@ export default function HamsterVillage({ userName, main, stage, owned, pets, fil
   // 꾸미기: 바닥/배경은 하나, 물건은 산 것 중 치워 두지 않은 것이 칸(SLOTS)에 자동으로 놓인다. 구경 모드는 상대의 look/owned가 그대로 온다.
   const floor = look?.floor ?? DEFAULT_FLOOR, bgId = look?.bg ?? DEFAULT_BG;
   const placed = owned.filter((id) => itemOf(id)?.slot && !(look?.off ?? []).includes(id));
-  const unit = Math.min(1.3, Math.max(0.8, W / 402));
+  const unit = Math.min(1.2, Math.max(0.75, W / 440));   // 물건 칸 그림 배율(378px → 0.86, 미니룸이라 예전 W/402보다 조금 작게)
   const slotAt = (id) => { const sp = SLOTS[id], G = Math.max(1, H - L.horizon); return { cx: sp.cx * W, base: sp.row === 'back' ? L.house.base : L.horizon + sp.row * G }; };
   const blocks = fill && W ? placed.filter((id) => SLOTS[id]).map((id) => ({ id, ...slotAt(id), hw: (DIM[id][0] * unit) / 2 })) : [];
   const { pos, act } = useWander({ ids, W, H: fill ? H : 0, L, active: active && !reduce, frozen: dead, hasHouse, hasWheel, blocks });

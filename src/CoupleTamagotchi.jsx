@@ -1444,6 +1444,8 @@ export default function CoupleTamagotchi({ currentUser }) {
 // ── 햄찌 마을 (전체 화면, /village) ──────────────────────────────────
 // 내 마을 ↔ 상대 마을 구경을 이 화면 안에서 전환한다. 데이터는 getDoc으로 읽기만 하고(evaluateOnLoad는 순수 계산) 어디에도 쓰지 않는다.
 // 마을은 한 번에 하나만 마운트(key)해서 애니메이션이 동시에 돌지 않는다.
+// 미니홈피 글꼴: 굴림·돋움(아이폰엔 없어서 기본 고딕으로 보인다 — 픽셀 웹폰트는 2단계 후보)
+const CY_FONT = '"Gulim","굴림","Dotum","돋움","Noto Sans KR",sans-serif';
 export function VillagePage({ currentUser }) {
   const navigate = useNavigate();
   const location = useLocation();
@@ -1556,26 +1558,35 @@ export function VillagePage({ currentUser }) {
   } : null;
 
   return (
-    <Box ref={rootRef} sx={{ height: H || '100dvh', display: 'flex', flexDirection: 'column', bgcolor: B.cream }}>
-      {/* 오른쪽 위에 알림 벨(고정, 44px+12px)이 떠 있으므로 그만큼(pr 64px) 비워 둔다 */}
-      <Box sx={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: '4px', pl: 1, pr: '64px', py: '6px', minHeight: 56, boxSizing: 'border-box',
-        bgcolor: visiting ? alpha(B.pants, '14') : alpha(B.cream, 'ee'), borderBottom: `1px solid ${alpha(B.pants, '22')}` }}>
-        <Button aria-label="뒤로가기" onClick={goBack} sx={{ minWidth: 44, width: 44, height: 44, p: 0, color: B.pants, borderRadius: '50%' }}><ChevronLeftIcon /></Button>
+    // 미니홈피 프레임(2026-12-07): 도트 배경 위에 제목줄 + 창(흰 테두리·점선 안쪽 테두리) + 그 안에 미니룸(기존 마을 그대로).
+    // 테두리는 얇게 — 미니룸이 화면 대부분을 차지해야 한다(예전 "사육장 같다" 피드백). 색은 index.css의 .cy-*(다크 대응).
+    <Box ref={rootRef} className="cy-home" sx={{ height: H || '100dvh', display: 'flex', flexDirection: 'column', px: '6px', pb: '6px', boxSizing: 'border-box' }}>
+      {/* 오른쪽 위에 알림 벨(고정, 44px+12px)이 떠 있으므로 그만큼(바깥 여백 6 + pr 58 = 64px) 비워 둔다 */}
+      <Box sx={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: '4px', pr: '58px', py: '4px', minHeight: 52, boxSizing: 'border-box' }}>
+        <Button aria-label="뒤로가기" onClick={goBack} sx={{ minWidth: 44, width: 44, height: 44, p: 0, color: 'var(--cy-title)', borderRadius: '50%' }}><ChevronLeftIcon /></Button>
         <Box sx={{ flex: 1, minWidth: 0 }}>
-          <Typography sx={{ fontFamily: "'Jua',sans-serif", color: B.pants, fontSize: '1.02rem', lineHeight: 1.2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-            {visiting ? `👀 ${otherUser}의 마을` : '🏡 우리 마을'}
+          <Typography sx={{ fontFamily: CY_FONT, fontWeight: 800, color: 'var(--cy-title)', fontSize: '1rem', lineHeight: 1.2, letterSpacing: '-0.02em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            ♡ {who}의 햄찌홈피
           </Typography>
-          {visiting && <Typography sx={{ fontSize: '0.72rem', fontWeight: 700, color: alpha(B.dark, 'aa'), fontFamily: "'Noto Sans KR',sans-serif", lineHeight: 1.3 }}>놀러 온 중 🐾</Typography>}
+          <Typography sx={{ fontFamily: CY_FONT, fontSize: '0.7rem', fontWeight: 700, color: 'var(--cy-sub)', lineHeight: 1.3, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            {visiting ? '🌊 파도타기 중 · 놀러 왔어요' : `TODAY ${today.replace(/-/g, '.')}`}
+          </Typography>
         </Box>
         <Button onClick={toggle} disabled={visiting && partner?.state === 'loading'}
-          sx={{ minHeight: 44, px: '10px', flexShrink: 0, borderRadius: '999px', fontFamily: "'Jua',sans-serif", fontSize: '0.78rem', whiteSpace: 'nowrap',
-            color: visiting ? '#fff' : B.pants, bgcolor: visiting ? B.pants : 'transparent', border: `1.5px solid ${alpha(B.pants, '66')}`,
-            '&:hover': { bgcolor: visiting ? B.pantsHover : alpha(B.pants, '10') } }}>
-          {visiting ? '내 마을로' : `${otherUser} 마을 가기`}
+          sx={{ minHeight: 40, px: '10px', flexShrink: 0, borderRadius: '6px', fontFamily: CY_FONT, fontWeight: 800, fontSize: '0.78rem', whiteSpace: 'nowrap',
+            color: 'var(--cy-title)', bgcolor: 'var(--cy-panel)', border: '1px solid var(--cy-line)', boxShadow: '1px 1px 0 var(--cy-dot)',
+            '&:hover': { bgcolor: 'var(--cy-panel)' } }}>
+          {visiting ? '🏠 내 홈피로' : `🌊 ${otherUser} 홈피`}
         </Button>
       </Box>
 
-      <Box sx={{ flex: 1, minHeight: 0, position: 'relative', isolation: 'isolate' }}>   {/* 마을 안의 z-index(밤 틴트 2500, 코인 칩 5000)가 상점 모달 위로 나오지 않게 */}
+      <Box className="cy-frame" sx={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', p: '3px', boxSizing: 'border-box' }}>
+      <Box className="cy-inner" sx={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', gap: '3px', p: '3px', boxSizing: 'border-box' }}>
+      <Box sx={{ flexShrink: 0, height: 20, display: 'flex', alignItems: 'center', justifyContent: 'space-between', px: '4px' }}>
+        <Typography sx={{ fontFamily: CY_FONT, fontSize: '0.7rem', fontWeight: 800, color: 'var(--cy-sub)', letterSpacing: '0.04em' }}>MINI ROOM</Typography>
+        <Typography sx={{ fontFamily: CY_FONT, fontSize: '0.7rem', fontWeight: 700, color: 'var(--cy-text)' }}>{visiting ? `${who}의 미니룸` : '우리 햄찌들의 방'}</Typography>
+      </Box>
+      <Box sx={{ flex: 1, minHeight: 0, position: 'relative', isolation: 'isolate', overflow: 'hidden', borderRadius: '4px', border: '1px solid var(--cy-line)' }}>   {/* 마을 안의 z-index(밤 틴트 2500, 코인 칩 5000)가 상점 모달 위로 나오지 않게 */}
         {/* 코인(내 마을에서만) — 눌러서 상점을 연다 */}
         {!visiting && md && (
           <Box sx={{ position: 'absolute', top: 8, left: 10, zIndex: 5000, borderRadius: '999px', bgcolor: alpha(B.cream, 'f0') }}>
@@ -1655,6 +1666,8 @@ export function VillagePage({ currentUser }) {
             </Box>
           </Box>
         )}
+      </Box>
+      </Box>
       </Box>
       {giftOpen && <VoiceGiftDialog open={giftOpen} toName={otherUser} onSend={sendVoice} onClose={(sentOk) => { setGiftOpen(false); if (sentOk) setVmsg(`🎁 ${otherUser}의 마을에 선물상자를 두고 왔어요! 알림도 갔어요`); }} />}
       {md && <ShopDialog open={shopOpen} onClose={() => setShopOpen(false)} db={db} docRef={care.docRef} userName={currentUser} me={md} today={today} onPurchased={care.patchMe} onEquip={care.equip} />}
