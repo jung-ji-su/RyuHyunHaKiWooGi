@@ -10,16 +10,16 @@ import { PX, roomGeometry, windowBox, paintRoom, paintSwatch } from '../lib/room
 
 const DAY_SKY = { position: 'absolute', inset: 0, background: 'linear-gradient(180deg, #8EC9F2 0%, #CFEAFB 100%)' };
 
-export default function VillageRoom({ W, H, room, bg = 'day', wall = 'worn', floor = 'worn', door = 'worn', fence = false }) {
+export default function VillageRoom({ W, H, room, bg = 'day', wall = 'worn', floor = 'worn', door = 'worn', fence = false, noPic = false }) {
   const ref = useRef(null);
   const g = useMemo(() => (W && H && room ? roomGeometry(W, H, room) : null), [W, H, room]);
   useEffect(() => {
     const cv = ref.current; if (!cv || !g) return;
     const ctx = cv.getContext('2d'); if (!ctx) return;
     const img = ctx.createImageData(g.w, g.h);
-    paintRoom(img, g, { wall, floor, door }, fence);
+    paintRoom(img, g, { wall, floor, door, noPic }, fence);
     ctx.putImageData(img, 0, 0);
-  }, [g, wall, floor, door, fence]);
+  }, [g, wall, floor, door, fence, noPic]);
   if (!g) return null;
   const wb = windowBox(g);
   return (

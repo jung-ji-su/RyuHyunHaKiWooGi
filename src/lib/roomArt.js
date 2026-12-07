@@ -280,7 +280,7 @@ export function paintRoom(img, g, look, fence = false) {
         const left = dx < 0, u = Math.floor(Math.abs(dx)), lev = Math.floor(bottom - cyy);
         c = null;
         if (left && x >= door.x0 && x < door.x1 && lev < door.h) c = doorF(x - door.x0, door.h - 1 - lev, dw, door.h);
-        if (!c && left && x >= pic.x0 && x < pic.x1 && lev >= pic.h0 && lev < pic.h1) {
+        if (!c && left && !look.noPic && x >= pic.x0 && x < pic.x1 && lev >= pic.h0 && lev < pic.h1) {   // 작은 그림(액자를 사면 그 자리에 큰 사진 액자가 걸려서 안 그림)
           const px = x - pic.x0, py = pic.h1 - 1 - lev, pw = pic.x1 - pic.x0, ph = pic.h1 - pic.h0;
           if (px === 0 || px === pw - 1 || py === 0 || py === ph - 1) c = PIC[0];
           else if (px === pw - 3 && py === 2) c = PIC[3];

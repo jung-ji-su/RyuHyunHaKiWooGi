@@ -12,7 +12,7 @@ import { DIARY_BONUS_CAP, diaryBonusFor, fetchTodayDiaryCount } from './lib/diar
 import { toIso, isoAddDays, daysBetween } from './lib/date';
 import { applyPoopPenalty, withHealthFloor } from './lib/petDecay';
 import { claimXmasGift, XMAS_GIFT, isGiftDayKST, xmasClaimedToday } from './lib/xmas';
-import { COIN, coinsOf, villagePoopNow, xpMultOf, scaleXp, userPoop, dirtyCount, xpPenaltyFor, removePoops, poopCoinFor, cleanersOf, planEquip, planArrangeFor, villageOf, leaveTrace, settleGuest, markGuestSeen, visitSentOf, VISIT } from './lib/hamsterEconomy';
+import { COIN, coinsOf, villagePoopNow, xpMultOf, scaleXp, userPoop, dirtyCount, xpPenaltyFor, removePoops, poopCoinFor, cleanersOf, planEquip, planArrangeFor, villageOf, photoOk, leaveTrace, settleGuest, markGuestSeen, visitSentOf, VISIT } from './lib/hamsterEconomy';
 import { CoinPill, ShopDialog } from './components/HamsterShop';
 import VoiceGiftDialog from './components/VoiceGiftDialog';
 import { GIFT, giftSentOn, sendVoiceGift, openGiftTx } from './lib/voiceGift';
@@ -1241,6 +1241,15 @@ function useHamsterCare(currentUser) {
     setDoc(docRef, { [currentUser]: { village: plan.village } }, { merge: true }).catch((e) => console.error('배치 저장 오류:', e));
     return plan;
   };
+  // 액자 사진 고르기(액자를 산 사람만). village.photo 한 필드만 쓴다. url = null이면 비우기
+  const setPhoto = (url) => {
+    const all = allRef.current; if (!all) return false;
+    const me = all[currentUser]; if (!ownedOf(me).includes('frame') || (url !== null && !photoOk(url))) return false;
+    const village = { ...villageOf(me), photo: url };
+    commit({ ...all, [currentUser]: { ...me, village } });
+    setDoc(docRef, { [currentUser]: { village: { photo: url } } }, { merge: true }).catch((e) => console.error('액자 사진 저장 오류:', e));
+    return true;
+  };
   // 상점 구매 결과를 화면 상태에 합친다(저장은 트랜잭션이 이미 했다)
   const patchMe = (u) => { const all = allRef.current; if (all) commit({ ...all, [currentUser]: { ...all[currentUser], ...u } }); };
   // 상대가 남긴 밥을 내 수치에 한 번만 반영(트랜잭션) — 로드 직후와 마을에 들어올 때 부른다. 화면 상태도 같이 갱신.
@@ -1283,7 +1292,7 @@ function useHamsterCare(currentUser) {
   };
 
   return { allData, loading, loadError, retry, evolved, diaryBonus, coinGain, shakeControls, today, docRef, otherUser,
-    handleAction, handleResetPet, handleRevivePet, handleCheer, cleanVillagePoops, patchMe, equip, arrange, syncGuest, markSeen, visit, claimXmas };
+    handleAction, handleResetPet, handleRevivePet, handleCheer, cleanVillagePoops, patchMe, equip, arrange, setPhoto, syncGuest, markSeen, visit, claimXmas };
 }
 
 const CareContext = createContext(null);
@@ -1644,7 +1653,7 @@ export function VillagePage({ currentUser }) {
             stage={STAGES[Math.min(cur.data.stage, STAGES.length - 1)]}
             owned={ownedOf(cur.data)} pets={petsOf(cur.data)} poop={cur.data.villagePoop} look={villageOf(cur.data)}
             cleaners={cleanersOf(cur.data)} onPoopClean={visiting ? null : care.cleanVillagePoops}
-            care={visiting ? null : careProps} gifts={gifts} onGift={visiting ? null : openBox} onArrange={visiting ? null : care.arrange} />
+            care={visiting ? null : careProps} gifts={gifts} onGift={visiting ? null : openBox} onArrange={visiting ? null : care.arrange} onPhoto={visiting ? null : care.setPhoto} />
         ) : (
           <Box sx={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', p: 3, textAlign: 'center' }}>
             <Box>

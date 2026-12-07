@@ -151,6 +151,10 @@ check('상품: 벽지·바닥·문 모두 그림이 있다', (() => { const ids 
   check('배치: 예전 저장값(집·쳇바퀴 칸 없음)이면 집 0·쳇바퀴 3', (() => { const r = planArrangeFor({ ownedItems: ['house', 'wheel', 'bowl'], village: { pos: { bowl: { c: 5, f: 0 } } } }, 'bowl', { f: 1 }); return r.ok && r.village.pos.house.c === 0 && r.village.pos.wheel.c === 3 && r.village.pos.bowl.c === 5; })());
   const fl = planArrangeFor(u2, 'sofa', { f: 1 });
   check('배치: 뒤집기는 칸 유지 + f=1, 다시 뒤집으면 0', fl.ok && fl.village.pos.sofa.c === 6 && fl.village.pos.sofa.f === 1 && planArrangeFor({ ...u, village: fl.village }, 'sofa', { f: 0 }).village.pos.sofa.f === 0);
+  check('액자: 상점에 있고(바닥 칸 아님) 사진 주소는 https만 남는다', SHOP_ITEMS.find((i) => i.id === 'frame')?.slot && !planArrangeFor({ ownedItems: ['frame'], village: {} }, 'frame', { c: 5 }).ok
+    && villageOf({ ownedItems: ['frame'], village: { photo: 'https://firebasestorage.googleapis.com/x.jpg' } }).photo === 'https://firebasestorage.googleapis.com/x.jpg'
+    && villageOf({ village: { photo: 'javascript:alert(1)' } }).photo === null && villageOf({ village: { photo: 'http://a/b.jpg' } }).photo === null && villageOf({}).photo === null);
+  check('액자 사진은 배치 편집을 해도 유지', planArrangeFor({ ownedItems: ['sofa', 'frame'], village: { photo: 'https://a.b/c.jpg' } }, 'sofa', { c: 4 }).village.photo === 'https://a.b/c.jpg');
   check('villageOf: 이상한 pos 값은 정리', JSON.stringify(villageOf({ ownedItems: [], village: { pos: { sofa: { c: 99, f: 7 }, zzz: { c: 1 }, bowl: 'x' } } }).pos) === JSON.stringify({ sofa: { c: null, f: 0 } }));
   check('집·쳇바퀴: 그림 크기 = DIM(×OBJ_MUL), 동작 use', ['house', 'wheel'].every((id) => Math.abs(DIM[id][0] - OBJ_SIZE[id][0] * 2 * OBJ_MUL[id]) < 1 && Math.abs(DIM[id][1] - OBJ_SIZE[id][1] * 2 * OBJ_MUL[id]) < 1 && OBJ_ACTIONS[id].kind === 'use'));
   check('가구 11종: 상점에 있고 그림·크기·동작이 있다', ['sofa', 'bed', 'vanity', 'cushion', 'bench', 'dumbbell', 'punch', 'tent', 'campfire', 'arcade', 'bookshelf'].every((id) => SHOP_ITEMS.find((i) => i.id === id)?.slot && OBJ_SIZE[id] && DIM[id] && OBJ_ACTIONS[id] && DIM[id][0] === OBJ_SIZE[id][0] * 2 && DIM[id][1] === OBJ_SIZE[id][1] * 2));

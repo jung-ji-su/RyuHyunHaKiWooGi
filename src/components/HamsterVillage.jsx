@@ -10,8 +10,9 @@ import { DIM, SLOTS, TINT, LIT, PHOTO_AR } from './villageDecorData';
 import { OBJECT_ART } from './villageObjectArt';
 import PixelObj from './PixelObject';
 import { assignCells, cellXY, flipOf, CELLS, gridItemsOf } from '../lib/villageGrid';
-import { stageSprite, eggSprite, objSprite, PIXEL_IMG } from '../lib/pixelSprites';
+import { stageSprite, eggSprite, objSprite, walkSprite, cleanerSprite, PIXEL_IMG } from '../lib/pixelSprites';
 import SpeechBubbleBody from './SpeechBubble';
+import FramePhotoPicker from './FramePhotoPicker';
 import { loadSpeechBubbles, randomPhrase, randomCatImg } from '../lib/speechBubbles';
 import { db } from '../firebase';
 import { OBJ_ACTIONS, planCommand, groundBounds, clampSpot, houseDoorOf, wheelSpotOf } from '../lib/villageActions';
@@ -175,7 +176,7 @@ function useWander({ ids, W, H, L, active, frozen, hasHouse, hasWheel, blocks = 
       const dist = Math.hypot(to.x - from.x, to.y - from.y);
       const dur = Math.max(0.8, dist / L.speed);
       tgt[id] = { x: to.x, y: to.y };
-      const patch = { x: to.x, y: to.y, mode, dur, ...extra };
+      const patch = { x: to.x, y: to.y, mode, dur, dir: to.y < from.y - 6 && Math.abs(to.y - from.y) > Math.abs(to.x - from.x) * 0.25 ? 'b' : 'f', ...extra };   // 안쪽(벽 쪽)으로 걸어가면 뒷모습
       if (to.x !== from.x) patch.flip = to.x > from.x ? 1 : -1;
       upd(id, patch);
       laterFor(id, then, dur * 1000);
@@ -322,9 +323,20 @@ function Hamster({ ent, st, size, tint, p, L, dead, egg, stage, selected, bubble
   const acting = p.mode === 'act' && !!OBJ_ACTIONS[p.act];
   const [imgFailed, setImgFailed] = useState(false);
   // 미니룸(전체 화면)에서는 도트 그림(2026-12-07). 작은 마을·실패 시엔 예전 사진/CSS 알.
-  const stagePx = L.room ? stageSprite(stage.name) : null, eggPx = L.room && egg ? eggSprite(ent.main ? st.level >= 3 : false) : null;
+  // 걷기(2026-12-07): 프레임을 바꿔 가며 발을 내딛는다(뚜벅뚜벅) — 몸을 기울이는 CSS 흔들기 대신. 벽 쪽으로 가면 뒷모습, 좌우는 scaleX.
+  const walking = p.mode === 'walk' && p.dur > 0, sweeping = broom && p.mode === 'sweep';
+  const [frame, setFrame] = useState(0);
+  useEffect(() => {
+    if (!L.room || reduce || !(walking || sweeping)) return undefined;
+    const t = setInterval(() => setFrame((n) => (n + 1) % 4), sweeping ? 140 : 150);
+    return () => clearInterval(t);
+  }, [L.room, reduce, walking, sweeping]);
+  const back = walking && p.dir === 'b';
+  const stagePx = !L.room ? null : broom ? cleanerSprite(sweeping ? 'sweep' : 'walk', walking || sweeping ? frame : 0, back) : walking ? walkSprite(stage.name, back, frame) : stageSprite(stage.name);
+  const eggPx = L.room && egg ? eggSprite(ent.main ? st.level >= 3 : false) : null;
+  const pw = broom && L.room ? size * 40 / 32 : size, ph = broom && L.room ? size * 34 / 32 : size;   // 청소부 그림은 빗자루까지 40×34
   const ACT_ANIM = { nibble: `${nibble} 0.45s ease-in-out infinite`, hop: `${hop} 0.5s ease-in-out infinite`, jab: `${jab} 0.32s ease-out infinite`, sway: `${sway} 1.4s ease-in-out infinite`, rest: undefined };
-  const anim = reduce ? undefined : happy ? `${hop} 0.4s ease-in-out 2` : p.mode === 'walk' ? `${hop} 0.38s ease-in-out infinite` : onWheel ? `${run} 0.3s ease-in-out infinite` : acting ? (OBJ_ACTIONS[p.act].anim in ACT_ANIM ? ACT_ANIM[OBJ_ACTIONS[p.act].anim] : `${run} 0.55s ease-in-out infinite`) : undefined;
+  const anim = reduce ? undefined : happy ? `${hop} 0.4s ease-in-out 2` : p.mode === 'walk' ? (L.room && !egg ? undefined : `${hop} 0.38s ease-in-out infinite`) : onWheel ? `${run} 0.3s ease-in-out infinite` : acting ? (OBJ_ACTIONS[p.act].anim in ACT_ANIM ? ACT_ANIM[OBJ_ACTIONS[p.act].anim] : `${run} 0.55s ease-in-out infinite`) : undefined;
   const touch = Math.max(48, SZ * 0.85);
   const below = (p.y - SZ) < 124;
   const bdx = W > 126 ? Math.max(63, Math.min(W - 63, p.x + SZ / 2)) - (p.x + SZ / 2) : 0;   // 말풍선(118px)이 마을 좌우 밖으로 잘리지 않게 밀어 준다   // 위쪽 줄에 있으면 말풍선이 마을 밖으로 잘리지 않게 아래에
@@ -342,9 +354,9 @@ function Hamster({ ent, st, size, tint, p, L, dead, egg, stage, selected, bubble
           {dead ? <Tomb k={k} /> : egg ? (eggPx ? <Box component="img" src={eggPx} alt="" draggable={false} sx={{ ...PIXEL_IMG, position: 'absolute', left: '50%', bottom: 2, width: 22 * 1.8 * k, height: 26 * 1.8 * k, ml: `${-11 * 1.8 * k}px` }} /> : <Egg k={k} crack={ent.main ? st.level >= 3 : false} />) : (stage.image && !imgFailed
             ? <Box component="img" src={stagePx || stage.image} alt="" draggable={false} onError={() => setImgFailed(true)}
                 // 투명 컷아웃이라 마스크는 필요 없다. 그림자와 살짝 낮춘 채도로 풍경에 붙인다.
-                sx={{ width: size, height: size, objectFit: 'contain', display: 'block', mx: 'auto', mt: `${SZ - size}px`, userSelect: 'none', filter: tint, pointerEvents: 'none', imageRendering: stagePx ? 'pixelated' : 'auto' }} />
+                sx={{ width: pw, height: ph, objectFit: 'contain', display: 'block', ml: `${(SZ - pw) / 2 + (pw - size) / 2}px`, mt: `${SZ - ph}px`, userSelect: 'none', filter: tint, pointerEvents: 'none', imageRendering: stagePx ? 'pixelated' : 'auto' }} />
             : <Box component="span" sx={{ display: 'block', textAlign: 'center', fontSize: size * 0.9, lineHeight: 1 }}>{stage.emoji}</Box>)}
-          {broom && (
+          {broom && !L.room && (
             <Box aria-hidden="true" sx={{ position: 'absolute', left: '56%', bottom: 0, transform: `scale(${k * 0.9})`, transformOrigin: '0 100%' }}>
               <Box sx={{ transformOrigin: '50% 100%', animation: p.mode === 'sweep' && !reduce ? `${sweep} 0.45s ease-in-out infinite` : undefined }}><BroomArt /></Box>
             </Box>
@@ -413,11 +425,12 @@ function Cloud({ left, top, s }) {
 // fill: 부모(전체 화면 영역)를 가득 채움. readOnly: 구경 모드(조작 없이 말풍선만). visiting: 구경 중 표시(점선 테두리).
 // care: 내 마을에서만 주는 돌봄 정보 {data, canInteract, feedsLeft, snackLeft, cardPoop, onAction(action, opts)}. 보상·한도 계산은 전혀 없고 전부 onAction(공용 handleAction)으로 위임한다. 구경 모드는 null.
 // poop: 저장된 마을 똥(v2 {ts,gen,cln} 또는 옛 {n,at}). cleaners: 청소부 수(처리량). onPoopClean(생성시각[]): 손으로 치우기(내 마을만, 구경 모드는 null).
-export default function HamsterVillage({ userName, main, stage, owned, pets, fill = false, readOnly = false, visiting = false, poop = null, cleaners = 0, onPoopClean = null, care = null, look = null, gifts = [], onGift = null, onArrange = null }) {
+export default function HamsterVillage({ userName, main, stage, owned, pets, fill = false, readOnly = false, visiting = false, poop = null, cleaners = 0, onPoopClean = null, care = null, look = null, gifts = [], onGift = null, onArrange = null, onPhoto = null }) {
   const ref = useRef(null);
   const [editing, setEditing] = useState(false);    // 꾸미기(배치 편집) 모드
   const [sel, setSel] = useState(null);             // 꾸미기에서 고른 물건 id
   const [editMsg, setEditMsg] = useState(null);
+  const [picking, setPicking] = useState(false);    // 액자 사진 고르기 창
   const [size, setSize] = useState({ W: 0, H: 0 });
   const [bubble, setBubble] = useState(null);       // { id, text, catImg? } — catImg가 있으면 고양이식 말풍선
   useEffect(() => { loadSpeechBubbles(db); }, []);   // 메인화면 고양이와 같은 문구 목록(편집한 것 포함)을 미리 읽어 둔다
@@ -503,25 +516,27 @@ export default function HamsterVillage({ userName, main, stage, owned, pets, fil
       const k = Lc.sz / 56, px = p.x, pw = 24 * k;
       const gap = Math.max(4, 22 - pw / 2 + 2);   // 똥의 44px 탭 영역 밖으로
       const left = px - Lc.sz - gap, x = left >= 0 ? left : Math.min(W - Lc.sz, px + pw + gap);
-      return { x, y: p.y };
+      return { x, y: p.y, face: x < px ? 1 : -1 };   // 똥 쪽을 보고 쓴다(빗자루가 똥 쪽)
     };
     const setOne = (i, f) => setCls((arr) => { const a = [...arr]; a[i] = f(a[i]); return a; });
     const go = (i, to, then) => {
       const from = clsRef.current[i] ?? to;
       const dist = Math.hypot(to.x - from.x, to.y - from.y);
       const dur = ctx.current.reduce || dist < 2 ? 0 : Math.max(0.8, dist / (Lc.speed * 1.1));
-      setOne(i, (c) => ({ ...(c ?? {}), x: to.x, y: to.y, flip: to.x === from.x ? (c?.flip ?? 1) : to.x > from.x ? 1 : -1, mode: dur ? 'walk' : 'idle', dur }));
+      setOne(i, (c) => ({ ...(c ?? {}), x: to.x, y: to.y, flip: to.x === from.x ? (c?.flip ?? 1) : to.x > from.x ? 1 : -1, mode: dur ? 'walk' : 'idle', dur, dir: to.y < from.y - 6 && Math.abs(to.y - from.y) > Math.abs(to.x - from.x) * 0.25 ? 'b' : 'f' }));
       later(then, Math.max(300, dur * 1000));
     };
     const loop = (i) => {
       const target = [...listRef.current].sort((a, b) => a.t - b.t)[i];
       if (target) {
-        go(i, spotOf(target), () => {
-          setOne(i, (c) => c && { ...c, mode: 'sweep', dur: 0 });
+        const sp = spotOf(target);
+        go(i, sp, () => {
+          setOne(i, (c) => c && { ...c, mode: 'sweep', dur: 0, flip: sp.face });
           later(() => { setOne(i, (c) => c && { ...c, mode: 'idle' }); later(() => loop(i), rnd(1500, 3000)); }, 2500);
         });
       } else {
-        go(i, { x: rnd(0, W - Lc.sz), y: rnd(Lc.yMin, Lc.yMax) }, () => { setOne(i, (c) => c && { ...c, mode: 'idle', dur: 0 }); later(() => loop(i), rnd(3000, 6000)); });
+        // 똥이 없으면 돌아다니며 여기저기 쓴다(걸을 때도 빗자루를 좌우로) — 멈추면 제자리에서 잠깐 쓸고 다시 걷는다
+        go(i, { x: rnd(0, W - Lc.sz), y: rnd(Lc.yMin, Lc.yMax) }, () => { setOne(i, (c) => c && { ...c, mode: 'sweep', dur: 0 }); later(() => { setOne(i, (c) => c && { ...c, mode: 'idle' }); later(() => loop(i), rnd(600, 1400)); }, rnd(1600, 2600)); });
       }
     };
     for (let i = 0; i < shownCleaners; i++) {
@@ -602,7 +617,7 @@ export default function HamsterVillage({ userName, main, stage, owned, pets, fil
       outline: fill && visiting ? `3px dashed ${B.pants}` : 'none', outlineOffset: -8,
     }}>
       {L.room ? (   // 미니룸: 벽 두 면 + 마루 + 창밖(산 배경) + 깔개(산 바닥) + 울타리(벽 밑선)
-        <VillageRoom W={W} H={H} room={L.room} bg={bgId} wall={look?.wall} floor={floor} door={look?.door} fence={placed.includes('fence')} />
+        <VillageRoom W={W} H={H} room={L.room} bg={bgId} wall={look?.wall} floor={floor} door={look?.door} fence={placed.includes('fence')} noPic={placed.includes('frame')} />
       ) : (<>
         <Box sx={{ position: 'absolute', left: 0, right: 0, top: 0, height: L.horizon }}><SkyArt id={bgId} /></Box>
         {fill && W > 0 && bgId === 'day' && <><Cloud left="6%" top={L.horizon * 0.2} s={1} /><Cloud left="70%" top={L.horizon * 0.3} s={0.8} /></>}
@@ -613,6 +628,20 @@ export default function HamsterVillage({ userName, main, stage, owned, pets, fil
       {fill && W > 0 && !L.room && placed.includes('fence') && (
         <Box aria-hidden="true" sx={{ position: 'absolute', left: 0, right: 0, top: L.horizon - 8, height: 30, zIndex: 1 }}><OBJECT_ART.fence /></Box>
       )}
+      {/* 사진 액자 — 왼쪽 벽(문과 벽 끝 사이)에 벽 기울기대로 걸린다. 크기·위치는 px로 직접, skewY는 비스듬한 모양만(빠져도 반듯한 액자로 보일 뿐). */}
+      {L.room && W > 0 && placed.includes('frame') && (() => {
+        const { cy, s } = L.room, x0 = W * 0.07, x1 = W * 0.27, yb = cy + (W / 2 - x0) * s, h1 = cy * 1.02, h0 = cy * 0.5;
+        const mine = !!onPhoto && !readOnly && !visiting, photo = look?.photo;
+        return (
+          <Box role={mine ? 'button' : undefined} aria-label={mine ? '액자 사진 고르기' : '사진 액자'} onClick={mine ? (e) => { e.stopPropagation(); setPicking(true); } : undefined}
+            sx={{ position: 'absolute', left: x0, top: yb - h1, width: x1 - x0, height: h1 - h0, zIndex: 1, transform: `skewY(${-Math.atan(s)}rad)`, transformOrigin: '0 0',
+              boxSizing: 'border-box', border: '5px solid #8A5A33', outline: '2px solid #3a2618', bgcolor: '#FFF6E8', p: '3px', boxShadow: '3px 4px 0 rgba(0,0,0,0.18)', cursor: mine ? 'pointer' : 'default', WebkitTapHighlightColor: 'transparent' }}>
+            {photo ? <Box component="img" src={photo} alt="" draggable={false} sx={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block', userSelect: 'none', pointerEvents: 'none' }} />
+              : <Box sx={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center', background: 'linear-gradient(160deg,#FDE2EA,#E3F1FB)', fontSize: '0.66rem', lineHeight: 1.3, fontWeight: 700, color: '#8A5A33', fontFamily: "'Noto Sans KR',sans-serif", wordBreak: 'keep-all' }}>{mine ? '📷 눌러서 사진 넣기' : '🖼️'}</Box>}
+          </Box>
+        );
+      })()}
+      {picking && <FramePhotoPicker open current={look?.photo ?? null} onClose={() => setPicking(false)} onPick={(u) => { onPhoto?.(u); setPicking(false); }} />}
       {/* 꾸미기: 칸 표시(빈 칸을 누르면 고른 물건이 그리로) */}
       {editing && W > 0 && Array.from({ length: CELLS }, (_, c) => c).filter((c) => !blocked.includes(c)).map((c) => {
         const q = cellXY(c, W, L), taken = Object.values(cellOf).includes(c);
@@ -704,7 +733,7 @@ export default function HamsterVillage({ userName, main, stage, owned, pets, fil
       ))}
 
       {W > 0 && cls.slice(0, shownCleaners).map((cl, i) => cl && (
-        <Hamster key={`cleaner${i}`} ent={{ id: `cleaner${i}`, name: '청소부' }} st={main} L={L} size={L.sz - 8} tint="grayscale(0.55) contrast(1.05)"
+        <Hamster key={`cleaner${i}`} ent={{ id: `cleaner${i}`, name: '청소부' }} st={main} L={L} size={L.sz - 8} tint={L.room ? 'none' : 'grayscale(0.55) contrast(1.05)'}
           stage={{ ...stage, image: stage.image ?? '/assets/2.hamzzi.webp' }} p={{ ...cl, hidden: false }} dead={false} egg={false} broom reduce={reduce}
           selected={bubble?.id === `cleaner${i}`} bubble={bubble?.id === `cleaner${i}` ? bubble : null}
           onTap={() => setBubble({ id: `cleaner${i}`, text: cleanerText() })} />

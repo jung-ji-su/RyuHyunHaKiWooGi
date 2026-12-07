@@ -176,6 +176,60 @@ export const stageSprite = (name) => (STAGE_FN[name] ? toUrl(`st:${name}`, STAGE
 export const eggSprite = (crack = false) => toUrl(`egg:${crack ? 1 : 0}`, () => egg(crack));
 export const houseSprite = () => toUrl('house', () => house());
 export const wheelSprite = (f = 0) => toUrl(`wheel:${f % 4}`, () => wheel(f % 4));
+// ── 걷기(2026-12-07) — 앞모습/뒷모습 × 발 내딛기 4프레임. 좌우는 화면에서 뒤집는다(scaleX). ──
+// 뒷모습: 앞모습에서 얼굴·배를 몸 색으로 덮고(귀·발·소품은 남김) 그늘을 다시 넣는다. 단계마다 규칙이 다르다.
+const BACK = {
+  아기햄찌: (x, y, c) => (y <= 7 || (c === C.pink && y <= 11) || (c === C.gray && y <= 12 && (x < 12 || x > 20)) || (y >= 24 && c === C.grayL) ? c : C.pea),
+  햄찌: (x, y, c) => (y <= 11 || y >= 28 || x <= 8 ? c : C.or),
+  통통햄찌: (x, y, c) => (y <= 10 || y >= 28 || c === C.w || (x <= 7 && y <= 13) ? c : C.hny),
+  왕햄찌: (x, y, c) => ((x <= 6 || x >= 26) && (c === C.pinkD || c === C.blue) ? c : (x <= 9 || x >= 23) && y >= 18 && y <= 23 && c === C.skin ? c : y >= 28 && (c === C.w || c === C.woodD) ? c : c === C.pj || c === C.pjD ? c : y < 22 ? C.hair : c === C.skin || c === C.skinD ? C.hair : c),
+  전설햄찌: (x, y, c) => (y <= 1 || c === C.purL ? c : y < 23 ? C.pur : y <= 28 ? (c === C.grn || c === C.grnL ? c : C.pur) : c),
+};
+const BACK_RIM = { 아기햄찌: [C.pea, C.peaD], 햄찌: [C.or, C.orD], 통통햄찌: [C.hny, C.hnyD], 왕햄찌: [C.hair, C.hairL, -1, -1], 전설햄찌: [C.pur, C.purD] };
+const OUTLINES = new Set([C.ink, '#2b1d22']);
+function backOf(name, s) {
+  const f = BACK[name]; if (!f) return s;
+  for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) { const c = s.get(x, y); if (c && !OUTLINES.has(c)) s.set(x, y, f(x, y, c)); }
+  const r = BACK_RIM[name]; return r ? s.rim(...r) : s;
+}
+// 발 내딛기: 프레임 1·3에 왼발/오른발 쪽 아래 4줄을 2점 들어 올린다(0·2는 두 발 다 바닥). 몸은 그대로.
+function stepOf(s, frame) {
+  if (frame % 2 === 0) return s;
+  const o = new S(s.w, s.h), footY = s.h - 5, half = s.w / 2, leftUp = frame === 1;
+  for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) { const c = s.get(x, y); if (!c) continue; if (y >= footY && (leftUp ? x < half : x >= half)) continue; o.set(x, y, c); }
+  for (let y = footY; y < s.h; y++) for (let x = 0; x < s.w; x++) { const c = s.get(x, y); if (c && (leftUp ? x < half : x >= half)) o.set(x, y - 2, c); }
+  return o;
+}
+export const walkSprite = (name, back = false, frame = 0) => (STAGE_FN[name] ? toUrl(`w:${name}:${back ? 1 : 0}:${frame % 4}`, () => stepOf(back ? backOf(name, STAGE_FN[name]()) : STAGE_FN[name](), frame % 4)) : null);
+
+// 청소부 햄찌(40×34) — 회색 햄찌 + 파란 앞치마 + 흰 마스크 + 머릿수건, 오른손에 빗자루. mode: walk(걸으며 빗자루를 좌우로) · sweep(제자리에서 빠르게 쓸기 + 먼지)
+function cleaner(frame, mode, back) {
+  const s = new S(40, 34), sweep = mode === 'sweep', sw = sweep ? frame % 2 : (frame >> 1) % 2;
+  const body = new S(40, 34);
+  body.ell(9.5, 9, 2.8, 2.8, C.grayL).ell(22.5, 9, 2.8, 2.8, C.grayL).ell(9.5, 9, 1.3, 1.3, C.pink).ell(22.5, 9, 1.3, 1.3, C.pink);
+  body.ell(16, 19, 10.5, 10.5, C.grayL).ell(12, 30, 2.6, 1.3, C.pink).ell(20, 30, 2.6, 1.3, C.pink);
+  if (!back) {
+    body.ell(16, 22.5, 7, 6.5, C.w);
+    body.rect(10, 18, 12, 10, C.blue).rect(9, 17, 2, 1, C.blue).rect(21, 17, 2, 1, C.blue).rect(13, 22, 6, 3, '#5891c6');   // 앞치마 + 주머니
+    eye2(body, 11, 12); eye2(body, 19, 12);
+    body.rect(12, 14, 8, 3, C.w).px([[11, 14], [20, 14]], C.grayD).px([[13, 15], [18, 15]], '#dfe6ee');   // 마스크
+  } else {
+    body.line(10, 17, 22, 27, C.blue).line(22, 17, 10, 27, C.blue).rect(15, 21, 3, 2, '#5891c6');        // 앞치마 끈(뒤)
+    body.px([[10, 14], [21, 14]], C.w);
+  }
+  body.rect(8, 5, 16, 3, '#f29aa8').px([[24, 6], [25, 5], [25, 7]], '#f29aa8').px([[12, 6], [18, 6]], C.w);   // 머릿수건
+  body.ell(24.5, 19, 2, 2, C.grayL);                                                                       // 빗자루 잡은 손
+  body.outline(C.ink).rim(C.grayL, C.gray).rim(C.blue, '#5891c6');
+  // 빗자루: 손에서 아래로, 솔이 좌우로 쓴다
+  const bx = sweep ? (sw ? 36 : 31) : (sw ? 34 : 30), br = new S(40, 34);
+  br.line(25, 16, bx - 1, 28, O.stick).line(26, 16, bx, 28, O.stick).rect(bx - 4, 28, 9, 4, O.bristle).rect(bx - 4, 27, 9, 1, O.band);
+  br.outline(C.ink);
+  s.blit(br); s.blit(body);
+  if (sweep) s.px(sw ? [[39, 31], [38, 29], [37, 33]] : [[28, 32], [27, 30], [29, 33]], '#cdb48a');   // 먼지
+  return mode === 'walk' ? stepOf(s, frame % 4) : s;
+}
+export const cleanerSprite = (mode = 'walk', frame = 0, back = false) => toUrl(`cl:${mode}:${frame % 4}:${back ? 1 : 0}`, () => cleaner(frame % 4, mode, back));
+
 export const PIXEL_IMG = { display: 'block', imageRendering: 'pixelated', userSelect: 'none', pointerEvents: 'none' };
 
 // ── 물건·가구(2026-12-07) — 크기는 villageDecorData의 DIM ÷ 2(한 점 = 기본 2px) ──
@@ -270,6 +324,8 @@ const OBJ = {
     if (busy) { const pet = new S(40, 31), b = f % 2; pet.ell(17.4, 22, 1.2, 1.2, p.b).ell(22.6, 22, 1.2, 1.2, p.b).ell(20, 25.4 - b * 0.4, 3.8, 3.1, p.b).ell(20, 26.8, 2.4, 1.3, p.l).px([[17, 25], [18, 25], [21, 25], [22, 25]], C.k).set(20, 26, C.pink); s.blit(pet.outline(C.ink).rim(p.b, p.d)); [[27, 10], [30, 6], [33, 2]].forEach(([x, y], i) => { if (f % 3 >= i) Z4(s, x, y, '#5891c6'); }); }
     return s; },
   arcade: (f) => { const s = new S(18, 33); s.rect(2, 2, 14, 30, O.cab).rect(2, 2, 14, 4, O.seat).rect(4, 8, 10, 8, O.scr).rect(1, 18, 16, 3, O.cabL).set(5, 17, O.cap).set(5, 16, C.k).set(10, 19, C.blue).set(13, 19, O.heart); const t = f % 2; s.px(t ? [[6, 10], [7, 10], [10, 13], [11, 12]] : [[8, 11], [9, 11], [6, 13], [12, 10]], '#6cc47a').set(9 + t, 14, O.heart); s.only(O.cab, (x) => x === 3, O.cabL); return s.outline(C.ink); },
+  // 사진 액자(상점 미리보기용 — 방에서는 왼쪽 벽에 진짜 사진이 들어간 액자로 그린다)
+  frame: () => { const s = new S(24, 20); s.rect(0, 0, 24, 20, O.shelf).rect(2, 2, 20, 16, '#fff6e8').rect(4, 4, 16, 12, '#bfe3fb').ell(17, 7, 2, 2, '#f5d63a').rect(4, 12, 16, 4, '#7dba6e'); heartAt(s, 9, 7, 2.6, O.heart); return s.outline(C.ink).rim(O.shelf, O.shelfD); },
   poop: (f, dirty) => { const s = new S(12, 10), p = dirty ? [O.dpoop0, O.dpoop1, O.dpoop2] : [O.poop0, O.poop1, O.poop2]; s.ell(6, 8, 5.6, 2, p[0]).ell(6, 5.6, 4.2, 1.9, p[1]).ell(6, 3.2, 2.6, 1.6, p[2]).set(7, 1, p[2]); if (!dirty) s.px([[4, 5], [5, 5]], '#b58a5f'); return s.outline('#2a180a'); },
   broom: () => { const s = new S(22, 20); s.line(12, 0, 10, 13, O.stick).line(13, 0, 11, 13, O.stick).rect(4, 13, 13, 6, O.bristle).rect(3, 12, 15, 2, O.band); for (let x = 5; x < 17; x += 2) s.set(x, 18, '#c09040'); return s.outline(C.ink); },
   gift: () => { const s = new S(17, 16); s.rect(1, 7, 15, 9, O.gift).rect(0, 4, 17, 4, O.giftL).rect(7, 4, 3, 12, O.ribbon).ell(5.5, 2.5, 2.6, 2, O.ribbon).ell(11.5, 2.5, 2.6, 2, O.ribbon).set(5, 2, O.gift).set(11, 2, O.gift); return s.outline(C.ink).rim(O.gift, '#c4506e'); },

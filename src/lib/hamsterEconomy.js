@@ -36,6 +36,8 @@ export const SHOP_ITEMS = [
   { id: 'arcade', cat: 'object', name: '오락기', desc: '뿅뿅 레트로 오락기.', price: 180, unique: true, slot: true },
   { id: 'bench', cat: 'object', name: '벤치프레스', desc: '햄찌가 바벨을 들었다 놨다 해요.', price: 200, unique: true, slot: true },
   { id: 'bed', cat: 'object', name: '캐노피 침대', desc: '레이스 커튼이 달린 공주님 침대.', price: 220, unique: true, slot: true },
+  // 사진 액자(2026-12-07) — 왼쪽 벽에 걸린다(바닥 칸 아님). 눌러서 우리 사진(오늘의 기록·네컷)을 골라 넣는다. 사진 주소는 village.photo
+  { id: 'frame', cat: 'object', name: '사진 액자', desc: '벽에 거는 큰 액자. 눌러서 우리 사진을 골라 넣어요.', price: 90, unique: true, slot: true },
   // 벽지·바닥·문(2026-12-07 미니룸) — 하나씩 사서 섞으면 공주방(핑크·장미·레이스·대리석·로열 문), 상남자방(벽돌·콘크리트·고무 매트·철문), 캠핑(통나무·잔디·아치 문) 느낌이 난다. 테마 묶음은 없다(사용자 결정).
   { id: 'wall_cream', cat: 'wall', name: '크림 줄무늬 벽지', desc: '깔끔한 크림색 세로 줄무늬.', price: 40, unique: true },
   { id: 'wall_mint', cat: 'wall', name: '민트 체크 벽지', desc: '산뜻한 민트 깅엄 체크.', price: 60, unique: true },
@@ -77,10 +79,12 @@ export const itemOf = (id) => SHOP_ITEMS.find((i) => i.id === id);
 export const LOOK_KINDS = ['wall', 'floor', 'door', 'bg'];
 export const DEFAULT_LOOK = { wall: 'worn', floor: 'worn', door: 'worn', bg: 'day' };
 export const DEFAULT_FLOOR = DEFAULT_LOOK.floor, DEFAULT_BG = DEFAULT_LOOK.bg;
+// 액자 사진 주소: https만, 너무 긴 값은 버린다
+export const photoOk = (u) => typeof u === 'string' && u.startsWith('https://') && u.length < 2000;
 export const villageOf = (u) => {
   const v = u?.village ?? {}, owned = ownedOf(u), out = {};
   for (const k of LOOK_KINDS) out[k] = v[k] === DEFAULT_LOOK[k] || (owned.includes(v[k]) && itemOf(v[k])?.cat === k) ? v[k] : DEFAULT_LOOK[k];
-  return { ...out, off: Array.isArray(v.off) ? v.off.filter((id) => itemOf(id)?.slot) : [], pos: cleanPos(v.pos) };
+  return { ...out, off: Array.isArray(v.off) ? v.off.filter((id) => itemOf(id)?.slot) : [], pos: cleanPos(v.pos), photo: photoOk(v.photo) ? v.photo : null };
 };
 // 마을에 놓인 물건 id들(산 것 중 치워 두지 않은 것, 칸이 있는 것만)
 export const placedOf = (u) => { const off = villageOf(u).off; return ownedOf(u).filter((id) => itemOf(id)?.slot && !off.includes(id)); };
