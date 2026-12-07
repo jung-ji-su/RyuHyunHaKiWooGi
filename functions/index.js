@@ -125,6 +125,7 @@ const ROUTE = {
   village_visit: `${BASE}/village`,
   voice_gift:   `${BASE}/village`,
   voice_gift_open: `${BASE}/hamzzigawang`,
+  shorts:       `${BASE}/shorts`,
   jilta:        BASE,
 };
 

@@ -33,6 +33,7 @@ const TYPE_META = {
   voice_gift:   { icon: '🎁', color: '#E86A8A', label: '선물상자' },
   voice_gift_open: { icon: '👑', color: '#E86A8A', label: '선물열림' },
   village_visit: { icon: '🏡', color: '#43A047', label: '다녀감' },
+  shorts:       { icon: '🎬', color: '#FF6B9D', label: '숏폼' },
   jilta:        { icon: '😤', color: '#E53935', label: '질타' },
 };
 
@@ -73,6 +74,7 @@ const TYPE_ROUTES = {
   coupon: '/coupons', coupon_used: '/coupons',
   photo: '/photobooth', photo_done: '/photobooth',
   village_visit: '/village', voice_gift: '/village', voice_gift_open: '/hamzzigawang',
+  shorts: '/shorts',
   jilta: '/',
 };
 

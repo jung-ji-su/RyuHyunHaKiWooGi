@@ -105,6 +105,7 @@ const TOAST_ROUTES = {
   coupon: '/coupons', coupon_used: '/coupons',
   photo: '/photobooth', photo_done: '/photobooth',
   village_visit: '/village', voice_gift: '/village', voice_gift_open: '/hamzzigawang',
+  shorts: '/shorts',
 };
 
 // ── 알림 벨 버튼 — 다른 화면에선 우상단 고정(fixed), 홈에선 HomePage 헤더 줄 안에 인라인으로 들어간다.
@@ -456,7 +457,7 @@ function AppInner() {
           <Route path="shorts" element={
             <SubPage title="우리 숏폼" icon="🎬">
               <Suspense fallback={<PageLoader />}>
-                <CoupleShorts />
+                <CoupleShorts currentUser={currentUser} />
               </Suspense>
             </SubPage>
           } />
