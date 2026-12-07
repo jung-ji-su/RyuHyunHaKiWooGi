@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Box, Typography, Button, Dialog } from '@mui/material';
 import { keyframes } from '@mui/material/styles';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -10,6 +10,7 @@ import { DIM, PHOTO_AR } from './villageDecorData';
 import houseImg from '../assets/village/house.webp';
 import wheelImg from '../assets/village/wheel.webp';
 import { OBJECT_ART } from './villageObjectArt';
+import { houseSprite, wheelSprite, PIXEL_IMG } from '../lib/pixelSprites';
 
 // ── CSS로 그린 아이템/코인 (이모지 대신) ─────────────────────────────
 const GOLD = '#F5B731', GOLD_DK = '#C98A12';
@@ -30,16 +31,22 @@ const wobbleKf = keyframes`0%, 100% { transform: rotate(-1.1deg) translateY(0); 
 // 마을에서도 같은 그림을 쓴다(export). 사진(누끼 WebP) — s = 배율, 크기는 px로 직접(transform: scale 금지 — iPhone에서 탭 뒤 scale이 빠져
 // 집이 쪼그라들던 버그, 2026-12-03). 기준 크기: 집 44×(44/비율), 쳇바퀴 (44×비율)×44. 다크 테마는 .hv-photo로 톤을 낮춘다.
 export function HouseArt({ s = 1 }) {
-  const w = 44 * s;
-  return <Box component="img" src={houseImg} alt="" aria-hidden="true" draggable={false} className="hv-photo" sx={{ display: 'block', width: w, height: w / PHOTO_AR.house, userSelect: 'none', pointerEvents: 'none' }} />;
+  const w = 44 * s, px = houseSprite();   // 2026-12-07 도트 그림(실패하면 예전 사진)
+  return <Box component="img" src={px || houseImg} alt="" aria-hidden="true" draggable={false} className="hv-photo" sx={{ ...PIXEL_IMG, width: w, height: w / PHOTO_AR.house, imageRendering: px ? 'pixelated' : 'auto' }} />;
 }
 
 // 쳇바퀴: 사진이 비스듬한 원근이라 원판만 2D로 돌리면 원통이 통째로 구르는 것처럼 어색했다(시험해 봄) → 누가 타면 미세하게 흔들린다.
 export function WheelArt({ spin = false, s = 1 }) {
-  const h = 44 * s;
+  const h = 44 * s, [f, setF] = useState(0), px = wheelSprite(f);
+  // 도트 쳇바퀴: 누가 타면 바퀴살이 돈다(4프레임). 움직임 줄이기 설정이면 멈춤.
+  useEffect(() => {
+    if (!spin || (typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches)) return undefined;
+    const t = setInterval(() => setF((n) => (n + 1) % 4), 90);
+    return () => clearInterval(t);
+  }, [spin]);
   return (
-    <Box component="img" src={wheelImg} alt="" aria-hidden="true" draggable={false} className="hv-photo" sx={{ display: 'block', width: h * PHOTO_AR.wheel, height: h, userSelect: 'none', pointerEvents: 'none', transformOrigin: '50% 92%',
-      '@media (prefers-reduced-motion: no-preference)': spin ? { animation: `${wobbleKf} 0.24s ease-in-out infinite` } : undefined }} />
+    <Box component="img" src={px || wheelImg} alt="" aria-hidden="true" draggable={false} className="hv-photo" sx={{ display: 'block', width: h * PHOTO_AR.wheel, height: h, userSelect: 'none', pointerEvents: 'none', transformOrigin: '50% 92%',
+      imageRendering: px ? 'pixelated' : 'auto', '@media (prefers-reduced-motion: no-preference)': spin && !px ? { animation: `${wobbleKf} 0.24s ease-in-out infinite` } : undefined }} />
   );
 }
 

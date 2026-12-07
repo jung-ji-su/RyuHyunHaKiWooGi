@@ -8,6 +8,7 @@ import { SkyArt, GiftBoxArt } from './VillageDecor';
 import VillageRoom from './VillageRoom';
 import { DIM, SLOTS, TINT, LIT, PHOTO_AR } from './villageDecorData';
 import { OBJECT_ART } from './villageObjectArt';
+import { stageSprite, eggSprite, PIXEL_IMG } from '../lib/pixelSprites';
 import SpeechBubbleBody from './SpeechBubble';
 import { loadSpeechBubbles, randomPhrase, randomCatImg } from '../lib/speechBubbles';
 import { db } from '../firebase';
@@ -285,6 +286,8 @@ function Hamster({ ent, st, size, tint, p, L, dead, egg, stage, selected, bubble
   const onWheel = p.mode === 'wheel';
   const acting = p.mode === 'act' && !!OBJ_ACTIONS[p.act];
   const [imgFailed, setImgFailed] = useState(false);
+  // 미니룸(전체 화면)에서는 도트 그림(2026-12-07). 작은 마을·실패 시엔 예전 사진/CSS 알.
+  const stagePx = L.room ? stageSprite(stage.name) : null, eggPx = L.room && egg ? eggSprite(ent.main ? st.level >= 3 : false) : null;
   const anim = reduce ? undefined : happy ? `${hop} 0.4s ease-in-out 2` : p.mode === 'walk' ? `${hop} 0.38s ease-in-out infinite` : onWheel ? `${run} 0.3s ease-in-out infinite` : acting && OBJ_ACTIONS[p.act].emoji !== '💤' ? `${run} 0.55s ease-in-out infinite` : undefined;
   const touch = Math.max(48, SZ * 0.85);
   const below = (p.y - SZ) < 124;
@@ -300,10 +303,10 @@ function Hamster({ ent, st, size, tint, p, L, dead, egg, stage, selected, bubble
       <Box style={{ transform: `${onWheel ? `translateY(${-SZ * 0.25}px) scale(0.62)` : `scale(${depth})`} scaleX(${p.flip})`, transition: 'transform 0.3s ease' }}
         sx={{ position: 'absolute', inset: 0, transformOrigin: '50% 100%' }}>
         <Box sx={{ position: 'absolute', inset: 0, animation: anim, transformOrigin: '50% 100%' }}>
-          {dead ? <Tomb k={k} /> : egg ? <Egg k={k} crack={ent.main ? st.level >= 3 : false} /> : (stage.image && !imgFailed
-            ? <Box component="img" src={stage.image} alt="" draggable={false} onError={() => setImgFailed(true)}
+          {dead ? <Tomb k={k} /> : egg ? (eggPx ? <Box component="img" src={eggPx} alt="" draggable={false} sx={{ ...PIXEL_IMG, position: 'absolute', left: '50%', bottom: 2, width: 22 * 1.8 * k, height: 26 * 1.8 * k, ml: `${-11 * 1.8 * k}px` }} /> : <Egg k={k} crack={ent.main ? st.level >= 3 : false} />) : (stage.image && !imgFailed
+            ? <Box component="img" src={stagePx || stage.image} alt="" draggable={false} onError={() => setImgFailed(true)}
                 // 투명 컷아웃이라 마스크는 필요 없다. 그림자와 살짝 낮춘 채도로 풍경에 붙인다.
-                sx={{ width: size, height: size, objectFit: 'contain', display: 'block', mx: 'auto', mt: `${SZ - size}px`, userSelect: 'none', filter: tint, pointerEvents: 'none' }} />
+                sx={{ width: size, height: size, objectFit: 'contain', display: 'block', mx: 'auto', mt: `${SZ - size}px`, userSelect: 'none', filter: tint, pointerEvents: 'none', imageRendering: stagePx ? 'pixelated' : 'auto' }} />
             : <Box component="span" sx={{ display: 'block', textAlign: 'center', fontSize: size * 0.9, lineHeight: 1 }}>{stage.emoji}</Box>)}
           {broom && (
             <Box aria-hidden="true" sx={{ position: 'absolute', left: '56%', bottom: 0, transform: `scale(${k * 0.9})`, transformOrigin: '0 100%' }}>
