@@ -1410,10 +1410,8 @@ export default function CoupleTamagotchi({ currentUser }) {
         backgroundImage: `radial-gradient(circle at 85% 5%, ${alpha(B.lavender, '55')} 0%, transparent 38%)`,
       }}>
         {/* 헤더 */}
-        <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: '12px' }}>
-          <Typography sx={{ fontFamily: "'Jua',sans-serif", color: B.pants, fontSize: '0.9rem', display: 'flex', alignItems: 'center', gap: '4px' }}>
-            <PetsIcon sx={{ fontSize: '1rem' }} /> 커플 다마고치
-          </Typography>
+        {/* 제목은 화면 머리(SubPage)에 있으니 카드 안에선 뺐다(1.0.217) */}
+        <Stack direction="row" alignItems="center" justifyContent="flex-end" sx={{ mb: '12px' }}>
           <Chip
             label={isTie ? '🤝 동률' : iWin ? '👑 내가 앞서는 중' : `👑 ${otherUser}가 앞서는 중`}
             size="small"
@@ -1608,7 +1606,7 @@ export function VillagePage({ currentUser }) {
     <Box ref={rootRef} className="cy-home" sx={{ height: H || '100dvh', display: 'flex', flexDirection: 'column', px: '6px', pb: '6px', boxSizing: 'border-box' }}>
       {/* 오른쪽 위에 알림 벨(고정, 44px+12px)이 떠 있으므로 그만큼(바깥 여백 6 + pr 58 = 64px) 비워 둔다 */}
       <Box sx={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: '4px', pr: '58px', py: '4px', minHeight: 52, boxSizing: 'border-box' }}>
-        <Button aria-label="뒤로가기" onClick={goBack} sx={{ minWidth: 44, width: 44, height: 44, p: 0, color: 'var(--cy-title)', borderRadius: '50%' }}><ChevronLeftIcon /></Button>
+        <Button aria-label="뒤로가기" onClick={goBack} className="glass-btn" sx={{ minWidth: 44, width: 44, height: 44, p: 0, color: 'var(--cy-title)', borderRadius: '50%', flexShrink: 0 }}><ChevronLeftIcon /></Button>
         <Box sx={{ flex: 1, minWidth: 0 }}>
           <Typography sx={{ fontFamily: CY_FONT, fontWeight: 800, color: 'var(--cy-title)', fontSize: '1rem', lineHeight: 1.2, letterSpacing: '-0.02em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
             ♡ {who}의 햄찌홈피

@@ -374,3 +374,8 @@
   - 일촌평 `minihome/{주인}/ilchon`, 방명록 `minihome/{주인}/guestbook`(+`replies[]` 댓글, arrayUnion/arrayRemove) — 하위 컬렉션 + createdAt 단일 정렬이라 인덱스·규칙 변경 없음. 글은 놀러 간 사람만, 댓글은 둘 다, 지우기는 글쓴이·주인(두 번 눌러 확인). 방명록 미니미는 쓸 때 햄찌 단계(`stage`)로 남는다. 비밀글은 두 사람뿐이라 의미가 없어서 안 넣음.
   - 하루 첫 일촌평 +3·첫 방명록 +5코인(`rewardPost`, `<유저>.postCoin`). 방문자 수는 놀러 가는 쪽이 `countVisit` 트랜잭션으로 상대 `visits`만 +1(10분 안 재방문은 안 셈). 일촌명 `<유저>.ilchonFor`(내가 상대를 부르는 이름, 내 홈피 글에 붙음). bgm·postCoin·visits·ilchonFor 모두 MONEY_KEYS.
   - 알림: `minihome_ilchon`(/village) · `minihome_guest`·`minihome_reply_mine`(/village?tab=guest) · `minihome_reply_visit`(/village?home=visit&tab=guest). VillagePage가 `?home=visit`·`?tab=guest`를 읽는다.
+
+## 유리 탭바 · 메뉴 머리 (2026-12-07, 1.0.216~217)
+- 하단 탭바 = 떠 있는 유리 캡슐(`.glass-dock`, BottomNav). 메뉴 화면 머리(`components/SubPage.jsx`) = 배경 판 없이 유리 동그라미 ◀(`.glass-btn`) + 왼쪽 큰 제목, 스크롤 40px 넘으면 `.sp-bar.on` 얇은 유리 바 + 가운데 작은 제목. 🔔도 같은 `.glass-btn`(App NotifBell, 홈 밖에선 `.bell-fixed`).
+- 크리스마스 전구 띠(30px)를 피해: `.sp-bar` 높이 98·위 42px, `.bell-fixed` top +42px, `.cy-home` 위 30px.
+- 첫 카드에서 머리 제목과 겹치던 줄은 지웠다(다마고치·쿠폰북·햄찌가왕). 버킷리스트 진행 카드·몰래 편지함 섹션 제목은 내용 라벨이라 남김.

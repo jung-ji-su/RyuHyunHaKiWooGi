@@ -501,13 +501,7 @@ const CoupleCoupons = ({ currentUser }) => {
   return (
     <Box>
       {/* 헤더 */}
-      <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 2.5 }}>
-        <Typography sx={{
-          fontFamily: "'Jua',sans-serif", fontSize: "1.15rem", color: B.pants,
-          display: "flex", alignItems: "center", gap: 0.8,
-        }}>
-          🎫 쿠폰북
-        </Typography>
+      <Stack direction="row" alignItems="center" justifyContent="flex-end" sx={{ mb: 2 }}>
         <Button
           size="small" variant="outlined"
           onClick={() => setShowRoulette(true)}

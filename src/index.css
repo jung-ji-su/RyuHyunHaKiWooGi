@@ -1207,3 +1207,33 @@ h1 {
   .glass-dock { background: rgba(255, 255, 255, 0.9); }
   :root[data-theme="dark"] .glass-dock { background: rgba(38, 42, 52, 0.94); }
 }
+/* 메뉴 화면 머리(1.0.217, components/SubPage.jsx) — 평소엔 투명, 스크롤하면 얇은 유리 바 */
+.sp-bar { transition: background-color 0.2s, box-shadow 0.2s; }
+.sp-bar.on {
+  background: rgba(255, 255, 255, 0.55);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  backdrop-filter: blur(20px) saturate(180%);
+  box-shadow: 0 1px 0 rgba(30, 40, 60, 0.08);
+}
+:root[data-theme="dark"] .sp-bar.on { background: rgba(30, 34, 44, 0.6); box-shadow: 0 1px 0 rgba(255, 255, 255, 0.07); }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .sp-bar.on { background: rgba(255, 255, 255, 0.94); }
+  :root[data-theme="dark"] .sp-bar.on { background: rgba(30, 34, 44, 0.96); }
+}
+/* 크리스마스: 맨 위 30px 전구 띠를 비운다(머리·고정 벨 모두) */
+:root[data-season="christmas"] .sp-bar { height: 98px; padding-top: 42px; }
+:root[data-season="christmas"] .bell-fixed { top: calc(env(safe-area-inset-top, 0px) + 42px) !important; }
+/* 유리 동그라미 버튼(◀ 뒤로, 🔔 알림) — 하단 탭바(.glass-dock)와 같은 재질 */
+.glass-btn.glass-btn {
+  background: rgba(255, 255, 255, 0.5);
+  -webkit-backdrop-filter: blur(16px) saturate(180%);
+  backdrop-filter: blur(16px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.75);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 4px 14px rgba(30, 40, 60, 0.14);
+}
+.glass-btn.glass-btn:hover { background: rgba(255, 255, 255, 0.62); }
+:root[data-theme="dark"] .glass-btn.glass-btn {
+  background: rgba(44, 48, 58, 0.55);
+  border-color: rgba(255, 255, 255, 0.14);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 4px 14px rgba(0, 0, 0, 0.4);
+}

@@ -72,7 +72,6 @@ export default function VoiceArchive({ currentUser }) {
 
   return (
     <Box sx={{ p: '14px 14px 90px', maxWidth: 520, mx: 'auto' }}>
-      <Typography sx={{ fontFamily: "'Jua',sans-serif", color: B.pants, fontSize: '1.2rem' }}>👑 햄찌가왕</Typography>
       <Typography sx={{ ...small, mb: '10px' }}>열어 본 목소리 선물이 여기에 모여요. 새 선물은 마을에서 상자를 눌러 열어요.</Typography>
       <Box role="tablist" sx={{ display: 'flex', gap: '8px', mb: '12px' }}>{tabBtn('in', '받은 목소리')}{tabBtn('out', '보낸 목소리')}</Box>
 

@@ -121,11 +121,9 @@ function NotifBell({ unreadCount, onOpen }) {
       <IconButton
         onClick={onOpen}
         aria-label="알림"
+        className="glass-btn"
         sx={{
-          bgcolor: B.surface, width: 44, height: 44,
-          boxShadow: `0 2px 14px ${alpha(B.pants, '33')}`,
-          border: `1.5px solid ${alpha(B.pants, '22')}`,
-          '&:hover': { bgcolor: B.lavender },
+          width: 44, height: 44,
           '&:active': { transform: 'scale(0.92)' },
         }}
       >
@@ -299,7 +297,7 @@ function AppInner() {
 
       {/* ── 알림 벨 (fixed) — 홈('/')에서는 HomePage 헤더 줄에 들어가므로 여기선 안 띄운다 ── */}
       {!notifDrawerOpen && pathname !== '/' && (
-        <Box sx={{ position: 'fixed', top: 'calc(env(safe-area-inset-top, 0px) + 12px)', right: 12, zIndex: 1350 }}>
+        <Box className="bell-fixed" sx={{ position: 'fixed', top: 'calc(env(safe-area-inset-top, 0px) + 12px)', right: 12, zIndex: 1350 }}>
           <NotifBell unreadCount={unreadCount} onOpen={() => setNotifDrawerOpen(true)} />
         </Box>
       )}
