@@ -1,7 +1,7 @@
 // 햄찌 마을 경제 — 코인 획득량·상점 가격·입양 한도, 그리고 원자적 구매.
 // 설계 근거는 CLAUDE.md "햄찌 마을 경제". 숫자를 바꾸면 이미 쌓인 코인의 가치가 달라지니 신중하게.
 import { runTransaction } from 'firebase/firestore';
-import { cleanPos, planArrange, blockedCells } from './villageGrid.js';
+import { cleanPos, planArrange, blockedCells, gridItemsOf } from './villageGrid.js';
 
 // 행동별 코인(XP와 별개, 스트릭 배율 없음). 모든 행동이 하루 횟수 제한이라 하루 약 20, 최대 약 30.
 export const COIN = { visit: 8, interact: 3, feed: 2, snack: 1, cleanPoop: 2, cheerReceived: 3 };
@@ -101,7 +101,7 @@ export function planEquip(u, kind, id) {
 // 배치 편집(칸 옮기기·좌우반전) 판정(순수) — change = { c?: 칸, f?: 0|1 }. 산 것 중 놓여 있는 물건만. → { ok, error?, village? }
 export function planArrangeFor(u, id, change) {
   const v = villageOf(u), owned = ownedOf(u);
-  const r = planArrange(placedOf(u), v.pos, blockedCells(owned.includes('house'), owned.includes('wheel')), id, change);
+  const r = planArrange(gridItemsOf(owned, placedOf(u)), v.pos, blockedCells(), id, change);
   return r.ok ? { ok: true, village: { ...v, pos: r.pos } } : r;
 }
 

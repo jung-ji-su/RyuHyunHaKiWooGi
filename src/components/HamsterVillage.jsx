@@ -9,7 +9,7 @@ import VillageRoom from './VillageRoom';
 import { DIM, SLOTS, TINT, LIT, PHOTO_AR } from './villageDecorData';
 import { OBJECT_ART } from './villageObjectArt';
 import PixelObj from './PixelObject';
-import { assignCells, cellXY, blockedCells, flipOf, CELLS } from '../lib/villageGrid';
+import { assignCells, cellXY, flipOf, CELLS, gridItemsOf } from '../lib/villageGrid';
 import { stageSprite, eggSprite, objSprite, PIXEL_IMG } from '../lib/pixelSprites';
 import SpeechBubbleBody from './SpeechBubble';
 import { loadSpeechBubbles, randomPhrase, randomCatImg } from '../lib/speechBubbles';
@@ -47,6 +47,19 @@ const hop = keyframes`
 const run = keyframes`
   0%, 100% { transform: translateY(0) rotate(-6deg); }
   50% { transform: translateY(-3px) rotate(6deg); }
+`;
+const nibble = keyframes`
+  0%, 100% { transform: translateY(0) rotate(0); }
+  50% { transform: translateY(2px) rotate(3deg); }
+`;
+const sway = keyframes`
+  0%, 100% { transform: rotate(-5deg); }
+  50% { transform: rotate(5deg); }
+`;
+const jab = keyframes`
+  0%, 100% { transform: translateX(0) rotate(0); }
+  40% { transform: translateX(4px) rotate(7deg); }
+  60% { transform: translateX(4px) rotate(7deg); }
 `;
 const giftHop = keyframes`
   0%, 60%, 100% { transform: translateY(0) rotate(0); }
@@ -133,7 +146,7 @@ function useWander({ ids, W, H, L, active, frozen, hasHouse, hasWheel, blocks = 
       ids.forEach((id, i) => {
         const p = prev[id];
         next[id] = p
-          ? { ...p, ...clampSpot(p, gb), hidden: false, act: null, mode: p.mode === 'wheel' || p.mode === 'act' ? 'idle' : p.mode }   // 다시 시작하면 집 안·쳇바퀴·동작 중이던 햄찌도 풀어 준다(좌표가 깨졌으면 땅 안으로)
+          ? { ...p, ...clampSpot(p, gb), hidden: false, act: null, mode: p.mode === 'wheel' || p.mode === 'act' || p.mode === 'use' ? 'idle' : p.mode }   // 다시 시작하면 집 안·쳇바퀴·동작 중이던 햄찌도 풀어 준다(좌표가 깨졌으면 땅 안으로)
           : { x: Math.min(maxX, Math.max(0, (maxX * (i + 1)) / (ids.length + 1) + rnd(-20, 20))), y: rnd(L.yMin, L.yMax), flip: i % 2 ? -1 : 1, mode: 'idle', hidden: false, dur: 0 };
       });
       return next;
@@ -179,9 +192,24 @@ function useWander({ ids, W, H, L, active, frozen, hasHouse, hasWheel, blocks = 
       }
       return best ?? { x: rnd(0, maxX), y: rnd(L.yMin, L.yMax) };
     };
+    // 혼자 놀 때도 가끔 물건을 쓴다(탭했을 때와 같은 동작): 집에서 자고, 쳇바퀴를 달리고, 소파에 눕고… 다른 햄찌가 쓰는 물건은 고르지 않는다
+    const tryObj = (id) => {
+      const objs = Object.fromEntries(blocksRef.current.filter((b) => b.id).map((b) => [b.id, b]));
+      const free = Object.keys(objs).filter((o) => OBJ_ACTIONS[o] && !Object.entries(cmd).some(([k, v]) => k !== id && v === o));
+      if (!free.length) return false;
+      const objId = free[Math.floor(Math.random() * free.length)];
+      const plan = planCommand(objId, { W, L, objs, hasHouse, hasWheel, wheelBy: null }, [{ id, ...(posRef.current[id] ?? {}), at: null }]);
+      if (!plan.ok || plan.id !== id) return false;
+      run(plan); return true;
+    };
     const step = (id) => {
       cmd[id] = null;
       const r = Math.random();
+      if (L.room) {                            // 미니룸: 3번에 1번쯤은 물건을 쓰러 간다
+        if (r < 0.34 && tryObj(id)) return;
+        travel(id, spot(id), () => { upd(id, { mode: 'idle', dur: 0 }); laterFor(id, () => step(id), rnd(1200, 3600)); });
+        return;
+      }
       if (hasWheel && !wheel.by && r < 0.2) {
         wheel.by = id;
         travel(id, wheelSpot, () => {
@@ -233,7 +261,7 @@ function useWander({ ids, W, H, L, active, frozen, hasHouse, hasWheel, blocks = 
         }, 'walk', go);
       } else {                                 // act: 앞에 서서 동작(머리 위 표시 + 몸짓)
         travel(id, plan.spot, () => {
-          upd(id, { mode: 'act', act: objId, dur: 0 });
+          upd(id, { mode: 'act', act: objId, dur: 0, ...(plan.face ? { flip: plan.face } : {}) });   // 물건 쪽을 본다
           laterFor(id, () => rest(id), secs());
         }, 'walk', go);
       }
@@ -295,7 +323,8 @@ function Hamster({ ent, st, size, tint, p, L, dead, egg, stage, selected, bubble
   const [imgFailed, setImgFailed] = useState(false);
   // 미니룸(전체 화면)에서는 도트 그림(2026-12-07). 작은 마을·실패 시엔 예전 사진/CSS 알.
   const stagePx = L.room ? stageSprite(stage.name) : null, eggPx = L.room && egg ? eggSprite(ent.main ? st.level >= 3 : false) : null;
-  const anim = reduce ? undefined : happy ? `${hop} 0.4s ease-in-out 2` : p.mode === 'walk' ? `${hop} 0.38s ease-in-out infinite` : onWheel ? `${run} 0.3s ease-in-out infinite` : acting && OBJ_ACTIONS[p.act].emoji !== '💤' ? `${run} 0.55s ease-in-out infinite` : undefined;
+  const ACT_ANIM = { nibble: `${nibble} 0.45s ease-in-out infinite`, hop: `${hop} 0.5s ease-in-out infinite`, jab: `${jab} 0.32s ease-out infinite`, sway: `${sway} 1.4s ease-in-out infinite`, rest: undefined };
+  const anim = reduce ? undefined : happy ? `${hop} 0.4s ease-in-out 2` : p.mode === 'walk' ? `${hop} 0.38s ease-in-out infinite` : onWheel ? `${run} 0.3s ease-in-out infinite` : acting ? (OBJ_ACTIONS[p.act].anim in ACT_ANIM ? ACT_ANIM[OBJ_ACTIONS[p.act].anim] : `${run} 0.55s ease-in-out infinite`) : undefined;
   const touch = Math.max(48, SZ * 0.85);
   const below = (p.y - SZ) < 124;
   const bdx = W > 126 ? Math.max(63, Math.min(W - 63, p.x + SZ / 2)) - (p.x + SZ / 2) : 0;   // 말풍선(118px)이 마을 좌우 밖으로 잘리지 않게 밀어 준다   // 위쪽 줄에 있으면 말풍선이 마을 밖으로 잘리지 않게 아래에
@@ -412,10 +441,12 @@ export default function HamsterVillage({ userName, main, stage, owned, pets, fil
   const slotAt = (id) => { const sp = SLOTS[id], G = Math.max(1, H - L.horizon); return { cx: sp.cx * W, base: sp.row === 'back' ? (L.room ? L.yMin + 6 : L.house.base) : L.horizon + sp.row * G }; };   // 미니룸: 뒷줄(먹이통·물병)은 가운데 모서리 앞
   // 미니룸: 물건·가구는 격자 칸(lib/villageGrid)에 놓인다 — 저장된 칸(village.pos) → 기본 칸 → 빈 칸. 꾸미기 모드에서 옮기고 뒤집는다.
   const gridOn = !!L.room;
-  const blocked = blockedCells(hasHouse, hasWheel);
-  const cellOf = gridOn ? assignCells(placed, look?.pos, blocked) : {};
+  const blocked = [];
+  const gridItems = gridOn ? gridItemsOf(owned, placed) : placed;   // 미니룸: 집·쳇바퀴도 칸에 놓인다(옮길 수 있음)
+  const cellOf = gridOn ? assignCells(gridItems, look?.pos, blocked) : {};
   const objAt = (id) => (gridOn ? cellXY(cellOf[id], W, L) : slotAt(id));
-  const shown = placed.filter((id) => (gridOn ? id in cellOf : !!SLOTS[id]) && DIM[id]);
+  const shown = gridItems.filter((id) => (gridOn ? id in cellOf : !!SLOTS[id]) && DIM[id]);
+  const whoOf = egg ? '알' : stage.name;   // 가구 그림 속 햄찌 색 = 지금 진화 단계
   const blocks = fill && W ? shown.map((id) => ({ id, ...objAt(id), hw: (DIM[id][0] * unit) / 2 })) : [];
   const { pos, act } = useWander({ ids, W, H: fill ? H : 0, L, active: active && !reduce, frozen: dead, hasHouse, hasWheel, blocks });
 
@@ -433,7 +464,21 @@ export default function HamsterVillage({ userName, main, stage, owned, pets, fil
   }, [active]);
   useEffect(() => { setTick(Date.now()); }, [poop]);   // 치운 직후 바로 반영
   const sim = useMemo(() => simulatePoop(poop, tick, hamsters, M), [poop, tick, hamsters, M]);
-  const list = useMemo(() => sim.ts.map((t, i) => ({ id: `${t}-${i}`, t, dirty: tick - t >= DIRTY_MS, ...poopSpot(t, i) })), [sim, tick]);
+  // 똥 자리: 생성 시각으로 정해진 자리(poopSpot)가 물건·가구 밑이면(가려져서 못 치움) 다음 후보 자리로 — 역시 시각으로 정해져 기기마다 같다
+  const blocksKey = blocks.map((b) => `${b.id}:${Math.round(b.cx)}:${Math.round(b.base)}`).join('|');
+  const list = useMemo(() => {
+    const k = L.sz / 56, pw = 24 * k;
+    const under = (x, y) => blocks.some((b) => Math.abs(x + pw / 2 - b.cx) < b.hw + pw / 2 + 4 && y > b.base - (DIM[b.id]?.[1] ?? 40) * unit * 0.8 && y < b.base + 24);
+    return sim.ts.map((t, i) => {
+      let pick = null;
+      for (let n = 0; n < 10 && !pick; n++) {
+        const s = poopSpot(t, i + n * 977), x = 6 + s.fx * Math.max(0, W - 12 - pw), y = L.yMin + s.fy * (L.yMax - L.yMin);
+        if (n === 9 || !under(x, y)) pick = { x, y };
+      }
+      return { id: `${t}-${i}`, t, dirty: tick - t >= DIRTY_MS, ...pick };
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sim, tick, W, L, blocksKey, unit]);
   const dirtyN = list.filter((p) => p.dirty).length;
   const listRef = useRef(list);
   const ctx = useRef({});
@@ -455,10 +500,10 @@ export default function HamsterVillage({ userName, main, stage, owned, pets, fil
     const Lc = ctx.current.L;
     // 똥 바로 옆(왼쪽, 자리가 없으면 오른쪽)에 선다 — 똥 위를 덮으면 손으로 치우는 탭을 가로막는다
     const spotOf = (p) => {
-      const k = Lc.sz / 56, px = 6 + p.fx * Math.max(0, W - 12 - 24 * k), pw = 24 * k;
+      const k = Lc.sz / 56, px = p.x, pw = 24 * k;
       const gap = Math.max(4, 22 - pw / 2 + 2);   // 똥의 44px 탭 영역 밖으로
       const left = px - Lc.sz - gap, x = left >= 0 ? left : Math.min(W - Lc.sz, px + pw + gap);
-      return { x, y: Lc.yMin + p.fy * (Lc.yMax - Lc.yMin) };
+      return { x, y: p.y };
     };
     const setOne = (i, f) => setCls((arr) => { const a = [...arr]; a[i] = f(a[i]); return a; });
     const go = (i, to, then) => {
@@ -514,7 +559,7 @@ export default function HamsterVillage({ userName, main, stage, owned, pets, fil
     else if (r.reason === 'busy' && r.by) setBubble({ id: r.by, text: '쳇바퀴 타는 중!' });
   };
   const canEdit = gridOn && !!onArrange && !!care && !readOnly && !visiting;
-  const editTap = (objId) => { if (!cellOf[objId] && cellOf[objId] !== 0) { setEditMsg('집·쳇바퀴는 벽에 붙어 있어서 못 옮겨요'); return; } setSel((v) => (v === objId ? null : objId)); setEditMsg(null); };
+  const editTap = (objId) => { if (!(objId in cellOf)) return; setSel((v) => (v === objId ? null : objId)); setEditMsg(null); };
   const moveTo = (c) => {
     if (!sel) { setEditMsg('먼저 옮길 물건을 눌러 주세요'); return; }
     const res = onArrange(sel, { c });
@@ -585,7 +630,7 @@ export default function HamsterVillage({ userName, main, stage, owned, pets, fil
           <Box key={id} {...objProps(id)} sx={{ position: 'absolute', left: cx - w / 2, top: base - h, width: w, height: h, zIndex: editing ? 4 + Math.round(base) : Math.round(base), '&::before': canObj || editing ? { content: '""', position: 'absolute', inset: -8 } : undefined,
             outline: on ? '3px solid #FF6B9D' : 'none', outlineOffset: 3, borderRadius: '6px' }}>
             <Box sx={{ position: 'absolute', left: '8%', right: '8%', bottom: -2 * unit, height: 6 * unit, borderRadius: '50%', bgcolor: 'rgba(0,0,0,0.16)', zIndex: -1 }} />
-            {OBJECT_ART[id] && !gridOn ? (() => { const Art = OBJECT_ART[id]; return <Art lit={LIT[bgId] ?? 0.4} s={unit} />; })() : <PixelObj id={id} s={unit} flip={!!flipOf(look?.pos, id)} busy={busy} lit={LIT[bgId] ?? 0.4} />}
+            {OBJECT_ART[id] && !gridOn ? (() => { const Art = OBJECT_ART[id]; return <Art lit={LIT[bgId] ?? 0.4} s={unit} />; })() : <PixelObj id={id} s={unit} flip={!!flipOf(look?.pos, id)} busy={busy} lit={LIT[bgId] ?? 0.4} who={whoOf} />}
           </Box>
         );
       })}
@@ -605,21 +650,21 @@ export default function HamsterVillage({ userName, main, stage, owned, pets, fil
         </Box>
       )}
 
-      {hasHouse && measured && (
+      {hasHouse && measured && !gridOn && (
         <Box {...objProps('house')} sx={{ position: 'absolute', left: L.house.left, top: L.house.base - L.house.h, width: L.house.w, height: L.house.h, zIndex: Math.round(L.house.base) }}>
           <HouseArt s={L.scale} />{/* transform: scale 금지 — 최종 크기로 직접 그린다(iPhone에서 탭 뒤 scale만 빠져 집이 쪼그라들던 버그) */}
           <Box sx={{ position: 'absolute', left: 2, right: 2, bottom: -3, height: 7 * r, borderRadius: '50%', bgcolor: 'rgba(0,0,0,0.14)', zIndex: -1 }} />
         </Box>
       )}
-      {hasWheel && measured && (
+      {hasWheel && measured && !gridOn && (
         <Box {...objProps('wheel')} sx={{ position: 'absolute', right: L.wheel.right, top: L.wheel.base - L.wheel.h, width: L.wheel.w, height: L.wheel.h, zIndex: Math.round(L.wheel.base) }}>
           <WheelArt s={L.scale} spin={ents.some((e) => pos[e.id]?.mode === 'wheel') && !reduce} />
         </Box>
       )}
 
       {W > 0 && list.map((p) => {
-        const k = L.sz / 56, y = L.yMin + p.fy * (L.yMax - L.yMin);
-        return <Poop key={p.id} k={k} x={6 + p.fx * Math.max(0, W - 12 - 24 * k)} y={y} z={Math.round(y) - 1} dirty={p.dirty} reduce={reduce} onTap={canCare ? () => cleanVillage(p.t) : undefined} />;
+        const k = L.sz / 56, y = p.y;
+        return <Poop key={p.id} k={k} x={p.x} y={y} z={Math.round(y) - 1} dirty={p.dirty} reduce={reduce} onTap={canCare ? () => cleanVillage(p.t) : undefined} />;
       })}
       {/* 오염 패널티 표시 — 안 보이면 패널티가 없는 것과 같다. 탭하면 설명 */}
       {W > 0 && dirtyN > 0 && (
@@ -643,8 +688,12 @@ export default function HamsterVillage({ userName, main, stage, owned, pets, fil
         );
       })}
       {W > 0 && canCare && care.cardPoop && !dead && (() => {   // 카드의 응가(밥 뒤 6~12시간) — 치우면 건강+XP+코인이 예전 그대로 붙는다
-        const k = L.sz / 56, y = L.yMin + 0.62 * (L.yMax - L.yMin);
-        return <Poop key="card" k={k * 1.15} x={Math.round(W * 0.42)} y={y} z={Math.round(y) - 1} onTap={cleanCard} />;
+        const k = L.sz / 56, pw = 24 * k * 1.15;   // 물건·가구 밑이 아닌 자리를 고른다(가려지면 못 치운다)
+        const cands = [[0.42, 0.62], [0.2, 0.62], [0.65, 0.5], [0.42, 0.9], [0.85, 0.9], [0.1, 0.3]];
+        const free = cands.map(([fx, fy]) => ({ x: Math.round(W * fx), y: L.yMin + fy * (L.yMax - L.yMin) }))
+          .find(({ x, y }) => !blocks.some((b) => Math.abs(x + pw / 2 - b.cx) < b.hw + pw / 2 + 4 && y > b.base - (DIM[b.id]?.[1] ?? 40) * unit * 0.8 && y < b.base + 24)) ?? { x: Math.round(W * 0.42), y: L.yMin + 0.62 * (L.yMax - L.yMin) };
+        const y = free.y;
+        return <Poop key="card" k={k * 1.15} x={free.x} y={y} z={Math.round(y) - 1} onTap={cleanCard} />;
       })()}
 
       {W > 0 && ents.map((e) => pos[e.id] && (

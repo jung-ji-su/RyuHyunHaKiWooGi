@@ -16,7 +16,8 @@ import { DEFAULT_CELL, cellXY } from './src/lib/villageGrid.js';
 const geom = (W, H, barH = 0, extra = {}) => {
   const L = fullL(W, H, barH), unit = Math.min(1.3, Math.max(0.8, W / 402)), G = Math.max(1, H - L.horizon);
   const objs = Object.fromEntries(Object.keys(SLOTS).map((id) => [id, { cx: SLOTS[id].cx * W, base: SLOTS[id].row === 'back' ? L.house.base : L.horizon + SLOTS[id].row * G, hw: (DIM[id][0] * unit) / 2 }]));
-  for (const id of Object.keys(DEFAULT_CELL)) if (!objs[id]) objs[id] = { ...cellXY(DEFAULT_CELL[id], W, L), hw: (DIM[id][0] * unit) / 2 };   // 가구(미니룸 격자 칸)
+  for (const id of Object.keys(DEFAULT_CELL)) if (!objs[id] && id !== 'house' && id !== 'wheel') objs[id] = { ...cellXY(DEFAULT_CELL[id], W, L), hw: (DIM[id][0] * unit) / 2 };   // 가구(미니룸 격자 칸)
+  if (extra.grid) for (const id of ['house', 'wheel']) objs[id] = { ...cellXY(DEFAULT_CELL[id], W, L), hw: (DIM[id][0] * unit) / 2 };   // 미니룸: 집·쳇바퀴도 칸에
   return { W, L, objs, hasHouse: true, hasWheel: true, wheelBy: null, ...extra };
 };
 
@@ -52,7 +53,11 @@ ck('안 산 집/바퀴는 자리 없음(null)', spotFor('house', geom(402, 760, 
 ck('안 놓은 물건(objs에 없음)은 null', spotFor('bowl', { ...geom(402, 760), objs: {} }) === null);
 ck('없는 id는 null', spotFor('nope', geom(402, 760)) === null);
 ck('깨진 칸 좌표(NaN)는 null — 0,0으로 가지 않는다', spotFor('bowl', { ...geom(402, 760), objs: { bowl: { cx: NaN, base: 100, hw: 20 } } }) === null);
-ck('물건 앞 자리: x는 물건 가운데(sprite 왼쪽 기준), y는 바닥보다 앞', (() => { const g = geom(402, 760, 78), s = spotFor('ball', g), o = g.objs.ball; return Math.abs(s.x + g.L.sz / 2 - o.cx) < 1e-9 && s.y > o.base; })());
+ck('act 물건은 옆자리: 햄찌 가운데가 물건 밖(왼쪽/오른쪽), 물건 쪽을 본다, y는 바닥보다 앞', (() => { const g = geom(402, 760, 78), o = g.objs.bowl;
+  const L1 = spotFor('bowl', g, undefined, 0), R1 = spotFor('bowl', g, undefined, 400);
+  return L1.x + g.L.sz / 2 < o.cx && L1.face === 1 && R1.x + g.L.sz / 2 > o.cx && R1.face === -1 && L1.y > o.base && R1.y > o.base; })());
+ck('act 옆자리가 벽 밖이면 반대쪽(왼쪽 끝 물건)', (() => { const g = geom(402, 760, 78); g.objs.plant = { cx: 20, base: g.L.yMin + 50, hw: 15 }; const s = spotFor('plant', g, undefined, 0); return s.x + g.L.sz / 2 > 20 && s.face === -1; })());
+ck('use 가구(소파)는 앞자리 그대로', (() => { const g = geom(402, 760, 78), s = spotFor('sofa', g), o = g.objs.sofa; return Math.abs(s.x + g.L.sz / 2 - o.cx) < 1e-9 && s.face === undefined; })());
 ck('뒤쪽 줄(먹이통)은 땅 위쪽 한계로 clamp', (() => { const g = geom(402, 760, 78); return spotFor('bowl', g).y >= g.L.yMin; })());
 ck('SMALL처럼 base+8이 yMin보다 위면 yMin으로 올라온다(땅 밖으로 안 나간다)', (() => { const g = { W: 300, L: SMALL, objs: { bowl: { cx: 100, base: 100, hw: 23 } } }; return spotFor('bowl', g).y === 126; })());
 
@@ -84,9 +89,13 @@ ck('후보가 없으면 null', nearestHamster([], { x: 0, y: 0 }) === null && ne
   const w1 = planCommand('wheel', geom(402, 760, 78, { wheelBy: 'p1' }), c);
   ck('쳇바퀴가 쓰이는 중이면 busy + 누가 쓰는지', !w1.ok && w1.reason === 'busy' && w1.by === 'p1', w1);
   const w2 = planCommand('wheel', g, c);
-  ck('쳇바퀴가 비어 있으면 가장 가까운 햄찌(kind wheel)', w2.ok && w2.kind === 'wheel' && inGround(w2.spot, groundBounds(402, g.L)), w2);
+  ck('쳇바퀴가 비어 있으면 가장 가까운 햄찌(kind use — 바퀴 안에서 달리기)', w2.ok && w2.kind === 'use' && inGround(w2.spot, groundBounds(402, g.L)), w2);
   const h = planCommand('house', g, c);
-  ck('집: kind enter', h.ok && h.kind === 'enter', h);
+  ck('집: kind use(문간에서 쿨쿨)', h.ok && h.kind === 'use', h);
+  { const gg = geom(402, 760, 78, { grid: true });
+    for (const id of ['house', 'wheel']) { const s = spotFor(id, gg), o = gg.objs[id]; ck(`미니룸 ${id}: 놓인 칸 바로 앞(가운데·바닥 아래)`, Math.abs(s.x + gg.L.sz / 2 - o.cx) < 1e-9 && s.y >= o.base && inGround(s, groundBounds(402, gg.L)), [s, o]); }
+    const moved = { ...gg, objs: { ...gg.objs, house: { ...cellXY(18, 402, gg.L), hw: 40 } } };
+    ck('미니룸: 집을 다른 칸으로 옮기면 햄찌도 그 칸으로 간다', Math.abs(spotFor('house', moved).x + gg.L.sz / 2 - moved.objs.house.cx) < 1e-9); }
   const t = planCommand('tunnel', g, c);
   ck('터널: path(enter/exit) 포함, spot=enter', t.ok && t.kind === 'tunnel' && t.path && t.spot === t.path.enter, t);
   ck('햄찌가 없으면 nohamster', planCommand('ball', g, []).reason === 'nohamster' && planCommand('ball', g, null).reason === 'nohamster');

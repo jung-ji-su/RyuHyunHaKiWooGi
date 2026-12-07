@@ -5,29 +5,31 @@
 // 좌표 약속: 햄찌의 x는 스프라이트 "왼쪽", y는 "발 선"(그리기는 y - 크기). 물건은 cx(가운데 x)·base(바닥 y)·hw(반쪽 폭).
 
 // 물건 → 동작. kind: use(가구 위에서 쉬기·운동 — 가구 그림이 바뀜) · enter(들어가 쉬기) · wheel(올라타 돌리기) · tunnel(한쪽으로 들어가 반대쪽으로 나오기) · act(앞에 서서 동작)
-// hold: 동작을 하는 시간(초) [최소, 최대]. emoji: 동작 중 머리 위에 뜨는 표시.
+// hold: 동작을 하는 시간(초) [최소, 최대]. emoji: 동작 중 머리 위에 뜨는 표시. anim(act만): 몸짓 — nibble(오물오물) · hop(통통) · jab(빠르게 흔들기) · sway(살랑) · rest(가만히)
+// act는 물건 "옆"에 서서 물건 쪽을 본다(앞에 서면 작은 물건이 햄찌에 가려진다).
 export const OBJ_ACTIONS = {
-  house: { kind: 'enter', emoji: '💤', label: '집에서 쉬기', hold: [4, 7] },
-  wheel: { kind: 'wheel', emoji: '', label: '쳇바퀴 타기', hold: [4.5, 7] },
-  bowl: { kind: 'act', emoji: '🍚', label: '먹이 먹기', hold: [3, 4.5] },
-  bottle: { kind: 'act', emoji: '💧', label: '물 마시기', hold: [3, 4.5] },
-  plant: { kind: 'act', emoji: '🌱', label: '화분 킁킁', hold: [2.5, 4] },
-  ball: { kind: 'act', emoji: '⚽', label: '공 가지고 놀기', hold: [3.5, 5] },
+  // 집·쳇바퀴도 use(2026-12-07): 집 = 문간에서 얼굴 내밀고 쿨쿨(Zzz), 쳇바퀴 = 바퀴 안에서 달리고 바퀴살이 돈다
+  house: { kind: 'use', emoji: '', label: '집에서 쿨쿨', hold: [5, 8] },
+  wheel: { kind: 'use', emoji: '', label: '쳇바퀴 달리기', hold: [5, 7.5] },
+  bowl: { kind: 'act', emoji: '🍚', label: '먹이 먹기', hold: [3, 4.5], anim: 'nibble' },
+  bottle: { kind: 'act', emoji: '💧', label: '물 마시기', hold: [3, 4.5], anim: 'nibble' },
+  plant: { kind: 'act', emoji: '🌱', label: '화분 킁킁', hold: [2.5, 4], anim: 'nibble' },
+  ball: { kind: 'act', emoji: '⚽', label: '공 가지고 놀기', hold: [3.5, 5], anim: 'hop' },
   tunnel: { kind: 'tunnel', emoji: '', label: '터널 통과', hold: [0.9, 0.9] },
-  seesaw: { kind: 'act', emoji: '🎠', label: '시소 타기', hold: [4, 6] },
-  lamp: { kind: 'act', emoji: '💤', label: '가로등 아래 쉬기', hold: [4, 6] },
+  seesaw: { kind: 'use', emoji: '', label: '시소 타기', hold: [4, 6] },
+  lamp: { kind: 'act', emoji: '💤', label: '가로등 아래 쉬기', hold: [4, 6], anim: 'rest' },
   // 가구(2026-12-07) — use: 햄찌가 가구 위로 올라가 가구 그림이 '쓰는 중'으로 바뀐다(소파·침대에서 자기, 벤치프레스 들기). 햄찌 자신은 그동안 숨는다.
   sofa: { kind: 'use', emoji: '', label: '소파에서 쿨쿨', hold: [5, 7] },
   bed: { kind: 'use', emoji: '', label: '침대에서 쿨쿨', hold: [5, 7] },
   bench: { kind: 'use', emoji: '', label: '벤치프레스', hold: [4.5, 6.5] },
-  tent: { kind: 'enter', emoji: '💤', label: '텐트에서 쉬기', hold: [4, 6.5] },
-  cushion: { kind: 'act', emoji: '💗', label: '쿠션에서 뒹굴', hold: [3, 4.5] },
-  campfire: { kind: 'act', emoji: '🔥', label: '불 쬐기', hold: [3.5, 5] },
-  bookshelf: { kind: 'act', emoji: '📖', label: '책 읽기', hold: [3.5, 5] },
-  dumbbell: { kind: 'act', emoji: '💪', label: '덤벨 들기', hold: [3, 4.5] },
-  punch: { kind: 'act', emoji: '🥊', label: '샌드백 치기', hold: [3, 4.5] },
-  vanity: { kind: 'act', emoji: '💄', label: '거울 보기', hold: [3, 4.5] },
-  arcade: { kind: 'act', emoji: '🎮', label: '오락하기', hold: [4, 6] },
+  tent: { kind: 'use', emoji: '', label: '텐트에서 쿨쿨', hold: [4.5, 7] },
+  cushion: { kind: 'act', emoji: '💗', label: '쿠션에서 뒹굴', hold: [3, 4.5], anim: 'hop' },
+  campfire: { kind: 'act', emoji: '🔥', label: '불 쬐기', hold: [3.5, 5], anim: 'sway' },
+  bookshelf: { kind: 'act', emoji: '📖', label: '책 읽기', hold: [3.5, 5], anim: 'rest' },
+  dumbbell: { kind: 'act', emoji: '💪', label: '덤벨 들기', hold: [3, 4.5], anim: 'hop' },
+  punch: { kind: 'act', emoji: '🥊', label: '샌드백 치기', hold: [3, 4.5], anim: 'jab' },
+  vanity: { kind: 'act', emoji: '💄', label: '거울 보기', hold: [3, 4.5], anim: 'sway' },
+  arcade: { kind: 'act', emoji: '🎮', label: '오락하기', hold: [4, 6], anim: 'jab' },
 };
 export const TAPPABLE = Object.keys(OBJ_ACTIONS);
 
@@ -54,11 +56,16 @@ export const houseDoorOf = (L) => ({ x: L.house.left + L.house.w / 2 - L.sz / 2,
 export const wheelSpotOf = (W, L) => ({ x: W - L.wheel.right - L.wheel.w * 0.5 - L.sz / 2, y: L.wheel.base - L.wheel.h * 0.28 + L.sz * 0.25 });
 
 // 오브젝트 앞에 서는 자리. g = { W, L, objs: { id: {cx, base, hw} }, hasHouse, hasWheel, wheelBy }
-export function spotFor(objId, g, prev) {
+// act 물건은 옆자리: fromX(햄찌 지금 x)에 가까운 쪽. 그쪽이 땅 밖이라 많이 밀리면 반대쪽. → 결과에 face(물건 쪽: 1 오른쪽, -1 왼쪽)
+export function spotFor(objId, g, prev, fromX) {
   const L = g?.L; if (!L || !OBJ_ACTIONS[objId]) return null;
   const b = groundBounds(g.W, L);
   let raw;
-  if (objId === 'house') {
+  const o0 = g.objs?.[objId];
+  if ((objId === 'house' || objId === 'wheel') && o0) {   // 미니룸: 집·쳇바퀴도 칸에 놓인다 → 다른 물건처럼 바로 앞
+    if (!isNum(o0.cx) || !isNum(o0.base)) return null;
+    raw = { x: o0.cx - L.sz / 2, y: o0.base + 8 };
+  } else if (objId === 'house') {
     if (!g.hasHouse || !L.house) return null;
     raw = houseDoorOf(L);
   } else if (objId === 'wheel') {
@@ -67,6 +74,13 @@ export function spotFor(objId, g, prev) {
   } else {
     const o = g.objs?.[objId];
     if (!o || !isNum(o.cx) || !isNum(o.base)) return null;
+    if (OBJ_ACTIONS[objId].kind === 'act' && isNum(o.hw)) {
+      const left = { x: o.cx - o.hw - L.sz * 0.62, y: o.base + 3 }, right = { x: o.cx + o.hw - L.sz * 0.38, y: o.base + 3 };
+      const prefer = isNum(fromX) && fromX + L.sz / 2 > o.cx ? [right, left] : [left, right];
+      const fits = (p) => { const c = clampSpot(p, b, prev); return Math.abs(c.x - p.x) < L.sz * 0.25 ? c : null; };
+      const a = fits(prefer[0]) ?? fits(prefer[1]) ?? clampSpot(prefer[0], b, prev);
+      return { ...a, face: a.x + L.sz / 2 < o.cx ? 1 : -1 };
+    }
     raw = { x: o.cx - L.sz / 2, y: o.base + 8 };
   }
   return clampSpot(raw, b, prev);
@@ -105,7 +119,9 @@ export function planCommand(objId, g, cands) {
   if (mine) return { ok: false, reason: 'already', by: mine.id };            // 한 오브젝트에는 한 마리만 — 몰려가지 않게
   if (objId === 'wheel' && g.wheelBy) return { ok: false, reason: 'busy', by: g.wheelBy };
   const id = nearestHamster(list, spot); if (id == null) return { ok: false, reason: 'nohamster' };
-  const out = { ok: true, id, objId, kind: a.kind, spot, hold: a.hold, emoji: a.emoji };
+  const me = list.find((c) => c.id === id);
+  const fin = a.kind === 'act' ? (spotFor(objId, g, undefined, me.x) ?? spot) : spot;   // act: 그 햄찌에게 가까운 쪽 옆자리
+  const out = { ok: true, id, objId, kind: a.kind, spot: { x: fin.x, y: fin.y }, hold: a.hold, emoji: a.emoji, anim: a.anim ?? null, face: fin.face ?? null };
   if (a.kind === 'tunnel') {
     const p = tunnelPath(g, list.find((c) => c.id === id).x); if (!p) return { ok: false, reason: 'nospot' };
     out.path = p; out.spot = p.enter;

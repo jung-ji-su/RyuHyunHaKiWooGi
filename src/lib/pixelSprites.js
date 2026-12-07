@@ -35,6 +35,16 @@ const C = {
   egg: '#fbf0d2', eggD: '#e6cf98', eggS: '#d9b25e', blue: '#7fb6e6',
 };
 const RIMSAFE = new Set([C.ink, C.k]);
+// 가구를 쓰는 햄찌(소파·침대·벤치프레스·집·쳇바퀴 그림 속) 색 — 진화 단계 그림과 같은 색으로(b 몸, l 배·얼굴, d 그늘)
+export const PAL = {
+  알: { b: C.egg, l: C.w, d: C.eggD },
+  아기햄찌: { b: C.gray, l: C.grayL, d: C.grayD },
+  햄찌: { b: C.or, l: C.cream, d: C.orD },
+  통통햄찌: { b: C.hny, l: C.cream, d: C.hnyD },
+  왕햄찌: { b: C.pj, l: C.skin, d: C.pjD },   // 사람(잠옷) — 머리색으로 칠하면 까만 덩어리처럼 보여서 잠옷 색
+  전설햄찌: { b: C.pur, l: C.skin, d: C.purD },
+};
+const palOf = (who) => PAL[who] ?? PAL.햄찌;
 const eye2 = (s, x, y) => s.px([[x, y], [x + 1, y], [x, y + 1], [x + 1, y + 1]], C.k).set(x, y, C.w);
 
 function stage1() {   // 완두콩 옷 입은 회색 아기햄찌
@@ -106,7 +116,7 @@ function egg(crack) {
   if (crack) s.px([[4, 13], [5, 12], [6, 13], [7, 12], [8, 13], [9, 12], [10, 13], [11, 12], [12, 13]], C.ink);
   return s.outline(C.ink).rim(C.egg, C.eggD);
 }
-function house() {   // 나무 햄찌집(32×30, 기존 사진 비율 400:375)
+function house(f = 0, busy = false, p = PAL.햄찌) {   // 나무 햄찌집(32×30, 기존 사진 비율 400:375). busy = 햄찌가 문간에서 쿨쿨(Zzz)
   const s = new S(32, 30);
   s.rect(4, 13, 24, 15, C.wood);
   for (let y = 16; y < 28; y += 3) s.only(C.wood, (xx, yy) => yy === y, C.woodD);
@@ -116,15 +126,33 @@ function house() {   // 나무 햄찌집(32×30, 기존 사진 비율 400:375)
   s.ell(16, 24, 4.6, 5.4, C.hole).rect(11.5, 24, 9, 4, C.hole);
   s.ell(16, 9.5, 2.2, 2.2, C.ylw).px([[16, 8], [15, 9]], C.w);
   s.rect(3, 27, 26, 1, C.woodD);
-  return s.outline(C.ink).rim(C.roof, C.roofD).rim(C.wood, C.woodD);
+  s.outline(C.ink).rim(C.roof, C.roofD).rim(C.wood, C.woodD);
+  if (busy) {   // 문 안에서 얼굴만 내밀고 자는 햄찌 + 지붕 옆으로 떠오르는 Z
+    const pet = new S(32, 30), b = f % 2;
+    pet.ell(12.6, 20.5, 1.3, 1.3, p.b).ell(19.4, 20.5, 1.3, 1.3, p.b).ell(16, 24.6 - b * 0.4, 4.1, 3.4, p.b).ell(16, 26, 2.6, 1.4, p.l);
+    pet.px([[13, 24], [14, 24], [18, 24], [19, 24]], C.k).set(16, 25, C.pink);
+    s.blit(pet.outline(C.ink).rim(p.b, p.d));
+    [[23, 9], [26, 5], [28, 1]].forEach(([x, y], i) => { if (f % 3 >= i) Z4(s, x, y, '#5891c6'); });
+  }
+  return s;
 }
-function wheel(f) {   // 쳇바퀴(31×40, 기존 사진 비율 310:400), f = 바퀴살 회전 프레임
+function wheel(f = 0, busy = false, p = PAL.햄찌) {   // 쳇바퀴(31×40, 기존 사진 비율 310:400), f = 바퀴살 회전 프레임. busy = 햄찌가 안에서 달린다
   const s = new S(31, 40);
   s.line(15, 17, 6, 38, C.steelD).line(15, 17, 24, 38, C.steelD).line(16, 17, 7, 38, C.steel).rect(3, 38, 25, 1, C.steelD);
   s.ell(15.5, 16, 14, 14, C.ylw).ell(15.5, 16, 11.5, 11.5, C.mesh);
   for (let k = 0; k < 8; k++) { const a = ((k * 45 + f * 11.25) * Math.PI) / 180; s.line(15.5, 16, 15.5 + Math.cos(a) * 11.5, 16 + Math.sin(a) * 11.5, C.meshL); }
   s.ell(15.5, 16, 1.6, 1.6, C.steelD);
-  return s.outline(C.ink).rim(C.ylw, C.ylwD);
+  s.outline(C.ink).rim(C.ylw, C.ylwD);
+  if (busy) {   // 바퀴 안 바닥에서 앞으로 달리는 햄찌(옆모습) — 다리를 번갈아 내딛고 몸이 통통 튄다
+    const pet = new S(31, 40), b = f % 2, y = 22.5 - b * 0.6;
+    pet.ell(14, y, 5.6, 3.6, p.b).ell(13.5, y + 1.4, 3.6, 1.6, p.l).ell(19.2, y - 1.2, 3, 2.7, p.b).ell(18, y - 3.6, 1.1, 1.1, p.b);
+    pet.set(20, Math.round(y - 2), C.k).set(22, Math.round(y - 1), C.pink).set(8, Math.round(y - 1), p.b);
+    const feet = b ? [[11, 26], [12, 27], [17, 25], [18, 25]] : [[10, 25], [11, 25], [16, 26], [17, 27]];
+    pet.px(feet, p.d);
+    s.blit(pet.outline(C.ink).rim(p.b, p.d));
+    if (b) s.px([[3, 21], [2, 23], [4, 25]], C.w);   // 바람 선
+  }
+  return s;
 }
 
 // data URL 캐시(브라우저에서만). 실패하면 null → 부르는 쪽이 예전 그림으로 물러난다.
@@ -146,7 +174,7 @@ function toUrl(key, make, flip = false) {
 const STAGE_FN = { 아기햄찌: stage1, 햄찌: stage2, 통통햄찌: stage3, 왕햄찌: stage4, 전설햄찌: stage5 };
 export const stageSprite = (name) => (STAGE_FN[name] ? toUrl(`st:${name}`, STAGE_FN[name]) : null);
 export const eggSprite = (crack = false) => toUrl(`egg:${crack ? 1 : 0}`, () => egg(crack));
-export const houseSprite = () => toUrl('house', house);
+export const houseSprite = () => toUrl('house', () => house());
 export const wheelSprite = (f = 0) => toUrl(`wheel:${f % 4}`, () => wheel(f % 4));
 export const PIXEL_IMG = { display: 'block', imageRendering: 'pixelated', userSelect: 'none', pointerEvents: 'none' };
 
@@ -165,7 +193,7 @@ const O = {
 const Z4 = (s, x, y, c) => s.px([[x, y], [x + 1, y], [x + 2, y], [x + 2, y + 1], [x + 1, y + 2], [x, y + 3], [x + 1, y + 3], [x + 2, y + 3]], c);
 function heartAt(s, cx, top, r, c) { s.ell(cx - r * 0.55, top + r * 0.55, r * 0.6, r * 0.6, c).ell(cx + r * 0.55, top + r * 0.55, r * 0.6, r * 0.6, c); for (let y = Math.round(top + r * 0.6); y < top + r * 1.9; y++) { const half = (top + r * 1.9 - y) * 0.95; s.rect(Math.round(cx - half), y, Math.round(half * 2), 1, c); } }
 // 누워 있는 햄찌(소파·침대 위), 눈 감고 숨쉬기
-function sleeper(s, x, y, b) { s.ell(x + 9, y + 1 - b * 0.4, 8, 3.4, C.or).ell(x + 9, y - 0.5 - b * 0.4, 5.5, 1.6, C.cream).ell(x, y, 3.6, 3.2, C.or).ell(x - 1, y - 3, 1.3, 1.3, C.or).px([[x - 2, y], [x - 1, y]], C.k).set(x + 1, y + 1, C.pink); }
+function sleeper(s, x, y, b, p) { s.ell(x + 9, y + 1 - b * 0.4, 8, 3.4, p.b).ell(x + 9, y - 0.5 - b * 0.4, 5.5, 1.6, p.l).ell(x, y, 3.6, 3.2, p.b).ell(x - 1, y - 3, 1.3, 1.3, p.b).px([[x - 2, y], [x - 1, y]], C.k).set(x + 1, y + 1, C.pink); }
 
 const OBJ = {
   bowl: () => { const s = new S(23, 13); s.rect(2, 6, 19, 4, O.bowl).ell(11.5, 9.5, 9.5, 3, O.bowl).ell(11.5, 5.5, 10, 2.2, O.bowlL).ell(11.5, 4.6, 7.5, 2, O.seed).px([[8, 4], [12, 3], [15, 5], [10, 5]], O.seedD); return s.outline(C.ink).rim(O.bowl, O.bowl === O.bowlL ? O.bowl : '#b9503f'); },
@@ -174,7 +202,17 @@ const OBJ = {
   ball: () => { const s = new S(15, 15); s.ell(7.5, 7.5, 7, 7, O.seat); s.only(O.seat, (x) => x < 5, O.cap); s.only(O.seat, (x) => x > 10, C.blue); s.px([[5, 3], [6, 3], [5, 4]], C.w); return s.outline(C.ink); },
   lamp: () => { const s = new S(14, 42); s.rect(2, 2, 10, 8, O.lampG).rect(3, 3, 8, 6, O.bulb).rect(6, 10, 2, 29, O.lampG).rect(3, 39, 8, 3, O.lampB).set(4, 4, C.w); return s.outline(C.ink); },
   tunnel: () => { const s = new S(56, 27); s.rect(6, 6, 44, 18, O.tube); for (let x = 10; x < 50; x += 5) s.only(O.tube, (xx, yy) => xx === x && yy > 6, O.tubeD); s.ell(50, 15, 5, 9, O.tube).ell(6, 15, 5, 9, O.tube).ell(6, 15, 3.4, 7, O.holeD); s.rect(8, 7, 40, 1, '#f6a865'); return s.outline(C.ink).rim(O.tube, O.tubeD); },
-  seesaw: () => { const s = new S(52, 23); for (let y = 14; y < 22; y++) { const half = (y - 13) * 0.8; s.rect(Math.round(26 - half), y, Math.round(half * 2), 1, C.blue); } s.line(3, 8, 49, 14, O.plank).line(3, 9, 49, 15, O.plank).line(3, 10, 49, 16, O.plankD); s.rect(5, 4, 2, 5, O.seat).rect(45, 10, 2, 5, O.seat); return s.outline(C.ink); },
+  // 시소 — busy면 햄찌가 왼쪽 끝에 앉아 오르락내리락(판이 번갈아 기운다)
+  seesaw: (f, busy, p) => {
+    const s = new S(52, 23), up = busy ? f % 2 : -1;
+    const [l, r] = up === 0 ? [14, 7] : up === 1 ? [9, 15] : [8, 14];
+    for (let y = 14; y < 22; y++) { const half = (y - 13) * 0.8; s.rect(Math.round(26 - half), y, Math.round(half * 2), 1, C.blue); }
+    s.line(3, l, 49, r, O.plank).line(3, l + 1, 49, r + 1, O.plank).line(3, l + 2, 49, r + 2, O.plankD);
+    s.rect(5, l - 4, 2, 5, O.seat).rect(45, r - 4, 2, 5, O.seat);
+    s.outline(C.ink);
+    if (busy) { const pet = new S(52, 23); pet.ell(12, l - 3.5, 4.5, 3.6, p.b).ell(12, l - 2.6, 2.6, 2, p.l).ell(9.5, l - 7, 1.2, 1.2, p.b).ell(14.5, l - 7, 1.2, 1.2, p.b).px([[11, l - 5], [13, l - 5]], C.k).set(12, l - 4, C.pink); s.blit(pet.outline(C.ink).rim(p.b, p.d)); if (up === 1) s.px([[18, l - 8], [20, l - 9]], C.ylw); }
+    return s;
+  },
   fence: () => { const s = new S(44, 15); s.rect(0, 5, 44, 2, O.rail).rect(0, 10, 44, 2, O.rail); for (let x = 1; x < 44; x += 5) s.rect(x, 2, 3, 13, O.fence).set(x + 1, 1, O.fence); s.only(O.fence, (x) => (x - 1) % 5 === 2, O.fenceD); return s.outline('#a07a52'); },
   cushion: () => { const s = new S(18, 14); heartAt(s, 9, 1, 7, O.heart); s.px([[5, 3], [6, 3], [5, 4]], O.heartL); return s.outline(C.ink).rim(O.heart, O.heartD); },
   campfire: (f) => { const s = new S(18, 17); s.ell(9, 14.5, 8, 2.3, O.stone); s.line(2, 15, 15, 11, O.logA).line(2, 14, 15, 10, O.logA).line(2, 11, 15, 15, O.logB).line(2, 10, 15, 14, O.logB); const t = f % 2; s.ell(9, 8 + t * 0.5, 4, 5.5 - t * 0.5, O.fire).ell(9, 9, 2.5, 3.6, O.fireL).set(8 + t * 2, 1 + t, O.fire).set(6 - t, 4, O.fireR); return s.outline(C.ink); },
@@ -182,7 +220,9 @@ const OBJ = {
   dumbbell: () => { const s = new S(26, 18); s.rect(2, 10, 22, 2, O.ironL).rect(3, 12, 2, 6, O.iron).rect(21, 12, 2, 6, O.iron); [[4, 7], [11, 7], [18, 7], [7, 2], [15, 2]].forEach(([x, y]) => s.rect(x + 1, y + 2, 4, 1, C.steel).rect(x, y, 2, 5, O.iron).rect(x + 5, y, 2, 5, O.iron)); return s.outline(C.ink); },
   punch: () => { const s = new S(15, 36); s.line(7, 0, 7, 4, C.steel); s.rect(2, 6, 11, 25, O.bag).ell(7.5, 6.5, 5.5, 2.2, O.bag).ell(7.5, 30.5, 5.5, 2.6, O.bag).rect(2, 12, 11, 2, O.iron).rect(2, 24, 11, 2, O.iron); s.only(O.bag, (x) => x === 4, O.bagL); return s.outline(C.ink).rim(O.bag, '#9c3229'); },
   vanity: () => { const s = new S(22, 32); s.ell(11, 8, 7, 7.5, O.gold).ell(11, 8, 5.4, 6, O.mirror).px([[8, 5], [9, 4], [8, 6]], C.w).rect(1, 16, 20, 4, O.vpink).rect(2, 20, 18, 8, O.vpinkD).rect(2, 28, 2, 4, O.gold).rect(18, 28, 2, 4, O.gold).set(10, 23, O.gold).set(11, 23, O.gold).px([[4, 14], [4, 15], [16, 15], [17, 15], [16, 14]], C.pink).set(4, 13, O.gold); s.rect(1, 16, 20, 1, '#fbe4ec'); return s.outline(C.ink); },
-  sofa: (f, busy) => {
+  house: (f, busy, p) => house(f, busy, p),
+  wheel: (f, busy, p) => wheel(f, busy, p),
+  sofa: (f, busy, p) => {
     const s = new S(42, 28), back = new S(42, 28), front = new S(42, 28);
     back.rect(5, 3, 32, 11, O.sofa).rect(3, 13, 36, 8, O.sofaL).rect(5, 21, 2, 4, C.woodD).rect(35, 21, 2, 4, C.woodD).px([[13, 6], [21, 6], [29, 6], [13, 10], [21, 10], [29, 10]], O.sofaD);
     back.outline(C.ink).rim(O.sofa, O.sofaD);
@@ -190,12 +230,12 @@ const OBJ = {
     if (busy) front.rect(14, 14, 16, 4, O.blanket).only(O.blanket, (x) => x % 3 === 0, O.blanketD);
     front.outline(C.ink).rim(O.sofa, O.sofaD);
     s.blit(back);
-    if (busy) { const pet = new S(42, 28); sleeper(pet, 11, 12, f % 2); s.blit(pet.outline(C.ink).rim(C.or, C.orD)); }
+    if (busy) { const pet = new S(42, 28); sleeper(pet, 11, 12, f % 2, p); s.blit(pet.outline(C.ink).rim(p.b, p.d)); }
     s.blit(front);
     if (busy) [[16, 2], [20, 0], [24, -2]].forEach(([x, y], i) => { if (f % 3 >= i) Z4(s, x, y + 2, O.blanketD); });
     return s;
   },
-  bed: (f, busy) => {
+  bed: (f, busy, p) => {
     const s = new S(42, 34), b = new S(42, 34), top = new S(42, 34);
     b.rect(2, 3, 3, 28, O.vpink).rect(37, 3, 3, 28, O.vpink).rect(4, 20, 34, 6, O.sheet).rect(4, 26, 34, 3, O.vpinkD).rect(3, 29, 2, 4, O.gold).rect(37, 29, 2, 4, O.gold).ell(10, 19.5, 4, 2, C.w);
     b.outline(C.ink);
@@ -204,12 +244,12 @@ const OBJ = {
     top.only(O.heart, (x, y) => y > 18 && (x + y) % 4 === 0, O.heartD);
     top.outline(C.ink);
     s.blit(b);
-    if (busy) { const pet = new S(42, 34); pet.ell(12, 16, 3.6, 3.2, C.or).ell(11, 13, 1.3, 1.3, C.or).ell(14.5, 13.5, 1.3, 1.3, C.or).px([[10, 16], [11, 16]], C.k).set(13, 17, C.pink); s.blit(pet.outline(C.ink).rim(C.or, C.orD)); }
+    if (busy) { const pet = new S(42, 34); pet.ell(12, 16, 3.6, 3.2, p.b).ell(11, 13, 1.3, 1.3, p.b).ell(14.5, 13.5, 1.3, 1.3, p.b).px([[10, 16], [11, 16]], C.k).set(13, 17, C.pink); s.blit(pet.outline(C.ink).rim(p.b, p.d)); }
     s.blit(top);
     if (busy) [[16, 8], [20, 6], [24, 4]].forEach(([x, y], i) => { if (f % 3 >= i) Z4(s, x, y, O.blanketD); });
     return s;
   },
-  bench: (f, busy) => {
+  bench: (f, busy, p) => {
     const bars = [17, 14, 10, 7, 10, 14], by = busy ? bars[f % bars.length] : 7;
     const s = new S(48, 42), rig = new S(48, 42), bar = new S(48, 42);
     rig.rect(5, 12, 2, 28, C.steel).rect(41, 12, 2, 28, C.steel).rect(3, 18, 6, 1, C.steelD).rect(39, 18, 6, 1, C.steelD).rect(3, 40, 42, 1, C.steelD);
@@ -217,22 +257,27 @@ const OBJ = {
     s.blit(rig);
     if (busy) {
       const pet = new S(48, 42);
-      pet.ell(25, 24, 9, 4, C.or).ell(25, 22, 6.8, 2.2, C.cream).ell(14.5, 23, 4, 3.6, C.or).ell(13.5, 20, 1.4, 1.4, C.or).set(13, 23, C.k).set(11, 24, C.pink).px([[34, 20], [35, 19], [33, 20]], C.orL);
-      pet.line(20, 21, 20, by + 2, C.or).line(29, 21, 29, by + 2, C.or).ell(20, by + 1, 1.4, 1.4, C.orL).ell(29, by + 1, 1.4, 1.4, C.orL);
-      s.blit(pet.outline(C.ink).rim(C.or, C.orD));
+      pet.ell(25, 24, 9, 4, p.b).ell(25, 22, 6.8, 2.2, p.l).ell(14.5, 23, 4, 3.6, p.b).ell(13.5, 20, 1.4, 1.4, p.b).set(13, 23, C.k).set(11, 24, C.pink).px([[34, 20], [35, 19], [33, 20]], p.l);
+      pet.line(20, 21, 20, by + 2, p.b).line(29, 21, 29, by + 2, p.b).ell(20, by + 1, 1.4, 1.4, p.l).ell(29, by + 1, 1.4, 1.4, p.l);
+      s.blit(pet.outline(C.ink).rim(p.b, p.d));
     }
     bar.rect(4, by, 40, 1, C.steel).rect(6, by - 4, 3, 9, O.iron).rect(39, by - 4, 3, 9, O.iron).rect(9, by - 3, 2, 7, O.ironL).rect(37, by - 3, 2, 7, O.ironL).outline(C.ink);
     s.blit(bar);
     if (busy && by <= 8) s.px([[10, 17], [10, 18], [9, 18]], '#8fd3ff');
     return s;
   },
-  tent: () => { const s = new S(40, 31); for (let y = 2; y < 29; y++) { const half = (y - 1) * 0.72; s.rect(Math.round(20 - half), y, Math.round(half * 2), 1, O.tent); } for (let y = 13; y < 29; y++) { const half = (y - 12) * 0.45; s.rect(Math.round(20 - half), y, Math.max(1, Math.round(half * 2)), 1, O.tentD); } s.line(20, 2, 20, 12, O.tentL).line(4, 28, 13, 15, O.tentL).set(20, 0, C.woodD).set(20, 1, C.woodD); s.rect(0, 29, 40, 1, C.woodD); return s.outline(C.ink).rim(O.tent, '#3a7a33'); },
+  tent: (f, busy, p) => { const s = new S(40, 31); for (let y = 2; y < 29; y++) { const half = (y - 1) * 0.72; s.rect(Math.round(20 - half), y, Math.round(half * 2), 1, O.tent); } for (let y = 13; y < 29; y++) { const half = (y - 12) * 0.45; s.rect(Math.round(20 - half), y, Math.max(1, Math.round(half * 2)), 1, O.tentD); } s.line(20, 2, 20, 12, O.tentL).line(4, 28, 13, 15, O.tentL).set(20, 0, C.woodD).set(20, 1, C.woodD); s.rect(0, 29, 40, 1, C.woodD); s.outline(C.ink).rim(O.tent, '#3a7a33');
+    if (busy) { const pet = new S(40, 31), b = f % 2; pet.ell(17.4, 22, 1.2, 1.2, p.b).ell(22.6, 22, 1.2, 1.2, p.b).ell(20, 25.4 - b * 0.4, 3.8, 3.1, p.b).ell(20, 26.8, 2.4, 1.3, p.l).px([[17, 25], [18, 25], [21, 25], [22, 25]], C.k).set(20, 26, C.pink); s.blit(pet.outline(C.ink).rim(p.b, p.d)); [[27, 10], [30, 6], [33, 2]].forEach(([x, y], i) => { if (f % 3 >= i) Z4(s, x, y, '#5891c6'); }); }
+    return s; },
   arcade: (f) => { const s = new S(18, 33); s.rect(2, 2, 14, 30, O.cab).rect(2, 2, 14, 4, O.seat).rect(4, 8, 10, 8, O.scr).rect(1, 18, 16, 3, O.cabL).set(5, 17, O.cap).set(5, 16, C.k).set(10, 19, C.blue).set(13, 19, O.heart); const t = f % 2; s.px(t ? [[6, 10], [7, 10], [10, 13], [11, 12]] : [[8, 11], [9, 11], [6, 13], [12, 10]], '#6cc47a').set(9 + t, 14, O.heart); s.only(O.cab, (x) => x === 3, O.cabL); return s.outline(C.ink); },
-  poop: (dirty) => { const s = new S(12, 10), p = dirty ? [O.dpoop0, O.dpoop1, O.dpoop2] : [O.poop0, O.poop1, O.poop2]; s.ell(6, 8, 5.6, 2, p[0]).ell(6, 5.6, 4.2, 1.9, p[1]).ell(6, 3.2, 2.6, 1.6, p[2]).set(7, 1, p[2]); if (!dirty) s.px([[4, 5], [5, 5]], '#b58a5f'); return s.outline('#2a180a'); },
+  poop: (f, dirty) => { const s = new S(12, 10), p = dirty ? [O.dpoop0, O.dpoop1, O.dpoop2] : [O.poop0, O.poop1, O.poop2]; s.ell(6, 8, 5.6, 2, p[0]).ell(6, 5.6, 4.2, 1.9, p[1]).ell(6, 3.2, 2.6, 1.6, p[2]).set(7, 1, p[2]); if (!dirty) s.px([[4, 5], [5, 5]], '#b58a5f'); return s.outline('#2a180a'); },
   broom: () => { const s = new S(22, 20); s.line(12, 0, 10, 13, O.stick).line(13, 0, 11, 13, O.stick).rect(4, 13, 13, 6, O.bristle).rect(3, 12, 15, 2, O.band); for (let x = 5; x < 17; x += 2) s.set(x, 18, '#c09040'); return s.outline(C.ink); },
   gift: () => { const s = new S(17, 16); s.rect(1, 7, 15, 9, O.gift).rect(0, 4, 17, 4, O.giftL).rect(7, 4, 3, 12, O.ribbon).ell(5.5, 2.5, 2.6, 2, O.ribbon).ell(11.5, 2.5, 2.6, 2, O.ribbon).set(5, 2, O.gift).set(11, 2, O.gift); return s.outline(C.ink).rim(O.gift, '#c4506e'); },
 };
 // 움직이는 것: frames(프레임 수), ms(간격), busyOnly(쓰는 중일 때만)
-export const OBJ_ANIM = { campfire: { frames: 2, ms: 320 }, arcade: { frames: 2, ms: 500 }, sofa: { frames: 3, ms: 520, busyOnly: true }, bed: { frames: 3, ms: 560, busyOnly: true }, bench: { frames: 6, ms: 230, busyOnly: true } };
-export const OBJ_SIZE = Object.fromEntries(Object.keys(OBJ).map((k) => { const s = OBJ[k](0, false); return [k, [s.w, s.h]]; }));
-export const objSprite = (id, { flip = false, frame = 0, busy = false } = {}) => (OBJ[id] ? toUrl(`o:${id}:${frame}:${busy ? 1 : 0}`, () => OBJ[id](frame, busy), flip) : null);
+export const OBJ_ANIM = { house: { frames: 3, ms: 600, busyOnly: true }, wheel: { frames: 4, ms: 80, busyOnly: true }, campfire: { frames: 2, ms: 320 }, arcade: { frames: 2, ms: 500 }, seesaw: { frames: 2, ms: 480, busyOnly: true }, tent: { frames: 3, ms: 600, busyOnly: true }, sofa: { frames: 3, ms: 520, busyOnly: true }, bed: { frames: 3, ms: 560, busyOnly: true }, bench: { frames: 6, ms: 230, busyOnly: true } };
+// 집·쳇바퀴는 다른 물건보다 크게 그린다(한 점 = 2px × OBJ_MUL). 화면 크기 = OBJ_SIZE × 2 × OBJ_MUL = DIM
+export const OBJ_MUL = { house: 1.45, wheel: 1.45 };
+export const OBJ_SIZE = Object.fromEntries(Object.keys(OBJ).map((k) => { const s = OBJ[k](0, false, PAL.햄찌); return [k, [s.w, s.h]]; }));
+// who = 쓰는 햄찌의 진화 단계 이름(그림 속 햄찌 색)
+export const objSprite = (id, { flip = false, frame = 0, busy = false, who = '햄찌' } = {}) => (OBJ[id] ? toUrl(`o:${id}:${frame}:${busy ? 1 : 0}:${busy ? who : ''}`, () => OBJ[id](frame, busy, palOf(who)), flip) : null);

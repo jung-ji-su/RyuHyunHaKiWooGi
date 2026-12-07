@@ -1,16 +1,19 @@
 // 미니룸 배치 칸(2026-12-07) — 물건·가구를 "원하는 칸"에 놓는 격자. 순수 함수(화면 측정 없음).
-// 바닥을 4열 × 5줄 = 20칸으로 나눈다. 한 칸에 물건 하나. 집(왼쪽 벽 앞)·쳇바퀴(오른쪽 벽 앞)는 벽에 고정이라 격자 밖이고,
-// 그 앞의 맨 윗줄 양끝 칸(0, 3)은 집·쳇바퀴가 있으면 막힌다. 울타리는 벽 밑선에 그려져서 격자 밖.
+// 바닥을 4열 × 5줄 = 20칸으로 나눈다. 한 칸에 물건 하나. 집·쳇바퀴도 칸에 놓인다(기본은 맨 윗줄 양끝 0·3, 2026-12-07부터 옮길 수 있음).
+// 울타리는 벽 밑선에 그려져서 격자 밖.
 // 저장: <유저>.village.pos = { [물건 id]: { c: 칸 번호 | 없음, f: 0|1(좌우반전) } }. c가 없거나 못 쓰면 기본 칸 → 빈 칸 순서.
 
 export const COLS = 4, ROWS = 5, CELLS = COLS * ROWS;
 // 예전 자동 배치 자리와 비슷한 기본 칸(줄×4+열)
 export const DEFAULT_CELL = {
-  bowl: 1, bottle: 2, plant: 4, lamp: 7, ball: 8, seesaw: 11, tunnel: 17,
+  house: 0, wheel: 3, bowl: 1, bottle: 2, plant: 4, lamp: 7, ball: 8, seesaw: 11, tunnel: 17,
   sofa: 9, bench: 10, bed: 5, vanity: 6, cushion: 13, dumbbell: 14, punch: 15, tent: 12, campfire: 16, arcade: 19, bookshelf: 18,
 };
 export const isGridItem = (id) => id !== 'fence' && id in DEFAULT_CELL;
-export const blockedCells = (hasHouse, hasWheel) => [...(hasHouse ? [0] : []), ...(hasWheel ? [3] : [])];
+// 막힌 칸 — 집·쳇바퀴도 칸에 놓이게 되면서 지금은 없다(예전 저장값 호환용으로 함수만 남김)
+export const blockedCells = () => [];
+// 칸에 놓이는 것 전부: 집·쳇바퀴(산 경우) + 놓인 물건. 집·쳇바퀴가 먼저 와야 기본 칸(0·3)을 먼저 차지한다.
+export const gridItemsOf = (owned, placed) => [...['house', 'wheel'].filter((id) => owned.includes(id)), ...placed.filter((id) => id !== 'house' && id !== 'wheel')];
 
 const okCell = (c) => Number.isInteger(c) && c >= 0 && c < CELLS;
 export const flipOf = (pos, id) => (pos?.[id]?.f === 1 ? 1 : 0);

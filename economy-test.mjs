@@ -7,7 +7,7 @@ import { sendGiftTx, openGiftTx, deleteGiftTx, GIFT, extOf } from './src/lib/voi
 import { claimXmasGift, XMAS_GIFT, kstYmd, seasonFor, isGiftDayKST, isSeasonKST } from './src/lib/xmas.js';
 import { purgeNamelessPets, petsOf, isRealPet } from './src/lib/hamsterEconomy.js';
 import { WALLS, FLOORS, DOORS } from './src/lib/roomArt.js';
-import { OBJ_SIZE } from './src/lib/pixelSprites.js';
+import { OBJ_SIZE, OBJ_MUL } from './src/lib/pixelSprites.js';
 import { DIM } from './src/components/villageDecorData.js';
 import { OBJ_ACTIONS } from './src/lib/villageActions.js';
 const ART = { wall: WALLS, floor: FLOORS, door: DOORS };
@@ -140,14 +140,19 @@ check('상품: 벽지·바닥·문 모두 그림이 있다', (() => { const ids 
 { // 배치 편집(칸 옮기기·뒤집기) — 순수 판정
   const u = { ownedItems: ['house', 'wheel', 'bowl', 'sofa', 'bench', 'fence'], village: { off: [] } };
   const a = planArrangeFor(u, 'sofa', { c: 6 });
-  check('배치: 빈 칸으로 옮기면 그 칸, 다른 물건 칸도 고정', a.ok && a.village.pos.sofa.c === 6 && a.village.pos.bowl.c === 1 && a.village.pos.bench.c === 10, JSON.stringify(a));
+  check('배치: 빈 칸으로 옮기면 그 칸, 다른 물건 칸도 고정(집 0·쳇바퀴 3 포함)', a.ok && a.village.pos.sofa.c === 6 && a.village.pos.bowl.c === 1 && a.village.pos.bench.c === 10 && a.village.pos.house.c === 0 && a.village.pos.wheel.c === 3, JSON.stringify(a));
   const u2 = { ...u, village: a.village };
-  { const sw = planArrangeFor(u2, 'bench', { c: 6 }); check('배치: 물건이 있는 칸으로 옮기면 서로 자리 바꿈(겹침 없음)', sw.ok && sw.village.pos.bench.c === 6 && sw.village.pos.sofa.c === 10 && sw.village.pos.bowl.c === 1 && new Set(Object.values(sw.village.pos).map((p) => p.c)).size === 3, JSON.stringify(sw.village?.pos)); }
-  check('배치: 집·쳇바퀴 앞 칸(0·3)은 막힘, 범위 밖 거부', planArrangeFor(u2, 'bench', { c: 0 }).error === 'blocked' && planArrangeFor(u2, 'bench', { c: 3 }).error === 'blocked' && planArrangeFor(u2, 'bench', { c: 20 }).error === 'cell' && planArrangeFor(u2, 'bench', { c: 2.5 }).error === 'cell');
-  check('배치: 안 산 물건·울타리·집은 못 옮김', planArrangeFor(u2, 'bed', { c: 7 }).error === 'item' && planArrangeFor(u2, 'fence', { c: 7 }).error === 'item' && planArrangeFor(u2, 'house', { c: 7 }).error === 'item');
+  { const sw = planArrangeFor(u2, 'bench', { c: 6 }); check('배치: 물건이 있는 칸으로 옮기면 서로 자리 바꿈(겹침 없음)', sw.ok && sw.village.pos.bench.c === 6 && sw.village.pos.sofa.c === 10 && sw.village.pos.bowl.c === 1 && new Set(Object.values(sw.village.pos).map((p) => p.c)).size === 5, JSON.stringify(sw.village?.pos)); }
+  check('배치: 범위 밖 거부', planArrangeFor(u2, 'bench', { c: 20 }).error === 'cell' && planArrangeFor(u2, 'bench', { c: 2.5 }).error === 'cell' && planArrangeFor(u2, 'bench', { c: -1 }).error === 'cell');
+  { const h = planArrangeFor(u2, 'house', { c: 17 }); check('배치: 집도 옮길 수 있다', h.ok && h.village.pos.house.c === 17 && h.village.pos.sofa.c === 6, JSON.stringify(h.village?.pos)); }
+  { const w = planArrangeFor(u2, 'wheel', { c: 0 }); check('배치: 쳇바퀴를 집 칸으로 → 둘이 자리 바꿈', w.ok && w.village.pos.wheel.c === 0 && w.village.pos.house.c === 3, JSON.stringify(w.village?.pos)); }
+  { const wf = planArrangeFor(u2, 'wheel', { f: 1 }); check('배치: 쳇바퀴 뒤집기', wf.ok && wf.village.pos.wheel.f === 1 && wf.village.pos.wheel.c === 3); }
+  check('배치: 안 산 물건·안 산 집·울타리는 못 옮김', planArrangeFor(u2, 'bed', { c: 7 }).error === 'item' && planArrangeFor(u2, 'fence', { c: 7 }).error === 'item' && planArrangeFor({ ownedItems: ['bowl'], village: {} }, 'house', { c: 7 }).error === 'item');
+  check('배치: 예전 저장값(집·쳇바퀴 칸 없음)이면 집 0·쳇바퀴 3', (() => { const r = planArrangeFor({ ownedItems: ['house', 'wheel', 'bowl'], village: { pos: { bowl: { c: 5, f: 0 } } } }, 'bowl', { f: 1 }); return r.ok && r.village.pos.house.c === 0 && r.village.pos.wheel.c === 3 && r.village.pos.bowl.c === 5; })());
   const fl = planArrangeFor(u2, 'sofa', { f: 1 });
   check('배치: 뒤집기는 칸 유지 + f=1, 다시 뒤집으면 0', fl.ok && fl.village.pos.sofa.c === 6 && fl.village.pos.sofa.f === 1 && planArrangeFor({ ...u, village: fl.village }, 'sofa', { f: 0 }).village.pos.sofa.f === 0);
   check('villageOf: 이상한 pos 값은 정리', JSON.stringify(villageOf({ ownedItems: [], village: { pos: { sofa: { c: 99, f: 7 }, zzz: { c: 1 }, bowl: 'x' } } }).pos) === JSON.stringify({ sofa: { c: null, f: 0 } }));
+  check('집·쳇바퀴: 그림 크기 = DIM(×OBJ_MUL), 동작 use', ['house', 'wheel'].every((id) => Math.abs(DIM[id][0] - OBJ_SIZE[id][0] * 2 * OBJ_MUL[id]) < 1 && Math.abs(DIM[id][1] - OBJ_SIZE[id][1] * 2 * OBJ_MUL[id]) < 1 && OBJ_ACTIONS[id].kind === 'use'));
   check('가구 11종: 상점에 있고 그림·크기·동작이 있다', ['sofa', 'bed', 'vanity', 'cushion', 'bench', 'dumbbell', 'punch', 'tent', 'campfire', 'arcade', 'bookshelf'].every((id) => SHOP_ITEMS.find((i) => i.id === id)?.slot && OBJ_SIZE[id] && DIM[id] && OBJ_ACTIONS[id] && DIM[id][0] === OBJ_SIZE[id][0] * 2 && DIM[id][1] === OBJ_SIZE[id][1] * 2));
 }
 check('가격 티어: 작은 물건 ≤ 80, 전부 사면 약 1,900', priceOf('bowl', 0) <= 80 && SHOP_ITEMS.filter((i) => i.price).reduce((a, i) => a + i.price, 0) + T1 + T2 > 1500, String(SHOP_ITEMS.filter((i) => i.price).reduce((a, i) => a + i.price, 0)));
