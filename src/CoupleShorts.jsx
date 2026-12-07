@@ -136,7 +136,7 @@ export default function CoupleShorts({ currentUser }) {
       <Box sx={{ display: 'flex', gap: 0.75, p: 0.5, mb: 1.5, borderRadius: '14px', bgcolor: alpha(B.pants, 0.08) }}>
         {[['make', '🎬 만들기'], ['list', `📦 보관함${saved?.length ? ` ${saved.length}` : ''}`]].map(([id, label]) => (
           <Box key={id} component="button" type="button" onClick={() => { setTab(id); setViewing(null); }}
-            sx={{ flex: 1, height: 40, border: 'none', borderRadius: '10px', font: 'inherit', fontSize: 14, fontWeight: 700, cursor: 'pointer',
+            sx={{ flex: 1, minWidth: 0, whiteSpace: 'nowrap', height: 40, border: 'none', borderRadius: '10px', font: 'inherit', fontSize: 14, fontWeight: 700, cursor: 'pointer',
               bgcolor: tab === id ? B.surface : 'transparent', color: tab === id ? B.pants : 'text.secondary', boxShadow: tab === id ? '0 1px 4px rgba(0,0,0,.08)' : 'none' }}>
             {label}
           </Box>
@@ -148,7 +148,7 @@ export default function CoupleShorts({ currentUser }) {
       {/* ── 보관함 ── */}
       {tab === 'list' && !viewing && (
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
-          {saved?.length === 0 && <Typography sx={{ fontSize: 14, color: 'text.secondary', textAlign: 'center', py: 4 }}>아직 저장한 숏폼이 없어요.<br />만들기에서 하나 만들어 봐요 🎬</Typography>}
+          {saved?.length === 0 && <Typography sx={{ fontSize: 14, color: 'text.secondary', textAlign: 'center', py: 4 }}>아직 저장한 숏폼이 없어요</Typography>}
           {saved?.map((it) => {
             const st = styleOf(it.style);
             return (
@@ -170,9 +170,8 @@ export default function CoupleShorts({ currentUser }) {
       )}
       {tab === 'list' && viewing && (
         <Box>
-          <Typography sx={{ fontSize: 13, color: 'text.secondary', textAlign: 'center', mb: 1 }}>{styleOf(viewing.style).emoji} {styleOf(viewing.style).label} · {viewing.by}가 만듦 · {fmtDate(viewing.createdAt)}</Typography>
           <ShortsPlayer key={viewing.id} song={viewing.song} pics={viewing.pics} style={viewing.style} dateLabel={ymdOf(viewing.createdAt)} />
-          <Box sx={{ display: 'flex', gap: 1, mt: 1.5 }}>
+          <Box sx={{ display: 'flex', gap: 1, mt: 1.5, '& .MuiButton-root': { minWidth: 0, whiteSpace: 'nowrap' } }}>
             <Button fullWidth variant="outlined" onClick={() => setViewing(null)} sx={{ ...btn, borderColor: alpha(B.pants, 0.4), color: B.pants }}>← 목록</Button>
             {viewing.by === currentUser && (
               <Button fullWidth variant="outlined" onClick={() => remove(viewing)} sx={{ ...btn, borderColor: alpha(B.error, 0.4), color: B.error }}>🗑 지우기</Button>
@@ -199,7 +198,7 @@ export default function CoupleShorts({ currentUser }) {
 
           {results && !song && (
             <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
-              {results.length === 0 && <Typography sx={{ fontSize: 14, color: 'text.secondary', textAlign: 'center', py: 3 }}>미리듣기가 있는 노래를 못 찾았어요. 다른 이름으로 찾아 보세요.</Typography>}
+              {results.length === 0 && <Typography sx={{ fontSize: 14, color: 'text.secondary', textAlign: 'center', py: 3 }}>노래를 못 찾았어요</Typography>}
               {results.map((s) => (
                 <Box key={s.id} component="button" type="button" onClick={() => choose(s)}
                   sx={{ display: 'flex', alignItems: 'center', gap: 1.25, p: 1, border: 'none', borderRadius: '12px', bgcolor: B.surface, textAlign: 'left', cursor: 'pointer', color: 'inherit', font: 'inherit', minHeight: 60 }}>
@@ -214,11 +213,6 @@ export default function CoupleShorts({ currentUser }) {
             </Box>
           )}
 
-          {!results && !song && (
-            <Typography sx={{ fontSize: 14, color: 'text.secondary', textAlign: 'center', py: 4, lineHeight: 1.7 }}>
-              노래를 고르면 우리 사진으로<br />30초 숏폼을 만들어 줘요 🎬
-            </Typography>
-          )}
 
           {song && (
             <Box>
@@ -226,10 +220,9 @@ export default function CoupleShorts({ currentUser }) {
               <Box sx={{ display: 'flex', gap: 0.75, mb: 1.25 }}>
                 {Object.values(SHORT_STYLES).map((s) => (
                   <Box key={s.id} component="button" type="button" onClick={() => pickStyle(s.id)}
-                    sx={{ flex: 1, minHeight: 52, border: `1.5px solid ${style === s.id ? B.pants : alpha(B.pants, 0.2)}`, borderRadius: '12px', font: 'inherit', cursor: 'pointer',
+                    sx={{ flex: 1, minWidth: 0, height: 44, whiteSpace: 'nowrap', border: `1.5px solid ${style === s.id ? B.pants : alpha(B.pants, 0.2)}`, borderRadius: '12px', font: 'inherit', cursor: 'pointer',
                       bgcolor: style === s.id ? alpha(B.pants, 0.1) : B.surface, color: 'inherit', p: 0.5 }}>
                     <Typography sx={{ fontSize: 14, fontWeight: 800, color: style === s.id ? B.pants : 'inherit' }}>{s.emoji} {s.label}</Typography>
-                    <Typography sx={{ fontSize: 10.5, color: 'text.secondary' }}>{s.desc}</Typography>
                   </Box>
                 ))}
               </Box>
@@ -242,19 +235,16 @@ export default function CoupleShorts({ currentUser }) {
               )}
               {pics.length > 0 && <ShortsPlayer key={curKey} song={song} pics={pics} style={style} />}
 
-              <Box sx={{ display: 'flex', gap: 1, mt: 1.5 }}>
-                <Button fullWidth variant="outlined" onClick={() => mix()} disabled={!pool?.length}
-                  sx={{ ...btn, fontSize: 13, borderColor: alpha(B.pants, 0.4), color: B.pants }}>🔀 다시 섞기</Button>
-                <Button fullWidth variant="outlined" onClick={() => { setSong(null); setPics([]); }}
-                  sx={{ ...btn, fontSize: 13, borderColor: alpha(B.pants, 0.4), color: B.pants }}>🎵 다른 노래</Button>
-                <Button fullWidth variant="contained" onClick={save} disabled={!pics.length || saving || savedKey === curKey}
-                  sx={{ ...btn, fontSize: 13, bgcolor: B.pants, boxShadow: 'none' }}>
-                  {saving ? <CircularProgress size={18} sx={{ color: '#fff' }} /> : savedKey === curKey ? '저장됨 ✓' : '💾 저장'}
+              <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 1, mt: 1.5 }}>
+                <Button variant="outlined" onClick={() => mix()} disabled={!pool?.length}
+                  sx={{ ...btn, minWidth: 0, whiteSpace: 'nowrap', fontSize: 14, borderColor: alpha(B.pants, 0.4), color: B.pants }}>🔀 다시 섞기</Button>
+                <Button variant="outlined" onClick={() => { setSong(null); setPics([]); }}
+                  sx={{ ...btn, minWidth: 0, whiteSpace: 'nowrap', fontSize: 14, borderColor: alpha(B.pants, 0.4), color: B.pants }}>🎵 다른 노래</Button>
+                <Button variant="contained" onClick={save} disabled={!pics.length || saving || savedKey === curKey}
+                  sx={{ ...btn, gridColumn: '1 / -1', whiteSpace: 'nowrap', fontSize: 15, bgcolor: B.pants, boxShadow: 'none' }}>
+                  {saving ? <CircularProgress size={18} sx={{ color: '#fff' }} /> : savedKey === curKey ? '저장됨 ✓' : '💾 저장하기'}
                 </Button>
               </Box>
-              <Typography sx={{ fontSize: 12, color: 'text.secondary', textAlign: 'center', mt: 1 }}>
-                미리듣기 30초 · 사진 {pool?.length ?? 0}장 중 {pics.length}장 랜덤 · 저장하면 {currentUser === '지수' ? '현하' : '지수'}도 볼 수 있어요
-              </Typography>
             </Box>
           )}
         </>

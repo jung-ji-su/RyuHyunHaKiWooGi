@@ -38,7 +38,8 @@ const jtPop = keyframes`0% { transform: translate(-50%,-50%) scale(0) rotate(var
 const jtBurst = keyframes`from { transform: translate(-50%,-50%) scale(.4); opacity: 1 } to { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(1.5); opacity: 0 }`;
 const jtNeon = keyframes`0% { box-shadow: inset 0 0 0 3px #ff2d8a, inset 0 0 24px #ff2d8a } 33% { box-shadow: inset 0 0 0 3px #2de2ff, inset 0 0 24px #2de2ff } 66% { box-shadow: inset 0 0 0 3px #ffe62d, inset 0 0 24px #ffe62d } 100% { box-shadow: inset 0 0 0 3px #ff2d8a, inset 0 0 24px #ff2d8a }`;
 const jtHeart = keyframes`0%,100% { transform: scale(1) } 50% { transform: scale(1.25) }`;
-const STICKERS = ['爱你', 'OMG', '绝绝子', '完美', '心动', 'LOVE', '太甜了', '최고', '宝贝', '❤ 9.9w'];
+// 가사 연동은 안 한다: 미리듣기 30초가 노래의 어느 구간인지 API가 알려주지 않아 가사 타이밍을 맞출 수 없다(2026-12-07 사용자 요청 검토).
+const STICKERS = ['사랑해', '미쳤다', '심쿵', '레전드', '최고야', '귀여워', '완벽해', '찐사랑', '너무 좋아', '내꺼야'];
 const BURST = ['💖', '✨', '🔥', '💕', '⭐', '💥'];
 
 // ── 감성 ────────────────────────────────────────────────
@@ -226,7 +227,7 @@ function JungtiScene({ pics, cut, started, song }) {
   const glitch = started && cut % 4 === 3;
   const sticker = started && cut % 3 === 0 ? STICKERS[Math.floor(cut / 3) % STICKERS.length] : '';
   const burst = started && cut % 5 === 2;
-  const sx = 22 + ((cut * 41) % 56), sy = 22 + ((cut * 29) % 40), rot = ((cut * 17) % 30) - 15;
+  const sx = 32 + ((cut * 41) % 36), sy = 22 + ((cut * 29) % 40), rot = ((cut * 17) % 30) - 15;
   return (
     <>
       <Box sx={{ ...LAYER, filter: 'saturate(1.35) contrast(1.1)' }}>
@@ -246,7 +247,7 @@ function JungtiScene({ pics, cut, started, song }) {
       {sticker && (
         <Typography key={`s${cut}`} sx={{
           position: 'absolute', left: `${sx}%`, top: `${sy}%`, zIndex: 8, '--r': `${rot}deg`, pointerEvents: 'none', whiteSpace: 'nowrap',
-          fontSize: 40, fontWeight: 900, lineHeight: 1, color: '#fff', WebkitTextStroke: '2px #ff2d8a',
+          fontSize: 34, fontWeight: 900, lineHeight: 1, color: '#fff', WebkitTextStroke: '2px #ff2d8a',
           textShadow: '0 0 12px #ff2d8a, 3px 3px 0 #2de2ff', animation: `${jtPop} ${JT_CUT * 1.6}s ease-out both`,
         }}>{sticker}</Typography>
       )}
@@ -261,7 +262,7 @@ function JungtiScene({ pics, cut, started, song }) {
         <Typography sx={{ px: 1.5, py: 0.5, borderRadius: 99, fontSize: 13, fontWeight: 900, color: '#fff', background: 'linear-gradient(90deg,#ff2d8a,#ff8a2d,#ffe62d)', maxWidth: '100%', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', boxShadow: '0 2px 10px rgba(255,45,138,.6)' }}>🔥 {song.title} 🔥</Typography>
       </Box>
       <Box sx={{ position: 'absolute', right: 10, bottom: '22%', zIndex: 9, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1.5, pointerEvents: 'none' }}>
-        {[['❤️', '9.9w'], ['💬', '520'], ['⭐', '1314']].map(([ic, num], i) => (
+        {[['❤️', '9.9만'], ['💬', '520'], ['⭐', '1004']].map(([ic, num], i) => (
           <Box key={ic} sx={{ textAlign: 'center' }}>
             <Box sx={{ fontSize: 26, lineHeight: 1, animation: i === 0 ? `${jtHeart} ${JT_CUT}s ease-in-out infinite` : 'none' }}>{ic}</Box>
             <Typography sx={{ color: '#fff', fontSize: 11, fontWeight: 700, textShadow: '0 1px 3px rgba(0,0,0,.7)' }}>{num}</Typography>
