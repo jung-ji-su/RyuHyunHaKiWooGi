@@ -5,6 +5,7 @@ import { alpha, B } from '../lib/constants';
 import { HouseArt, WheelArt, BroomArt } from './HamsterShop';
 import { simulatePoop, DIRTY_MS, xpPenaltyFor, cleanIntervalMs, itemOf, DEFAULT_FLOOR, DEFAULT_BG } from '../lib/hamsterEconomy';
 import { SkyArt, GiftBoxArt } from './VillageDecor';
+import VillageRoom from './VillageRoom';
 import { DIM, SLOTS, TINT, LIT, PHOTO_AR } from './villageDecorData';
 import { OBJECT_ART } from './villageObjectArt';
 import SpeechBubbleBody from './SpeechBubble';
@@ -26,10 +27,14 @@ function makeLayout(W, H, fill, barH = 0) {   // barH: 아래 돌봄 버튼 줄�
   const scale = Math.min(2.8, Math.max(2.0, W / 165));                // 378px → 2.29 (집·바퀴 약 101×92)
   const w = Math.round(44 * scale), h = Math.round(w / PHOTO_AR.house);   // 집(사진 비율)
   const wh = Math.round(44 * scale), ww = Math.round(wh * PHOTO_AR.wheel);   // 쳇바퀴(세로로 긴 사진)
-  const horizon = Math.round(H * 0.17);                                // 하늘은 얇게, 땅(활동 영역)을 넓게
-  const base = horizon + Math.round(h * 0.55);
-  const edge = Math.round(W * 0.05);
-  return { sz, horizon, yMin: horizon + 20, yMax: H - 32 - barH, speed: 40, scale, house: { w, h, left: edge, base }, wheel: { w: ww, h: wh, right: edge, base }, fs: '0.82rem', sceneH: H, fill: true };
+  // 미니룸(싸이월드 방 시점): 가운데 모서리에서 바닥이 시작하는 높이 cy, 벽 밑선 기울기 s(양옆으로 갈수록 내려감). 방 그림은 VillageRoom.
+  const cy = Math.round(Math.min(H * 0.22, 190)), s = 0.38;
+  const side = cy + (W / 2) * s;                                       // 양 끝 벽 밑선
+  const horizon = cy;                                                  // 바닥이 시작하는 가장 높은 곳(물건 칸 row 비율의 기준)
+  const base = Math.round(side + 10);                                  // 집·쳇바퀴는 양쪽 벽 앞에 붙여 둔다
+  const edge = Math.round(W * 0.04);
+  const yMin = Math.round(cy + (W / 2) * s * 0.75);                    // 햄찌 발이 벽 위로 올라가지 않게(양 끝에서 조금만 겹침)
+  return { sz, horizon, yMin, yMax: H - 32 - barH, speed: 40, scale, house: { w, h, left: edge, base }, wheel: { w: ww, h: wh, right: edge, base }, fs: '0.82rem', sceneH: H, fill: true, room: { cy, s } };
 }
 
 const hop = keyframes`
@@ -395,7 +400,7 @@ export default function HamsterVillage({ userName, main, stage, owned, pets, fil
   const floor = look?.floor ?? DEFAULT_FLOOR, bgId = look?.bg ?? DEFAULT_BG;
   const placed = owned.filter((id) => itemOf(id)?.slot && !(look?.off ?? []).includes(id));
   const unit = Math.min(1.2, Math.max(0.75, W / 440));   // 물건 칸 그림 배율(378px → 0.86, 미니룸이라 예전 W/402보다 조금 작게)
-  const slotAt = (id) => { const sp = SLOTS[id], G = Math.max(1, H - L.horizon); return { cx: sp.cx * W, base: sp.row === 'back' ? L.house.base : L.horizon + sp.row * G }; };
+  const slotAt = (id) => { const sp = SLOTS[id], G = Math.max(1, H - L.horizon); return { cx: sp.cx * W, base: sp.row === 'back' ? (L.room ? L.yMin + 6 : L.house.base) : L.horizon + sp.row * G }; };   // 미니룸: 뒷줄(먹이통·물병)은 가운데 모서리 앞
   const blocks = fill && W ? placed.filter((id) => SLOTS[id]).map((id) => ({ id, ...slotAt(id), hw: (DIM[id][0] * unit) / 2 })) : [];
   const { pos, act } = useWander({ ids, W, H: fill ? H : 0, L, active: active && !reduce, frozen: dead, hasHouse, hasWheel, blocks });
 
@@ -528,13 +533,17 @@ export default function HamsterVillage({ userName, main, stage, owned, pets, fil
       border: fill ? 'none' : visiting ? `2px dashed ${B.pants}` : `1.5px solid ${alpha(B.pants, '22')}`,
       outline: fill && visiting ? `3px dashed ${B.pants}` : 'none', outlineOffset: -8,
     }}>
-      <Box sx={{ position: 'absolute', left: 0, right: 0, top: 0, height: L.horizon }}><SkyArt id={bgId} /></Box>
-      {fill && W > 0 && bgId === 'day' && <><Cloud left="6%" top={L.horizon * 0.2} s={1} /><Cloud left="70%" top={L.horizon * 0.3} s={0.8} /></>}
+      {L.room ? (   // 미니룸: 벽 두 면 + 마루 + 창밖(산 배경) + 깔개(산 바닥) + 울타리(벽 밑선)
+        <VillageRoom W={W} H={H} room={L.room} bg={bgId} floor={floor} fence={placed.includes('fence')}
+          rug={{ cx: W / 2, cy: L.yMin + (L.yMax - L.yMin) * 0.48, a: W * 0.43 }} />
+      ) : (<>
+        <Box sx={{ position: 'absolute', left: 0, right: 0, top: 0, height: L.horizon }}><SkyArt id={bgId} /></Box>
+        {fill && W > 0 && bgId === 'day' && <><Cloud left="6%" top={L.horizon * 0.2} s={1} /><Cloud left="70%" top={L.horizon * 0.3} s={0.8} /></>}
+        {/* 땅 */}
+        <Box aria-hidden="true" className="hv-ground" data-floor={floor} sx={{ position: 'absolute', left: 0, right: 0, top: L.horizon, bottom: 0 }} />
+      </>)}
 
-      {/* 땅 */}
-      <Box aria-hidden="true" className="hv-ground" data-floor={floor} sx={{ position: 'absolute', left: 0, right: 0, top: L.horizon, bottom: 0 }} />
-
-      {fill && W > 0 && placed.includes('fence') && (
+      {fill && W > 0 && !L.room && placed.includes('fence') && (
         <Box aria-hidden="true" sx={{ position: 'absolute', left: 0, right: 0, top: L.horizon - 8, height: 30, zIndex: 1 }}><OBJECT_ART.fence /></Box>
       )}
       {fill && W > 0 && placed.filter((id) => SLOTS[id]).map((id) => {

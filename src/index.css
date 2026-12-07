@@ -1150,3 +1150,17 @@ h1 {
 }
 .cy-frame { background: var(--cy-panel); border: 1px solid var(--cy-line); border-radius: 10px; box-shadow: 2px 2px 0 var(--cy-dot); }
 .cy-inner { border: 2px dotted var(--cy-line); border-radius: 7px; }
+
+/* 미니룸 방 색(2026-12-07, components/VillageRoom.jsx) — 흰 판자 벽 + 분홍 꽃 벽지 띠 + 꿀색 마루. 다크는 어두운 방. */
+.hv-room {
+  --hr-wall-l: #FBFAF7; --hr-wall-r: #F1EFEA; --hr-stripe: #E3E0DA; --hr-corner: #D4D0C8;
+  --hr-band: #FFF3F6; --hr-flower: #F2B8C8; --hr-flower-c: #FFE07A; --hr-base: #E7C9A2;
+  --hr-floor: #EFC88D; --hr-plank: #D9A866; --hr-wood: #B8823F; --hr-door: #FBF3E6; --hr-heart: #F59BB6;
+  --hr-pic: #CFE6F5; --hr-pic2: #E5F2D3; --hr-fence: #F6E2C2;
+}
+:root[data-theme="dark"] .hv-room {
+  --hr-wall-l: #3A3F4A; --hr-wall-r: #333842; --hr-stripe: #444A56; --hr-corner: #2A2E36;
+  --hr-band: #4A3F4D; --hr-flower: #A86E86; --hr-flower-c: #C9A94E; --hr-base: #5A4A38;
+  --hr-floor: #6E5638; --hr-plank: #594429; --hr-wood: #8A6236; --hr-door: #4B4740; --hr-heart: #B86E88;
+  --hr-pic: #3F5566; --hr-pic2: #4A5A3E; --hr-fence: #6B5A42;
+}
