@@ -17,6 +17,9 @@ import { CoinPill, ShopDialog } from './components/HamsterShop';
 import VoiceGiftDialog from './components/VoiceGiftDialog';
 import { GIFT, giftSentOn, sendVoiceGift, openGiftTx } from './lib/voiceGift';
 import HamsterVillage from './components/HamsterVillage';
+import { BgmBar, BgmDialog, IlchonStrip, Guestbook } from './components/MiniHome';
+import { useBgm } from './hooks/useBgm';
+import { playlistOf, visitsOf, countVisit } from './lib/minihome';
 import { ownedOf, petsOf, purgeNamelessPets } from './lib/hamsterEconomy';
 
 const COUPLE_ID = 'jisu_hyunha';
@@ -27,7 +30,9 @@ const USERS = ['지수', '현하'];
 // guest(상대가 남긴 흔적·받은 밥)와 visitSent(내가 오늘 남긴 흔적 기록 = 하루 한도)도 트랜잭션(leaveTrace/settleGuest)으로만 쓴다 — 통째 저장이 한도를 되살리거나 상대의 쓰기를 덮으면 안 된다.
 // giftSent(오늘 보낸 음성 선물 기록)·giftPending(마을에 쌓인 안 열린 상자 수)도 voiceGift.js 트랜잭션으로만 쓴다.
 // cleaners(청소부 수)는 구매 트랜잭션, poopCoin(마을 똥 하루 코인 기록)은 손으로 치울 때만 쓴다.
-const MONEY_KEYS = ['coins', 'ownedItems', 'pets', 'petsRemoved', 'villagePoop', 'village', 'guest', 'visitSent', 'giftSent', 'giftPending', 'xmasClaim', 'cleaners', 'poopCoin'];
+const MONEY_KEYS = ['coins', 'ownedItems', 'pets', 'petsRemoved', 'villagePoop', 'village', 'guest', 'visitSent', 'giftSent', 'giftPending', 'xmasClaim', 'cleaners', 'poopCoin',
+  // 햄찌홈피(lib/minihome.js): bgm(산 곡·재생 목록, 구매 트랜잭션)·postCoin(하루 첫 글 코인)·visits(상대가 놀러 온 수)·ilchonFor(일촌명)
+  'bgm', 'postCoin', 'visits', 'ilchonFor'];
 // 알로 되돌리기·되살리기에서도 그대로 남기는 필드(= MONEY_KEYS 전부)
 const keepMoney = (d) => Object.fromEntries(MONEY_KEYS.map((k) => [k, d?.[k]]));
 const withoutMoney = (d) => { const o = { ...d }; for (const k of MONEY_KEYS) delete o[k]; return o; };
@@ -1292,7 +1297,7 @@ function useHamsterCare(currentUser) {
   };
 
   return { allData, loading, loadError, retry, evolved, diaryBonus, coinGain, shakeControls, today, docRef, otherUser,
-    handleAction, handleResetPet, handleRevivePet, handleCheer, cleanVillagePoops, patchMe, equip, arrange, setPhoto, syncGuest, markSeen, visit, claimXmas };
+    handleAction, handleResetPet, handleRevivePet, handleCheer, cleanVillagePoops, patchMe, equip, arrange, setPhoto, syncGuest, markSeen, visit, claimXmas, showCoinGain };
 }
 
 const CareContext = createContext(null);
@@ -1468,7 +1473,10 @@ export function VillagePage({ currentUser }) {
   const location = useLocation();
   const rootRef = useRef(null);
   const [H, setH] = useState(0);
-  const [startVisit] = useState(() => !!location.state?.visit);   // 햄찌 탭의 "놀러가기"로 들어오면 상대 마을부터
+  // 햄찌 탭의 "놀러가기"(state.visit) 또는 알림 링크(?home=visit)로 들어오면 상대 홈피부터, ?tab=guest면 방명록부터
+  const [startVisit] = useState(() => !!location.state?.visit || new URLSearchParams(location.search).get('home') === 'visit');
+  const [tab, setTab] = useState(() => (new URLSearchParams(location.search).get('tab') === 'guest' ? 'guest' : 'home'));   // 'home' | 'guest'(방명록)
+  const [bgmOpen, setBgmOpen] = useState(false);
   const [view, setView] = useState(startVisit ? 'partner' : 'mine');   // 'mine' | 'partner'
   const [partner, setPartner] = useState(startVisit ? { state: 'loading' } : null);
   const care = useCare();
@@ -1489,6 +1497,12 @@ export function VillagePage({ currentUser }) {
     try {
       const snap = await getDoc(doc(db, 'couple_tamagotchi', COUPLE_ID));
       set({ state: 'ready', data: evaluateOnLoad((snap.exists() ? snap.data() : {})[user] ?? null, today, false) });
+      // 상대 홈피 방문자 수 +1(10분 안에 다시 오면 안 셈, 트랜잭션이 상대의 visits 한 필드만 쓴다)
+      if (user !== currentUser) {
+        countVisit(db, care.docRef, currentUser, user, today)
+          .then((r) => { if (r.visits) set((p) => (p?.state === 'ready' ? { ...p, data: { ...p.data, visits: r.visits } } : p)); })
+          .catch((e) => console.error('방문자 수 오류:', e));
+      }
     } catch (e) { console.error('마을 불러오기 오류:', e); set({ state: 'error' }); }
   };
   useEffect(() => { if (startVisit) load(otherUser, setPartner, true); }, []);   // eslint-disable-line react-hooks/exhaustive-deps -- 들어올 때 한 번: 상대 마을 불러오기
@@ -1508,6 +1522,19 @@ export function VillagePage({ currentUser }) {
     setVmsg(''); setView('partner'); load(otherUser, setPartner);        // 구경할 때마다 최신 데이터를 읽는다
   };
   const who = visiting ? otherUser : currentUser;
+  // 알림 링크(?tab=guest, ?home=visit)를 이미 홈피를 보는 중에 눌렀을 때도 그 화면으로
+  useEffect(() => {
+    const p = new URLSearchParams(location.search);
+    if (p.get('tab') === 'guest') setTab('guest');   // 주소가 바뀔 때만(알림 링크)
+    if (p.get('home') === 'visit' && view !== 'partner') { setView('partner'); load(otherUser, setPartner); }
+  }, [location.search]);   // eslint-disable-line react-hooks/exhaustive-deps
+  // ── 햄찌홈피 2단계: BGM · 방문자 수 · 일촌평/방명록(components/MiniHome.jsx) ──
+  const curData = cur?.state === 'ready' ? cur.data : null;
+  const playlist = useMemo(() => playlistOf(curData), [curData]);
+  const bgm = useBgm(playlist, view);   // 보고 있는 홈피 주인의 BGM(상대 홈피에선 상대가 산 곡)
+  const vis = visitsOf(curData, today);
+  const myStage = mine.data ? { idx: mine.data.stage ?? 0, name: STAGES[Math.min(mine.data.stage ?? 0, STAGES.length - 1)].name } : null;
+  const postProps = mine.data && curData ? { db, docRef: care.docRef, me: currentUser, owner: who, visiting, myData: mine.data, ownerData: curData, today, onPatch: care.patchMe, onCoin: care.showCoinGain } : null;
   // 마을에서 하는 돌봄 — 보상·한도는 전부 공용 handleAction이 처리한다(여기엔 계산이 없다)
   const md = mine.data;
   // 놀러 가서 할 수 있는 일 — 밥 주고 오기 / 좋아요, 이 둘뿐(하루 각 1번, 서버 트랜잭션이 한도·쓰는 필드를 강제). 마을 자체는 계속 읽기 전용이다.
@@ -1542,8 +1569,9 @@ export function VillagePage({ currentUser }) {
   const playBox = (g) => {   // 탭 이벤트 안에서 동기로 재생 시작(iOS는 비동기 뒤의 play()를 막는다)
     const old = playerAudio.current; if (old) { old.onended = null; old.onerror = null; old.pause(); }
     const a = new Audio(g.url); playerAudio.current = a;
-    a.onended = () => setPlayer((p) => (p ? { ...p, state: 'ended' } : p));
-    a.onerror = () => setPlayer((p) => (p ? { ...p, state: 'error' } : p));
+    bgm.duck();   // 목소리를 듣는 동안 BGM은 잠깐 멈춤
+    a.onended = () => { setPlayer((p) => (p ? { ...p, state: 'ended' } : p)); bgm.unduck(); };
+    a.onerror = () => { setPlayer((p) => (p ? { ...p, state: 'error' } : p)); bgm.unduck(); };
     setPlayer({ from: g.from, state: 'playing' });
     a.play().catch(() => setPlayer((p) => (p ? { ...p, state: 'error' } : p)));
   };
@@ -1586,7 +1614,7 @@ export function VillagePage({ currentUser }) {
             ♡ {who}의 햄찌홈피
           </Typography>
           <Typography sx={{ fontFamily: CY_FONT, fontSize: '0.7rem', fontWeight: 700, color: 'var(--cy-sub)', lineHeight: 1.3, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-            {visiting ? '🌊 파도타기 중 · 놀러 왔어요' : `TODAY ${today.replace(/-/g, '.')}`}
+            {visiting ? '🌊 파도타기 중 · ' : ''}TODAY <Box component="span" sx={{ color: '#e5432f' }}>{vis.today}</Box> <Box component="span" sx={{ color: 'var(--cy-muted)' }}>|</Box> TOTAL <Box component="span" sx={{ color: 'var(--cy-text)' }}>{vis.total}</Box>
           </Typography>
         </Box>
         <Button onClick={toggle} disabled={visiting && partner?.state === 'loading'}
@@ -1597,13 +1625,12 @@ export function VillagePage({ currentUser }) {
         </Button>
       </Box>
 
-      <Box className="cy-frame" sx={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', p: '3px', boxSizing: 'border-box' }}>
+      {/* 창 + 오른쪽 메뉴 탭(싸이월드처럼 창 밖에 붙은 세로 탭: 홈 / 방명록) */}
+      <Box sx={{ flex: 1, minHeight: 0, display: 'flex' }}>
+      <Box className="cy-frame" sx={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', p: '3px', boxSizing: 'border-box' }}>
       <Box className="cy-inner" sx={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', gap: '3px', p: '3px', boxSizing: 'border-box' }}>
-      <Box sx={{ flexShrink: 0, height: 20, display: 'flex', alignItems: 'center', justifyContent: 'space-between', px: '4px' }}>
-        <Typography sx={{ fontFamily: CY_FONT, fontSize: '0.7rem', fontWeight: 800, color: 'var(--cy-sub)', letterSpacing: '0.04em' }}>MINI ROOM</Typography>
-        <Typography sx={{ fontFamily: CY_FONT, fontSize: '0.7rem', fontWeight: 700, color: 'var(--cy-text)' }}>{visiting ? `${who}의 미니룸` : '우리 햄찌들의 방'}</Typography>
-      </Box>
-      <Box sx={{ flex: 1, minHeight: 0, position: 'relative', isolation: 'isolate', overflow: 'hidden', borderRadius: '4px', border: '1px solid var(--cy-line)' }}>   {/* 마을 안의 z-index(밤 틴트 2500, 코인 칩 5000)가 상점 모달 위로 나오지 않게 */}
+      <BgmBar bgm={bgm} mine={!visiting && !!md} onOpen={() => setBgmOpen(true)} />
+      <Box sx={{ flex: 1, minHeight: 0, display: tab === 'home' ? 'block' : 'none', position: 'relative', isolation: 'isolate', overflow: 'hidden', borderRadius: '4px', border: '1px solid var(--cy-line)' }}>   {/* 마을 안의 z-index(밤 틴트 2500, 코인 칩 5000)가 상점 모달 위로 나오지 않게 */}
         {/* 코인(내 마을에서만) — 눌러서 상점을 연다 */}
         {!visiting && md && (
           <Box sx={{ position: 'absolute', top: 8, left: 10, zIndex: 5000, borderRadius: '999px', bgcolor: alpha(B.cream, 'f0') }}>
@@ -1644,7 +1671,7 @@ export function VillagePage({ currentUser }) {
               </Typography>
             </Box>
             {player.state !== 'playing' && player.state !== 'error' && <Button aria-label="다시 듣기" onClick={replay} sx={{ minWidth: 44, minHeight: 44, borderRadius: '12px', fontSize: '1rem', color: B.pants }}>▶</Button>}
-            <Button aria-label="닫기" onClick={() => { const a = playerAudio.current; if (a) a.pause(); setPlayer(null); }} sx={{ minWidth: 44, minHeight: 44, borderRadius: '12px', color: alpha(B.dark, 'aa') }}>✕</Button>
+            <Button aria-label="닫기" onClick={() => { const a = playerAudio.current; if (a) a.pause(); setPlayer(null); bgm.unduck(); }} sx={{ minWidth: 44, minHeight: 44, borderRadius: '12px', color: alpha(B.dark, 'aa') }}>✕</Button>
           </Box>
         )}
         </Box>
@@ -1684,8 +1711,21 @@ export function VillagePage({ currentUser }) {
           </Box>
         )}
       </Box>
+      {tab === 'home' && postProps && <IlchonStrip {...postProps} />}
+      {tab === 'guest' && (postProps ? <Guestbook {...postProps} myStage={myStage} />
+        : <Box sx={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: CY_FONT, fontSize: '0.8rem', color: 'var(--cy-muted)' }}>{cur?.state === 'error' ? '불러오지 못했어요' : '불러오는 중…'}</Box>)}
       </Box>
       </Box>
+      <Box role="tablist" aria-label="홈피 메뉴" sx={{ flexShrink: 0, width: 30, display: 'flex', flexDirection: 'column', gap: '3px', pt: '14px' }}>
+        {[['home', '홈'], ['guest', '방명록']].map(([k, t]) => (
+          <Box key={k} component="button" type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
+            sx={{ width: 30, minHeight: k === 'home' ? 48 : 72, p: 0, ml: '-1px', border: '1px solid var(--cy-line)', borderLeft: tab === k ? '1px solid var(--cy-panel)' : '1px solid var(--cy-line)', borderRadius: '0 6px 6px 0', cursor: 'pointer',
+              writingMode: 'vertical-rl', textOrientation: 'upright', letterSpacing: '0.05em', fontFamily: CY_FONT, fontSize: '0.74rem', fontWeight: 800,
+              bgcolor: tab === k ? 'var(--cy-panel)' : 'var(--cy-tab)', color: tab === k ? 'var(--cy-title)' : '#fff' }}>{t}</Box>
+        ))}
+      </Box>
+      </Box>
+      {bgmOpen && md && <BgmDialog open={bgmOpen} onClose={() => setBgmOpen(false)} db={db} docRef={care.docRef} me={currentUser} myData={md} onPatch={care.patchMe} bgm={bgm} />}
       {giftOpen && <VoiceGiftDialog open={giftOpen} toName={otherUser} onSend={sendVoice} onClose={(sentOk) => { setGiftOpen(false); if (sentOk) setVmsg(`🎁 ${otherUser}의 마을에 선물상자를 두고 왔어요! 알림도 갔어요`); }} />}
       {md && <ShopDialog open={shopOpen} onClose={() => setShopOpen(false)} db={db} docRef={care.docRef} userName={currentUser} me={md} today={today} onPurchased={care.patchMe} onEquip={care.equip} />}
     </Box>

@@ -11,6 +11,8 @@ import { OBJ_SIZE, OBJ_MUL } from './src/lib/pixelSprites.js';
 import { DIM } from './src/components/villageDecorData.js';
 import { OBJ_ACTIONS } from './src/lib/villageActions.js';
 const ART = { wall: WALLS, floor: FLOORS, door: DOORS };
+import { BGM, POST_COIN, bgmOf, playlistOf, planBuySong, buySong, planBgmEdit, editBgm, rewardPost, planVisitCount, countVisit, visitsOf, VISIT_GAP_MS, cleanSong, ilchonNameOf } from './src/lib/minihome.js';
+import { collection, addDoc, updateDoc, arrayUnion, getDocs } from 'firebase/firestore';
 import { simulatePoop, dirtyCount, xpPenaltyFor, xpMultOf, scaleXp, userPoop, removePoops, poopCoinFor, cleanersOf, cleanerPrice, CLEANER_PRICES, POOP_COIN_DAY, POOP_V2_EPOCH, DIRTY_MS } from './src/lib/hamsterEconomy.js';
 import { purchaseItem, planPurchase, cleanPetName, COIN, priceOf, ticketPrice, poopCap, poopIntervalMs, planEquip, planArrangeFor, villageOf, placedOf, SHOP_ITEMS, leaveTrace, settleGuest, markGuestSeen, visitSentOf, VISIT } from './src/lib/hamsterEconomy.js';
 const HOUSE = priceOf('house', 0), WHEEL = priceOf('wheel', 0), CLEANER = priceOf('cleaner', 0), T1 = ticketPrice(0), T2 = ticketPrice(1);
@@ -423,6 +425,67 @@ const gstrip = (u) => { const c = { ...u }; delete c.giftSent; delete c.giftPend
   check('정리: 상대 문서는 안 건드림', hd2.coins === 7 && hd2.pets === undefined);
   pr = await purgeNamelessPets(db, ref, '없는사람');
   check('없는 사용자/pets 없는 문서는 무해', pr.ok && pr.removed.length === 0);
+}
+
+// ── 햄찌홈피: BGM 구매·목록 / 하루 첫 글 코인 / 방문자 수 / 방명록 ──
+{
+  const S = (id) => ({ id, title: '노래' + id, artist: '가수', preview: 'https://audio.example/' + id + '.m4a', small: 'https://img.example/a.jpg' });
+  check('곡 정리: https 미리듣기만', cleanSong(S(1)) && !cleanSong({ id: 1, preview: 'http://x' }) && !cleanSong(null));
+  await reset({ coins: BGM.price * 2 + 3 });
+  let r = await buySong(db, ref, U, S(1)); let m = await mine();
+  check('BGM 사기: 코인 차감 + 목록에 추가', r.ok && m.coins === BGM.price + 3 && bgmOf(m).list.length === 1 && bgmOf(m).list[0].id === '1', JSON.stringify([r, m.bgm]));
+  r = await buySong(db, ref, U, S(1)); m = await mine();
+  check('같은 곡 다시 사기 거부, 코인 그대로', !r.ok && r.error === 'owned' && m.coins === BGM.price + 3);
+  r = await buySong(db, ref, U, { ...S(2), preview: 'javascript:alert(1)' });
+  check('이상한 곡 주소 거부', !r.ok && r.error === 'song');
+  const rr = await Promise.all([2, 3, 4].map((i) => buySong(db, ref, U, S(i)))); m = await mine();
+  check('코인 한 곡 값 남았을 때 3곡 동시 구매 → 1곡만, 코인 음수 없음', rr.filter((x) => x.ok).length === 1 && m.coins === 3 && bgmOf(m).list.length === 2, JSON.stringify([rr.map((x) => x.error), m.coins]));
+  r = await buySong(db, ref, U, S(9)); m = await mine();
+  check('코인 부족 거부', !r.ok && r.error === 'coins' && m.coins === 3);
+  const second = bgmOf(m).list[1].id;
+  r = await editBgm(db, ref, U, second, 'top'); m = await mine();
+  check('맨 위로: 순서만 바뀜, 코인 그대로', r.ok && bgmOf(m).list[0].id === second && bgmOf(m).list.length === 2 && m.coins === 3);
+  r = await editBgm(db, ref, U, '1', 'off'); m = await mine();
+  check('끄기: 재생 목록에서만 빠지고 산 곡은 그대로', r.ok && bgmOf(m).list.length === 2 && playlistOf(m).length === 1 && playlistOf(m)[0].id === second);
+  r = await editBgm(db, ref, U, '1', 'on'); m = await mine();
+  check('켜기', r.ok && playlistOf(m).length === 2);
+  r = await editBgm(db, ref, U, 'nope', 'top');
+  check('안 산 곡은 목록 편집으로 못 넣음', !r.ok && r.error === 'song');
+  check('목록 최대', !planBuySong({ coins: 999, bgm: { list: Array.from({ length: BGM.max }, (_, i) => S('x' + i)) } }, S('new')).ok);
+  check('저장값이 깨져도 안전(중복·이상한 항목 제거)', bgmOf({ bgm: { list: [S(1), S(1), null, { preview: 'x' }], off: ['1', 'zz'] } }).list.length === 1 && bgmOf({ bgm: { list: [S(1)], off: ['1', 'zz'] } }).off.length === 1);
+
+  await reset({ coins: 0 });
+  r = await rewardPost(db, ref, U, 'ilchon', T); m = await mine();
+  check('하루 첫 일촌평 코인', r.ok && m.coins === POST_COIN.ilchon && m.postCoin.ilchon && !m.postCoin.guest);
+  r = await rewardPost(db, ref, U, 'ilchon', T); m = await mine();
+  check('같은 날 두 번째 일촌평은 코인 없음', !r.ok && r.error === 'done' && m.coins === POST_COIN.ilchon);
+  const g3 = await Promise.all([1, 2, 3].map(() => rewardPost(db, ref, U, 'guest', T))); m = await mine();
+  check('방명록 코인 동시 3번 → 1번만', g3.filter((x) => x.ok).length === 1 && m.coins === POST_COIN.ilchon + POST_COIN.guest && m.postCoin.ilchon && m.postCoin.guest);
+  r = await rewardPost(db, ref, U, 'ilchon', '2026-12-02'); m = await mine();
+  check('다음 날엔 다시 받음', r.ok && m.coins === POST_COIN.ilchon * 2 + POST_COIN.guest && m.postCoin.day === '2026-12-02' && !m.postCoin.guest);
+  check('모르는 글 종류 거부', !(await rewardPost(db, ref, U, 'hack', T)).ok);
+
+  await reset({ coins: 5 });
+  r = await countVisit(db, ref, '현하', U, T); m = await mine();
+  check('방문자 수 +1(상대가 놀러 옴)', r.ok && m.visits.total === 1 && m.visits.today === 1 && m.visits.day === T && m.coins === 5);
+  r = await countVisit(db, ref, '현하', U, T); m = await mine();
+  check('10분 안에 다시 오면 안 셈', !r.ok && r.error === 'recent' && m.visits.total === 1);
+  check('내 홈피는 안 셈', !(await countVisit(db, ref, U, U, T)).ok);
+  const pv = planVisitCount({ visits: { total: 7, day: '2026-11-30', today: 4, at: 1 } }, T, 1 + VISIT_GAP_MS);
+  check('날짜가 바뀌면 TODAY는 1부터, TOTAL은 이어서', pv.ok && pv.visits.today === 1 && pv.visits.total === 8);
+  check('TODAY 표시: 지난 날 값은 0', visitsOf({ visits: { total: 3, day: '2026-11-30', today: 2 } }, T).today === 0 && visitsOf(null, T).total === 0);
+  const hd = (await getDoc(ref)).data()['현하'];
+  check('방문 집계는 상대(방문자) 문서를 안 건드림', hd.coins === 7 && hd.visits === undefined);
+  check('일촌명 기본값·길이', ilchonNameOf({}) === '일촌' && ilchonNameOf({ ilchonFor: '  부리   공주님 최고야  ' }).length <= 8);
+
+  const gb = collection(db, 'minihome', '현하', 'guestbook');
+  const pref = await addDoc(gb, { from: U, text: '안녕', stage: 2, createdAt: new Date(), replies: [] });
+  await updateDoc(pref, { replies: arrayUnion({ from: '현하', text: '반가워', at: 1 }) });
+  const list = (await getDocs(gb)).docs.map((d) => d.data());
+  check('방명록 쓰기·댓글(실제 규칙, 하위 컬렉션 와일드카드)', list.length === 1 && list[0].replies.length === 1 && list[0].replies[0].text === '반가워');
+  const anon = env.unauthenticatedContext().firestore();
+  let denied = false; try { await getDocs(collection(anon, 'minihome', '현하', 'guestbook')); } catch { denied = true; }
+  check('로그인 안 한 사람은 방명록 못 읽음', denied);
 }
 
 console.log(out.join('\n'));

@@ -1137,16 +1137,35 @@ h1 {
 @media (prefers-reduced-motion: reduce) { .cal-neon::before, .cal-neon::after { animation: none !important; opacity: 0.85; } }
 
 /* 햄찌 마을 미니홈피 프레임(2026-12-07, CoupleTamagotchi.jsx VillagePage) — 도트 배경 + 흰 창 + 점선 안쪽 테두리. 다크는 남색 톤. */
-.cy-home {
+.cy-home, .cy-pop {
   --cy-bg: #dfe9f3; --cy-dot: #b9cde3; --cy-line: #9bb5d1; --cy-panel: #ffffff;
   --cy-title: #3f7fcf; --cy-sub: #e07b16; --cy-text: #4a5a6a;
+  --cy-bar: #eef3f9; --cy-reply: #f6f8fb; --cy-muted: #8a99a8; --cy-tab: #5b93d6;
+}
+.cy-home {
   background-color: var(--cy-bg);
   background-image: radial-gradient(var(--cy-dot) 1.2px, transparent 1.3px);
   background-size: 10px 10px;
 }
-:root[data-theme="dark"] .cy-home {
+:root[data-theme="dark"] .cy-home, :root[data-theme="dark"] .cy-pop {
   --cy-bg: #19212b; --cy-dot: #2a3644; --cy-line: #44607e; --cy-panel: #222c37;
   --cy-title: #8fbcf0; --cy-sub: #f0a75a; --cy-text: #b9c7d6;
+  --cy-bar: #2a3542; --cy-reply: #1d2630; --cy-muted: #7d8c9b; --cy-tab: #3a6497;
+}
+.cy-pop { background: var(--cy-panel) !important; color: var(--cy-text); }
+/* BGM 플레이어(2026-12-07, components/MiniHome.jsx) — 제목이 흐르는 줄 + 재생 중 이퀄라이저 막대 */
+.cy-mq { display: inline-flex; white-space: nowrap; animation: cyMarquee var(--cy-mq-dur, 12s) linear infinite; }
+.cy-mq > span { padding-right: 36px; }
+@keyframes cyMarquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+.cy-eq { display: inline-flex; align-items: flex-end; gap: 2px; height: 12px; }
+.cy-eq > i { width: 3px; height: 4px; background: var(--cy-sub); display: block; }
+.cy-eq.on > i { animation: cyEq 0.9s ease-in-out infinite; }
+.cy-eq.on > i:nth-child(2) { animation-delay: -0.3s; }
+.cy-eq.on > i:nth-child(3) { animation-delay: -0.6s; }
+@keyframes cyEq { 0%, 100% { height: 3px; } 50% { height: 12px; } }
+@media (prefers-reduced-motion: reduce) {
+  .cy-mq { animation: none; } .cy-mq > span + span { display: none; }
+  .cy-eq.on > i { animation: none; height: 8px; }
 }
 .cy-frame { background: var(--cy-panel); border: 1px solid var(--cy-line); border-radius: 10px; box-shadow: 2px 2px 0 var(--cy-dot); }
 .cy-inner { border: 2px dotted var(--cy-line); border-radius: 7px; }
