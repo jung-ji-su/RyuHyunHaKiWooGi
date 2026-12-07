@@ -35,7 +35,8 @@ export default function VillageRoom({ W, H, room, bg = 'day', floor = 'sawdust',
   const dx0 = W * 0.17, dx1 = W * 0.3, dTop = Math.min(cy * 0.82, 118);
   const door = P([[dx0, lw(dx0, dTop)], [dx1, lw(dx1, dTop)], [dx1, lw(dx1, 0)], [dx0, lw(dx0, 0)]]);
   const pic = (x0, x1, l0, l1) => P([[x0, lw(x0, l1)], [x1, lw(x1, l1)], [x1, lw(x1, l0)], [x0, lw(x0, l0)]]);
-  const wx0 = W * 0.62, wx1 = W * 0.86, wl0 = Math.round(cy * 0.3), wl1 = Math.min(Math.round(cy * 0.86), wl0 + 96);
+  // 창문은 크게(오른쪽 벽 대부분) — 산 배경이 창밖 풍경으로 잘 보여야 산 의미가 있다(2026-12-07 사용자 요청: "창문이 너무 작아 풍경이 안 보여")
+  const wx0 = W * 0.555, wx1 = W * 0.955, wl0 = Math.round(cy * 0.16), wl1 = Math.max(wl0 + 40, cy - 8);
   const winPts = [[wx0, rw(wx0, wl1)], [wx1, rw(wx1, wl1)], [wx1, rw(wx1, wl0)], [wx0, rw(wx0, wl0)]];
   const winBox = { left: wx0, top: rw(wx0, wl1), width: wx1 - wx0, height: rw(wx1, wl0) - rw(wx0, wl1) };
   const winClip = `polygon(${winPts.map(([x, y]) => `${(x - winBox.left).toFixed(1)}px ${(y - winBox.top).toFixed(1)}px`).join(',')})`;
