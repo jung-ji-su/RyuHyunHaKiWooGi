@@ -1698,13 +1698,16 @@ export function VillagePage({ currentUser }) {
           <Box sx={{ position: 'absolute', left: 10, right: 10, bottom: 10, zIndex: 3000, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px', pointerEvents: 'none' }}>
             {vmsg && <Typography role="status" sx={{ px: '12px', py: '4px', borderRadius: '999px', bgcolor: alpha(B.cream, 'f2'), fontSize: '0.76rem', fontWeight: 700, color: B.dark, fontFamily: "'Noto Sans KR',sans-serif", boxShadow: '0 1px 6px rgba(0,0,0,0.16)' }}>{vmsg}</Typography>}
             <Box sx={{ display: 'flex', gap: '8px', pointerEvents: 'auto', flexWrap: 'wrap', justifyContent: 'center' }}>
-              {[{ k: 'feed', done: sent.fed, off: partnerDead, label: '🍚 밥 주기', doneLabel: '🍚 줬어요', offLabel: '🍚 쉬는 중' },
-                { k: 'like', done: sent.liked, off: false, label: '💗 좋아요', doneLabel: '💗 눌렀어요' },
-                { k: 'gift', done: giftSentOn(md, today), off: gifts.length >= GIFT.maxPending, label: '🎁 선물 두고 가기', doneLabel: '🎁 보냈어요', offLabel: '🎁 상자 가득' }].map((b) => (
+              {/* 이모지만 있는 작은 동그라미 버튼(미니룸을 덜 가리게). 뜻은 aria-label, 했으면 흐리게 + 작은 체크 */}
+              {[{ k: 'feed', e: '🍚', done: sent.fed, off: partnerDead, label: '밥 주기', doneLabel: '오늘 밥 줬어요', offLabel: '햄찌가 쉬는 중' },
+                { k: 'like', e: '💗', done: sent.liked, off: false, label: '좋아요', doneLabel: '오늘 좋아요 눌렀어요' },
+                { k: 'gift', e: '🎁', done: giftSentOn(md, today), off: gifts.length >= GIFT.maxPending, label: '선물 두고 가기', doneLabel: '오늘 선물 보냈어요', offLabel: '선물상자가 가득해요' }].map((b) => (
                 <Button key={b.k} disabled={busy || b.done || b.off} onClick={() => (b.k === 'gift' ? setGiftOpen(true) : doVisit(b.k))}
-                  sx={{ minHeight: 44, px: '13px', borderRadius: '999px', fontFamily: "'Jua',sans-serif", fontSize: '0.85rem', whiteSpace: 'nowrap', color: '#fff', bgcolor: B.pants, boxShadow: '0 2px 8px rgba(0,0,0,0.2)',
-                    '&:hover': { bgcolor: B.pantsHover }, '&.Mui-disabled': { bgcolor: alpha(B.cream, 'f2'), color: alpha(B.dark, '99'), border: `1.5px solid ${alpha(B.dark, '22')}` } }}>
-                  {b.off ? b.offLabel : b.done ? b.doneLabel : b.label}
+                  aria-label={b.off ? b.offLabel : b.done ? b.doneLabel : b.label} title={b.off ? b.offLabel : b.done ? b.doneLabel : b.label}
+                  sx={{ position: 'relative', minWidth: 44, width: 44, height: 44, p: 0, borderRadius: '50%', fontSize: '1.3rem', lineHeight: 1, bgcolor: alpha(B.cream, 'f2'), border: `1.5px solid ${alpha(B.pants, '66')}`, boxShadow: '0 2px 6px rgba(0,0,0,0.18)',
+                    '&:hover': { bgcolor: alpha(B.cream, 'f2') }, '&.Mui-disabled': { opacity: 0.45, bgcolor: alpha(B.cream, 'cc') } }}>
+                  {b.e}
+                  {b.done && <Box component="span" aria-hidden="true" sx={{ position: 'absolute', right: -2, bottom: -2, width: 16, height: 16, borderRadius: '50%', bgcolor: '#43A047', color: '#fff', fontSize: '0.62rem', lineHeight: '16px', textAlign: 'center' }}>✓</Box>}
                 </Button>
               ))}
             </Box>
