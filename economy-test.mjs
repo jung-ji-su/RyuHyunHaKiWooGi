@@ -7,9 +7,12 @@ import { sendGiftTx, openGiftTx, deleteGiftTx, GIFT, extOf } from './src/lib/voi
 import { claimXmasGift, XMAS_GIFT, kstYmd, seasonFor, isGiftDayKST, isSeasonKST } from './src/lib/xmas.js';
 import { purgeNamelessPets, petsOf, isRealPet } from './src/lib/hamsterEconomy.js';
 import { WALLS, FLOORS, DOORS } from './src/lib/roomArt.js';
+import { OBJ_SIZE } from './src/lib/pixelSprites.js';
+import { DIM } from './src/components/villageDecorData.js';
+import { OBJ_ACTIONS } from './src/lib/villageActions.js';
 const ART = { wall: WALLS, floor: FLOORS, door: DOORS };
 import { simulatePoop, dirtyCount, xpPenaltyFor, xpMultOf, scaleXp, userPoop, removePoops, poopCoinFor, cleanersOf, cleanerPrice, CLEANER_PRICES, POOP_COIN_DAY, POOP_V2_EPOCH, DIRTY_MS } from './src/lib/hamsterEconomy.js';
-import { purchaseItem, planPurchase, cleanPetName, COIN, priceOf, ticketPrice, poopCap, poopIntervalMs, planEquip, villageOf, placedOf, SHOP_ITEMS, leaveTrace, settleGuest, markGuestSeen, visitSentOf, VISIT } from './src/lib/hamsterEconomy.js';
+import { purchaseItem, planPurchase, cleanPetName, COIN, priceOf, ticketPrice, poopCap, poopIntervalMs, planEquip, planArrangeFor, villageOf, placedOf, SHOP_ITEMS, leaveTrace, settleGuest, markGuestSeen, visitSentOf, VISIT } from './src/lib/hamsterEconomy.js';
 const HOUSE = priceOf('house', 0), WHEEL = priceOf('wheel', 0), CLEANER = priceOf('cleaner', 0), T1 = ticketPrice(0), T2 = ticketPrice(1);
 
 const env = await initializeTestEnvironment({ projectId: 'demo-rules', firestore: { rules: readFileSync('firestore.rules', 'utf8') } });
@@ -134,6 +137,19 @@ check('villageOf: 안 산 바닥/배경이 저장돼 있어도 기본으로 안�
 check('villageOf: 옛 기본 바닥(sawdust)은 낡은 마루로, 벽지·문 기본은 worn', (() => { const v = villageOf({ ownedItems: [], village: { floor: 'sawdust' } }); return v.floor === 'worn' && v.wall === 'worn' && v.door === 'worn' && v.bg === 'day'; })());
 check('적용: 벽지·문도 산 것만, 종류가 맞아야', (() => { const o = { ownedItems: ['wall_brick', 'door_iron'] }; return planEquip(o, 'wall', 'wall_brick').village.wall === 'wall_brick' && planEquip(o, 'door', 'door_iron').village.door === 'door_iron' && !planEquip(o, 'wall', 'wall_rose').ok && !planEquip(o, 'door', 'wall_brick').ok && planEquip(o, 'wall', 'worn').ok; })());
 check('상품: 벽지·바닥·문 모두 그림이 있다', (() => { const ids = SHOP_ITEMS.filter((i) => ['wall', 'floor', 'door'].includes(i.cat)).map((i) => i.cat + ':' + i.id); return ids.every((k) => { const [c, id] = k.split(':'); return !!ART[c][id]; }); })());
+{ // 배치 편집(칸 옮기기·뒤집기) — 순수 판정
+  const u = { ownedItems: ['house', 'wheel', 'bowl', 'sofa', 'bench', 'fence'], village: { off: [] } };
+  const a = planArrangeFor(u, 'sofa', { c: 6 });
+  check('배치: 빈 칸으로 옮기면 그 칸, 다른 물건 칸도 고정', a.ok && a.village.pos.sofa.c === 6 && a.village.pos.bowl.c === 1 && a.village.pos.bench.c === 10, JSON.stringify(a));
+  const u2 = { ...u, village: a.village };
+  { const sw = planArrangeFor(u2, 'bench', { c: 6 }); check('배치: 물건이 있는 칸으로 옮기면 서로 자리 바꿈(겹침 없음)', sw.ok && sw.village.pos.bench.c === 6 && sw.village.pos.sofa.c === 10 && sw.village.pos.bowl.c === 1 && new Set(Object.values(sw.village.pos).map((p) => p.c)).size === 3, JSON.stringify(sw.village?.pos)); }
+  check('배치: 집·쳇바퀴 앞 칸(0·3)은 막힘, 범위 밖 거부', planArrangeFor(u2, 'bench', { c: 0 }).error === 'blocked' && planArrangeFor(u2, 'bench', { c: 3 }).error === 'blocked' && planArrangeFor(u2, 'bench', { c: 20 }).error === 'cell' && planArrangeFor(u2, 'bench', { c: 2.5 }).error === 'cell');
+  check('배치: 안 산 물건·울타리·집은 못 옮김', planArrangeFor(u2, 'bed', { c: 7 }).error === 'item' && planArrangeFor(u2, 'fence', { c: 7 }).error === 'item' && planArrangeFor(u2, 'house', { c: 7 }).error === 'item');
+  const fl = planArrangeFor(u2, 'sofa', { f: 1 });
+  check('배치: 뒤집기는 칸 유지 + f=1, 다시 뒤집으면 0', fl.ok && fl.village.pos.sofa.c === 6 && fl.village.pos.sofa.f === 1 && planArrangeFor({ ...u, village: fl.village }, 'sofa', { f: 0 }).village.pos.sofa.f === 0);
+  check('villageOf: 이상한 pos 값은 정리', JSON.stringify(villageOf({ ownedItems: [], village: { pos: { sofa: { c: 99, f: 7 }, zzz: { c: 1 }, bowl: 'x' } } }).pos) === JSON.stringify({ sofa: { c: null, f: 0 } }));
+  check('가구 11종: 상점에 있고 그림·크기·동작이 있다', ['sofa', 'bed', 'vanity', 'cushion', 'bench', 'dumbbell', 'punch', 'tent', 'campfire', 'arcade', 'bookshelf'].every((id) => SHOP_ITEMS.find((i) => i.id === id)?.slot && OBJ_SIZE[id] && DIM[id] && OBJ_ACTIONS[id] && DIM[id][0] === OBJ_SIZE[id][0] * 2 && DIM[id][1] === OBJ_SIZE[id][1] * 2));
+}
 check('가격 티어: 작은 물건 ≤ 80, 전부 사면 약 1,900', priceOf('bowl', 0) <= 80 && SHOP_ITEMS.filter((i) => i.price).reduce((a, i) => a + i.price, 0) + T1 + T2 > 1500, String(SHOP_ITEMS.filter((i) => i.price).reduce((a, i) => a + i.price, 0)));
 
 // 순수 함수

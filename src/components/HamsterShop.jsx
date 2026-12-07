@@ -9,8 +9,8 @@ import { RoomSwatch } from './VillageRoom';
 import { DIM, PHOTO_AR } from './villageDecorData';
 import houseImg from '../assets/village/house.webp';
 import wheelImg from '../assets/village/wheel.webp';
-import { OBJECT_ART } from './villageObjectArt';
-import { houseSprite, wheelSprite, PIXEL_IMG } from '../lib/pixelSprites';
+import { houseSprite, wheelSprite, objSprite, OBJ_SIZE, PIXEL_IMG } from '../lib/pixelSprites';
+import PixelObj from './PixelObject';
 
 // ── CSS로 그린 아이템/코인 (이모지 대신) ─────────────────────────────
 const GOLD = '#F5B731', GOLD_DK = '#C98A12';
@@ -50,15 +50,8 @@ export function WheelArt({ spin = false, s = 1 }) {
   );
 }
 
-export function BroomArt() {
-  return (
-    <Box aria-hidden="true" sx={{ position: 'relative', width: 44, height: 40 }}>
-      <Box sx={{ position: 'absolute', left: 19, top: 1, width: 4, height: 28, borderRadius: 2, bgcolor: '#B8864B', transform: 'rotate(-14deg)', transformOrigin: '50% 100%' }} />
-      <Box sx={{ position: 'absolute', left: 8, bottom: 0, width: 26, height: 14, borderRadius: '3px 3px 10px 10px', bgcolor: '#E3B562', boxShadow: 'inset 0 -4px 0 rgba(0,0,0,0.12)',
-        backgroundImage: 'repeating-linear-gradient(90deg, transparent 0 4px, rgba(140,95,40,0.35) 4px 5px)' }} />
-      <Box sx={{ position: 'absolute', left: 6, bottom: 12, width: 30, height: 4, borderRadius: 2, bgcolor: '#C0463C' }} />
-    </Box>
-  );
+export function BroomArt() {   // 도트 빗자루(2026-12-07)
+  return <Box component="img" src={objSprite('broom')} alt="" aria-hidden="true" draggable={false} sx={{ ...PIXEL_IMG, width: 44, height: 40 }} />;
 }
 
 function TicketArt() {
@@ -82,10 +75,9 @@ const FREE = { wall: { id: 'worn', cat: 'wall', name: '낡은 벽지 (기본)', 
 function Thumb({ it }) {
   if (it.cat === 'floor' || it.cat === 'wall' || it.cat === 'door') return <RoomSwatch kind={it.cat} id={it.id} />;
   if (it.cat === 'bg') return <Box sx={{ position: 'relative', width: '100%', height: '100%', borderRadius: '12px', overflow: 'hidden' }}><SkyArt id={it.id} /></Box>;
-  if (it.slot) {
-    const Art = OBJECT_ART[it.id], [w0, h0] = it.id === 'fence' ? [88, 30] : DIM[it.id], s = Math.min(46 / w0, 42 / h0, 1);
-    if (it.id !== 'fence') return <Art lit={0.4} s={s} />;
-    return <Box sx={{ width: w0 * s, height: h0 * s }}><Box sx={{ width: w0, height: h0, transform: `scale(${s})`, transformOrigin: '0 0' }}><Art lit={0.4} /></Box></Box>;
+  if (it.slot && OBJ_SIZE[it.id]) {   // 도트 물건·가구 — 칸(46×42)에 맞춰 줄인다
+    const [w0, h0] = OBJ_SIZE[it.id], sc = Math.min(46 / (w0 * 2), 42 / (h0 * 2), 1);
+    return <PixelObj id={it.id} s={sc} lit={0.4} />;
   }
   const Art = ART[it.id];
   return <Art />;

@@ -4,7 +4,7 @@
 //
 // 좌표 약속: 햄찌의 x는 스프라이트 "왼쪽", y는 "발 선"(그리기는 y - 크기). 물건은 cx(가운데 x)·base(바닥 y)·hw(반쪽 폭).
 
-// 물건 → 동작. kind: enter(들어가 쉬기) · wheel(올라타 돌리기) · tunnel(한쪽으로 들어가 반대쪽으로 나오기) · act(앞에 서서 동작)
+// 물건 → 동작. kind: use(가구 위에서 쉬기·운동 — 가구 그림이 바뀜) · enter(들어가 쉬기) · wheel(올라타 돌리기) · tunnel(한쪽으로 들어가 반대쪽으로 나오기) · act(앞에 서서 동작)
 // hold: 동작을 하는 시간(초) [최소, 최대]. emoji: 동작 중 머리 위에 뜨는 표시.
 export const OBJ_ACTIONS = {
   house: { kind: 'enter', emoji: '💤', label: '집에서 쉬기', hold: [4, 7] },
@@ -16,6 +16,18 @@ export const OBJ_ACTIONS = {
   tunnel: { kind: 'tunnel', emoji: '', label: '터널 통과', hold: [0.9, 0.9] },
   seesaw: { kind: 'act', emoji: '🎠', label: '시소 타기', hold: [4, 6] },
   lamp: { kind: 'act', emoji: '💤', label: '가로등 아래 쉬기', hold: [4, 6] },
+  // 가구(2026-12-07) — use: 햄찌가 가구 위로 올라가 가구 그림이 '쓰는 중'으로 바뀐다(소파·침대에서 자기, 벤치프레스 들기). 햄찌 자신은 그동안 숨는다.
+  sofa: { kind: 'use', emoji: '', label: '소파에서 쿨쿨', hold: [5, 7] },
+  bed: { kind: 'use', emoji: '', label: '침대에서 쿨쿨', hold: [5, 7] },
+  bench: { kind: 'use', emoji: '', label: '벤치프레스', hold: [4.5, 6.5] },
+  tent: { kind: 'enter', emoji: '💤', label: '텐트에서 쉬기', hold: [4, 6.5] },
+  cushion: { kind: 'act', emoji: '💗', label: '쿠션에서 뒹굴', hold: [3, 4.5] },
+  campfire: { kind: 'act', emoji: '🔥', label: '불 쬐기', hold: [3.5, 5] },
+  bookshelf: { kind: 'act', emoji: '📖', label: '책 읽기', hold: [3.5, 5] },
+  dumbbell: { kind: 'act', emoji: '💪', label: '덤벨 들기', hold: [3, 4.5] },
+  punch: { kind: 'act', emoji: '🥊', label: '샌드백 치기', hold: [3, 4.5] },
+  vanity: { kind: 'act', emoji: '💄', label: '거울 보기', hold: [3, 4.5] },
+  arcade: { kind: 'act', emoji: '🎮', label: '오락하기', hold: [4, 6] },
 };
 export const TAPPABLE = Object.keys(OBJ_ACTIONS);
 

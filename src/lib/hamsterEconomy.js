@@ -1,6 +1,7 @@
 // 햄찌 마을 경제 — 코인 획득량·상점 가격·입양 한도, 그리고 원자적 구매.
 // 설계 근거는 CLAUDE.md "햄찌 마을 경제". 숫자를 바꾸면 이미 쌓인 코인의 가치가 달라지니 신중하게.
 import { runTransaction } from 'firebase/firestore';
+import { cleanPos, planArrange, blockedCells } from './villageGrid.js';
 
 // 행동별 코인(XP와 별개, 스트릭 배율 없음). 모든 행동이 하루 횟수 제한이라 하루 약 20, 최대 약 30.
 export const COIN = { visit: 8, interact: 3, feed: 2, snack: 1, cleanPoop: 2, cheerReceived: 3 };
@@ -23,6 +24,18 @@ export const SHOP_ITEMS = [
   { id: 'lamp', cat: 'object', name: '가로등', desc: '밤과 노을엔 더 환하게 켜져요.', price: 120, unique: true, slot: true },
   { id: 'tunnel', cat: 'object', name: '터널', desc: '주황색 놀이 터널.', price: 150, unique: true, slot: true },
   { id: 'seesaw', cat: 'object', name: '시소', desc: '끼익끼익 놀이 시소.', price: 200, unique: true, slot: true },
+  // 가구(2026-12-07 미니룸) — 공주방·상남자방·캠핑·게임방 느낌을 낱개로. 소파·침대·벤치프레스는 햄찌가 직접 올라가 쉬거나 운동한다.
+  { id: 'cushion', cat: 'object', name: '하트 쿠션', desc: '폭신한 분홍 하트 쿠션.', price: 50, unique: true, slot: true },
+  { id: 'campfire', cat: 'object', name: '모닥불', desc: '타닥타닥 따뜻한 모닥불.', price: 90, unique: true, slot: true },
+  { id: 'bookshelf', cat: 'object', name: '책장', desc: '알록달록 책이 꽂힌 책장.', price: 100, unique: true, slot: true },
+  { id: 'dumbbell', cat: 'object', name: '덤벨 거치대', desc: '쇠질은 기본, 묵직한 덤벨.', price: 110, unique: true, slot: true },
+  { id: 'punch', cat: 'object', name: '샌드백', desc: '퍽퍽! 스트레스 풀리는 샌드백.', price: 130, unique: true, slot: true },
+  { id: 'vanity', cat: 'object', name: '화장대', desc: '거울 달린 공주님 화장대.', price: 140, unique: true, slot: true },
+  { id: 'sofa', cat: 'object', name: '소파', desc: '햄찌가 누워서 쿨쿨 자요.', price: 160, unique: true, slot: true },
+  { id: 'tent', cat: 'object', name: '텐트', desc: '쏙 들어가 쉬는 캠핑 텐트.', price: 170, unique: true, slot: true },
+  { id: 'arcade', cat: 'object', name: '오락기', desc: '뿅뿅 레트로 오락기.', price: 180, unique: true, slot: true },
+  { id: 'bench', cat: 'object', name: '벤치프레스', desc: '햄찌가 바벨을 들었다 놨다 해요.', price: 200, unique: true, slot: true },
+  { id: 'bed', cat: 'object', name: '캐노피 침대', desc: '레이스 커튼이 달린 공주님 침대.', price: 220, unique: true, slot: true },
   // 벽지·바닥·문(2026-12-07 미니룸) — 하나씩 사서 섞으면 공주방(핑크·장미·레이스·대리석·로열 문), 상남자방(벽돌·콘크리트·고무 매트·철문), 캠핑(통나무·잔디·아치 문) 느낌이 난다. 테마 묶음은 없다(사용자 결정).
   { id: 'wall_cream', cat: 'wall', name: '크림 줄무늬 벽지', desc: '깔끔한 크림색 세로 줄무늬.', price: 40, unique: true },
   { id: 'wall_mint', cat: 'wall', name: '민트 체크 벽지', desc: '산뜻한 민트 깅엄 체크.', price: 60, unique: true },
@@ -67,7 +80,7 @@ export const DEFAULT_FLOOR = DEFAULT_LOOK.floor, DEFAULT_BG = DEFAULT_LOOK.bg;
 export const villageOf = (u) => {
   const v = u?.village ?? {}, owned = ownedOf(u), out = {};
   for (const k of LOOK_KINDS) out[k] = v[k] === DEFAULT_LOOK[k] || (owned.includes(v[k]) && itemOf(v[k])?.cat === k) ? v[k] : DEFAULT_LOOK[k];
-  return { ...out, off: Array.isArray(v.off) ? v.off.filter((id) => itemOf(id)?.slot) : [] };
+  return { ...out, off: Array.isArray(v.off) ? v.off.filter((id) => itemOf(id)?.slot) : [], pos: cleanPos(v.pos) };
 };
 // 마을에 놓인 물건 id들(산 것 중 치워 두지 않은 것, 칸이 있는 것만)
 export const placedOf = (u) => { const off = villageOf(u).off; return ownedOf(u).filter((id) => itemOf(id)?.slot && !off.includes(id)); };
@@ -83,6 +96,13 @@ export function planEquip(u, kind, id) {
     return { ok: true, village: { ...v, off: v.off.includes(id) ? v.off.filter((x) => x !== id) : [...v.off, id] } };
   }
   return { ok: false };
+}
+
+// 배치 편집(칸 옮기기·좌우반전) 판정(순수) — change = { c?: 칸, f?: 0|1 }. 산 것 중 놓여 있는 물건만. → { ok, error?, village? }
+export function planArrangeFor(u, id, change) {
+  const v = villageOf(u), owned = ownedOf(u);
+  const r = planArrange(placedOf(u), v.pos, blockedCells(owned.includes('house'), owned.includes('wheel')), id, change);
+  return r.ok ? { ok: true, village: { ...v, pos: r.pos } } : r;
 }
 
 export const ticketPrice = (petCount) => TICKET_PRICES[Math.min(petCount, TICKET_PRICES.length - 1)];

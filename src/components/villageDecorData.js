@@ -1,5 +1,7 @@
 // 마을 꾸미기 상수(그림 컴포넌트와 분리 — 빠른 새로고침 규칙)
-export const DIM = { bowl: [46, 26], bottle: [28, 56], plant: [36, 46], ball: [30, 30], lamp: [28, 84], tunnel: [112, 54], seesaw: [104, 46] };
+// 도트 그림(lib/pixelSprites OBJ) 크기 × 2 = 기본 배율에서의 px 크기. 그림 크기를 바꾸면 여기도 같이.
+export const DIM = { bowl: [46, 26], bottle: [28, 56], plant: [36, 46], ball: [30, 30], lamp: [28, 84], tunnel: [112, 54], seesaw: [104, 46], fence: [88, 30],
+  cushion: [36, 28], campfire: [36, 34], bookshelf: [44, 64], dumbbell: [52, 36], punch: [30, 72], vanity: [44, 64], sofa: [84, 56], bed: [84, 68], bench: [96, 84], tent: [80, 62], arcade: [36, 66] };
 
 // 배치 칸(slot) — 이동 범위를 먹지 않도록 가장자리/뒤쪽에 둔다. row: 땅 높이에 대한 비율(back은 집·바퀴 줄), cx: 폭에 대한 비율.
 // 칸이 서로 겹치지 않게 정해져 있어서 어떤 조합으로 놓아도 겹치지 않는다(폭 402 기준 확인).

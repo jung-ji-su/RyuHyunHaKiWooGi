@@ -11,10 +11,12 @@ const fullL = (W, H, barH = 0) => {
 };
 const SMALL = { sz: 56, horizon: 104, yMin: 126, yMax: 174, speed: 36, scale: 1.5, house: { w: 66, h: 62, left: 14, base: 122 }, wheel: { w: 51, h: 66, right: 14, base: 122 } };
 const SLOTS = { bowl: { cx: 0.41, row: 'back' }, bottle: { cx: 0.59, row: 'back' }, plant: { cx: 0.075, row: 0.33 }, lamp: { cx: 0.925, row: 0.33 }, ball: { cx: 0.17, row: 0.64 }, seesaw: { cx: 0.79, row: 0.62 }, tunnel: { cx: 0.3, row: 0.93 } };
-const DIM = { bowl: [46, 26], bottle: [28, 56], plant: [36, 46], ball: [30, 30], lamp: [28, 84], tunnel: [112, 54], seesaw: [104, 46] };
+import { DIM } from './src/components/villageDecorData.js';
+import { DEFAULT_CELL, cellXY } from './src/lib/villageGrid.js';
 const geom = (W, H, barH = 0, extra = {}) => {
   const L = fullL(W, H, barH), unit = Math.min(1.3, Math.max(0.8, W / 402)), G = Math.max(1, H - L.horizon);
   const objs = Object.fromEntries(Object.keys(SLOTS).map((id) => [id, { cx: SLOTS[id].cx * W, base: SLOTS[id].row === 'back' ? L.house.base : L.horizon + SLOTS[id].row * G, hw: (DIM[id][0] * unit) / 2 }]));
+  for (const id of Object.keys(DEFAULT_CELL)) if (!objs[id]) objs[id] = { ...cellXY(DEFAULT_CELL[id], W, L), hw: (DIM[id][0] * unit) / 2 };   // 가구(미니룸 격자 칸)
   return { W, L, objs, hasHouse: true, hasWheel: true, wheelBy: null, ...extra };
 };
 
@@ -94,7 +96,7 @@ ck('후보가 없으면 null', nearestHamster([], { x: 0, y: 0 }) === null && ne
 
 // ── 모든 동작 정의의 형태 ──
 ck('모든 동작: kind·hold(양수 구간)·label 있음', Object.values(OBJ_ACTIONS).every((a) => a.kind && a.label && a.hold[0] > 0 && a.hold[1] >= a.hold[0]));
-ck('물건 종류: 집·바퀴 + 슬롯 7종', Object.keys(OBJ_ACTIONS).length === 9);
+ck('물건 종류: 집·바퀴 + 슬롯 7종 + 가구 11종', Object.keys(OBJ_ACTIONS).length === 20);
 
 // ── 무작위 입력(퍼즈): 어떤 입력에서도 결과 좌표는 땅 안의 유한값 ──
 { let s = 12345; const r = () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296; const bad = [NaN, undefined, null, Infinity, -Infinity, 1e9, -1e9, 'x'];

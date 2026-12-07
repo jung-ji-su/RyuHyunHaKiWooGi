@@ -4,11 +4,13 @@ import { keyframes } from '@mui/material/styles';
 import { alpha, B } from '../lib/constants';
 import { HouseArt, WheelArt, BroomArt } from './HamsterShop';
 import { simulatePoop, DIRTY_MS, xpPenaltyFor, cleanIntervalMs, itemOf, DEFAULT_FLOOR, DEFAULT_BG } from '../lib/hamsterEconomy';
-import { SkyArt, GiftBoxArt } from './VillageDecor';
+import { SkyArt } from './VillageDecor';
 import VillageRoom from './VillageRoom';
 import { DIM, SLOTS, TINT, LIT, PHOTO_AR } from './villageDecorData';
 import { OBJECT_ART } from './villageObjectArt';
-import { stageSprite, eggSprite, PIXEL_IMG } from '../lib/pixelSprites';
+import PixelObj from './PixelObject';
+import { assignCells, cellXY, blockedCells, flipOf, CELLS } from '../lib/villageGrid';
+import { stageSprite, eggSprite, objSprite, PIXEL_IMG } from '../lib/pixelSprites';
 import SpeechBubbleBody from './SpeechBubble';
 import { loadSpeechBubbles, randomPhrase, randomCatImg } from '../lib/speechBubbles';
 import { db } from '../firebase';
@@ -35,7 +37,7 @@ function makeLayout(W, H, fill, barH = 0) {   // barH: 아래 돌봄 버튼 줄�
   const base = Math.round(side + 10);                                  // 집·쳇바퀴는 양쪽 벽 앞에 붙여 둔다
   const edge = Math.round(W * 0.04);
   const yMin = Math.round(cy + (W / 2) * s * 0.75);                    // 햄찌 발이 벽 위로 올라가지 않게(양 끝에서 조금만 겹침)
-  return { sz, horizon, yMin, yMax: H - 32 - barH, speed: 40, scale, house: { w, h, left: edge, base }, wheel: { w: ww, h: wh, right: edge, base }, fs: '0.82rem', sceneH: H, fill: true, room: { cy, s } };
+  return { sz, horizon, yMin, yMax: H - 32 - barH, speed: 62, scale, house: { w, h, left: edge, base }, wheel: { w: ww, h: wh, right: edge, base }, fs: '0.82rem', sceneH: H, fill: true, room: { cy, s } };
 }
 
 const hop = keyframes`
@@ -224,6 +226,11 @@ function useWander({ ids, W, H, L, active, frozen, hasHouse, hasWheel, blocks = 
             laterFor(id, () => { upd(id, { hidden: false }); laterFor(id, () => rest(id), 600); }, 250);
           }, secs());
         }, 'walk', go);
+      } else if (kind === 'use') {           // use: 가구 위로 올라간다 — 햄찌는 숨고 가구 그림이 '쓰는 중'(자기·운동)으로 바뀐다
+        travel(id, plan.spot, () => {
+          upd(id, { hidden: true, mode: 'use', act: objId, dur: 0 });
+          laterFor(id, () => rest(id), secs());
+        }, 'walk', go);
       } else {                                 // act: 앞에 서서 동작(머리 위 표시 + 몸짓)
         travel(id, plan.spot, () => {
           upd(id, { mode: 'act', act: objId, dur: 0 });
@@ -337,10 +344,9 @@ function Hamster({ ent, st, size, tint, p, L, dead, egg, stage, selected, bubble
   );
 }
 
-// 똥 — 이모지 대신 CSS로 그린 세 겹 소용돌이. dirty(12시간 넘게 방치 = 오염)면 거무튀튀하고 초록 냄새 + 파리 두 마리.
-const POOP_COL = { fresh: ['#76461F', '#8A5428', '#9B6330'], dirty: ['#3B2410', '#4A2E14', '#55361A'] };
+// 똥 — 도트 그림. dirty(12시간 넘게 방치 = 오염)면 거무튀튀하고 초록 냄새 + 파리 두 마리.
 function Poop({ x, y, k, z, onTap, dirty = false, reduce = false }) {
-  const w = 24 * k, h = 20 * k, col = POOP_COL[dirty ? 'dirty' : 'fresh'];
+  const w = 24 * k, h = 20 * k;   // 도트 똥(2026-12-07)
   return (
     <Box aria-hidden={onTap ? undefined : 'true'} role={onTap ? 'button' : undefined} aria-label={onTap ? (dirty ? '오염된 똥 치우기' : '똥 치우기') : undefined} onClick={onTap ? (e) => { e.stopPropagation(); onTap(); } : undefined}
       data-dirty={dirty ? '1' : undefined}
@@ -348,10 +354,7 @@ function Poop({ x, y, k, z, onTap, dirty = false, reduce = false }) {
       '&::before': onTap ? { content: '""', position: 'absolute', left: '50%', top: '50%', width: 44, height: 44, ml: '-22px', mt: '-22px' } : undefined }}>
       <Box sx={{ position: 'absolute', inset: 0, animation: `${poopIn} 0.35s ease-out`, transformOrigin: '50% 100%', '@media (prefers-reduced-motion: reduce)': { animation: 'none' } }}>
         {dirty && <Box sx={{ position: 'absolute', left: -4 * k, right: -4 * k, bottom: -2 * k, height: 7 * k, borderRadius: '50%', bgcolor: 'rgba(85,110,30,0.35)' }} />}
-        <Box sx={{ position: 'absolute', left: 0, bottom: 0, width: w, height: 9 * k, borderRadius: '50%', bgcolor: col[0], boxShadow: 'inset 0 -2px 0 rgba(0,0,0,0.22), 0 1px 2px rgba(0,0,0,0.25)' }} />
-        <Box sx={{ position: 'absolute', left: 4 * k, bottom: 6 * k, width: 16 * k, height: 8 * k, borderRadius: '50%', bgcolor: col[1], boxShadow: 'inset 0 -2px 0 rgba(0,0,0,0.18)' }} />
-        <Box sx={{ position: 'absolute', left: 8 * k, bottom: 11 * k, width: 9 * k, height: 8 * k, borderRadius: '50% 50% 45% 45%', bgcolor: col[2], boxShadow: 'inset 0 -2px 0 rgba(0,0,0,0.15)' }} />
-        {!dirty && <Box sx={{ position: 'absolute', left: 6 * k, bottom: 8 * k, width: 4 * k, height: 2 * k, borderRadius: '50%', bgcolor: 'rgba(255,255,255,0.35)' }} />}
+        <Box component="img" src={objSprite('poop', { busy: dirty })} alt="" draggable={false} sx={{ ...PIXEL_IMG, position: 'absolute', left: 0, bottom: 0, width: w, height: w * (10 / 12) }} />
       </Box>
       {dirty && [0, 1].map((i) => (   // 냄새 물결
         <Box key={`s${i}`} sx={{ position: 'absolute', left: (6 + i * 8) * k, top: -8 * k, width: 3 * k, height: 9 * k, borderRadius: '2px', borderLeft: `${Math.max(1.5, 2 * k)}px solid rgba(110,150,40,0.85)`,
@@ -381,8 +384,11 @@ function Cloud({ left, top, s }) {
 // fill: 부모(전체 화면 영역)를 가득 채움. readOnly: 구경 모드(조작 없이 말풍선만). visiting: 구경 중 표시(점선 테두리).
 // care: 내 마을에서만 주는 돌봄 정보 {data, canInteract, feedsLeft, snackLeft, cardPoop, onAction(action, opts)}. 보상·한도 계산은 전혀 없고 전부 onAction(공용 handleAction)으로 위임한다. 구경 모드는 null.
 // poop: 저장된 마을 똥(v2 {ts,gen,cln} 또는 옛 {n,at}). cleaners: 청소부 수(처리량). onPoopClean(생성시각[]): 손으로 치우기(내 마을만, 구경 모드는 null).
-export default function HamsterVillage({ userName, main, stage, owned, pets, fill = false, readOnly = false, visiting = false, poop = null, cleaners = 0, onPoopClean = null, care = null, look = null, gifts = [], onGift = null }) {
+export default function HamsterVillage({ userName, main, stage, owned, pets, fill = false, readOnly = false, visiting = false, poop = null, cleaners = 0, onPoopClean = null, care = null, look = null, gifts = [], onGift = null, onArrange = null }) {
   const ref = useRef(null);
+  const [editing, setEditing] = useState(false);    // 꾸미기(배치 편집) 모드
+  const [sel, setSel] = useState(null);             // 꾸미기에서 고른 물건 id
+  const [editMsg, setEditMsg] = useState(null);
   const [size, setSize] = useState({ W: 0, H: 0 });
   const [bubble, setBubble] = useState(null);       // { id, text, catImg? } — catImg가 있으면 고양이식 말풍선
   useEffect(() => { loadSpeechBubbles(db); }, []);   // 메인화면 고양이와 같은 문구 목록(편집한 것 포함)을 미리 읽어 둔다
@@ -404,7 +410,13 @@ export default function HamsterVillage({ userName, main, stage, owned, pets, fil
   const placed = owned.filter((id) => itemOf(id)?.slot && !(look?.off ?? []).includes(id));
   const unit = Math.min(1.2, Math.max(0.75, W / 440));   // 물건 칸 그림 배율(378px → 0.86, 미니룸이라 예전 W/402보다 조금 작게)
   const slotAt = (id) => { const sp = SLOTS[id], G = Math.max(1, H - L.horizon); return { cx: sp.cx * W, base: sp.row === 'back' ? (L.room ? L.yMin + 6 : L.house.base) : L.horizon + sp.row * G }; };   // 미니룸: 뒷줄(먹이통·물병)은 가운데 모서리 앞
-  const blocks = fill && W ? placed.filter((id) => SLOTS[id]).map((id) => ({ id, ...slotAt(id), hw: (DIM[id][0] * unit) / 2 })) : [];
+  // 미니룸: 물건·가구는 격자 칸(lib/villageGrid)에 놓인다 — 저장된 칸(village.pos) → 기본 칸 → 빈 칸. 꾸미기 모드에서 옮기고 뒤집는다.
+  const gridOn = !!L.room;
+  const blocked = blockedCells(hasHouse, hasWheel);
+  const cellOf = gridOn ? assignCells(placed, look?.pos, blocked) : {};
+  const objAt = (id) => (gridOn ? cellXY(cellOf[id], W, L) : slotAt(id));
+  const shown = placed.filter((id) => (gridOn ? id in cellOf : !!SLOTS[id]) && DIM[id]);
+  const blocks = fill && W ? shown.map((id) => ({ id, ...objAt(id), hw: (DIM[id][0] * unit) / 2 })) : [];
   const { pos, act } = useWander({ ids, W, H: fill ? H : 0, L, active: active && !reduce, frozen: dead, hasHouse, hasWheel, blocks });
 
   // ── 똥 + 청소부 ──
@@ -501,7 +513,15 @@ export default function HamsterVillage({ userName, main, stage, owned, pets, fil
     if (r.ok) setBubble(null);
     else if (r.reason === 'busy' && r.by) setBubble({ id: r.by, text: '쳇바퀴 타는 중!' });
   };
-  const objProps = (objId) => (canObj ? { 'aria-hidden': 'true', 'data-obj': objId, onClick: () => objTap(objId), style: { cursor: 'pointer', WebkitTapHighlightColor: 'transparent', userSelect: 'none', WebkitUserSelect: 'none', WebkitTouchCallout: 'none' } } : { 'aria-hidden': 'true' });
+  const canEdit = gridOn && !!onArrange && !!care && !readOnly && !visiting;
+  const editTap = (objId) => { if (!cellOf[objId] && cellOf[objId] !== 0) { setEditMsg('집·쳇바퀴는 벽에 붙어 있어서 못 옮겨요'); return; } setSel((v) => (v === objId ? null : objId)); setEditMsg(null); };
+  const moveTo = (c) => {
+    if (!sel) { setEditMsg('먼저 옮길 물건을 눌러 주세요'); return; }
+    const res = onArrange(sel, { c });
+    setEditMsg(res?.ok ? null : '거기엔 놓을 수 없어요');
+  };
+  const flipSel = () => { if (sel) onArrange(sel, { f: flipOf(look?.pos, sel) ? 0 : 1 }); };
+  const objProps = (objId) => (editing ? { 'aria-label': `${itemOf(objId)?.name ?? objId} 고르기`, role: 'button', 'data-obj': objId, onClick: (e) => { e.stopPropagation(); editTap(objId); }, style: { cursor: 'pointer', WebkitTapHighlightColor: 'transparent' } } : canObj ? { 'aria-hidden': 'true', 'data-obj': objId, onClick: () => objTap(objId), style: { cursor: 'pointer', WebkitTapHighlightColor: 'transparent', userSelect: 'none', WebkitUserSelect: 'none', WebkitTouchCallout: 'none' } } : { 'aria-hidden': 'true' });
   const doCare = (a) => {
     if (!canCare) return;
     care.onAction(a);   // 보상·하루 한도는 공용 handleAction 한 곳 — 여기는 연출만
@@ -548,15 +568,42 @@ export default function HamsterVillage({ userName, main, stage, owned, pets, fil
       {fill && W > 0 && !L.room && placed.includes('fence') && (
         <Box aria-hidden="true" sx={{ position: 'absolute', left: 0, right: 0, top: L.horizon - 8, height: 30, zIndex: 1 }}><OBJECT_ART.fence /></Box>
       )}
-      {fill && W > 0 && placed.filter((id) => SLOTS[id]).map((id) => {
-        const Art = OBJECT_ART[id], w = DIM[id][0] * unit, h = DIM[id][1] * unit, { cx, base } = slotAt(id);   // 크기는 px로 직접(transform: scale 금지)
+      {/* 꾸미기: 칸 표시(빈 칸을 누르면 고른 물건이 그리로) */}
+      {editing && W > 0 && Array.from({ length: CELLS }, (_, c) => c).filter((c) => !blocked.includes(c)).map((c) => {
+        const q = cellXY(c, W, L), taken = Object.values(cellOf).includes(c);
         return (
-          <Box key={id} {...objProps(id)} sx={{ position: 'absolute', left: cx - w / 2, top: base - h, width: w, height: h, zIndex: Math.round(base), '&::before': canObj ? { content: '""', position: 'absolute', inset: -8 } : undefined }}>
+          <Box key={`cell${c}`} role="button" aria-label={`${c + 1}번 칸${taken ? '(물건 있음)' : ''}`} onClick={(e) => { e.stopPropagation(); moveTo(c); }}
+            sx={{ position: 'absolute', left: q.cx - q.w / 2, top: q.base - q.h * 0.62, width: q.w, height: q.h * 0.62, zIndex: 3, cursor: 'pointer', WebkitTapHighlightColor: 'transparent',
+              border: `2px dashed ${taken ? 'rgba(255,255,255,0.35)' : 'rgba(255,255,255,0.9)'}`, borderRadius: '10px', bgcolor: taken ? 'transparent' : sel ? 'rgba(255,200,230,0.28)' : 'rgba(255,255,255,0.12)' }} />
+        );
+      })}
+      {fill && W > 0 && shown.map((id) => {
+        const w = DIM[id][0] * unit, h = DIM[id][1] * unit, { cx, base } = objAt(id);   // 크기는 px로 직접(transform: scale 금지)
+        const busy = ents.some((e) => pos[e.id]?.mode === 'use' && pos[e.id]?.act === id);
+        const on = editing && sel === id;
+        return (
+          <Box key={id} {...objProps(id)} sx={{ position: 'absolute', left: cx - w / 2, top: base - h, width: w, height: h, zIndex: editing ? 4 + Math.round(base) : Math.round(base), '&::before': canObj || editing ? { content: '""', position: 'absolute', inset: -8 } : undefined,
+            outline: on ? '3px solid #FF6B9D' : 'none', outlineOffset: 3, borderRadius: '6px' }}>
             <Box sx={{ position: 'absolute', left: '8%', right: '8%', bottom: -2 * unit, height: 6 * unit, borderRadius: '50%', bgcolor: 'rgba(0,0,0,0.16)', zIndex: -1 }} />
-            <Art lit={LIT[bgId] ?? 0.4} s={unit} />
+            {OBJECT_ART[id] && !gridOn ? (() => { const Art = OBJECT_ART[id]; return <Art lit={LIT[bgId] ?? 0.4} s={unit} />; })() : <PixelObj id={id} s={unit} flip={!!flipOf(look?.pos, id)} busy={busy} lit={LIT[bgId] ?? 0.4} />}
           </Box>
         );
       })}
+      {/* 꾸미기 버튼·도구줄(내 미니룸) */}
+      {canEdit && W > 0 && !editing && (
+        <Box component="button" type="button" onClick={(e) => { e.stopPropagation(); setEditing(true); setSel(null); setEditMsg(null); }}
+          sx={{ position: 'absolute', top: dirtyN > 0 ? 48 : 8, right: 10, zIndex: 5000, minHeight: 36, px: '12px', borderRadius: '999px', border: 'none', cursor: 'pointer', font: 'inherit',
+            bgcolor: alpha('#3E2723', 'd9'), color: '#FFE0B2', fontFamily: "'Noto Sans KR',sans-serif", fontSize: '0.78rem', fontWeight: 700, boxShadow: '0 2px 8px rgba(0,0,0,0.25)' }}>🛠 꾸미기</Box>
+      )}
+      {editing && (
+        <Box onClick={(e) => e.stopPropagation()} sx={{ position: 'absolute', top: 6, left: 6, right: 6, zIndex: 5100, p: '8px 10px', borderRadius: '12px', bgcolor: alpha('#2B1D22', 'e6'), color: '#fff', fontFamily: "'Noto Sans KR',sans-serif" }}>
+          <Typography sx={{ fontSize: '0.78rem', fontWeight: 700, lineHeight: 1.4, color: '#FFE0B2', fontFamily: 'inherit' }}>{editMsg ?? (sel ? `${itemOf(sel)?.name ?? ''} — 옮길 칸을 누르세요(물건이 있으면 자리 바꾸기)` : '옮길 물건을 누르세요')}</Typography>
+          <Box sx={{ display: 'flex', gap: '6px', mt: '6px' }}>
+            <Box component="button" type="button" disabled={!sel} onClick={flipSel} sx={{ flex: 1, minHeight: 40, borderRadius: '10px', border: 'none', font: 'inherit', fontSize: '0.85rem', fontWeight: 700, cursor: sel ? 'pointer' : 'default', bgcolor: sel ? '#FF9A3C' : 'rgba(255,255,255,0.15)', color: '#fff' }}>↔ 좌우 뒤집기</Box>
+            <Box component="button" type="button" onClick={() => { setEditing(false); setSel(null); setEditMsg(null); }} sx={{ flex: 1, minHeight: 40, borderRadius: '10px', border: 'none', font: 'inherit', fontSize: '0.85rem', fontWeight: 700, cursor: 'pointer', bgcolor: '#FF6B9D', color: '#fff' }}>완료</Box>
+          </Box>
+        </Box>
+      )}
 
       {hasHouse && measured && (
         <Box {...objProps('house')} sx={{ position: 'absolute', left: L.house.left, top: L.house.base - L.house.h, width: L.house.w, height: L.house.h, zIndex: Math.round(L.house.base) }}>
@@ -591,7 +638,7 @@ export default function HamsterVillage({ userName, main, stage, owned, pets, fil
               '&::before': onGift ? { content: '""', position: 'absolute', left: '50%', top: '50%', width: 48, height: 48, ml: '-24px', mt: '-24px' } : undefined,
               animation: onGift && !reduce ? `${giftHop} 1.8s ease-in-out ${i * 0.3}s infinite` : 'none', transformOrigin: '50% 100%' }}>
             <Box sx={{ position: 'absolute', left: 4, right: 4, bottom: -2, height: 6, borderRadius: '50%', bgcolor: 'rgba(0,0,0,0.16)', zIndex: -1 }} />
-            <GiftBoxArt />
+            <PixelObj id="gift" />
           </Box>
         );
       })}
