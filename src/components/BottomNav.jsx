@@ -223,14 +223,10 @@ export default function BottomNav({ logout, colorMode = 'system', setColorMode, 
       </Drawer>
 
       {/* ── 하단 탭 바 ── */}
-      <Box data-bottom-nav sx={{
-        bgcolor: alpha(B.cream, 'f2'), backdropFilter: 'blur(8px)', WebkitBackdropFilter: 'blur(8px)',
-        borderTop: `1.5px solid ${alpha(B.pants, '22')}`,
-        display: 'flex', alignItems: 'center',
-        boxShadow: `0 -4px 24px ${alpha(B.pants, '14')}`,
-        pb: 'env(safe-area-inset-bottom, 0px)',
-        flexShrink: 0,
-      }}>
+      {/* 아이폰 Dock 같은 유리 캡슐(2026-12-07, 1.0.216) — 화면 가장자리에서 떠 있고, 반투명 + 흐림 + 얇은 밝은 테두리. 색은 index.css .glass-dock(다크 대응).
+          바깥 상자(data-bottom-nav)는 투명 여백: 크리스마스 장식(루돌프·눈 테두리)은 이 상자의 윗선을 기준으로 한다. */}
+      <Box data-bottom-nav sx={{ flexShrink: 0, px: '10px', pt: '6px', pb: 'max(10px, calc(env(safe-area-inset-bottom, 0px) - 14px))' }}>
+      <Box className="glass-dock" sx={{ display: 'flex', alignItems: 'center', borderRadius: '30px', px: '6px', py: '5px' }}>
         {navTabs.map(({ id, emoji, name, path }) => {
           const active = path ? pathname === path : false;
           return (
@@ -243,8 +239,9 @@ export default function BottomNav({ logout, colorMode = 'system', setColorMode, 
               sx={{
                 flex: 1, display: 'flex', flexDirection: 'column',
                 alignItems: 'center', justifyContent: 'center',
-                py: '10px', gap: '3px', cursor: 'pointer',
-                transition: 'transform 0.12s',
+                py: '6px', gap: '2px', cursor: 'pointer', borderRadius: '24px', minHeight: 52,
+                bgcolor: active ? 'var(--dock-active)' : 'transparent',
+                transition: 'transform 0.12s, background-color 0.2s',
                 '&:active': { transform: 'scale(0.86)' },
               }}>
               {id === 'tamagotchi' ? (
@@ -270,20 +267,15 @@ export default function BottomNav({ logout, colorMode = 'system', setColorMode, 
                 fontSize: '0.72rem', maxWidth: '100%', px: '2px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
                 fontWeight: active ? 700 : 400,
                 fontFamily: "'Noto Sans KR',sans-serif",
-                color: active ? B.pants : alpha(B.dark, '66'),
+                color: active ? B.pants : alpha(B.dark, '99'),
                 transition: 'color 0.2s',
               }}>
                 {name}
               </Typography>
-              {active && (
-                <Box sx={{
-                  width: 4, height: 4, borderRadius: '50%', bgcolor: B.pants,
-                  mt: '1px', animation: 'fadeInUp 0.2s ease',
-                }} />
-              )}
             </Box>
           );
         })}
+      </Box>
       </Box>
 
     </>

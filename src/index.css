@@ -1186,3 +1186,24 @@ h1 {
 
 /* 미니룸 도트 캔버스 — 다크 테마는 어둡게 */
 :root[data-theme="dark"] .hv-room-cv { filter: brightness(0.62) saturate(0.85); }
+/* 크리스마스: 화면 맨 위 30px 띠에 전구 줄·오너먼트가 걸린다(ChristmasDecor) → 홈피 제목줄을 그 아래로 내린다(1.0.216, 전구가 제목을 가리던 것) */
+:root[data-season="christmas"] .cy-home { padding-top: 30px; }
+/* 하단 탭바 = 아이폰 Dock 유리 캡슐(1.0.216, BottomNav.jsx) */
+.glass-dock {
+  --dock-active: rgba(255, 255, 255, 0.7);
+  background: rgba(255, 255, 255, 0.42);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  backdrop-filter: blur(22px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85), inset 0 -1px 0 rgba(0, 0, 0, 0.04), 0 8px 28px rgba(30, 40, 60, 0.16), 0 1px 3px rgba(30, 40, 60, 0.08);
+}
+:root[data-theme="dark"] .glass-dock {
+  --dock-active: rgba(255, 255, 255, 0.14);
+  background: rgba(38, 42, 52, 0.5);
+  border-color: rgba(255, 255, 255, 0.14);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 8px 28px rgba(0, 0, 0, 0.45);
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass-dock { background: rgba(255, 255, 255, 0.9); }
+  :root[data-theme="dark"] .glass-dock { background: rgba(38, 42, 52, 0.94); }
+}
