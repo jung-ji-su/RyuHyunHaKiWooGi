@@ -24,7 +24,7 @@ import { awayTo, sendHamster, bringHome, rewardPlay } from './lib/hamsterAway';
 import { tryBreed, nameBaby, namingPetOf, breedTriedToday, breedChanceOf, bornOf, BREED, PET_NAME_MAX } from './lib/hamsterEconomy';
 import { keyframes } from '@mui/material/styles';
 import { roomEventOf, ROOM_EVENTS } from './lib/roomEvent';
-import { ownedOf, petsOf, purgeNamelessPets, planWear, outfitOf, babyOutfitOf, growBabies, feedBabies, babiesToFeed, isBaby } from './lib/hamsterEconomy';
+import { openRoom, ownedOf, petsOf, purgeNamelessPets, planWear, outfitOf, babyOutfitOf, growBabies, feedBabies, babiesToFeed, isBaby } from './lib/hamsterEconomy';
 
 const COUPLE_ID = 'jisu_hyunha';
 const USERS = ['지수', '현하'];
@@ -1640,8 +1640,14 @@ export function VillagePage({ currentUser }) {
     catch (e) { console.error('햄찌 데려오기 오류:', e); setVmsg('데려오지 못했어요. 잠시 후 다시 해 주세요'); return false; }
     finally { setAwayBusy(false); }
   };
-  const onPlay = async () => {   // 같이 놀기 코인 — 하루 첫 번에만(트랜잭션)
-    try { const r = await rewardPlay(db, care.docRef, currentUser, today); if (r.ok) { care.patchMe({ coins: r.coins, playCoin: r.playCoin }); care.showCoinGain(r.coin); setVmsg(`같이 놀았어요! 오늘 첫 놀이 +${r.coin}코인 🪙`); } }
+  // 두 번째 방(2026-12-08): ???(황금열쇠)를 쓰면 문이 열린다(트랜잭션 — 열쇠 1회 소모, village.room2 = true)
+  const onUnlock = async () => {
+    const r = await openRoom(db, care.docRef, currentUser);
+    if (r.ok && !r.already) care.patchMe({ ownedItems: r.ownedItems, village: { ...(care.allData?.[currentUser]?.village ?? {}), room2: true } });
+    return r;
+  };
+  const onPlay = async () => {   // 같이 놀기 코인 — 놀 때마다 10% 확률로 1~3코인, 하루 최대 10(트랜잭션)
+    try { const r = await rewardPlay(db, care.docRef, currentUser, today); if (r.ok && r.coin > 0) { care.patchMe({ coins: r.coins, playCoin: r.playCoin }); care.showCoinGain(r.coin); setVmsg(`놀다가 코인을 주웠어요! +${r.coin}코인 🪙`); } }
     catch (e) { console.error('같이 놀기 코인 오류:', e); }
   };
 
@@ -1851,7 +1857,7 @@ export function VillagePage({ currentUser }) {
             owned={ownedOf(cur.data)} pets={petsOf(cur.data)} poop={cur.data.villagePoop} look={villageOf(cur.data)}
             cleaners={cleanersOf(cur.data)} onPoopClean={visiting ? null : care.cleanVillagePoops}
             outfit={outfitOf(cur.data)} babyOutfit={babyOutfitOf(cur.data)} stages={STAGES} care={visiting ? null : careProps} gifts={gifts} onGift={visiting ? null : openBox} onArrange={visiting ? null : care.arrange} onPhoto={visiting ? null : care.setPhoto} onFrameSide={visiting ? null : care.setFrameSide} music={bgm.playing}
-            guest={roomGuest} mainAway={roomMainAway} event={event} onPlay={roomGuest && !roomGuest.called ? onPlay : null} breed={breedProps} />
+            guest={roomGuest} mainAway={roomMainAway} event={event} onPlay={roomGuest && !roomGuest.called ? onPlay : null} breed={breedProps} onUnlock={visiting ? null : onUnlock} />
         ) : (
           <Box sx={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', p: 3, textAlign: 'center' }}>
             <Box>

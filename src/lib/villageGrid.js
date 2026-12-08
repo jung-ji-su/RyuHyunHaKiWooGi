@@ -65,13 +65,58 @@ export function planArrange(placed, pos, blocked, id, { c, f } = {}) {
   return { ok: true, pos: next };
 }
 
+// ── 두 번째 방(2026-12-08, ??? 황금열쇠로 연다) ── pos[id].r = 1이면 두 번째 방. 방마다 24칸.
+// 첫 방에 다 안 들어가는 물건(24개 초과)은 두 번째 방이 열려 있으면 그쪽에 자동으로 보인다. 닫혀 있으면 r = 1도 첫 방으로 본다.
+export const roomOfPos = (pos, id) => (pos?.[id]?.r === 1 ? 1 : 0);
+export function splitRooms(items, pos, open) {
+  const ids = items.filter(isGridItem);
+  const first = ids.filter((id) => !open || roomOfPos(pos, id) === 0);
+  const c0 = assignCells(first, pos);
+  if (!open) return [c0, {}];
+  const second = [...ids.filter((id) => roomOfPos(pos, id) === 1), ...first.filter((id) => !(id in c0))];
+  return [c0, assignCells(second, pos)];
+}
+// 옮기기·뒤집기·방 바꾸기(순수). change = { c?, f?, r? } — r을 주면 그 방의 빈 칸(기본 칸이 비어 있으면 거기)으로 간다.
+// 같은 방 안에서 물건이 있는 칸으로 옮기면 자리를 바꾼다. 결과 pos에는 두 방에 보이는 물건의 칸·방을 모두 고정해 저장한다.
+export function planArrangeRooms(items, pos, open, id, { c, f, r } = {}) {
+  if (!isGridItem(id) || !items.includes(id)) return { ok: false, error: 'item' };
+  const sp = splitRooms(items, pos, open);
+  const cur = id in sp[1] ? 1 : 0;
+  const to = r === undefined ? cur : r ? 1 : 0;
+  if (to === 1 && !open) return { ok: false, error: 'locked' };
+  const rooms = [{ ...sp[0] }, { ...sp[1] }];
+  const old = rooms[cur][id];
+  delete rooms[cur][id];
+  let target = c;
+  if (target === undefined) {
+    if (to === cur && old !== undefined) target = old;
+    else {
+      const used = new Set(Object.values(rooms[to]));
+      const d = DEFAULT_CELL[id];
+      target = !used.has(d) ? d : Array.from({ length: CELLS }, (_, k) => k).find((k) => !used.has(k));
+      if (target === undefined) return { ok: false, error: 'full' };
+    }
+  }
+  if (!okCell(target)) return { ok: false, error: 'cell' };
+  const who = Object.keys(rooms[to]).find((k) => rooms[to][k] === target);
+  if (who) {
+    if (to !== cur || old === undefined) return { ok: false, error: 'taken' };
+    rooms[to][who] = old;   // 같은 방: 자리 바꾸기
+  }
+  rooms[to][id] = target;
+  const flip = f === undefined ? flipOf(pos, id) : f ? 1 : 0;
+  const next = { ...(pos ?? {}) };
+  rooms.forEach((cells, ri) => { for (const k of Object.keys(cells)) next[k] = { c: cells[k], f: k === id ? flip : flipOf(pos, k), r: ri }; });   // r은 0도 꼭 적는다(merge 저장이라 안 적으면 예전 r: 1이 남는다)
+  return { ok: true, pos: next };
+}
+
 // 저장된 pos 정리(모르는 id·잘못된 값 버림)
 export function cleanPos(pos) {
   const out = {};
   if (!pos || typeof pos !== 'object') return out;
   for (const [id, v] of Object.entries(pos)) {
     if (!isGridItem(id) || !v || typeof v !== 'object') continue;
-    out[id] = { c: okCell(v.c) ? v.c : null, f: v.f === 1 ? 1 : 0 };
+    out[id] = { c: okCell(v.c) ? v.c : null, f: v.f === 1 ? 1 : 0, ...(v.r === 1 ? { r: 1 } : {}) };
   }
   return out;
 }

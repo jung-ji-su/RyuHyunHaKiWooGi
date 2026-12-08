@@ -14,6 +14,8 @@ import { OBJ_ACTIONS } from './src/lib/villageActions.js';
 const ART = { wall: WALLS, floor: FLOORS, door: DOORS };
 import { awayTo, planSend, sendHamster, bringHome, planPlayCoin, rewardPlay, PLAY, DUO_KEYS } from './src/lib/hamsterAway.js';
 import { roomEventOf } from './src/lib/roomEvent.js';
+import { openRoom, planOpenRoom, KEY_ID } from './src/lib/hamsterEconomy.js';
+import { splitRooms, planArrangeRooms, cleanPos, CELLS } from './src/lib/villageGrid.js';
 import { tryBreed, planBreed, nameBaby, planNameBaby, breedChanceOf, shakeBonusOf, cleanShakes } from './src/lib/hamsterEconomy.js';
 import { BGM, POST_COIN, bgmOf, playlistOf, planBuySong, buySong, planBgmEdit, editBgm, rewardPost, planVisitCount, countVisit, visitsOf, VISIT_GAP_MS, cleanSong, ilchonNameOf } from './src/lib/minihome.js';
 import { collection, addDoc, updateDoc, arrayUnion, getDocs } from 'firebase/firestore';
@@ -244,7 +246,7 @@ check('상품: 벽지·바닥·문 모두 그림이 있다', (() => { const ids 
   const PRIDE = ['w_drag', 'w_disco', 'w_tutu', 'w_drag_wig', 'w_tiara', 'w_rainbow_glass', 'w_platform', 'w_pride_flag', 'w_discoball', 'w_rainbow_cape'], BABYW = ['w_pacifier', 'w_bib', 'w_babyhat', 'w_onesie', 'w_rattle'];
   check('프라이드 옷 10종 + 아기 옷 5종: 상점에 있고 그림이 있다', [...PRIDE, ...BABYW].every((id) => SHOP_ITEMS.find((i) => i.id === id)?.cat === 'wear' && WEAR_ART_IDS.has(id)) && BABYW.every((id) => itemOf(id).baby) && PRIDE.every((id) => !itemOf(id).baby));
   check('아기 용품: 요람·유모차·놀이매트·갈이대 = 그림 크기 = DIM, 동작·기본 칸 있음 / 모빌·젖병 상점', ['cradle', 'stroller', 'playmat', 'changer'].every((id) => DIM[id][0] === OBJ_SIZE[id][0] * 2 && DIM[id][1] === OBJ_SIZE[id][1] * 2 && OBJ_ACTIONS[id] && planPurchase(rich, id, '', T, NOW_DEC).ok && placedOf({ ownedItems: [id], village: {} })[0] === id) && OBJ_SIZE.mobile && planPurchase(rich, 'baby_bottle', '', T, NOW_DEC).ok);
-  check('꾸미기 가격 인하: 가장 비싼 것 160 이하, 150 이상이던 소파 100', Math.max(...SHOP_ITEMS.filter((i) => ['object', 'wall', 'floor', 'door', 'bg'].includes(i.cat) && !i.retired).map((i) => i.price)) <= 160 && priceOf('sofa', 0) === 100);
+  check('꾸미기 가격 인하: 가장 비싼 것 160 이하, 150 이상이던 소파 100', Math.max(...SHOP_ITEMS.filter((i) => ['object', 'wall', 'floor', 'door', 'bg'].includes(i.cat) && !i.retired && i.id !== 'gold_key').map((i) => i.price)) <= 160 && priceOf('sofa', 0) === 100);
 }
 check('가격 티어: 작은 물건 ≤ 80, 전부 사면 약 1,900', priceOf('bowl', 0) <= 80 && SHOP_ITEMS.filter((i) => i.price).reduce((a, i) => a + i.price, 0) + T1 + T2 > 1500, String(SHOP_ITEMS.filter((i) => i.price).reduce((a, i) => a + i.price, 0)));
 
@@ -630,13 +632,57 @@ const gstrip = (u) => { const c = { ...u }; delete c.giftSent; delete c.giftPend
   check('planSend 순수 판정', planSend({ stage: 3, health: 10 }, '지수', '현하', 5, US).away.at === 5 && !planSend(null, '지수', '현하', 5, US).ok);
 
   await reset({ coins: 4 });
-  const rp = await Promise.all([1, 2, 3].map(() => rewardPlay(db, ref, U, T))); m = await mine();
-  check('같이 놀기 코인: 하루 1번(동시 3번)', rp.filter((x) => x.ok).length === 1 && m.coins === 4 + PLAY.coin && m.playCoin.day === T);
-  r = await rewardPlay(db, ref, U, '2026-12-02'); m = await mine();
-  check('다음 날엔 다시', r.ok && m.coins === 4 + PLAY.coin * 2);
+  r = await rewardPlay(db, ref, U, T, 0.5); m = await mine();
+  check('놀이 코인: 꽝(확률 밖)이면 아무것도 안 씀', r.ok && r.coin === 0 && m.coins === 4 && !m.playCoin);
+  r = await rewardPlay(db, ref, U, T, 0.099); m = await mine();
+  check('놀이 코인: 당첨 최대 3코인', r.coin === 3 && m.coins === 7 && m.playCoin.n === 3);
+  r = await rewardPlay(db, ref, U, T, 0); m = await mine();
+  check('놀이 코인: 당첨 최소 1코인', r.coin === 1 && m.coins === 8 && m.playCoin.n === 4);
+  const rp = await Promise.all([1, 2, 3, 4, 5].map(() => rewardPlay(db, ref, U, T, 0.099))); m = await mine();
+  check('놀이 코인: 하루 최대 10(동시 5번 당첨도 넘지 않음)', m.playCoin.n === 10 && m.coins === 4 + 10 && rp.filter((x) => x.coin > 0).reduce((a, x) => a + x.coin, 0) === 6);
+  r = await rewardPlay(db, ref, U, T, 0); m = await mine();
+  check('놀이 코인: 10 채운 뒤엔 거부', r.error === 'cap' && m.coins === 14);
+  r = await rewardPlay(db, ref, U, '2026-12-02', 0.05); m = await mine();
+  check('다음 날엔 다시(0부터)', r.ok && r.coin === 2 && m.playCoin.n === 2 && m.coins === 16);
   check('같이 놀기 코인은 상대 코인 무변화', (await getDoc(ref)).data()['현하'].coins === 7);
-  check('planPlayCoin 순수', planPlayCoin({ playCoin: { day: T } }, T).error === 'done' && planPlayCoin({}, T).coin === PLAY.coin);
+  check('planPlayCoin 순수: 확률·범위·상한·옛 값', planPlayCoin({}, T, 0.1).coin === 0 && planPlayCoin({}, T, 0.0333).coin === 1 && planPlayCoin({}, T, 0.0667).coin === 3 && planPlayCoin({ playCoin: { day: T, n: 9 } }, T, 0.09).coin === 1 && planPlayCoin({ playCoin: { day: T } }, T, 0).coin === 1 && planPlayCoin({}, T, NaN).coin === 0);
+  { let won = 0, sum = 0; for (let i = 0; i < 10000; i++) { const p = planPlayCoin({}, T, (i + 0.5) / 10000); if (p.coin) { won++; sum += p.coin; } } check('놀이 코인: 당첨 확률 10%, 평균 2코인', won === 1000 && Math.abs(sum / won - 2) < 0.01); }
   check('같이 놀기 종류 3개', DUO_KEYS.join() === 'kiss,dance,tag');
+
+  // ── 두 번째 방(??? 황금열쇠, 2026-12-08) ──
+  await reset({ coins: 350, ownedItems: ['house', 'wheel'] });
+  r = await purchaseItem(db, ref, U, KEY_ID, '', T); m = await mine();
+  check('???(황금열쇠) 300코인에 구매', r.ok && m.coins === 50 && m.ownedItems.includes(KEY_ID) && itemOf(KEY_ID).name === '???' && itemOf(KEY_ID).price === 300 && !itemOf(KEY_ID).slot);
+  check('열쇠 없으면 문이 안 열림(순수)', planOpenRoom({ ownedItems: [] }).error === 'nokey');
+  const op = await Promise.all([1, 2, 3].map(() => openRoom(db, ref, U))); m = await mine();
+  check('문 열기: 열쇠 1회 소모, room2 저장(동시 3번)', op.every((x) => x.ok) && op.filter((x) => !x.already).length >= 1 && !m.ownedItems.includes(KEY_ID) && m.village.room2 === true && villageOf(m).room2 && m.coins === 50);
+  r = await openRoom(db, ref, U);
+  check('이미 열린 방은 그대로(열쇠 없어도)', r.ok && r.already);
+  check('방을 연 뒤엔 ???를 다시 못 산다', planPurchase({ ...m, coins: 999 }, KEY_ID, '', T).error === 'owned');
+  check('room2는 다른 꾸미기 저장에도 남는다(villageOf)', planEquip({ ...m, ownedItems: [...m.ownedItems, 'wall_cream'] }, 'wall', 'wall_cream').village.room2 === true);
+  check('문 열기는 상대 문서 무변화', (await getDoc(ref)).data()['현하'].coins === 7);
+  {
+    const many = ['house', 'wheel', 'plant', 'ball', 'seesaw', 'tunnel', 'sofa', 'bench', 'bed', 'vanity', 'cushion', 'punch', 'tent', 'campfire', 'arcade', 'bookshelf', 'table', 'xmas_tree', 'turntable', 'bath', 'cradle', 'stroller', 'playmat', 'changer', 'lamp_stand', 'moodlight', 'candles', 'fishbowl'];
+    const [a0, a1] = splitRooms(many, {}, false);
+    check('방 1개: 24칸까지만 보인다', Object.keys(a0).length === CELLS && !Object.keys(a1).length);
+    const [b0, b1] = splitRooms(many, {}, true);
+    check('방이 열리면 넘친 물건은 두 번째 방에', Object.keys(b0).length === CELLS && Object.keys(b1).length === many.length - CELLS);
+    let p = planArrangeRooms(many, {}, true, 'sofa', { r: 1 });
+    const [c0, c1] = splitRooms(many, p.pos, true);
+    check('옆방으로 옮기기: sofa가 두 번째 방, 겹침 없음', p.ok && 'sofa' in c1 && !('sofa' in c0) && new Set(Object.values(c1)).size === Object.keys(c1).length && new Set(Object.values(c0)).size === Object.keys(c0).length);
+    check('r은 0도 적는다(merge 저장 대비)', p.pos.house.r === 0 && p.pos.sofa.r === 1 && cleanPos(p.pos).sofa.r === 1 && !('r' in cleanPos(p.pos).house));
+    const back = planArrangeRooms(many, p.pos, true, 'sofa', { r: 0 });
+    check('옮긴 자리만큼 첫 방에 빈 칸 → 다시 돌아올 수 있음', back.ok && back.pos.sofa.r === 0);
+    { const fullPos = {}; Object.entries(b0).forEach(([k, c]) => { fullPos[k] = { c, f: 0, r: 0 }; }); Object.entries(b1).forEach(([k, c]) => { fullPos[k] = { c, f: 0, r: 1 }; }); const mv = Object.keys(b1)[0]; check('첫 방이 꽉 차 있으면 못 돌아온다', planArrangeRooms(many, fullPos, true, mv, { r: 0 }).error === 'full'); }
+    const few = ['house', 'wheel', 'plant', 'sofa'];
+    p = planArrangeRooms(few, {}, true, 'plant', { r: 1 });
+    const q = planArrangeRooms(few, p.pos, true, 'plant', { r: 0 });
+    check('옆방 갔다가 다시 첫 방으로', p.ok && q.ok && q.pos.plant.r === 0 && 'plant' in splitRooms(few, q.pos, true)[0]);
+    check('방이 닫혀 있으면 옆방으로 못 보냄', planArrangeRooms(few, {}, false, 'plant', { r: 1 }).error === 'locked');
+    const s1 = planArrangeRooms(few, p.pos, true, 'sofa', { r: 1 }), sw = planArrangeRooms(few, s1.pos, true, 'sofa', { c: s1.pos.plant.c });
+    check('두 번째 방 안에서 자리 바꾸기', sw.ok && sw.pos.sofa.c === s1.pos.plant.c && sw.pos.plant.c === s1.pos.sofa.c && sw.pos.sofa.r === 1 && sw.pos.plant.r === 1);
+    check('planArrangeFor가 room2를 따른다', planArrangeFor({ ownedItems: few, village: { room2: true } }, 'plant', { r: 1 }).village.pos.plant.r === 1 && planArrangeFor({ ownedItems: few, village: {} }, 'plant', { r: 1 }).error === 'locked');
+  }
 
   const ev = (l) => roomEventOf(l)?.kind ?? null;
   check('캘린더: 일정 없음/평범 → 장식 없음', ev([]) === null && ev(null) === null && ev([{ title: '장보기', category: '개인일정' }]) === null);

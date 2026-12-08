@@ -1,7 +1,7 @@
 // 햄찌 마을 경제 — 코인 획득량·상점 가격·입양 한도, 그리고 원자적 구매.
 // 설계 근거는 CLAUDE.md "햄찌 마을 경제". 숫자를 바꾸면 이미 쌓인 코인의 가치가 달라지니 신중하게.
 import { runTransaction } from 'firebase/firestore';
-import { cleanPos, planArrange, blockedCells, gridItemsOf } from './villageGrid.js';
+import { cleanPos, planArrangeRooms, gridItemsOf } from './villageGrid.js';
 import { kstYmd } from './xmas.js';
 
 // 행동별 코인(XP와 별개, 스트릭 배율 없음). 모든 행동이 하루 횟수 제한이라 하루 약 20, 최대 약 30.
@@ -64,6 +64,8 @@ export const SHOP_ITEMS = [
   { id: 'bubbles', cat: 'object', name: '비눗방울 기계', desc: '비눗방울이 퐁퐁 떠올라요. 햄찌가 방울을 잡으려고 폴짝!', price: 70, unique: true, slot: true },
   { id: 'trampoline', cat: 'object', name: '트램펄린', desc: '햄찌가 올라가 통통 높이 뛰어요.', price: 90, unique: true, slot: true },
   { id: 'discoball', cat: 'object', name: '미러볼', desc: '빙글빙글 돌며 알록달록 불빛을 뿌려요. 햄찌가 그 아래서 춤춰요.', price: 110, unique: true, slot: true },
+  // 정체불명(2026-12-08) — 실은 황금열쇠. 미니룸 문을 누르면 두 번째 방이 열린다(1회 소모). 쓰임새는 일부러 안 알려 준다.
+  { id: 'gold_key', cat: 'object', name: '???', desc: '정체를 알 수 없는 반짝이는 무언가… 어디에 쓰는 걸까?', price: 300, unique: true },
   { id: 'fairy', cat: 'object', name: '별 전구', desc: '벽 위쪽에 걸리는 알록달록 별 전구 줄.', price: 70, unique: true, slot: true },
   // 벽지·바닥·문(2026-12-07 미니룸) — 하나씩 사서 섞으면 공주방(핑크·장미·레이스·대리석·로열 문), 상남자방(벽돌·콘크리트·고무 매트·철문), 캠핑(통나무·잔디·아치 문) 느낌이 난다. 테마 묶음은 없다(사용자 결정).
   { id: 'wall_cream', cat: 'wall', name: '크림 줄무늬 벽지', desc: '깔끔한 크림색 세로 줄무늬.', price: 40, unique: true },
@@ -223,8 +225,27 @@ export const villageOf = (u) => {
   for (const k of LOOK_KINDS) out[k] = v[k] === DEFAULT_LOOK[k] || (owned.includes(v[k]) && itemOf(v[k])?.cat === k) ? v[k] : DEFAULT_LOOK[k];
   const skin = {};
   for (const b of SKIN_OF) { const id = v.skin?.[b]; if (id && id !== b && owned.includes(id) && itemOf(id)?.of === b) skin[b] = id; }
-  return { ...out, skin, off: Array.isArray(v.off) ? v.off.filter((id) => itemOf(id)?.slot) : [], pos: cleanPos(v.pos), photo: photoOk(v.photo) ? v.photo : null, frameSide: v.frameSide === 'r' ? 'r' : 'l' };
+  return { ...out, skin, off: Array.isArray(v.off) ? v.off.filter((id) => itemOf(id)?.slot) : [], pos: cleanPos(v.pos), photo: photoOk(v.photo) ? v.photo : null, frameSide: v.frameSide === 'r' ? 'r' : 'l', room2: v.room2 === true };
 };
+// ── 두 번째 방(2026-12-08) ── 상점의 '???'(황금열쇠, gold_key)를 사서 미니룸 문을 누르면 열쇠가 사라지고 두 번째 방이 열린다(village.room2 = true, 그 뒤로 문은 늘 열려 있다).
+export const KEY_ID = 'gold_key';
+export function planOpenRoom(u) {
+  if (!u) return { ok: false, error: 'nodata' };
+  if (villageOf(u).room2) return { ok: true, already: true };
+  const owned = ownedOf(u);
+  if (!owned.includes(KEY_ID)) return { ok: false, error: 'nokey' };
+  return { ok: true, ownedItems: owned.filter((x) => x !== KEY_ID) };
+}
+export async function openRoom(db, docRef, user) {
+  return runTransaction(db, async (tx) => {
+    const snap = await tx.get(docRef);
+    const u = snap.exists() ? snap.data()?.[user] : null;
+    const p = planOpenRoom(u);
+    if (!p.ok || p.already) return p;
+    tx.update(docRef, { [`${user}.ownedItems`]: p.ownedItems, [`${user}.village.room2`]: true });
+    return { ok: true, ownedItems: p.ownedItems };
+  });
+}
 // 액자를 거는 벽: 'l' 왼쪽(기본, 크게) · 'r' 오른쪽(창문 옆 — 창이 조금 좁아진다)
 export const planFrameSide = (u, side) => (ownedOf(u).includes('frame') && (side === 'l' || side === 'r') ? { ok: true, village: { ...villageOf(u), frameSide: side } } : { ok: false });
 
@@ -279,7 +300,7 @@ export function planEquip(u, kind, id) {
 // 배치 편집(칸 옮기기·좌우반전) 판정(순수) — change = { c?: 칸, f?: 0|1 }. 산 것 중 놓여 있는 물건만. → { ok, error?, village? }
 export function planArrangeFor(u, id, change) {
   const v = villageOf(u), owned = ownedOf(u);
-  const r = planArrange(gridItemsOf(owned, placedOf(u)), v.pos, blockedCells(), id, change);
+  const r = planArrangeRooms(gridItemsOf(owned, placedOf(u)), v.pos, v.room2, id, change);
   return r.ok ? { ok: true, village: { ...v, pos: r.pos } } : r;
 }
 
@@ -376,6 +397,7 @@ export function planPurchase(u, itemId, name, today, now = Date.now(), rand = Ma
     if (!cleanPetName(name)) return { ok: false, error: 'name', price };
   }
   if (itemId === 'cleaner' && cleaners >= hamsterCountOf(u)) return { ok: false, error: 'cleanerFull', price };
+  if (itemId === KEY_ID && villageOf(u).room2) return { ok: false, error: 'owned', price };   // 이미 방을 열었으면 다시 살 일이 없다
   if (coins < price) return { ok: false, error: 'coins', price };
   const patch = { coins: coins - price };
   if (item.unique) patch.ownedItems = [...owned, itemId];

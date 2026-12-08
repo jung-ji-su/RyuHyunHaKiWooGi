@@ -74,7 +74,7 @@ function Thumb({ it, box = 56, stageName = '햄찌' }) {
   if (it.cat === 'wear') { const sn = it.baby ? '아기햄찌' : stageName, src = dressedSprite(sn, { [it.part]: it.id }) || stageSprite(sn); return <Box component="img" src={src} alt="" draggable={false} sx={{ ...PIXEL_IMG, width: box, height: box }} />; }
   if (it.cat === 'floor' || it.cat === 'wall' || it.cat === 'door') return <RoomSwatch kind={it.cat} id={it.id} w={Math.round(box * 0.42)} h={Math.round(box * 0.39)} />;
   if (it.cat === 'bg') return <Box sx={{ position: 'relative', width: box, height: box * 0.93, borderRadius: '12px', overflow: 'hidden' }}><SkyArt id={it.id} /></Box>;
-  if ((it.slot || it.cat === 'skin' || SKIN_OF.includes(it.id) || it.id === 'baby_bottle') && OBJ_SIZE[it.id]) {   // 도트 물건·가구 — 칸에 맞춰 줄인다(키울 땐 최대 1.4배)
+  if ((it.slot || it.cat === 'skin' || SKIN_OF.includes(it.id) || it.id === 'baby_bottle' || it.id === 'gold_key') && OBJ_SIZE[it.id]) {   // 도트 물건·가구 — 칸에 맞춰 줄인다(키울 땐 최대 1.4배)
     const [w0, h0] = OBJ_SIZE[it.id], sc = Math.min((box * 0.86) / (w0 * 2), (box * 0.8) / (h0 * 2), 1.4);
     return <PixelObj id={it.id} s={sc} lit={0.4} />;
   }
@@ -153,7 +153,7 @@ export function ShopDialog({ open, onClose, db, docRef, userName, me, today, onP
     return { price, has, equipKind, on, full, state, short: !has && !full && coins < price };
   };
   const HOME_ORDER = { house: 0, wheel: 1, bed: 2 };   // 집·바퀴·침대 탭: 종류별로 묶고 그 안에서 가격순
-  const listFor = (cat) => [...(FREE[cat] ? [FREE[cat]] : []), ...shopItemsFor(cat, owned)].sort((a, b) => (cat === 'home' ? HOME_ORDER[a.of ?? a.id] - HOME_ORDER[b.of ?? b.id] : 0) || priceFor(a) - priceFor(b));   // 가격 오름차순(기본 무료가 맨 앞)
+  const listFor = (cat) => [...(FREE[cat] ? [FREE[cat]] : []), ...shopItemsFor(cat, owned).filter((i) => !(i.id === 'gold_key' && vlook.room2))].sort((a, b) => (cat === 'home' ? HOME_ORDER[a.of ?? a.id] - HOME_ORDER[b.of ?? b.id] : 0) || priceFor(a) - priceFor(b));   // 가격 오름차순(기본 무료가 맨 앞)
 
   const buyOne = async (id, nm = '') => {
     const r = await purchaseItem(db, docRef, userName, id, nm, today);

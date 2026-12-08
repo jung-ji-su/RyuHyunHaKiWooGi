@@ -8,7 +8,8 @@
 import { runTransaction, increment } from 'firebase/firestore';
 import { coinsOf } from './hamsterEconomy.js';
 
-export const PLAY = { coin: 3 };
+// 같이 놀기 코인(2026-12-08 개편): 뽀뽀·춤·술래잡기 한 번마다 chance 확률로 1~max코인, 하루 cap까지(예전 '하루 첫 놀이 3코인'은 없앴다)
+export const PLAY = { chance: 0.1, max: 3, cap: 10 };
 export const DUO = [
   { k: 'kiss', emoji: '💕', label: '뽀뽀하기' },
   { k: 'dance', emoji: '🎶', label: '같이 춤추기' },
@@ -54,18 +55,24 @@ export async function bringHome(db, docRef, me) {
   });
 }
 
-// 같이 놀기 코인(하루 1번, 노는 사람 각자)
-export function planPlayCoin(u, today) {
+// 같이 놀기 코인(노는 사람 각자). roll = 0~1 난수 하나: roll < chance면 당첨, 코인 = 1 + floor(roll/chance × max)(1~max), 하루 cap을 넘지 않게 자른다.
+// playCoin = { day, n }(오늘 받은 놀이 코인 합). 예전 값 { day }만 있으면 n = 0으로 본다. 꽝이면 아무것도 쓰지 않는다.
+export const playCoinToday = (u, today) => (u?.playCoin?.day === today && Number.isFinite(u.playCoin.n) ? Math.max(0, u.playCoin.n) : 0);
+export function planPlayCoin(u, today, roll) {
   if (!u) return { ok: false, error: 'nodata' };
-  if (u.playCoin?.day === today) return { ok: false, error: 'done' };
-  return { ok: true, coin: PLAY.coin, playCoin: { day: today } };
+  const n = playCoinToday(u, today);
+  if (n >= PLAY.cap) return { ok: false, error: 'cap' };
+  const r = Number.isFinite(roll) ? Math.min(Math.max(roll, 0), 0.999999) : 1;
+  if (r >= PLAY.chance) return { ok: true, coin: 0 };
+  const coin = Math.min(1 + Math.floor((r / PLAY.chance) * PLAY.max), PLAY.max, PLAY.cap - n);
+  return { ok: true, coin, playCoin: { day: today, n: n + coin } };
 }
-export async function rewardPlay(db, docRef, me, today) {
+export async function rewardPlay(db, docRef, me, today, roll = Math.random()) {
   return runTransaction(db, async (tx) => {
     const snap = await tx.get(docRef);
     const u = snap.exists() ? snap.data()?.[me] : null;
-    const p = planPlayCoin(u, today);
-    if (!p.ok) return p;
+    const p = planPlayCoin(u, today, roll);
+    if (!p.ok || !p.coin) return p;
     tx.update(docRef, { [`${me}.coins`]: increment(p.coin), [`${me}.playCoin`]: p.playCoin });
     return { ok: true, coin: p.coin, playCoin: p.playCoin, coins: coinsOf(u) + p.coin };
   });
