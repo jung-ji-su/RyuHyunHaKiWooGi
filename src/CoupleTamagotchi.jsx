@@ -1624,7 +1624,7 @@ export function VillagePage({ currentUser }) {
       const r = await sendHamster(db, care.docRef, currentUser, otherUser, USERS);
       if (!r.ok) { setVmsg(r.error === 'egg' ? '알은 아직 못 걸어요 🥚' : r.error === 'dead' ? '햄찌가 쉬고 있어서 못 가요' : '잠시 후 다시 해 주세요'); setView('mine'); return; }
       care.patchMe({ away: r.away });
-      if (!r.same) addDoc(collection(db, 'notifications'), { writer: currentUser, type: 'hamster_visit', content: `🐹 ${currentUser}의 햄찌가 ${otherUser}네 미니홈피에 놀러 왔어요! 같이 놀아 주세요`, createdAt: serverTimestamp(), isRead: false }).catch((e) => console.error('햄찌 방문 알림 오류:', e));
+      // 놀러 왔다는 알림은 보내지 않는다(2026-12-08 사용자 요청) — 상대가 홈피를 열면 손님 햄찌로 보인다
       setVmsg(`🧳 ${currentUser} 햄찌가 ${otherUser}네 놀러 왔어요! 손님 햄찌를 눌러 같이 놀아요`);
       setView('partner'); load(otherUser, setPartner);
     } catch (e) { console.error('햄찌 보내기 오류:', e); setVmsg('보내지 못했어요. 잠시 후 다시 해 주세요'); }
@@ -1768,10 +1768,6 @@ export function VillagePage({ currentUser }) {
             <Box sx={{ borderRadius: '999px', bgcolor: alpha(B.cream, 'f0') }}><CoinPill coins={coinsOf(md)} gain={care.coinGain} onClick={() => setShopOpen(true)} /></Box>
             <Box component="button" type="button" aria-label="드레스룸 열기" onClick={() => setShopOpen('wear')}
               sx={{ width: 44, height: 44, p: 0, borderRadius: '50%', border: `1.5px solid ${alpha(B.pants, '55')}`, bgcolor: alpha(B.cream, 'f0'), fontSize: '1.25rem', lineHeight: 1, cursor: 'pointer' }}>👗</Box>
-            {!myAway && !md.isDead && (md.stage ?? 0) > 0 && (   // 햄찌 놀러 보내기 — 상대 홈피로 바로 넘어간다
-              <Box component="button" type="button" onClick={sendMine} disabled={awayBusy} aria-label={`${otherUser}집에 햄찌 보내기`}
-                sx={{ height: 36, px: '10px', borderRadius: '999px', border: `1.5px solid ${alpha('#FF6B9D', '88')}`, bgcolor: alpha(B.cream, 'f0'), color: '#C2185B', fontFamily: "'Noto Sans KR',sans-serif", fontSize: '0.74rem', fontWeight: 800, lineHeight: 1, cursor: 'pointer', whiteSpace: 'nowrap' }}>🐹 {otherUser}집에 보내기</Box>
-            )}
           </Box>
         )}
         {/* 위쪽 알림 줄: 상대가 다녀갔다는 표시 + 방금 연 목소리 재생 카드 */}
@@ -1781,6 +1777,10 @@ export function VillagePage({ currentUser }) {
             <Typography sx={{ fontSize: '0.76rem', fontWeight: 700, color: '#C2185B', fontFamily: "'Noto Sans KR',sans-serif", whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{ROOM_EVENTS[event.kind].emoji} 오늘은 {event.titles[0] || ROOM_EVENTS[event.kind].label}{event.titles.length > 1 ? ` 외 ${event.titles.length - 1}` : ''}</Typography>
             <Box component="button" type="button" aria-label="장식 안내 닫기" onClick={() => setEventHide(true)} sx={{ width: 32, height: 32, flexShrink: 0, border: 'none', bgcolor: 'transparent', color: alpha(B.dark, '88'), cursor: 'pointer', font: 'inherit' }}>✕</Box>
           </Box>
+        )}
+        {!visiting && md && !myAway && !md.isDead && (md.stage ?? 0) > 0 && (   // 햄찌 놀러 보내기 — 코인 줄 아래 따로(한 줄에 두면 좁은 폭에서 꾸미기 버튼과 겹쳤다)
+          <Box component="button" type="button" onClick={sendMine} disabled={awayBusy} aria-label={`${otherUser}집에 햄찌 보내기`}
+            sx={{ pointerEvents: 'auto', alignSelf: 'flex-start', height: 36, px: '12px', borderRadius: '999px', border: `1.5px solid ${alpha('#FF6B9D', '88')}`, bgcolor: alpha(B.cream, 'f0'), color: '#C2185B', fontFamily: "'Noto Sans KR',sans-serif", fontSize: '0.76rem', fontWeight: 800, lineHeight: 1, cursor: 'pointer', whiteSpace: 'nowrap', boxShadow: '0 1px 4px rgba(0,0,0,0.12)' }}>🐹 {otherUser}집에 보내기</Box>
         )}
         {!visiting && myAway && (   // 내 햄찌가 놀러 가 있는 동안: 메인 햄찌는 방에 없고 돌봄 버튼 대신 여기서 데려온다
           <Box role="status" sx={{ pointerEvents: 'auto', display: 'flex', alignItems: 'center', gap: '6px', px: '12px', py: '8px', borderRadius: '14px', bgcolor: alpha(B.cream, 'f6'), border: `1.5px solid ${alpha('#FF6B9D', '77')}`, boxShadow: '0 2px 10px rgba(0,0,0,0.16)' }}>

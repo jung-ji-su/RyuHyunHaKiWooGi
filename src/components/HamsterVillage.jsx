@@ -3,7 +3,7 @@ import { Box, Typography } from '@mui/material';
 import { keyframes } from '@mui/material/styles';
 import { alpha, B } from '../lib/constants';
 import { HouseArt, WheelArt, BroomArt } from './HamsterShop';
-import { simulatePoop, DIRTY_MS, xpPenaltyFor, cleanIntervalMs, itemOf, DEFAULT_FLOOR, DEFAULT_BG, petStageOf, petScaleOf, genderOf, isBaby, nextGrowOf } from '../lib/hamsterEconomy';
+import { simulatePoop, DIRTY_MS, xpPenaltyFor, cleanIntervalMs, itemOf, DEFAULT_FLOOR, DEFAULT_BG, petStageOf, petScaleOf, genderOf, isBaby } from '../lib/hamsterEconomy';
 import { SkyArt } from './VillageDecor';
 import VillageRoom from './VillageRoom';
 import { DIM, SLOTS, PHOTO_AR } from './villageDecorData';
@@ -16,8 +16,6 @@ import { assignCells, cellXY, flipOf, CELLS, gridItemsOf } from '../lib/villageG
 import { stageSprite, eggSprite, objSprite, walkSprite, cleanerSprite, dressedSprite, PIXEL_IMG } from '../lib/pixelSprites';
 import SpeechBubbleBody from './SpeechBubble';
 import FramePhotoPicker from './FramePhotoPicker';
-import { loadSpeechBubbles, randomPhrase, randomCatImg } from '../lib/speechBubbles';
-import { db } from '../firebase';
 import { OBJ_ACTIONS, planCommand, groundBounds, clampSpot, houseDoorOf, wheelSpotOf } from '../lib/villageActions';
 import RoomEventDecor from './RoomEventDecor';
 import { DUO } from '../lib/hamsterAway';
@@ -454,8 +452,9 @@ function Hamster({ ent, st, size, tint, p, L, dead, egg, stage, selected, bubble
   return (
     <Box data-hid={ent.id} onClick={(e) => { e.stopPropagation(); onTap(); }}
       role="button" tabIndex={0} aria-label={`${ent.name} 햄찌`} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onTap(); } }}
-      style={{ transform: `translate3d(${p.x}px, ${p.y - SZ}px, 0)`, transition: `transform ${p.dur}s linear, opacity 0.35s ease`, opacity: p.hidden ? 0 : 1, zIndex: onWheel ? 4000 : bubble ? 4600 : Math.round(p.y), pointerEvents: p.hidden ? 'none' : 'auto' }}
-      sx={{ position: 'absolute', left: 0, top: 0, width: SZ, height: SZ, cursor: 'pointer', userSelect: 'none', WebkitUserSelect: 'none', WebkitTouchCallout: 'none', willChange: p.dur ? 'transform' : 'auto', WebkitTapHighlightColor: 'transparent', outline: 'none' }}>
+      // 위치는 left/top px로(transform 금지): iPhone에서 탭한 뒤 translate가 빠져 햄찌가 왼쪽 위 구석(0,0)으로 튀던 버그(1.0.224 실기기 제보) — 집이 쪼그라들던 1.0.179와 같은 종류
+      style={{ left: p.x, top: p.y - SZ, transition: `left ${p.dur}s linear, top ${p.dur}s linear, opacity 0.35s ease`, opacity: p.hidden ? 0 : 1, zIndex: onWheel ? 4000 : bubble ? 4600 : Math.round(p.y), pointerEvents: p.hidden ? 'none' : 'auto' }}
+      sx={{ position: 'absolute', width: SZ, height: SZ, cursor: 'pointer', userSelect: 'none', WebkitUserSelect: 'none', WebkitTouchCallout: 'none', WebkitTapHighlightColor: 'transparent', outline: 'none' }}>
       {/* 큰 터치 영역(44pt 이상) */}
       <Box sx={{ position: 'absolute', left: '50%', top: '50%', width: touch, height: touch, ml: `${-touch / 2}px`, mt: `${-touch / 2}px` }} />
       {!onWheel && <Box aria-hidden="true" sx={{ position: 'absolute', left: '50%', bottom: -2 * k, width: 36 * k * depth * (shade?.sx ?? 1), height: 8 * k, ml: `${-18 * k * depth * (shade?.sx ?? 1) + (shade?.dx ?? 0) * k}px`, borderRadius: '50%', bgcolor: `rgba(0,0,0,${shade?.o ?? 0.18})` }} />}
@@ -505,9 +504,12 @@ function Hamster({ ent, st, size, tint, p, L, dead, egg, stage, selected, bubble
           <SpeechBubbleBody text={bubble.text} catImg={bubble.catImg} color={stage.color} tailX={`calc(50% + ${-bdx}px)`} tail={below ? 'up' : 'down'} />
         </Box>
       ) : (
-        <Box role="status" sx={{ position: 'absolute', left: '50%', bottom: SZ + 2, transform: 'translateX(-50%)', px: '8px', py: '3px', borderRadius: '10px', whiteSpace: 'nowrap', zIndex: 900,
-          bgcolor: B.cream, border: `1.5px solid ${stage.color}`, boxShadow: '0 2px 6px rgba(0,0,0,0.15)' }}>
-          <Typography sx={{ fontSize: L.fs, lineHeight: 1.3, fontFamily: "'Noto Sans KR',sans-serif", fontWeight: 700, color: B.dark }}>{bubble.text}</Typography>
+        <Box sx={{ position: 'absolute', left: (W > 232 ? Math.max(114, Math.min(W - 114, p.x + SZ / 2)) : W / 2) - p.x - 108, width: 216, bottom: SZ + 2, display: 'flex', justifyContent: 'center', pointerEvents: 'none', zIndex: 900 }}>
+          {/* 마을 좌우 밖으로 잘리지 않게 안쪽으로 민 216px 칸의 가운데(transform 없음 — iOS에서 빠지던 전례) */}
+          <Box role="status" sx={{ px: '8px', py: '3px', borderRadius: '10px', maxWidth: 196, textAlign: 'center', wordBreak: 'keep-all',
+            bgcolor: B.cream, border: `1.5px solid ${stage.color}`, boxShadow: '0 2px 6px rgba(0,0,0,0.15)' }}>
+            <Typography sx={{ fontSize: L.fs, lineHeight: 1.3, fontFamily: "'Noto Sans KR',sans-serif", fontWeight: 700, color: B.dark }}>{bubble.text}</Typography>
+          </Box>
         </Box>
       ))}
     </Box>
@@ -520,7 +522,7 @@ function Poop({ x, y, k, z, onTap, dirty = false, reduce = false }) {
   return (
     <Box aria-hidden={onTap ? undefined : 'true'} role={onTap ? 'button' : undefined} aria-label={onTap ? (dirty ? '오염된 똥 치우기' : '똥 치우기') : undefined} onClick={onTap ? (e) => { e.stopPropagation(); onTap(); } : undefined}
       data-dirty={dirty ? '1' : undefined}
-      style={{ transform: `translate3d(${x}px, ${y - h}px, 0)`, zIndex: z }} sx={{ position: 'absolute', left: 0, top: 0, width: w, height: h, pointerEvents: onTap ? 'auto' : 'none', cursor: onTap ? 'pointer' : 'default', WebkitTapHighlightColor: 'transparent',
+      style={{ left: x, top: y - h, zIndex: z }} sx={{ position: 'absolute', width: w, height: h, pointerEvents: onTap ? 'auto' : 'none', cursor: onTap ? 'pointer' : 'default', WebkitTapHighlightColor: 'transparent',
       '&::before': onTap ? { content: '""', position: 'absolute', left: '50%', top: '50%', width: 44, height: 44, ml: '-22px', mt: '-22px' } : undefined }}>
       <Box sx={{ position: 'absolute', inset: 0, animation: `${poopIn} 0.35s ease-out`, transformOrigin: '50% 100%', '@media (prefers-reduced-motion: reduce)': { animation: 'none' } }}>
         {dirty && <Box sx={{ position: 'absolute', left: -4 * k, right: -4 * k, bottom: -2 * k, height: 7 * k, borderRadius: '50%', bgcolor: 'rgba(85,110,30,0.35)' }} />}
@@ -562,7 +564,6 @@ export default function HamsterVillage({ breed = null, guest = null, mainAway = 
   const [picking, setPicking] = useState(false);    // 액자 사진 고르기 창
   const [size, setSize] = useState({ W: 0, H: 0 });
   const [bubble, setBubble] = useState(null);       // { id, text, catImg? } — catImg가 있으면 고양이식 말풍선
-  useEffect(() => { loadSpeechBubbles(db); }, []);   // 메인화면 고양이와 같은 문구 목록(편집한 것 포함)을 미리 읽어 둔다
   const [fb, setFb] = useState(null);               // 메뉴 위 잠깐 피드백 {text, key}
   const [happy, setHappy] = useState(0);
   const active = useSceneActive(ref);
@@ -708,17 +709,11 @@ export default function HamsterVillage({ breed = null, guest = null, mainAway = 
   const tap = (ent) => {
     if (ent.main && canCare && !dead && pos.main?.mode === 'wheel') { setBubble({ id: ent.id, text: '쳇바퀴 타는 중!' }); return; }
     if (dead && ent.main) { setBubble({ id: ent.id, text: '떠났어요…' }); return; }
-    if (ent.guest) {   // 손님 햄찌: 같이 놀기 메뉴(이 방 주인 햄찌가 집에 있고 건강할 때) 또는 인사
-      if (canDuo) { setDuoOpen(true); setBubble(null); return; }
-      setBubble({ id: 'guest', text: guest.mine ? `${userName}네 놀러 왔어요! 🧳` : `${guest.name}의 햄찌가 놀러 왔어요 🧳` });
-      return;
-    }
-    if (ent.pet && isBaby(ent.pet)) {   // 아기 햄찌: 성별 · 지금 단계 · 다음 성장까지
-      const g = genderOf(ent.pet), nx = nextGrowOf(ent.pet), cap = petStageOf(ent.pet, main.stage) < petStageOf(ent.pet, 99);
-      setBubble({ id: ent.id, text: `${g ? `${g.emoji} ${g.label} · ` : ''}${stageFor(ent).name} · ${nx == null ? '다 컸어요! 🎉' : cap ? '엄마 햄찌만큼 컸어요' : `다음 성장까지 ${nx}점`}` });
-      return;
-    }
-    setBubble({ id: ent.id, text: randomPhrase(), catImg: randomCatImg() });
+    // 2026-12-08 사용자 요청: 내 햄찌(메인·아기)를 누르면 아무것도 안 뜬다. 상대 햄찌(내 방의 손님 / 상대 방의 주인)를 누르면 같이 놀기 메뉴.
+    const partnerHam = visiting ? ent.main : ent.guest;
+    if (!partnerHam) return;
+    if (canDuo) { setDuoOpen(true); setBubble(null); return; }
+    if (visiting && !guest) setBubble({ id: ent.id, text: '내 햄찌를 보내면 같이 놀 수 있어요 🐹' });
   };
   // 같이 놀기(손님 햄찌 ↔ 이 방 주인 햄찌) — 연출은 useWander, 코인(하루 첫 번)은 부모(onPlay)
   const [duoOpen, setDuoOpen] = useState(false);
