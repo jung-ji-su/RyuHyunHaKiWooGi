@@ -12,6 +12,8 @@ import { putOn, takeOff, cleanOutfit, outfitOf, planWear, WEAR_PARTS, babyOutfit
 import { DIM } from './src/components/villageDecorData.js';
 import { OBJ_ACTIONS } from './src/lib/villageActions.js';
 const ART = { wall: WALLS, floor: FLOORS, door: DOORS };
+import { awayTo, planSend, sendHamster, bringHome, planPlayCoin, rewardPlay, PLAY, DUO_KEYS } from './src/lib/hamsterAway.js';
+import { roomEventOf } from './src/lib/roomEvent.js';
 import { BGM, POST_COIN, bgmOf, playlistOf, planBuySong, buySong, planBgmEdit, editBgm, rewardPost, planVisitCount, countVisit, visitsOf, VISIT_GAP_MS, cleanSong, ilchonNameOf } from './src/lib/minihome.js';
 import { collection, addDoc, updateDoc, arrayUnion, getDocs } from 'firebase/firestore';
 import { simulatePoop, dirtyCount, xpPenaltyFor, xpMultOf, scaleXp, userPoop, removePoops, poopCoinFor, cleanersOf, cleanerPrice, CLEANER_PRICES, POOP_COIN_DAY, POOP_V2_EPOCH, DIRTY_MS } from './src/lib/hamsterEconomy.js';
@@ -582,6 +584,47 @@ const gstrip = (u) => { const c = { ...u }; delete c.giftSent; delete c.giftPend
   const anon = env.unauthenticatedContext().firestore();
   let denied = false; try { await getDocs(collection(anon, 'minihome', '현하', 'guestbook')); } catch { denied = true; }
   check('로그인 안 한 사람은 방명록 못 읽음', denied);
+}
+
+// ── 햄찌 놀러 보내기 · 같이 놀기 코인 · 캘린더 연동(2026-12-08) ──
+{
+  const US = ['지수', '현하'];
+  await reset({ coins: 10, health: 80 });
+  let r = await sendHamster(db, ref, U, '현하', US, 1000); let m = await mine();
+  check('햄찌 보내기: 내 away 한 필드만', r.ok && m.away.to === '현하' && m.away.at === 1000 && m.coins === 10 && m.stage === 1);
+  const hd0 = (await getDoc(ref)).data()['현하'];
+  check('보내기는 상대 문서를 안 건드림', hd0.coins === 7 && hd0.away === undefined && hd0.guest === undefined);
+  r = await sendHamster(db, ref, U, '현하', US, 2000); m = await mine();
+  check('이미 가 있으면 그대로(멱등, 시각 유지)', r.ok && r.same && m.away.at === 1000);
+  check('자기 집·모르는 사람에겐 못 보냄', !(await sendHamster(db, ref, U, U, US)).ok && !(await sendHamster(db, ref, U, '누구', US)).ok);
+  const rr = await Promise.all([1, 2, 3].map(() => bringHome(db, ref, U))); m = await mine();
+  check('데려오기(동시 3번도 안전)', rr.every((x) => x.ok) && m.away === null && m.coins === 10);
+  await reset({ stage: 0, health: 80 });
+  check('알은 못 감', (await sendHamster(db, ref, U, '현하', US)).error === 'egg');
+  await reset({ stage: 2, health: 0 });
+  check('건강 0이면 못 감', (await sendHamster(db, ref, U, '현하', US)).error === 'dead');
+  await reset({ stage: 2, health: 50, isDead: true });
+  check('죽은 햄찌는 못 감', (await sendHamster(db, ref, U, '현하', US)).error === 'dead');
+  check('awayTo: 깨진 값·자기 자신은 집에 있는 것으로', awayTo({ away: { to: '지수' } }, '지수', US) === null && awayTo({ away: { to: 7 } }, '지수', US) === null && awayTo({ away: { to: '해커' } }, '지수', US) === null && awayTo({ away: { to: '현하' } }, '지수', US) === '현하' && awayTo(null, '지수', US) === null);
+  check('planSend 순수 판정', planSend({ stage: 3, health: 10 }, '지수', '현하', 5, US).away.at === 5 && !planSend(null, '지수', '현하', 5, US).ok);
+
+  await reset({ coins: 4 });
+  const rp = await Promise.all([1, 2, 3].map(() => rewardPlay(db, ref, U, T))); m = await mine();
+  check('같이 놀기 코인: 하루 1번(동시 3번)', rp.filter((x) => x.ok).length === 1 && m.coins === 4 + PLAY.coin && m.playCoin.day === T);
+  r = await rewardPlay(db, ref, U, '2026-12-02'); m = await mine();
+  check('다음 날엔 다시', r.ok && m.coins === 4 + PLAY.coin * 2);
+  check('같이 놀기 코인은 상대 코인 무변화', (await getDoc(ref)).data()['현하'].coins === 7);
+  check('planPlayCoin 순수', planPlayCoin({ playCoin: { day: T } }, T).error === 'done' && planPlayCoin({}, T).coin === PLAY.coin);
+  check('같이 놀기 종류 3개', DUO_KEYS.join() === 'kiss,dance,tag');
+
+  const ev = (l) => roomEventOf(l)?.kind ?? null;
+  check('캘린더: 일정 없음/평범 → 장식 없음', ev([]) === null && ev(null) === null && ev([{ title: '장보기', category: '개인일정' }]) === null);
+  check('캘린더: 생일이 제일 먼저', ev([{ title: '데이트', category: '데이트' }, { title: '현하 생일', category: '개인일정' }]) === 'birthday');
+  check('캘린더: 100일 단위·주년', ev([{ title: '우리 300일', category: '개인일정' }]) === 'hundred' && ev([{ title: '1주년 🎉' }]) === 'hundred' && ev([{ title: '1000 일' }]) === 'hundred');
+  check('캘린더: 30일은 100일 단위 아님', ev([{ title: '30일', category: '개인일정' }]) === null);
+  check('캘린더: 기념일 > 데이트 > 중요', ev([{ title: 'a', category: '데이트' }, { title: 'b', category: '기념일' }]) === 'anniv' && ev([{ title: 'a', isImportant: true }, { title: 'b', category: '데이트' }]) === 'date' && ev([{ title: '회의', isImportant: true }]) === 'star');
+  const two = roomEventOf([{ id: 'x', title: '영화', category: '데이트' }, { id: 'x', title: '영화', category: '데이트' }, { id: 'y', title: '카페', category: '데이트' }]);
+  check('캘린더: 두 쿼리에 겹친 일정은 한 번만', two.titles.join() === '영화,카페');
 }
 
 console.log(out.join('\n'));

@@ -20,6 +20,8 @@ import HamsterVillage from './components/HamsterVillage';
 import { BgmBar, BgmDialog, IlchonStrip, Guestbook } from './components/MiniHome';
 import { useBgm } from './hooks/useBgm';
 import { playlistOf, visitsOf, countVisit } from './lib/minihome';
+import { awayTo, sendHamster, bringHome, rewardPlay } from './lib/hamsterAway';
+import { roomEventOf, ROOM_EVENTS } from './lib/roomEvent';
 import { ownedOf, petsOf, purgeNamelessPets, planWear, outfitOf, babyOutfitOf, growBabies, feedBabies, babiesToFeed, isBaby } from './lib/hamsterEconomy';
 
 const COUPLE_ID = 'jisu_hyunha';
@@ -33,6 +35,8 @@ const USERS = ['지수', '현하'];
 const MONEY_KEYS = ['coins', 'ownedItems', 'pets', 'petsRemoved', 'villagePoop', 'village', 'guest', 'visitSent', 'giftSent', 'giftPending', 'xmasClaim', 'cleaners', 'poopCoin',
   // 햄찌홈피(lib/minihome.js): bgm(산 곡·재생 목록, 구매 트랜잭션)·postCoin(하루 첫 글 코인)·visits(상대가 놀러 온 수)·ilchonFor(일촌명)
   'bgm', 'postCoin', 'visits', 'ilchonFor',
+  // 햄찌 놀러 보내기(lib/hamsterAway.js): away(놀러 간 곳, 내 필드만 부분 쓰기)·playCoin(같이 놀기 하루 첫 코인)
+  'away', 'playCoin',
   // 예전 창밖 풍경 환불 기록(2026-12-08, refundOldBgs)
   'bgRefund',
   // 옷장(2026-12-08): outfit(입은 옷) — 구매 트랜잭션과 드레스룸 저장(wear)에서만 쓴다
@@ -1550,8 +1554,11 @@ export function VillagePage({ currentUser }) {
   const visiting = view === 'partner';
   const cur = visiting ? partner : mine;
   const goBack = () => { if (location.key !== 'default') navigate(-1); else navigate('/tamagotchi', { replace: true }); };
-  const toggle = () => {
-    if (visiting) { setView('mine'); return; }
+  const toggle = async () => {
+    if (visiting) {
+      if (myAway === otherUser && !(await callHome())) return;   // 내 햄찌가 와 있으면 데리고 돌아온다
+      setView('mine'); return;
+    }
     setVmsg(''); setView('partner'); load(otherUser, setPartner);        // 구경할 때마다 최신 데이터를 읽는다
   };
   const who = visiting ? otherUser : currentUser;
@@ -1583,6 +1590,58 @@ export function VillagePage({ currentUser }) {
     finally { setBusy(false); }
   };
   const guest = !visiting ? md?.guest : null;
+
+  // ── 햄찌 놀러 보내기(실시간 아님: 열 때 읽은 값) — 내 메인 햄찌가 상대 홈피에 가 있으면 내 방엔 없고 상대 방에 손님으로 보인다 ──
+  const [otherNow, setOtherNow] = useState(null);   // 상대 문서 최신값(내 방에 상대 햄찌가 놀러 와 있나 보려고)
+  const loadOther = async () => {
+    try { const snap = await getDoc(doc(db, 'couple_tamagotchi', COUPLE_ID)); setOtherNow(evaluateOnLoad((snap.exists() ? snap.data() : {})[otherUser] ?? null, today, false)); }
+    catch (e) { console.error('상대 햄찌 확인 오류:', e); }
+  };
+  useEffect(() => { if (view === 'mine') loadOther(); }, [view]);   // eslint-disable-line react-hooks/exhaustive-deps -- 내 홈피로 올 때마다 다시 본다
+  const otherData = otherNow ?? care.allData?.[otherUser] ?? null;
+  const myAway = awayTo(md, currentUser, USERS);
+  const guestOf = (u, name, mineFlag) => {
+    if (!u || u.isDead) return null;
+    const idx = Math.min(u.stage ?? 0, STAGES.length - 1);
+    return { name, stage: STAGES[idx], stageIdx: idx, outfit: outfitOf(u), mine: mineFlag };
+  };
+  const roomGuest = !visiting ? (awayTo(otherData, otherUser, USERS) === currentUser ? guestOf(otherData, otherUser, false) : null)
+    : (myAway === otherUser ? guestOf(md, currentUser, true) : null);
+  const roomMainAway = !visiting ? !!myAway : (partner?.state === 'ready' && awayTo(partner.data, otherUser, USERS) === currentUser);
+  const [awayBusy, setAwayBusy] = useState(false);
+  const sendMine = async () => {
+    if (awayBusy || !md) return; setAwayBusy(true); setVmsg('');
+    try {
+      const r = await sendHamster(db, care.docRef, currentUser, otherUser, USERS);
+      if (!r.ok) { setVmsg(r.error === 'egg' ? '알은 아직 못 걸어요 🥚' : r.error === 'dead' ? '햄찌가 쉬고 있어서 못 가요' : '잠시 후 다시 해 주세요'); setView('mine'); return; }
+      care.patchMe({ away: r.away });
+      if (!r.same) addDoc(collection(db, 'notifications'), { writer: currentUser, type: 'hamster_visit', content: `🐹 ${currentUser}의 햄찌가 ${otherUser}네 미니홈피에 놀러 왔어요! 같이 놀아 주세요`, createdAt: serverTimestamp(), isRead: false }).catch((e) => console.error('햄찌 방문 알림 오류:', e));
+      setVmsg(`🧳 ${currentUser} 햄찌가 ${otherUser}네 놀러 왔어요! 손님 햄찌를 눌러 같이 놀아요`);
+      setView('partner'); load(otherUser, setPartner);
+    } catch (e) { console.error('햄찌 보내기 오류:', e); setVmsg('보내지 못했어요. 잠시 후 다시 해 주세요'); }
+    finally { setAwayBusy(false); }
+  };
+  const callHome = async () => {
+    if (awayBusy) return false; setAwayBusy(true);
+    try { await bringHome(db, care.docRef, currentUser); care.patchMe({ away: null }); return true; }
+    catch (e) { console.error('햄찌 데려오기 오류:', e); setVmsg('데려오지 못했어요. 잠시 후 다시 해 주세요'); return false; }
+    finally { setAwayBusy(false); }
+  };
+  const onPlay = async () => {   // 같이 놀기 코인 — 하루 첫 번에만(트랜잭션)
+    try { const r = await rewardPlay(db, care.docRef, currentUser, today); if (r.ok) { care.patchMe({ coins: r.coins, playCoin: r.playCoin }); care.showCoinGain(r.coin); setVmsg(`같이 놀았어요! 오늘 첫 놀이 +${r.coin}코인 🪙`); } }
+    catch (e) { console.error('같이 놀기 코인 오류:', e); }
+  };
+
+  // ── 캘린더 연동: 오늘 일정(생일·100일·기념일·데이트·중요)으로 방이 저절로 꾸며진다. 저장 없음, 들어올 때 한 번 읽는다 ──
+  const [event, setEvent] = useState(null);
+  const [eventHide, setEventHide] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    const qs = [query(collection(db, 'schedules'), where('dateIso', '==', today)), query(collection(db, 'schedules'), where('date', '==', new Date(today + 'T00:00:00').toDateString()))];   // 예전 문서는 dateIso가 없다
+    Promise.all(qs.map((q) => getDocs(q).catch(() => null)))
+      .then((rs) => { if (alive) setEvent(roomEventOf(rs.flatMap((r) => (r ? r.docs.map((d) => ({ id: d.id, ...d.data() })) : [])))); });
+    return () => { alive = false; };
+  }, [today]);
 
   // ── 음성 선물상자(보내기: 구경 모드에서 허용된 세 번째 동작 / 열기: 내 마을) ──
   const [gifts, setGifts] = useState([]);          // 보고 있는 마을의 안 열린 상자(내 마을=내가 받은 것, 구경=내가 두고 간 것)
@@ -1651,11 +1710,11 @@ export function VillagePage({ currentUser }) {
             {visiting ? '🌊 ' : ''}TODAY <Box component="span" sx={{ color: '#e5432f' }}>{vis.today}</Box> <Box component="span" sx={{ color: 'var(--cy-muted)' }}>|</Box> TOTAL <Box component="span" sx={{ color: 'var(--cy-text)' }}>{vis.total}</Box>
           </Typography>
         </Box>
-        <Button onClick={toggle} disabled={visiting && partner?.state === 'loading'}
+        <Button onClick={toggle} disabled={(visiting && partner?.state === 'loading') || awayBusy}
           sx={{ minHeight: 40, px: '10px', flexShrink: 0, borderRadius: '6px', fontFamily: CY_FONT, fontWeight: 800, fontSize: '0.78rem', whiteSpace: 'nowrap',
             color: 'var(--cy-title)', bgcolor: 'var(--cy-panel)', border: '1px solid var(--cy-line)', boxShadow: '1px 1px 0 var(--cy-dot)',
             '&:hover': { bgcolor: 'var(--cy-panel)' } }}>
-          {visiting ? '🏠 내 홈피로' : `🌊 ${otherUser} 홈피`}
+          {visiting ? (myAway === otherUser ? '🐹 데리고 내 홈피로' : '🏠 내 홈피로') : `🌊 ${otherUser} 홈피`}
         </Button>
       </Box>
 
@@ -1671,10 +1730,30 @@ export function VillagePage({ currentUser }) {
             <Box sx={{ borderRadius: '999px', bgcolor: alpha(B.cream, 'f0') }}><CoinPill coins={coinsOf(md)} gain={care.coinGain} onClick={() => setShopOpen(true)} /></Box>
             <Box component="button" type="button" aria-label="드레스룸 열기" onClick={() => setShopOpen('wear')}
               sx={{ width: 44, height: 44, p: 0, borderRadius: '50%', border: `1.5px solid ${alpha(B.pants, '55')}`, bgcolor: alpha(B.cream, 'f0'), fontSize: '1.25rem', lineHeight: 1, cursor: 'pointer' }}>👗</Box>
+            {!myAway && !md.isDead && (md.stage ?? 0) > 0 && (   // 햄찌 놀러 보내기 — 상대 홈피로 바로 넘어간다
+              <Box component="button" type="button" onClick={sendMine} disabled={awayBusy} aria-label={`${otherUser}집에 햄찌 보내기`}
+                sx={{ height: 36, px: '10px', borderRadius: '999px', border: `1.5px solid ${alpha('#FF6B9D', '88')}`, bgcolor: alpha(B.cream, 'f0'), color: '#C2185B', fontFamily: "'Noto Sans KR',sans-serif", fontSize: '0.74rem', fontWeight: 800, lineHeight: 1, cursor: 'pointer', whiteSpace: 'nowrap' }}>🐹 {otherUser}집에 보내기</Box>
+            )}
           </Box>
         )}
         {/* 위쪽 알림 줄: 상대가 다녀갔다는 표시 + 방금 연 목소리 재생 카드 */}
         <Box sx={{ position: 'absolute', top: 56, left: 10, right: 10, zIndex: 5000, display: 'flex', flexDirection: 'column', gap: '8px', pointerEvents: 'none' }}>
+        {event && !eventHide && ROOM_EVENTS[event.kind] && (   // 캘린더 연동: 오늘 일정 때문에 방이 꾸며졌다는 표시
+          <Box role="status" sx={{ pointerEvents: 'auto', alignSelf: 'center', display: 'flex', alignItems: 'center', gap: '4px', maxWidth: '100%', pl: '12px', pr: '2px', minHeight: 36, borderRadius: '999px', bgcolor: alpha(B.cream, 'f2'), border: '1.5px solid #FF9EC0', boxShadow: '0 2px 8px rgba(0,0,0,0.14)' }}>
+            <Typography sx={{ fontSize: '0.76rem', fontWeight: 700, color: '#C2185B', fontFamily: "'Noto Sans KR',sans-serif", whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{ROOM_EVENTS[event.kind].emoji} 오늘은 {event.titles[0] || ROOM_EVENTS[event.kind].label}{event.titles.length > 1 ? ` 외 ${event.titles.length - 1}` : ''}</Typography>
+            <Box component="button" type="button" aria-label="장식 안내 닫기" onClick={() => setEventHide(true)} sx={{ width: 32, height: 32, flexShrink: 0, border: 'none', bgcolor: 'transparent', color: alpha(B.dark, '88'), cursor: 'pointer', font: 'inherit' }}>✕</Box>
+          </Box>
+        )}
+        {!visiting && myAway && (   // 내 햄찌가 놀러 가 있는 동안: 메인 햄찌는 방에 없고 돌봄 버튼 대신 여기서 데려온다
+          <Box role="status" sx={{ pointerEvents: 'auto', display: 'flex', alignItems: 'center', gap: '6px', px: '12px', py: '8px', borderRadius: '14px', bgcolor: alpha(B.cream, 'f6'), border: `1.5px solid ${alpha('#FF6B9D', '77')}`, boxShadow: '0 2px 10px rgba(0,0,0,0.16)' }}>
+            <Typography sx={{ flex: 1, minWidth: 0, fontFamily: "'Jua',sans-serif", color: '#C2185B', fontSize: '0.9rem', lineHeight: 1.3 }}>🧳 내 햄찌가 {myAway}네 놀러 갔어요</Typography>
+            <Button onClick={toggle} sx={{ minHeight: 40, px: '8px', borderRadius: '10px', fontFamily: "'Jua',sans-serif", fontSize: '0.82rem', color: B.pants, whiteSpace: 'nowrap' }}>보러 가기</Button>
+            <Button onClick={callHome} disabled={awayBusy} sx={{ minHeight: 40, px: '10px', borderRadius: '999px', fontFamily: "'Jua',sans-serif", fontSize: '0.82rem', color: '#fff', bgcolor: '#FF6B9D', whiteSpace: 'nowrap', '&:hover': { bgcolor: '#E0558A' } }}>데려오기</Button>
+          </Box>
+        )}
+        {visiting && roomMainAway && (
+          <Typography role="status" sx={{ alignSelf: 'center', px: '12px', py: '4px', borderRadius: '999px', bgcolor: alpha(B.cream, 'f2'), fontSize: '0.74rem', fontWeight: 700, color: B.dark, fontFamily: "'Noto Sans KR',sans-serif", boxShadow: '0 1px 6px rgba(0,0,0,0.16)' }}>🧳 {otherUser} 햄찌는 지금 우리 집에 놀러 가 있어요</Typography>
+        )}
         {guest?.from && !guest.seen && (
           <Box role="status" sx={{ pointerEvents: 'auto', display: 'flex', alignItems: 'center', gap: '8px', px: '12px', py: '8px', borderRadius: '14px',
             bgcolor: alpha(B.cream, 'f6'), border: `1.5px solid ${alpha(B.pants, '55')}`, boxShadow: '0 2px 10px rgba(0,0,0,0.16)' }}>
@@ -1716,7 +1795,8 @@ export function VillagePage({ currentUser }) {
             stage={STAGES[Math.min(cur.data.stage, STAGES.length - 1)]}
             owned={ownedOf(cur.data)} pets={petsOf(cur.data)} poop={cur.data.villagePoop} look={villageOf(cur.data)}
             cleaners={cleanersOf(cur.data)} onPoopClean={visiting ? null : care.cleanVillagePoops}
-            outfit={outfitOf(cur.data)} babyOutfit={babyOutfitOf(cur.data)} stages={STAGES} care={visiting ? null : careProps} gifts={gifts} onGift={visiting ? null : openBox} onArrange={visiting ? null : care.arrange} onPhoto={visiting ? null : care.setPhoto} onFrameSide={visiting ? null : care.setFrameSide} music={bgm.playing} />
+            outfit={outfitOf(cur.data)} babyOutfit={babyOutfitOf(cur.data)} stages={STAGES} care={visiting ? null : careProps} gifts={gifts} onGift={visiting ? null : openBox} onArrange={visiting ? null : care.arrange} onPhoto={visiting ? null : care.setPhoto} onFrameSide={visiting ? null : care.setFrameSide} music={bgm.playing}
+            guest={roomGuest} mainAway={roomMainAway} event={event} onPlay={roomGuest ? onPlay : null} />
         ) : (
           <Box sx={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', p: 3, textAlign: 'center' }}>
             <Box>
