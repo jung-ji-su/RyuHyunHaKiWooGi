@@ -896,7 +896,7 @@ export default function HamsterVillage({ onUnlock = null, editTick = 0, editOuts
   // ── 똥 + 청소부 ──
   // 똥 상태는 저장값(poop) + 지금 시각으로 simulatePoop이 계산한다(생성·청소부 처리 모두 시간 규칙). 화면은 20초마다 시각만 갱신.
   // 청소부 그림은 연출일 뿐 — 실제로 치우는 속도는 처리량(6시간에 1개/마리) 규칙이 정한다. 청소부는 가장 오래된 똥 옆에서 쓸고 있다가 차례가 오면 사라진다.
-  const hamsters = allEnts.length;   // 똥 계산은 방과 무관하게 전부
+  const hamsters = 1 + pets.length;   // 똥 계산 = 서버 hamsterCountOf와 같은 수(놀러 온 손님·놀러 간 메인과 무관 — 다르면 화면 똥 시각이 서버와 어긋나 치우기가 안 먹었다)
   const M = Math.max(0, cleaners | 0);
   const [tick, setTick] = useState(() => Date.now());
   useEffect(() => {
