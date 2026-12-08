@@ -5,6 +5,8 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { alpha, B } from '../lib/constants';
 import { SHOP_TABS, MAX_EXTRA_PETS, PET_NAME_MAX, coinsOf, ownedOf, petsOf, priceOf, cleanersOf, hamsterCountOf, cleanPetName, purchaseItem, villageOf, LOOK_KINDS, SKIN_OF, skinOf, itemOf, shopItemsFor, onSale, WEAR_PARTS, WEAR_PART_LABEL, outfitOf, babyOutfitOf, outfitKey, putOn, takeOff, cleanOutfit, isBaby } from '../lib/hamsterEconomy';
 import { SkyArt } from './VillageDecor';
+import { hpVars } from '../lib/hpSkins';
+import { seasonIdOf } from '../lib/seasonEvent';
 import { RoomSwatch } from './VillageRoom';
 import { DIM, PHOTO_AR } from './villageDecorData';
 import houseImg from '../assets/village/house.webp';
@@ -68,12 +70,29 @@ function TicketArt() {
 
 
 const ART = { house: HouseArt, wheel: WheelArt, cleaner: BroomArt, ticket: TicketArt };
-const FREE = { wall: { id: 'worn', cat: 'wall', name: '낡은 벽지 (기본)', desc: '빛바래고 군데군데 벗겨진 벽지.', free: true }, floor: { id: 'worn', cat: 'floor', name: '낡은 마루 (기본)', desc: '긁히고 얼룩진 오래된 마루.', free: true }, door: { id: 'worn', cat: 'door', name: '낡은 문 (기본)', desc: '칠이 벗겨진 오래된 문.', free: true }, bg: { id: 'day', cat: 'bg', name: '기본 하늘', desc: '시간에 따라 아침·낮·저녁·밤 하늘로 바뀌어요.', free: true } };
+const FREE = { wall: { id: 'worn', cat: 'wall', name: '낡은 벽지 (기본)', desc: '빛바래고 군데군데 벗겨진 벽지.', free: true }, floor: { id: 'worn', cat: 'floor', name: '낡은 마루 (기본)', desc: '긁히고 얼룩진 오래된 마루.', free: true }, door: { id: 'worn', cat: 'door', name: '낡은 문 (기본)', desc: '칠이 벗겨진 오래된 문.', free: true }, bg: { id: 'day', cat: 'bg', name: '기본 하늘', desc: '시간에 따라 아침·낮·저녁·밤 하늘로 바뀌어요.', free: true }, hp: { id: 'basic', cat: 'hp', name: '하늘 도트 (기본)', desc: '하늘색 도트 배경에 점선 창, 처음 홈피 그대로.', free: true } };
+
+// 홈피 스킨 미리보기 — 작은 홈피(무늬 배경 + 제목 줄 + 창). 색은 그 스킨의 --hpl/--hpd 변수를 이 상자에만 깐다(밝은/어두운 화면 자동)
+function HpSwatch({ id, box }) {
+  const w = box, h = Math.round(box * 0.93);
+  return (
+    <Box className="cy-home" aria-hidden="true" style={hpVars(id, seasonIdOf())} sx={{ width: w, height: h, borderRadius: '10px', p: '5px', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: '3px', border: '1px solid var(--cy-line)' }}>
+      <Box sx={{ height: 5, width: '62%', borderRadius: '3px', bgcolor: 'var(--cy-title)' }} />
+      <Box className="cy-frame" sx={{ flex: 1, p: '2px', boxSizing: 'border-box', borderRadius: '5px', display: 'flex' }}>
+        <Box className="cy-inner" sx={{ flex: 1, borderWidth: '1.5px', borderRadius: '3px', display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', p: '3px', gap: '2px' }}>
+          <Box sx={{ height: 3, width: '70%', borderRadius: '2px', bgcolor: 'var(--cy-sub)' }} />
+          <Box sx={{ height: 3, width: '45%', borderRadius: '2px', bgcolor: 'var(--cy-muted)' }} />
+        </Box>
+      </Box>
+    </Box>
+  );
+}
 
 // 상점 미리보기 그림(box × box 칸) — 물건은 자연 크기를 칸에 맞춰 줄이고, 벽지·바닥·배경은 마을과 같은 그림을 작게, 옷은 "내 햄찌가 입은 모습"으로
 export function Thumb({ it, box = 56, stageName = '햄찌' }) {
   if (it.cat === 'wear') { const sn = it.baby ? '아기햄찌' : stageName, src = dressedSprite(sn, { [it.part]: it.id }) || stageSprite(sn); return <Box component="img" src={src} alt="" draggable={false} sx={{ ...PIXEL_IMG, width: box, height: box }} />; }
   if (it.cat === 'floor' || it.cat === 'wall' || it.cat === 'door') return <RoomSwatch kind={it.cat} id={it.id} w={Math.round(box * 0.42)} h={Math.round(box * 0.39)} />;
+  if (it.cat === 'hp') return <HpSwatch id={it.id} box={box} />;
   if (it.cat === 'bg') return <Box sx={{ position: 'relative', width: box, height: box * 0.93, borderRadius: '12px', overflow: 'hidden' }}><SkyArt id={it.id} /></Box>;
   if ((it.slot || it.cat === 'skin' || SKIN_OF.includes(it.id) || it.id === 'baby_bottle' || it.id === 'gold_key') && OBJ_SIZE[it.id]) {   // 도트 물건·가구 — 칸에 맞춰 줄인다(키울 땐 최대 1.4배)
     const [w0, h0] = OBJ_SIZE[it.id], sc = Math.min((box * 0.86) / (w0 * 2), (box * 0.8) / (h0 * 2), 1.4);

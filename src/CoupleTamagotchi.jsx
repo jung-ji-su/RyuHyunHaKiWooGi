@@ -1,4 +1,6 @@
 import { useState, useEffect, useMemo, useId, useRef, createContext, useContext } from 'react';
+import { hpVars, marksOf } from './lib/hpSkins';
+import { seasonIdOf } from './lib/seasonEvent';
 import { useNavigate, useLocation, Outlet } from 'react-router-dom';
 import { Box, Typography, Stack, Paper, Button, Chip, Dialog } from '@mui/material';
 import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
@@ -1604,6 +1606,15 @@ export function VillagePage({ currentUser }) {
   const playlist = useMemo(() => playlistOf(curData), [curData]);
   const bgm = useBgm(playlist, view);   // 보고 있는 홈피 주인의 BGM(상대 홈피에선 상대가 산 곡)
   const vis = visitsOf(curData, today);
+  // 홈피 스킨(lib/hpSkins.js) — 보고 있는 홈피 주인이 고른 스킨. 무늬는 이 화면 루트에, 색은 html에도 깔아서 포털로 뜨는 창(.cy-pop)도 같은 색
+  const hpSeason = useMemo(() => seasonIdOf(), [today]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const hpStyle = useMemo(() => hpVars(villageOf(curData).hp, hpSeason), [curData, hpSeason]);
+  const [mark1, mark2] = marksOf(hpSeason);
+  useEffect(() => {
+    const el = document.documentElement, keys = Object.keys(hpStyle).filter((k) => k.startsWith('--hpl-') || k.startsWith('--hpd-'));
+    keys.forEach((k) => el.style.setProperty(k, hpStyle[k]));
+    return () => keys.forEach((k) => el.style.removeProperty(k));
+  }, [hpStyle]);
   const myStage = mine.data ? { idx: mine.data.stage ?? 0, name: STAGES[Math.min(mine.data.stage ?? 0, STAGES.length - 1)].name } : null;
   const postProps = mine.data && curData ? { db, docRef: care.docRef, me: currentUser, owner: who, visiting, myData: mine.data, ownerData: curData, today, onPatch: care.patchMe, onCoin: care.showCoinGain } : null;
   // 마을에서 하는 돌봄 — 보상·한도는 전부 공용 handleAction이 처리한다(여기엔 계산이 없다)
@@ -1857,13 +1868,13 @@ export function VillagePage({ currentUser }) {
   return (
     // 미니홈피 프레임(2026-12-07): 도트 배경 위에 제목줄 + 창(흰 테두리·점선 안쪽 테두리) + 그 안에 미니룸(기존 마을 그대로).
     // 테두리는 얇게 — 미니룸이 화면 대부분을 차지해야 한다(예전 "사육장 같다" 피드백). 색은 index.css의 .cy-*(다크 대응).
-    <Box ref={rootRef} className="cy-home" sx={{ animation: shaking ? `${shakeAll} 0.9s ease-in-out` : 'none', height: H || '100dvh', display: 'flex', flexDirection: 'column', px: '6px', pb: '6px', boxSizing: 'border-box' }}>
+    <Box ref={rootRef} className="cy-home" style={hpStyle} sx={{ animation: shaking ? `${shakeAll} 0.9s ease-in-out` : 'none', height: H || '100dvh', display: 'flex', flexDirection: 'column', px: '6px', pb: '6px', boxSizing: 'border-box' }}>
       {/* 오른쪽 위에 알림 벨(고정, 44px+12px)이 떠 있으므로 그만큼(바깥 여백 6 + pr 58 = 64px) 비워 둔다 */}
       <Box sx={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: '4px', pr: '58px', py: '4px', minHeight: 52, boxSizing: 'border-box' }}>
         <Button aria-label="뒤로가기" onClick={goBack} className="glass-btn" sx={{ minWidth: 44, width: 44, height: 44, p: 0, color: 'var(--cy-title)', borderRadius: '50%', flexShrink: 0 }}><ChevronLeftIcon /></Button>
         <Box sx={{ flex: 1, minWidth: 0 }}>
           <Typography sx={{ fontFamily: CY_FONT, fontWeight: 800, color: 'var(--cy-title)', fontSize: '1rem', lineHeight: 1.2, letterSpacing: '-0.02em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-            <span className="cy-twinkle" aria-hidden="true">✦</span> <span className="cy-glitter">♡ {who}의 햄찌홈피</span> <span className="cy-twinkle b" aria-hidden="true">✧</span>
+            <span className="cy-twinkle" aria-hidden="true">{mark1}</span> <span className="cy-glitter">♡ {who}의 햄찌홈피</span> <span className="cy-twinkle b" aria-hidden="true">{mark2}</span>
           </Typography>
           <Typography sx={{ fontFamily: CY_FONT, fontSize: '0.7rem', fontWeight: 700, color: 'var(--cy-sub)', lineHeight: 1.3, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
             {visiting ? '🌊 ' : ''}TODAY <Box component="span" sx={{ color: '#e5432f' }}>{vis.today}</Box> <Box component="span" sx={{ color: 'var(--cy-muted)' }}>|</Box> TOTAL <Box component="span" sx={{ color: 'var(--cy-text)' }}>{vis.total}</Box>

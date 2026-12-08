@@ -37,7 +37,7 @@ export function BgmBar({ bgm, mine, onOpen }) {
       {count > 1 && <Box component="button" type="button" aria-label="이전 곡" onClick={bgm.prev} sx={iconBtn}>⏮</Box>}
       <Box component="button" type="button" aria-label={playing ? 'BGM 끄기' : 'BGM 켜기'} disabled={!song} onClick={bgm.toggle} sx={{ ...iconBtn, fontSize: '0.95rem' }}>{playing ? '■' : '▶'}</Box>
       {count > 1 && <Box component="button" type="button" aria-label="다음 곡" onClick={bgm.next} sx={iconBtn}>⏭</Box>}
-      {mine && <Box component="button" type="button" onClick={onOpen} sx={{ ...iconBtn, width: 'auto', minWidth: 44, px: '6px', fontSize: '0.68rem', fontWeight: 800, color: '#fff', bgcolor: 'var(--cy-sub)', height: 24, borderRadius: '3px', ml: '2px' }}>BGM</Box>}
+      {mine && <Box component="button" type="button" onClick={onOpen} sx={{ ...iconBtn, width: 'auto', minWidth: 44, px: '6px', fontSize: '0.68rem', fontWeight: 800, color: 'var(--cy-on)', bgcolor: 'var(--cy-sub)', height: 24, borderRadius: '3px', ml: '2px' }}>BGM</Box>}
     </Box>
   );
 }
@@ -131,7 +131,7 @@ export function BgmDialog({ open, onClose, db, docRef, me, myData, onPatch, bgm 
               <Box sx={{ display: 'flex', gap: '4px' }}>
                 {i > 0 && <Box component="button" type="button" disabled={busy} onClick={() => edit(s.id, 'top')} sx={small}>맨 위로</Box>}
                 <Box component="button" type="button" disabled={busy} onClick={() => edit(s.id, b.off.includes(s.id) ? 'on' : 'off')}
-                  sx={{ ...small, minWidth: 48, ...(b.off.includes(s.id) ? { color: 'var(--cy-muted)' } : { bgcolor: 'var(--cy-title)', color: '#fff', borderColor: 'var(--cy-title)' }) }}>{b.off.includes(s.id) ? '꺼짐' : '켜짐'}</Box>
+                  sx={{ ...small, minWidth: 48, ...(b.off.includes(s.id) ? { color: 'var(--cy-muted)' } : { bgcolor: 'var(--cy-title)', color: 'var(--cy-on)', borderColor: 'var(--cy-title)' }) }}>{b.off.includes(s.id) ? '꺼짐' : '켜짐'}</Box>
               </Box>
             )))}
           </>) : (
@@ -144,14 +144,14 @@ export function BgmDialog({ open, onClose, db, docRef, me, myData, onPatch, bgm 
           <Box component="form" onSubmit={search} sx={{ display: 'flex', gap: '6px', mb: '6px' }}>
             <InputBase value={term} onChange={(e) => setTerm(e.target.value)} placeholder="노래 제목이나 가수" inputProps={{ 'aria-label': '노래 검색', maxLength: 80, enterKeyHint: 'search' }}
               sx={{ flex: 1, height: 40, px: '10px', border: '1px solid var(--cy-line)', borderRadius: '3px', fontFamily: CY_FONT, fontSize: '0.86rem', color: 'var(--cy-text)', bgcolor: 'var(--cy-panel)' }} />
-            <Box component="button" type="submit" disabled={searching || !term.trim()} sx={{ ...small, minHeight: 40, px: '14px', bgcolor: 'var(--cy-title)', color: '#fff', borderColor: 'var(--cy-title)' }}>{searching ? '찾는 중' : '검색'}</Box>
+            <Box component="button" type="submit" disabled={searching || !term.trim()} sx={{ ...small, minHeight: 40, px: '14px', bgcolor: 'var(--cy-title)', color: 'var(--cy-on)', borderColor: 'var(--cy-title)' }}>{searching ? '찾는 중' : '검색'}</Box>
           </Box>
           <Typography sx={{ fontFamily: CY_FONT, fontSize: '0.68rem', color: 'var(--cy-muted)', mb: '4px', wordBreak: 'keep-all' }}>한 곡에 {BGM.price}코인 · 앨범 그림을 누르면 미리 들어 봐요 · 국내 곡 제목이 영어로 나올 수 있어요</Typography>
           {results === null ? null : !results.length ? <Typography sx={{ py: 2, textAlign: 'center', fontFamily: CY_FONT, fontSize: '0.8rem', color: 'var(--cy-muted)' }}>찾는 곡이 없어요</Typography>
             : results.map((s) => row({ ...s, id: String(s.id) }, owned.has(String(s.id))
               ? <Box sx={{ ...small, display: 'flex', alignItems: 'center', color: 'var(--cy-muted)', cursor: 'default' }}>가진 곡</Box>
               : <Box component="button" type="button" disabled={busy} onClick={() => buy(s)}
-                  sx={{ ...small, ...(confirmId === String(s.id) ? { bgcolor: 'var(--cy-sub)', color: '#fff', borderColor: 'var(--cy-sub)' } : {}) }}>{confirmId === String(s.id) ? `${BGM.price}코인 사기?` : `🪙 ${BGM.price}`}</Box>))}
+                  sx={{ ...small, ...(confirmId === String(s.id) ? { bgcolor: 'var(--cy-sub)', color: 'var(--cy-on)', borderColor: 'var(--cy-sub)' } : {}) }}>{confirmId === String(s.id) ? `${BGM.price}코인 사기?` : `🪙 ${BGM.price}`}</Box>))}
         </>)}
       </Box>
     </Dialog>
@@ -239,7 +239,7 @@ export function IlchonStrip({ db, docRef, me, owner, visiting, myData, ownerData
       {visiting && (
         <Box component="form" onSubmit={send} sx={{ display: 'flex', gap: '4px', my: '2px' }}>
           <InputBase value={text} onChange={(e) => setText(e.target.value)} placeholder={`${owner}에게 일촌평 한 줄 (${TEXT_MAX.ilchon}자)`} inputProps={{ 'aria-label': '일촌평', maxLength: TEXT_MAX.ilchon, enterKeyHint: 'send' }} sx={{ ...cyInput, flex: 1 }} />
-          <Box component="button" type="submit" disabled={busy || !text.trim()} sx={{ ...cyBtn, bgcolor: 'var(--cy-title)', color: '#fff', borderColor: 'var(--cy-title)' }}>확인</Box>
+          <Box component="button" type="submit" disabled={busy || !text.trim()} sx={{ ...cyBtn, bgcolor: 'var(--cy-title)', color: 'var(--cy-on)', borderColor: 'var(--cy-title)' }}>확인</Box>
         </Box>
       )}
       {list === null ? <Typography sx={{ fontFamily: CY_FONT, fontSize: '0.7rem', color: 'var(--cy-muted)', lineHeight: 1.6 }}>불러오는 중…</Typography>
@@ -292,7 +292,7 @@ function IlchonNameDialog({ me, current, partner, docRef, onPatch, onClose }) {
         <Typography sx={{ fontFamily: CY_FONT, fontSize: '0.68rem', color: 'var(--cy-muted)', mt: '6px' }}>내 홈피의 글에 "({partner} {v.trim() || '일촌'})"처럼 붙어요. {TEXT_MAX.ilchonName}자까지.</Typography>
         <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: '6px', mt: '12px' }}>
           <Box component="button" type="button" onClick={onClose} sx={{ ...cyBtn, minHeight: 44 }}>취소</Box>
-          <Box component="button" type="submit" disabled={busy} sx={{ ...cyBtn, minHeight: 44, bgcolor: 'var(--cy-title)', color: '#fff', borderColor: 'var(--cy-title)' }}>저장</Box>
+          <Box component="button" type="submit" disabled={busy} sx={{ ...cyBtn, minHeight: 44, bgcolor: 'var(--cy-title)', color: 'var(--cy-on)', borderColor: 'var(--cy-title)' }}>저장</Box>
         </Box>
       </Box>
     </Dialog>
@@ -343,7 +343,7 @@ export function Guestbook({ db, docRef, me, owner, visiting, myData, ownerData, 
           </Box>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: '6px', mt: '6px' }}>
             <Typography sx={{ flex: 1, fontFamily: CY_FONT, fontSize: '0.64rem', color: 'var(--cy-muted)' }}>{text.length}/{TEXT_MAX.guest}{coinLeft ? ` · 오늘 첫 방명록 +${POST_COIN.guest}코인` : ''}</Typography>
-            <Box component="button" type="button" onClick={send} disabled={busy || !text.trim()} sx={{ ...cyBtn, minHeight: 40, px: '16px', bgcolor: 'var(--cy-title)', color: '#fff', borderColor: 'var(--cy-title)' }}>{busy ? '남기는 중' : '확인'}</Box>
+            <Box component="button" type="button" onClick={send} disabled={busy || !text.trim()} sx={{ ...cyBtn, minHeight: 40, px: '16px', bgcolor: 'var(--cy-title)', color: 'var(--cy-on)', borderColor: 'var(--cy-title)' }}>{busy ? '남기는 중' : '확인'}</Box>
           </Box>
         </Box>
       ) : (
@@ -413,7 +413,7 @@ function GuestPost({ p, no, db, me, owner, ilchon }) {
         {open ? (
           <Box component="form" onSubmit={sendReply} sx={{ display: 'flex', gap: '4px', py: '3px' }}>
             <InputBase autoFocus value={reply} onChange={(e) => setReply(e.target.value)} placeholder="댓글" inputProps={{ 'aria-label': '댓글', maxLength: TEXT_MAX.reply, enterKeyHint: 'send' }} sx={{ ...cyInput, flex: 1, fontSize: '0.76rem' }} />
-            <Box component="button" type="submit" disabled={busy || !reply.trim()} sx={{ ...cyBtn, bgcolor: 'var(--cy-title)', color: '#fff', borderColor: 'var(--cy-title)' }}>확인</Box>
+            <Box component="button" type="submit" disabled={busy || !reply.trim()} sx={{ ...cyBtn, bgcolor: 'var(--cy-title)', color: 'var(--cy-on)', borderColor: 'var(--cy-title)' }}>확인</Box>
           </Box>
         ) : replies.length < REPLIES_MAX && (
           <Box component="button" type="button" onClick={() => setOpen(true)} sx={{ minHeight: 30, p: 0, border: 'none', bgcolor: 'transparent', cursor: 'pointer', fontFamily: CY_FONT, fontSize: '0.68rem', fontWeight: 700, color: 'var(--cy-title)' }}>💬 댓글 달기</Box>

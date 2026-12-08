@@ -545,3 +545,10 @@
 - "찾음"은 지금 데이터로 계산(ownedItems·pets·walk.n). 이스터에그만 기록: HamsterVillage `onEgg(kind)`(useWander `eggCb`가 egg 몸짓이 실제로 시작될 때 부름 + 고개 까딱 `bob` + 청소부 파업 `strike`) → VillagePage가 처음 한 번만 `updateDoc(<나>.dex.eggs, arrayUnion)` + "🥚 이스터에그 발견!" 안내. 찾기 전엔 칸이 🥚 ???, 찾으면 이름·방법이 보인다.
 - 보상: 분야마다 절반 → 칭호 + 10코인, 전부 → 칭호 + 50코인, 다섯 분야 전부 → '전설의 수집가' + 100코인 + 황금 햄찌 트로피(`dex_trophy`, `dexOnly` — 상점에서 안 팖, 미니룸 물건, 불빛). `claimDex` 트랜잭션이 서버 문서(나+상대)로 진행도를 다시 계산(같은 보상 두 번 불가). 저장 `<유저>.dex = {eggs, got, title}`(MONEY_KEYS). 칭호는 도감에서 골라 프로필(MiniProfile)에 표시(`shownTitle` — 얻은 칭호만).
 - 검증: `node dex-test.mjs` ALL PASS(12), economy-test 301 PASS(산책 동시 3번·도감 보상 동시 3번·이스터에그 중복 기록 포함), village-actions ALL PASS(44종), 하네스에서 도감 화면(옷장·가구·이스터에그 탭)과 햄찌 3번 톡 → onEgg('pout') 확인. **실기기 확인 못 함.**
+
+## 홈피 스킨 테마 (2026-12-09, 1.0.244, `lib/hpSkins.js`)
+- 싸이월드처럼 홈피 전체(배경 무늬·창 안쪽 테두리 모양·글자/버튼 색)를 한 벌로 바꾼다. 상점 새 탭 '홈피 스킨'(cat `hp`): 기본 하늘 도트(무료) · 딸기우유 40 · 민트초코 40 · 레몬 소다 50 · 라벤더 꿈 50 · 체리 체크 60 · 도토리 레트로 70 · 별밤 80 · **계절 따라 100**(크리스마스·설날·발렌타인·화이트데이·벚꽃·할로윈·추석 이벤트 색으로 저절로 바뀜, 이벤트가 없으면 연두).
+- 저장: `hp`를 `LOOK_KINDS`에 넣어 벽지·배경과 같은 길(`village.hp`, 사면 바로 적용, 상점 [적용], `villageOf`가 안 산 스킨은 basic으로). 구경 중엔 상대 스킨이 보인다.
+- 색: `index.css`의 `.cy-home/.cy-pop`이 `--cy-*: var(--hpl-*, 기본)`(다크는 `--hpd-*`)로 읽는다. VillagePage가 `hpVars`를 루트 style에(무늬 `--hp-pat*`는 `var(--cy-dot)`을 쓰므로 반드시 .cy-home 요소에) + 색만 html style에도 깐다(포털 창 `.cy-pop`용, 떠날 때 지움). 새 색 `--cy-on` = 제목색 버튼 위 글자(밝은 제목이면 자동으로 배경색). 상점 미리보기 `HpSwatch`.
+- 계절과 어울림: 어떤 스킨이든 계절 이벤트 중엔 제목 옆 반짝이가 계절 이모지(❄🎄·🧧🎍·🌸✿·🎃🦇…, `marksOf`).
+- 검증: `node hp-test.mjs` ALL PASS(모든 색 한 벌 본문 4.5:1·제목 3:1·버튼 글자 대비), economy-test 301 PASS, 하네스(402폭)에서 상점 탭·별밤·계절(크리스마스 다크) 확인. VillagePage 실제 화면은 로그인 필요라 코드 검토만. **실기기 확인 못 함.**

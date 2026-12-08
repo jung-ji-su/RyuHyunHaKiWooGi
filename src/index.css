@@ -1137,21 +1137,15 @@ h1 {
 @media (prefers-reduced-motion: reduce) { .cal-neon::before, .cal-neon::after { animation: none !important; opacity: 0.85; } }
 
 /* 햄찌 마을 미니홈피 프레임(2026-12-07, CoupleTamagotchi.jsx VillagePage) — 도트 배경 + 흰 창 + 점선 안쪽 테두리. 다크는 남색 톤. */
-.cy-home, .cy-pop {
-  --cy-bg: #dfe9f3; --cy-dot: #b9cde3; --cy-line: #9bb5d1; --cy-panel: #ffffff;
-  --cy-title: #3f7fcf; --cy-sub: #e07b16; --cy-text: #4a5a6a;
-  --cy-bar: #eef3f9; --cy-reply: #f6f8fb; --cy-muted: #8a99a8; --cy-tab: #5b93d6;
-}
+/* 홈피 스킨(2026-12-09, lib/hpSkins.js): VillagePage가 html에 --hpl-*(밝은)·--hpd-*(어두운)·--hp-pat* 를 깔면 그 색으로, 없으면 기본 하늘 도트 */
+.cy-home, .cy-pop { --cy-bg: var(--hpl-bg, #dfe9f3); --cy-dot: var(--hpl-dot, #b9cde3); --cy-line: var(--hpl-line, #9bb5d1); --cy-panel: var(--hpl-panel, #ffffff); --cy-title: var(--hpl-title, #3f7fcf); --cy-sub: var(--hpl-sub, #e07b16); --cy-text: var(--hpl-text, #4a5a6a); --cy-bar: var(--hpl-bar, #eef3f9); --cy-reply: var(--hpl-reply, #f6f8fb); --cy-muted: var(--hpl-muted, #8a99a8); --cy-tab: var(--hpl-tab, #5b93d6); --cy-on: var(--hpl-on, #fff); }
 .cy-home {
   background-color: var(--cy-bg);
-  background-image: radial-gradient(var(--cy-dot) 1.2px, transparent 1.3px);
-  background-size: 10px 10px;
+  background-image: var(--hp-pat, radial-gradient(var(--cy-dot) 1.2px, transparent 1.3px));
+  background-size: var(--hp-pat-size, 10px 10px);
+  background-position: var(--hp-pat-pos, 0 0);
 }
-:root[data-theme="dark"] .cy-home, :root[data-theme="dark"] .cy-pop {
-  --cy-bg: #19212b; --cy-dot: #2a3644; --cy-line: #44607e; --cy-panel: #222c37;
-  --cy-title: #8fbcf0; --cy-sub: #f0a75a; --cy-text: #b9c7d6;
-  --cy-bar: #2a3542; --cy-reply: #1d2630; --cy-muted: #7d8c9b; --cy-tab: #3a6497;
-}
+:root[data-theme="dark"] .cy-home, :root[data-theme="dark"] .cy-pop { --cy-bg: var(--hpd-bg, #19212b); --cy-dot: var(--hpd-dot, #2a3644); --cy-line: var(--hpd-line, #44607e); --cy-panel: var(--hpd-panel, #222c37); --cy-title: var(--hpd-title, #8fbcf0); --cy-sub: var(--hpd-sub, #f0a75a); --cy-text: var(--hpd-text, #b9c7d6); --cy-bar: var(--hpd-bar, #2a3542); --cy-reply: var(--hpd-reply, #1d2630); --cy-muted: var(--hpd-muted, #7d8c9b); --cy-tab: var(--hpd-tab, #3a6497); --cy-on: var(--hpd-on, #fff); }
 .cy-pop { background: var(--cy-panel) !important; color: var(--cy-text); }
 /* BGM 플레이어(2026-12-07, components/MiniHome.jsx) — 제목이 흐르는 줄 + 재생 중 이퀄라이저 막대 */
 .cy-mq { display: inline-flex; white-space: nowrap; animation: cyMarquee var(--cy-mq-dur, 12s) linear infinite; }
@@ -1168,7 +1162,7 @@ h1 {
   .cy-eq.on > i { animation: none; height: 8px; }
 }
 .cy-frame { background: var(--cy-panel); border: 1px solid var(--cy-line); border-radius: 10px; box-shadow: 2px 2px 0 var(--cy-dot); }
-.cy-inner { border: 2px dotted var(--cy-line); border-radius: 7px; }
+.cy-inner { border: 2px var(--hp-inner, dotted) var(--cy-line); border-radius: 7px; }
 /* 미니홈피 픽셀 글꼴(2026-12-08): 갈무리11(SIL OFL 1.1, src/assets/fonts/Galmuri-OFL.md). 아이폰엔 굴림/돋움이 없어 기본 고딕으로 보이던 것.
    홈피 화면에서 글자를 그릴 때만 내려받는다(font-display: swap — 받기 전엔 예전 글꼴). 굵게(700~900)는 Bold 파일. */
 @font-face { font-family: 'Galmuri11'; src: url('./assets/fonts/Galmuri11.woff2') format('woff2'); font-weight: 100 600; font-display: swap; }

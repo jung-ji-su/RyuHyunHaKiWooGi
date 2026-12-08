@@ -86,20 +86,20 @@ export default function MiniAlbum({ db, storage, me, owner, visiting }) {
       <Box sx={{ display: 'flex', gap: '4px', overflowX: 'auto', pb: '6px', scrollbarWidth: 'none', '&::-webkit-scrollbar': { display: 'none' } }}>
         {[{ id: '', name: '전체' }, ...fl].map((f) => (
           <Box key={f.id || 'all'} component="button" type="button" onClick={() => setSel(f.id)} aria-pressed={sel === f.id}
-            sx={{ ...cyBtn, minHeight: 32, px: '8px', fontSize: '0.72rem', bgcolor: sel === f.id ? 'var(--cy-title)' : 'var(--cy-panel)', color: sel === f.id ? '#fff' : 'var(--cy-title)' }}>📁 {f.name}</Box>
+            sx={{ ...cyBtn, minHeight: 32, px: '8px', fontSize: '0.72rem', bgcolor: sel === f.id ? 'var(--cy-title)' : 'var(--cy-panel)', color: sel === f.id ? 'var(--cy-on)' : 'var(--cy-title)' }}>📁 {f.name}</Box>
         ))}
         {isOwner && newFolder == null && <Box component="button" type="button" onClick={() => setNewFolder('')} sx={{ ...cyBtn, minHeight: 32, px: '8px', fontSize: '0.72rem', borderStyle: 'dashed' }}>+ 폴더</Box>}
       </Box>
       {isOwner && newFolder != null && (
         <Box component="form" onSubmit={(e) => { e.preventDefault(); addFolder(); }} sx={{ display: 'flex', gap: '4px', mb: '6px' }}>
           <InputBase autoFocus value={newFolder} onChange={(e) => setNewFolder(e.target.value)} placeholder="폴더 이름(10자)" inputProps={{ maxLength: ALBUM.nameMax, 'aria-label': '새 폴더 이름' }} sx={{ ...cyInput, flex: 1 }} />
-          <Box component="button" type="submit" sx={{ ...cyBtn, bgcolor: 'var(--cy-title)', color: '#fff' }}>만들기</Box>
+          <Box component="button" type="submit" sx={{ ...cyBtn, bgcolor: 'var(--cy-title)', color: 'var(--cy-on)' }}>만들기</Box>
           <Box component="button" type="button" onClick={() => setNewFolder(null)} sx={cyBtn}>취소</Box>
         </Box>
       )}
       {isOwner && (
         <Box sx={{ display: 'flex', gap: '4px', mb: '8px', flexWrap: 'wrap' }}>
-          <Box component="button" type="button" disabled={busy} onClick={() => fileRef.current?.click()} sx={{ ...cyBtn, minHeight: 40, bgcolor: 'var(--cy-title)', color: '#fff' }}>{busy ? '올리는 중…' : '📷 사진 올리기'}</Box>
+          <Box component="button" type="button" disabled={busy} onClick={() => fileRef.current?.click()} sx={{ ...cyBtn, minHeight: 40, bgcolor: 'var(--cy-title)', color: 'var(--cy-on)' }}>{busy ? '올리는 중…' : '📷 사진 올리기'}</Box>
           <Box component="button" type="button" disabled={busy} onClick={() => setPick(true)} sx={{ ...cyBtn, minHeight: 40 }}>🖼 추억에서 고르기</Box>
           {sel && <Box component="button" type="button" onClick={delFolder} sx={{ ...cyBtn, minHeight: 40, ml: 'auto', color: 'var(--cy-muted)' }}>폴더 지우기</Box>}
           <input ref={fileRef} type="file" accept="image/*" multiple hidden onChange={(e) => { upload(e.target.files); e.target.value = ''; }} />
@@ -111,7 +111,7 @@ export default function MiniAlbum({ db, storage, me, owner, visiting }) {
           <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '6px' }}>
             {shown.map((p) => (
               <Box key={p.id} component="button" type="button" onClick={() => setView(p.id)} aria-label={p.caption || '사진 보기'}
-                sx={{ p: '3px', border: '1px solid var(--cy-line)', bgcolor: '#fff', cursor: 'pointer', textAlign: 'left', fontFamily: CY_FONT, minWidth: 0 }}>
+                sx={{ p: '3px', border: '1px solid var(--cy-line)', bgcolor: 'var(--cy-panel)', cursor: 'pointer', textAlign: 'left', fontFamily: CY_FONT, minWidth: 0 }}>
                 <Box sx={{ position: 'relative', width: '100%', aspectRatio: '1 / 1', overflow: 'hidden', bgcolor: '#eee' }}>
                   <Box component="img" src={p.url} alt="" loading="lazy" sx={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
                   {(p.comments?.length ?? 0) > 0 && <Box sx={{ position: 'absolute', right: 2, bottom: 2, fontSize: '0.6rem', bgcolor: 'rgba(0,0,0,.55)', color: '#fff', borderRadius: '6px', px: '4px' }}>💬{p.comments.length}</Box>}
@@ -173,7 +173,7 @@ function PhotoView({ p, db, storage, me, owner, folders, onClose, onMsg }) {
         {isOwner && editing ? (
           <Box component="form" onSubmit={(e) => { e.preventDefault(); saveCap(); }} sx={{ display: 'flex', gap: '4px', mt: '8px' }}>
             <InputBase autoFocus value={cap} onChange={(e) => setCap(e.target.value)} placeholder="한 줄 설명(60자)" inputProps={{ maxLength: ALBUM.captionMax, 'aria-label': '사진 설명' }} sx={{ ...cyInput, flex: 1 }} />
-            <Box component="button" type="submit" sx={{ ...cyBtn, bgcolor: 'var(--cy-title)', color: '#fff' }}>저장</Box>
+            <Box component="button" type="submit" sx={{ ...cyBtn, bgcolor: 'var(--cy-title)', color: 'var(--cy-on)' }}>저장</Box>
           </Box>
         ) : (
           <Box component={isOwner ? 'button' : 'div'} type={isOwner ? 'button' : undefined} onClick={isOwner ? () => { setCap(p.caption ?? ''); setEditing(true); } : undefined}
@@ -186,7 +186,7 @@ function PhotoView({ p, db, storage, me, owner, folders, onClose, onMsg }) {
             <Typography sx={{ fontFamily: CY_FONT, fontSize: '0.68rem', color: 'var(--cy-muted)' }}>폴더</Typography>
             {[{ id: '', name: '없음' }, ...folders].map((f) => (
               <Box key={f.id || 'none'} component="button" type="button" onClick={() => move(f.id)} aria-pressed={folderOfPhoto(p, folders) === f.id}
-                sx={{ ...cyBtn, minHeight: 30, px: '6px', fontSize: '0.66rem', bgcolor: folderOfPhoto(p, folders) === f.id ? 'var(--cy-title)' : 'var(--cy-panel)', color: folderOfPhoto(p, folders) === f.id ? '#fff' : 'var(--cy-title)' }}>{f.name}</Box>
+                sx={{ ...cyBtn, minHeight: 30, px: '6px', fontSize: '0.66rem', bgcolor: folderOfPhoto(p, folders) === f.id ? 'var(--cy-title)' : 'var(--cy-panel)', color: folderOfPhoto(p, folders) === f.id ? 'var(--cy-on)' : 'var(--cy-title)' }}>{f.name}</Box>
             ))}
           </Box>
         )}
@@ -203,7 +203,7 @@ function PhotoView({ p, db, storage, me, owner, folders, onClose, onMsg }) {
           <Box component="form" onSubmit={send} sx={{ display: 'flex', gap: '4px', mt: '4px' }}>
             <InputBase value={text} onChange={(e) => setText(e.target.value)} placeholder={comments.length >= ALBUM.commentsMax ? '댓글이 가득 찼어요' : '댓글 달기'} disabled={comments.length >= ALBUM.commentsMax}
               inputProps={{ maxLength: ALBUM.commentMax, 'aria-label': '댓글 쓰기' }} sx={{ ...cyInput, flex: 1, height: 40 }} />
-            <Box component="button" type="submit" disabled={busy || !text.trim()} sx={{ ...cyBtn, minHeight: 40, bgcolor: 'var(--cy-title)', color: '#fff' }}>확인</Box>
+            <Box component="button" type="submit" disabled={busy || !text.trim()} sx={{ ...cyBtn, minHeight: 40, bgcolor: 'var(--cy-title)', color: 'var(--cy-on)' }}>확인</Box>
           </Box>
         </Box>
         {canDeletePhoto(p, me, owner) && (

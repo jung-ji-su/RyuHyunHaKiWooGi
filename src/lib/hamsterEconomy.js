@@ -114,6 +114,15 @@ export const SHOP_ITEMS = [
   { id: 'bg_dino', cat: 'bg', name: '공룡 들판', desc: '목 긴 공룡이 느릿느릿 지나가요.', price: 70, unique: true },
   { id: 'bg_park', cat: 'bg', name: '놀이공원', desc: '관람차가 돌고 밤엔 불꽃놀이가 터져요.', price: 70, unique: true },
   { id: 'bg_space', cat: 'bg', name: '우주', desc: '지구가 보이고 가끔 UFO가 휙!', price: 80, unique: true },
+  // 홈피 스킨(2026-12-09, lib/hpSkins.js) — 홈피 전체 배경 무늬·창 테두리·글자 색 한 벌. 하나만 적용(LOOK_KINDS), 기본은 하늘 도트.
+  { id: 'hp_strawberry', cat: 'hp', name: '딸기우유', desc: '분홍 물방울 배경에 점선 창, 말랑한 딸기우유 색.', price: 40, unique: true },
+  { id: 'hp_mint', cat: 'hp', name: '민트초코', desc: '민트 배경에 초코칩이 콕콕.', price: 40, unique: true },
+  { id: 'hp_lemon', cat: 'hp', name: '레몬 소다', desc: '노란 줄무늬에 하늘색 포인트, 톡 쏘는 여름 느낌.', price: 50, unique: true },
+  { id: 'hp_lavender', cat: 'hp', name: '라벤더 꿈', desc: '연보라 체크무늬, 몽글몽글한 꿈속 홈피.', price: 50, unique: true },
+  { id: 'hp_cherry', cat: 'hp', name: '체리 체크', desc: '빨간 깅엄 체크 식탁보 같은 피크닉 홈피.', price: 60, unique: true },
+  { id: 'hp_retro', cat: 'hp', name: '도토리 레트로', desc: '그 시절 미니홈피 갈색 모눈종이, 두 줄 테두리.', price: 70, unique: true },
+  { id: 'hp_night', cat: 'hp', name: '별밤', desc: '남색 밤하늘에 별이 총총, 금빛 제목.', price: 80, unique: true },
+  { id: 'hp_season', cat: 'hp', name: '계절 따라', desc: '크리스마스·설날·벚꽃·할로윈… 계절 이벤트마다 색과 무늬가 저절로 바뀌어요.', price: 100, unique: true },
   // 햄찌 옷장(2026-12-08) — 메인 햄찌가 입는다(입양 햄찌는 안 입음). part마다 하나씩: head(모자·가발) eyes(안경) top(상의) bottom(하의) suit(컨셉복 = 상의+하의 대신) shoes(신발) hand(드는 소품) back(등).
   // 그림은 lib/pixelSprites.js WEAR_ART(같은 id). tone = 가구 그림 속 작은 햄찌에 쓰는 대표 색. 사면 바로 입는다(outfit), 벗기·입기는 드레스룸에서.
   { id: 'w_roundglass', cat: 'wear', part: 'eyes', name: '동그란 안경', desc: '똑똑해 보이는 동그란 뿔테.', price: 20, unique: true, tone: '#6b4a2b' },
@@ -184,7 +193,7 @@ export const SHOP_ITEMS = [
   { id: 'cleaner', cat: 'family', name: '청소부 햄찌', desc: '6시간에 똥 1개씩 쓸어 줘요(햄찌 1마리분). 햄찌 수만큼 둘 수 있어요.', unique: false },
   { id: 'ticket', cat: 'family', name: '입양권', desc: '아기 햄찌를 가족으로 맞아요. 이름을 지어 주면 성별은 랜덤! 매일 들어오면(젖병이 있으면 분유까지) 무럭무럭 자라요.', unique: false },
 ];
-export const SHOP_TABS = [{ id: 'wear', label: '드레스룸' }, { id: 'home', label: '집·바퀴·침대' }, { id: 'object', label: '물건' }, { id: 'wall', label: '벽지' }, { id: 'floor', label: '바닥' }, { id: 'door', label: '문' }, { id: 'bg', label: '배경' }, { id: 'family', label: '가족' }];
+export const SHOP_TABS = [{ id: 'wear', label: '드레스룸' }, { id: 'home', label: '집·바퀴·침대' }, { id: 'object', label: '물건' }, { id: 'wall', label: '벽지' }, { id: 'floor', label: '바닥' }, { id: 'door', label: '문' }, { id: 'bg', label: '배경' }, { id: 'hp', label: '홈피 스킨' }, { id: 'family', label: '가족' }];
 export const itemOf = (id) => SHOP_ITEMS.find((i) => i.id === id);
 // ── 햄찌 옷장(2026-12-08) — <유저>.outfit = { head?, eyes?, top?, bottom?, suit?, shoes?, hand?, back? } (부위마다 아이템 id 하나). 컨셉복(suit)은 상의·하의 대신 입는다.
 export const WEAR_PARTS = ['head', 'eyes', 'face', 'top', 'bottom', 'suit', 'shoes', 'hand', 'back'];
@@ -228,8 +237,8 @@ export const skinOf = (look, base) => look?.skin?.[base] ?? base;
 
 // 마을 모양: 벽지·바닥·문·배경은 종류마다 하나만, 물건은 산 것 중 "치워 둔 것"(off)만 빼고 전부 놓인다.
 // 기본(공짜)은 낡은 벽지·마루·문(worn)과 낮 하늘(day). 2026-12-07 전의 기본 바닥 'sawdust'는 이제 산 게 아니라서 낡은 마루로 보인다(톱밥은 floor_sawdust로 판다).
-export const LOOK_KINDS = ['wall', 'floor', 'door', 'bg'];
-export const DEFAULT_LOOK = { wall: 'worn', floor: 'worn', door: 'worn', bg: 'day' };
+export const LOOK_KINDS = ['wall', 'floor', 'door', 'bg', 'hp'];
+export const DEFAULT_LOOK = { wall: 'worn', floor: 'worn', door: 'worn', bg: 'day', hp: 'basic' };
 export const DEFAULT_FLOOR = DEFAULT_LOOK.floor, DEFAULT_BG = DEFAULT_LOOK.bg;
 // 액자 사진 주소: https만, 너무 긴 값은 버린다
 export const photoOk = (u) => typeof u === 'string' && u.startsWith('https://') && u.length < 2000;

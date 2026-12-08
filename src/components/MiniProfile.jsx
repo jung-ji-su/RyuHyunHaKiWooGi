@@ -60,7 +60,7 @@ export default function MiniProfile({ db, storage, me, owner, partnerName, owner
         <Typography sx={{ fontFamily: CY_FONT, fontSize: '0.86rem', color: prof.msg ? 'var(--cy-text)' : 'var(--cy-muted)', wordBreak: 'break-all' }}>{prof.msg || (isOwner ? '상태 메시지를 적어 보세요' : '상태 메시지가 없어요')}</Typography>
       </Box>
       {/* 사귄 날 · D+ */}
-      <Box sx={{ mt: '8px', p: '10px 8px', border: '1px solid var(--cy-line)', textAlign: 'center', bgcolor: '#fff7fa' }}>
+      <Box sx={{ mt: '8px', p: '10px 8px', border: '1px solid var(--cy-line)', textAlign: 'center', bgcolor: 'var(--cy-reply)' }}>
         <Typography sx={{ fontFamily: CY_FONT, fontSize: '0.82rem', color: 'var(--cy-title)', fontWeight: 800 }}>💑 {owner} ♥ {partnerName}</Typography>
         {d ? <>
           <Typography className="cy-glitter" sx={{ fontFamily: CY_FONT, fontSize: '1.6rem', fontWeight: 900, color: '#ff4f86', lineHeight: 1.3 }}>D+{d.toLocaleString()}</Typography>
