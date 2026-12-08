@@ -26,9 +26,12 @@ import MiniAlbum from './components/MiniAlbum';
 import MiniProfile from './components/MiniProfile';
 import { planProfile, cleanStart } from './lib/minihomeAlbum';
 import FamilyTree from './components/FamilyTree';
+import WalkMap from './components/WalkMap';
+import { recordWalk } from './lib/hamsterWalk';
+import { uploadAlbumPhoto } from './lib/albumUpload';
 import { furOf, parentFurOf } from './lib/hamsterFur';
 import { recordGame, claimDuelWin, duelOf } from './lib/arcade';
-import { walkSprite, dressedSprite } from './lib/pixelSprites';
+import { walkSprite, dressedSprite, stageSprite } from './lib/pixelSprites';
 import { tryBreed, nameBaby, namingPetOf, breedTriedToday, breedChanceOf, bornOf, BREED, PET_NAME_MAX } from './lib/hamsterEconomy';
 import { keyframes } from '@mui/material/styles';
 import { roomEventOf, ROOM_EVENTS } from './lib/roomEvent';
@@ -45,6 +48,8 @@ const USERS = ['지수', '현하'];
 const MONEY_KEYS = ['coins', 'ownedItems', 'pets', 'petsRemoved', 'villagePoop', 'village', 'guest', 'visitSent', 'giftSent', 'giftPending', 'xmasClaim', 'cleaners', 'poopCoin',
   // 햄찌홈피(lib/minihome.js): bgm(산 곡·재생 목록, 구매 트랜잭션)·postCoin(하루 첫 글 코인)·visits(상대가 놀러 온 수)·ilchonFor(일촌명)
   'bgm', 'postCoin', 'visits', 'ilchonFor',
+  // 산책 마을(lib/hamsterWalk.js): walk(장소 도장·하루 산책 코인, 트랜잭션)
+  'walk',
   // 프로필(lib/minihomeAlbum.js, 2026-12-09): 프로필 그림·상태 메시지·오늘의 기분
   'profile',
   // 햄찌 놀러 보내기(lib/hamsterAway.js): away(놀러 간 곳, 내 필드만 부분 쓰기)·playCoin(같이 놀기 하루 첫 코인)
@@ -1676,6 +1681,20 @@ export function VillagePage({ currentUser }) {
 
   // ── 가족(2026-12-08): 가족 액자 그림 = [방 주인 메인, 상대 메인, 두 집의 태어난 아기들] 털색. 가계도 창은 읽기만 ──
   const [famOpen, setFamOpen] = useState(false);
+  // 산책 마을(2026-12-09) — 도구줄 🗺️. 기념사진은 내 사진첩으로(uploadAlbumPhoto), 코인·도장은 recordWalk 트랜잭션
+  const [walkOpen, setWalkOpen] = useState(false);
+  const walkStageOf = (d) => STAGES[Math.max(1, Math.min(d?.stage ?? 1, STAGES.length - 1))].name;
+  const walkHamsterOf = (d) => (d ? (f) => { const nm = walkStageOf(d), o = outfitOf(d); return f == null ? (dressedSprite(nm, o) || stageSprite(nm)) : (dressedSprite(nm, o, false, f) || walkSprite(nm, false, f)); } : null);
+  const walkOther = otherData && !otherData.isDead && (otherData.stage ?? 0) > 0 ? otherData : null;
+  const onWalkArrive = async (placeId) => {
+    const r = await recordWalk(db, care.docRef, currentUser, placeId, today);
+    if (r.ok) { care.patchMe({ walk: r.walk, coins: r.coins }); if (r.coin) care.showCoinGain(r.coin); }
+    return r;
+  };
+  const onWalkPhoto = async (blob, place) => {
+    await uploadAlbumPhoto(db, storage, currentUser, currentUser, blob, '', `🐾 ${place.name} 산책 · ${today.replace(/-/g, '.')}`);
+    recordWalk(db, care.docRef, currentUser, place.id, today, true).then((r) => { if (r.ok) care.patchMe({ walk: r.walk }); }).catch((e) => console.error('산책 사진 기록 오류:', e));
+  };
   const famOther = visiting ? md : otherData;
   const famFurs = curData ? [{ c: parentFurOf(curData) }, ...(famOther ? [{ c: parentFurOf(famOther) }] : []), ...[curData, famOther].filter(Boolean).flatMap((u) => petsOf(u).filter((q) => q.born)).map(furOf).filter(Boolean)] : null;
 
@@ -1846,6 +1865,10 @@ export function VillagePage({ currentUser }) {
             <Box component="button" type="button" onClick={sendMine} disabled={awayBusy} aria-label={`${otherUser}집에 햄찌 보내기`}
               sx={{ flexShrink: 0, height: 40, px: '10px', borderRadius: '999px', border: `1.5px solid ${alpha('#FF6B9D', '88')}`, bgcolor: alpha(B.cream, 'f0'), color: '#C2185B', fontFamily: "'Noto Sans KR',sans-serif", fontSize: '0.74rem', fontWeight: 800, lineHeight: 1, cursor: 'pointer', whiteSpace: 'nowrap' }}>🐹 {otherUser}집에 보내기</Box>
           )}
+          {!myAway && !md.isDead && (md.stage ?? 0) > 0 && (
+            <Box component="button" type="button" aria-label="햄찌 산책 마을" onClick={() => setWalkOpen(true)}
+              sx={{ flexShrink: 0, width: 44, height: 44, p: 0, borderRadius: '50%', border: `1.5px solid ${alpha(B.pants, '55')}`, bgcolor: alpha(B.cream, 'f0'), fontSize: '1.2rem', lineHeight: 1, cursor: 'pointer' }}>🗺️</Box>
+          )}
           <Box component="button" type="button" aria-label="우리 햄찌 가계도" onClick={() => setFamOpen(true)}
             sx={{ flexShrink: 0, width: 44, height: 44, p: 0, borderRadius: '50%', border: `1.5px solid ${alpha(B.pants, '55')}`, bgcolor: alpha(B.cream, 'f0'), fontSize: '1.2rem', lineHeight: 1, cursor: 'pointer' }}>🌳</Box>
           <Box sx={{ flex: 1 }} />
@@ -1984,6 +2007,7 @@ export function VillagePage({ currentUser }) {
           <Button onClick={saveBabyName} disabled={nameBusy || !nameInput.trim()} sx={{ flex: 2, minHeight: 44, borderRadius: '12px', fontFamily: "'Jua',sans-serif", color: '#fff', bgcolor: '#FF6B9D', '&:hover': { bgcolor: '#E0558A' }, '&.Mui-disabled': { color: '#fff', opacity: 0.5 } }}>이름 짓기</Button>
         </Box>
       </Dialog>
+      {walkOpen && md && <WalkMap open={walkOpen} onClose={() => setWalkOpen(false)} me={md} otherName={otherUser} myHamster={walkHamsterOf(md)} otherHamster={walkHamsterOf(walkOther)} today={today} onArrive={onWalkArrive} onPhoto={onWalkPhoto} onOpenAlbum={() => { setWalkOpen(false); setTab('album'); }} />}
       {famOpen && curData && <FamilyTree open={famOpen} onClose={() => setFamOpen(false)} a={{ name: who, data: curData }} b={famOther ? { name: visiting ? currentUser : otherUser, data: famOther } : null} stages={STAGES} />}
       {arcade && md && <ArcadeDialog open={!!arcade} start={arcade.start} onClose={() => { setArcade(null); if (new URLSearchParams(location.search).get('arcade')) navigate('/village', { replace: true }); }} me={md} meName={currentUser} otherName={otherUser} other={arcOther} today={today} hamster={arcHamster} onRecord={onRecord} onDuelWin={onDuelWin} />}
       {bgmOpen && md && <BgmDialog open={bgmOpen} onClose={() => setBgmOpen(false)} db={db} docRef={care.docRef} me={currentUser} myData={md} onPatch={care.patchMe} bgm={bgm} />}
