@@ -109,35 +109,35 @@ r = await purchaseItem(db, ref, U, 'table', '', T); m = await mine();
 check('먹이통 구매: 코인 차감 + 소유, 마을 모양 그대로', r.ok && m.coins === 1000 - priceOf('table', 0) && m.ownedItems.includes('table') && m.village.floor === 'worn' && m.village.off[0] === 'table', JSON.stringify(m));
 r = await purchaseItem(db, ref, U, 'floor_grass', '', T); m = await mine();
 check('바닥재 구매: 사면 바로 적용(같은 트랜잭션), 다른 필드 보존', r.ok && m.village.floor === 'floor_grass' && m.village.bg === 'day' && m.village.off[0] === 'table' && m.coins === 1000 - priceOf('table', 0) - priceOf('floor_grass', 0), JSON.stringify(m));
-r = await purchaseItem(db, ref, U, 'bg_night', '', T); m = await mine();
-check('배경 구매 후 바닥 유지', r.ok && m.village.bg === 'bg_night' && m.village.floor === 'floor_grass', JSON.stringify(m.village));
+r = await purchaseItem(db, ref, U, 'bg_space', '', T); m = await mine();
+check('배경 구매 후 바닥 유지', r.ok && m.village.bg === 'bg_space' && m.village.floor === 'floor_grass', JSON.stringify(m.village));
 r = await purchaseItem(db, ref, U, 'wall_brick', '', T); m = await mine();
-check('벽지 구매: 바로 적용, 바닥·배경·치운 물건 유지', r.ok && m.village.wall === 'wall_brick' && m.village.floor === 'floor_grass' && m.village.bg === 'bg_night' && m.village.off[0] === 'table', JSON.stringify(m.village));
+check('벽지 구매: 바로 적용, 바닥·배경·치운 물건 유지', r.ok && m.village.wall === 'wall_brick' && m.village.floor === 'floor_grass' && m.village.bg === 'bg_space' && m.village.off[0] === 'table', JSON.stringify(m.village));
 r = await purchaseItem(db, ref, U, 'door_royal', '', T); m = await mine();
-check('문 구매: 바로 적용, 벽지 유지, 코인 정확히 차감', r.ok && m.village.door === 'door_royal' && m.village.wall === 'wall_brick' && m.coins === 1000 - ['table', 'floor_grass', 'bg_night', 'wall_brick', 'door_royal'].reduce((x, id) => x + priceOf(id, 0), 0), JSON.stringify([m.coins, m.village]));
+check('문 구매: 바로 적용, 벽지 유지, 코인 정확히 차감', r.ok && m.village.door === 'door_royal' && m.village.wall === 'wall_brick' && m.coins === 1000 - ['table', 'floor_grass', 'bg_space', 'wall_brick', 'door_royal'].reduce((x, id) => x + priceOf(id, 0), 0), JSON.stringify([m.coins, m.village]));
 const before = m.coins;
 r = await purchaseItem(db, ref, U, 'floor_grass', '', T); m = await mine();
 check('바닥재 재구매 거부, 코인 그대로', !r.ok && r.error === 'owned' && m.coins === before, JSON.stringify([r, m.coins]));
-await reset({ coins: priceOf('bg_stars', 0) - 1 });
-r = await purchaseItem(db, ref, U, 'bg_stars', '', T); m = await mine();
+await reset({ coins: priceOf('bg_sea', 0) - 1 });
+r = await purchaseItem(db, ref, U, 'bg_sea', '', T); m = await mine();
 check('배경 코인 부족 거부, 변화 없음', !r.ok && r.error === 'coins' && !m.ownedItems && !m.village, JSON.stringify([r, m]));
 await reset({ coins: 2000 });
-const rb = await Promise.all([1, 2, 3, 4].map(() => purchaseItem(db, ref, U, 'bg_night', '', T))); m = await mine();
-check('배경 4중 동시 구매 → 1번만, 한 번만 차감', rb.filter((x) => x.ok).length === 1 && m.coins === 2000 - priceOf('bg_night', 0) && m.ownedItems.length === 1, JSON.stringify([rb.map((x) => x.ok), m.coins]));
+const rb = await Promise.all([1, 2, 3, 4].map(() => purchaseItem(db, ref, U, 'bg_space', '', T))); m = await mine();
+check('배경 4중 동시 구매 → 1번만, 한 번만 차감', rb.filter((x) => x.ok).length === 1 && m.coins === 2000 - priceOf('bg_space', 0) && m.ownedItems.length === 1, JSON.stringify([rb.map((x) => x.ok), m.coins]));
 await reset({ coins: 3000 });
-const rm = await Promise.all(['table', 'plant', 'cushion', 'ball', 'floor_hay', 'bg_sunset'].map((id) => purchaseItem(db, ref, U, id, '', T))); m = await mine();
-const sum = ['table', 'plant', 'cushion', 'ball', 'floor_hay', 'bg_sunset'].reduce((a, id) => a + priceOf(id, 0), 0);
+const rm = await Promise.all(['table', 'plant', 'cushion', 'ball', 'floor_hay', 'bg_rain'].map((id) => purchaseItem(db, ref, U, id, '', T))); m = await mine();
+const sum = ['table', 'plant', 'cushion', 'ball', 'floor_hay', 'bg_rain'].reduce((a, id) => a + priceOf(id, 0), 0);
 check('서로 다른 6개 동시 구매 → 전부 성공, 합계만 차감, 소유 6개', rm.every((x) => x.ok) && m.coins === 3000 - sum && m.ownedItems.length === 6, JSON.stringify([rm.map((x) => x.ok), m.coins, m.ownedItems]));
 await reset({ coins: 100, isDead: true });
 r = await purchaseItem(db, ref, U, 'table', '', T); m = await mine();
 check('죽은 햄찌는 꾸미기도 구매 불가', !r.ok && r.error === 'dead' && m.coins === 100);
-const own = { ownedItems: ['bowl', 'floor_grass', 'bg_night'], village: { floor: 'worn', bg: 'day', off: [] } };
-check('적용: 산 바닥재만(안 산 건 거부, 기본은 공짜)', planEquip(own, 'floor', 'floor_grass').village.floor === 'floor_grass' && !planEquip(own, 'floor', 'floor_hay').ok && planEquip(own, 'floor', 'worn').ok && !planEquip(own, 'floor', 'sawdust').ok && !planEquip(own, 'floor', 'bg_night').ok);
-check('적용: 배경도 종류가 맞고 산 것만', planEquip(own, 'bg', 'bg_night').village.bg === 'bg_night' && !planEquip(own, 'bg', 'bg_stars').ok && !planEquip(own, 'bg', 'floor_grass').ok);
+const own = { ownedItems: ['bowl', 'floor_grass', 'bg_space'], village: { floor: 'worn', bg: 'day', off: [] } };
+check('적용: 산 바닥재만(안 산 건 거부, 기본은 공짜)', planEquip(own, 'floor', 'floor_grass').village.floor === 'floor_grass' && !planEquip(own, 'floor', 'floor_hay').ok && planEquip(own, 'floor', 'worn').ok && !planEquip(own, 'floor', 'sawdust').ok && !planEquip(own, 'floor', 'bg_space').ok);
+check('적용: 배경도 종류가 맞고 산 것만', planEquip(own, 'bg', 'bg_space').village.bg === 'bg_space' && !planEquip(own, 'bg', 'bg_sea').ok && !planEquip(own, 'bg', 'floor_grass').ok);
 const off1 = planEquip(own, 'object', 'bowl').village;
 check('물건 치우기/놓기 토글, 안 산 물건 거부', off1.off.includes('bowl') && !planEquip({ ...own, village: off1 }, 'object', 'bowl').village.off.includes('bowl') && !planEquip(own, 'object', 'lamp').ok && !planEquip(own, 'object', 'house').ok);
 check('placedOf: 산 물건 중 치워 두지 않은 것만(집·쳇바퀴 제외)', placedOf({ ownedItems: ['house', 'bowl', 'plant'], village: { off: ['plant'] } }).join() === 'bowl');
-check('villageOf: 안 산 바닥/배경이 저장돼 있어도 기본으로 안전하게', villageOf({ ownedItems: [], village: { floor: 'floor_grass', bg: 'bg_stars', off: ['bowl', 'zzz'] } }).floor === 'worn' && villageOf({ ownedItems: [], village: { bg: 'bg_stars' } }).bg === 'day' && villageOf({ village: { off: ['bowl', 'zzz'] } }).off.length === 1);
+check('villageOf: 안 산 바닥/배경이 저장돼 있어도 기본으로 안전하게', villageOf({ ownedItems: [], village: { floor: 'floor_grass', bg: 'bg_sea', off: ['bowl', 'zzz'] } }).floor === 'worn' && villageOf({ ownedItems: [], village: { bg: 'bg_sea' } }).bg === 'day' && villageOf({ village: { off: ['bowl', 'zzz'] } }).off.length === 1);
 check('villageOf: 옛 기본 바닥(sawdust)은 낡은 마루로, 벽지·문 기본은 worn', (() => { const v = villageOf({ ownedItems: [], village: { floor: 'sawdust' } }); return v.floor === 'worn' && v.wall === 'worn' && v.door === 'worn' && v.bg === 'day'; })());
 check('적용: 벽지·문도 산 것만, 종류가 맞아야', (() => { const o = { ownedItems: ['wall_brick', 'door_iron'] }; return planEquip(o, 'wall', 'wall_brick').village.wall === 'wall_brick' && planEquip(o, 'door', 'door_iron').village.door === 'door_iron' && !planEquip(o, 'wall', 'wall_rose').ok && !planEquip(o, 'door', 'wall_brick').ok && planEquip(o, 'wall', 'worn').ok; })());
 check('상품: 벽지·바닥·문 모두 그림이 있다', (() => { const ids = SHOP_ITEMS.filter((i) => ['wall', 'floor', 'door'].includes(i.cat)).map((i) => i.cat + ':' + i.id); return ids.every((k) => { const [c, id] = k.split(':'); return !!ART[c][id]; }); })());
@@ -468,9 +468,43 @@ const gstrip = (u) => { const c = { ...u }; delete c.giftSent; delete c.giftPend
   const pt = planPurchase(u0, 'ticket', '콩이', T);
   check('입양권은 이름 있는 햄찌를 정확히 1마리 만든다', pt.ok && pt.patch.pets.length === 1 && pt.patch.pets[0].name === '콩이');
   await reset({ coins: 1000, pets: [] });
-  for (const id of ['house', 'wheel', 'plant', 'cleaner', 'floor_honey', 'bg_night']) await purchaseItem(db, ref, U, id, '', T);
+  for (const id of ['house', 'wheel', 'plant', 'cleaner', 'floor_honey', 'bg_space']) await purchaseItem(db, ref, U, id, '', T);
   m = await mine();
   check('여러 상품 구매 후에도 pets 비어 있음 + 소유 6개', (m.pets ?? []).length === 0 && m.ownedItems.length === 6, JSON.stringify(m.pets));
+}
+
+// ── 창밖 풍경 교체 + 예전 배경 환불 + 액자 벽 + 조명(2026-12-08) ──
+{
+  const { planBgRefund, refundOldBgs, OLD_BG_REFUND, planFrameSide } = await import('./src/lib/hamsterEconomy.js');
+  const bgs = SHOP_ITEMS.filter((i) => i.cat === 'bg');
+  check('새 창밖 풍경 8종, 30~80코인, 예전 4종은 상점에 없음', bgs.length === 8 && bgs.every((i) => i.price >= 30 && i.price <= 80 && onSale(i, NOW_DEC)) && !Object.keys(OLD_BG_REFUND).some((id) => itemOf(id)), bgs.map((i) => i.id + i.price).join());
+  check('예전 배경 구매 불가(unknown)', !planPurchase({ coins: 999 }, 'bg_night_x', '', T).ok && Object.keys(OLD_BG_REFUND).every((id) => planPurchase({ coins: 9999 }, id, '', T).error === 'unknown'));
+  // 환불: 산 값만큼 코인, ownedItems에서 빠짐, 적용 중이면 기본 하늘, 기록 남김
+  await reset({ coins: 10, ownedItems: ['house', 'bg_night', 'bg_stars', 'floor_grass'], village: { floor: 'floor_grass', bg: 'bg_stars', wall: 'worn', off: [] } });
+  let rr = await refundOldBgs(db, ref, U, 123); m = await mine();
+  check('환불: 밤하늘 110 + 별빛 240 = 350 돌려줌', rr.ok && rr.coins === 350 && m.coins === 360, JSON.stringify([rr, m.coins]));
+  check('환불: 예전 배경만 빠지고 다른 소유품·바닥 그대로, 배경은 기본으로', m.ownedItems.join() === 'house,floor_grass' && m.village.bg === 'day' && m.village.floor === 'floor_grass', JSON.stringify([m.ownedItems, m.village]));
+  check('환불 기록 bgRefund', m.bgRefund?.length === 1 && m.bgRefund[0].coins === 350 && m.bgRefund[0].at === 123, JSON.stringify(m.bgRefund));
+  rr = await refundOldBgs(db, ref, U); m = await mine();
+  check('두 번째 환불은 없음(코인 그대로)', !rr.ok && m.coins === 360 && m.bgRefund.length === 1);
+  await reset({ coins: 0, ownedItems: ['bg_sunset', 'bg_forest'], village: { bg: 'day' } });
+  const rr3 = await Promise.all([1, 2, 3].map(() => refundOldBgs(db, ref, U))); m = await mine();
+  check('동시 3번 환불 → 1번만(70+150)', rr3.filter((x) => x.ok).length === 1 && m.coins === 220 && m.ownedItems.length === 0 && m.village.bg === 'day', JSON.stringify([rr3.map((x) => x.ok), m.coins]));
+  await reset({ coins: 5, ownedItems: ['bg_night'] });
+  rr = await refundOldBgs(db, ref, U); m = await mine();
+  check('village가 없던 사람도 환불, village는 안 만듦', rr.ok && m.coins === 115 && m.village === undefined, JSON.stringify(m));
+  check('예전 배경이 없으면 환불 계획 없음', !planBgRefund({ ownedItems: ['house', 'bg_space'] }).ok);
+  await reset({ coins: 3, ownedItems: ['bg_space'], village: { bg: 'bg_space' } });
+  rr = await refundOldBgs(db, ref, U); m = await mine();
+  check('새 배경은 환불 대상 아님', !rr.ok && m.coins === 3 && m.village.bg === 'bg_space');
+  // 상대 문서 무변화
+  const other = (await getDoc(ref)).data().현하;
+  check('환불은 내 문서만', other.coins === 7);
+  // 액자 벽
+  check('액자 벽: 액자를 산 사람만, l/r만', planFrameSide({ ownedItems: ['frame'] }, 'r').village.frameSide === 'r' && !planFrameSide({ ownedItems: [] }, 'r').ok && !planFrameSide({ ownedItems: ['frame'] }, 'x').ok);
+  check('villageOf: frameSide 기본 l, 이상한 값은 l', villageOf({ village: {} }).frameSide === 'l' && villageOf({ village: { frameSide: 'r' } }).frameSide === 'r' && villageOf({ village: { frameSide: 'zz' } }).frameSide === 'l');
+  // 조명
+  check('조명 3종: 그림 크기 = DIM, 동작·기본 칸, 구매 가능 / 별 전구는 벽(칸 없음)', ['lamp_stand', 'moodlight', 'candles'].every((id) => DIM[id][0] === OBJ_SIZE[id][0] * 2 && DIM[id][1] === OBJ_SIZE[id][1] * 2 && OBJ_ACTIONS[id] && planPurchase({ coins: 999 }, id, '', T).ok && placedOf({ ownedItems: [id], village: {} })[0] === id) && OBJ_SIZE.fairy && planPurchase({ coins: 999 }, 'fairy', '', T).ok && !OBJ_ACTIONS.fairy);
 }
 
 // ── 가짜(이름 없는) 햄찌 정리 ──

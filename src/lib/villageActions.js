@@ -40,6 +40,10 @@ export const OBJ_ACTIONS = {
   stroller: { kind: 'use', emoji: '', label: '유모차 타기', hold: [4.5, 7] },
   playmat: { kind: 'act', emoji: '🧸', label: '매트에서 데굴데굴', hold: [3, 4.5], anim: 'hop' },
   changer: { kind: 'act', emoji: '👶', label: '기저귀 갈기', hold: [3, 4.5], anim: 'rest' },
+  // 조명(2026-12-08)
+  lamp_stand: { kind: 'act', emoji: '📖', label: '불빛 아래서 책 읽기', hold: [3.5, 5], anim: 'rest' },
+  moodlight: { kind: 'act', emoji: '💜', label: '무드등 앞에서 멍', hold: [3, 4.5], anim: 'sway' },
+  candles: { kind: 'act', emoji: '🕯️', label: '촛불 구경', hold: [3, 4.5], anim: 'sway' },
 };
 export const TAPPABLE = Object.keys(OBJ_ACTIONS);
 

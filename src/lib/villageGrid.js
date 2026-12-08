@@ -13,6 +13,8 @@ export const DEFAULT_CELL = {
   table: 1, xmas_tree: 2, turntable: 7, bath: 14,
   // 2026-12-08 아기 용품 — 새로 생긴 맨 아래 줄(모빌은 칸 없이 요람 위에 달린다)
   cradle: 20, stroller: 21, playmat: 22, changer: 23,
+  // 2026-12-08 조명(별 전구는 벽에 걸려서 칸 없음)
+  lamp_stand: 4, moodlight: 13, candles: 16,
 };
 export const isGridItem = (id) => id !== 'fence' && id in DEFAULT_CELL;
 // 막힌 칸 — 집·쳇바퀴도 칸에 놓이게 되면서 지금은 없다(예전 저장값 호환용으로 함수만 남김)

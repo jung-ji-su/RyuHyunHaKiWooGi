@@ -1,12 +1,8 @@
 import { Box } from '@mui/material';
-import { keyframes } from '@mui/material/styles';
-import { alpha, B } from '../lib/constants';
-import { TREES } from './villageDecorData';
 
 // 마을 꾸미기 그림 — 전부 CSS(이모지 없음). 각 그림은 "자연 크기(px, 폭 402 화면 기준)"로 그리고,
 // 배율 s를 받아 모든 치수를 px로 곱해 최종 크기로 그린다(마을: s=unit, 상점: 칸에 맞춘 s). transform: scale로 키우지 않는다 — iPhone에서 탭 뒤 scale이 빠진 전례(집, 2026-12-03).
 
-const twinkle = keyframes`0%, 100% { opacity: 0.25; } 50% { opacity: 1; }`;
 
 const WOOD = '#C99A5B', WOOD_DK = '#9A6B35';
 
@@ -113,55 +109,8 @@ export function SeesawArt({ s = 1 }) {
   );
 }
 
-// ── 배경(하늘) ────────────────────────────────────────────────────────
-// 밤·노을은 장면 전체에 옅게 색을 덮는다(TINT) — 햄찌·바닥도 그 시간대 빛을 받는 느낌.
-const STARS = '#fff';
-function Stars({ n, seed = 7, twinkling = false, size = 2 }) {
-  let s = seed;
-  const r = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
-  return Array.from({ length: n }, (_, i) => (
-    <Box key={i} sx={{ position: 'absolute', left: `${Math.round(r() * 96 + 2)}%`, top: `${Math.round(r() * 80 + 4)}%`, width: size + (i % 3 === 0 ? 1 : 0), height: size + (i % 3 === 0 ? 1 : 0), borderRadius: '50%', bgcolor: STARS,
-      opacity: 0.85, '@media (prefers-reduced-motion: no-preference)': twinkling ? { animation: `${twinkle} ${2 + (i % 4) * 0.7}s ease-in-out ${(i % 5) * 0.4}s infinite` } : undefined }} />
-  ));
-}
-function Moon({ bg }) {
-  return (
-    <Box sx={{ position: 'absolute', right: '12%', top: '14%', width: 24, height: 24, borderRadius: '50%', bgcolor: '#F7F1D2', boxShadow: '0 0 12px 3px rgba(247,241,210,0.35)', overflow: 'hidden',
-      '&::after': { content: '""', position: 'absolute', left: 8, top: -3, width: 22, height: 22, borderRadius: '50%', bgcolor: bg } }} />
-  );
-}
-// 하늘 한 장 — 상점 미리보기(작은 상자)와 마을(지평선 위 띠)이 같이 쓴다. 부모 상자를 가득 채운다.
-export function SkyArt({ id = 'day' }) {
-  const fill = { position: 'absolute', inset: 0, overflow: 'hidden' };
-  if (id === 'bg_sunset') {
-    return (
-      <Box aria-hidden="true" sx={{ ...fill, background: 'linear-gradient(180deg, #F59A78 0%, #FFC18A 58%, #FBD9A6 100%)' }}>
-        <Box sx={{ position: 'absolute', right: '16%', bottom: -10, width: 38, height: 38, borderRadius: '50%', background: 'radial-gradient(circle, #FFF1B8 0 55%, #FFC768 100%)', boxShadow: '0 0 18px 6px rgba(255,200,120,0.45)' }} />
-        <Box className="hv-cloud" sx={{ position: 'absolute', left: '8%', top: '30%', width: 56, height: 14, borderRadius: 8, opacity: 0.55, bgcolor: '#FFE1D0' }} />
-      </Box>
-    );
-  }
-  if (id === 'bg_night' || id === 'bg_stars') {
-    const stars = id === 'bg_stars';
-    const base = stars ? 'linear-gradient(180deg, #0A0F32 0%, #1E2A5E 100%)' : 'linear-gradient(180deg, #151C42 0%, #2D3868 100%)';
-    return (
-      <Box aria-hidden="true" sx={{ ...fill, background: base }}>
-        <Stars n={stars ? 26 : 12} seed={stars ? 11 : 5} twinkling={stars} />
-        <Moon bg={stars ? '#101A48' : '#1F2852'} />
-      </Box>
-    );
-  }
-  if (id === 'bg_forest') {
-    return (
-      <Box aria-hidden="true" sx={{ ...fill, background: 'linear-gradient(180deg, #BFE3B4 0%, #E8F4D6 100%)' }}>
-        {TREES.map(([l, w, h, c], i) => (
-          <Box key={i} sx={{ position: 'absolute', left: `${l}%`, bottom: 0, width: w, height: `${Math.round(h * 100)}%`, minHeight: 10, bgcolor: c, clipPath: 'polygon(50% 0, 100% 62%, 78% 62%, 94% 100%, 6% 100%, 22% 62%, 0 62%)' }} />
-        ))}
-      </Box>
-    );
-  }
-  return <Box aria-hidden="true" sx={{ ...fill, background: `linear-gradient(180deg, ${alpha(B.lavender, 'aa')} 0%, ${alpha(B.lavender, '44')} 100%)` }} />;
-}
+// ── 배경(창밖 풍경) ── 2026-12-08에 WindowScenes.jsx로 옮겼다(움직이는 풍경 8종 + 시간대별 하늘)
+export { SkyArt } from './WindowScenes';
 
 // 바닥 미리보기 — 마을 땅과 같은 CSS 클래스(.hv-ground)를 쓰므로 그림이 똑같다
 export function FloorSwatch({ id = 'sawdust' }) {

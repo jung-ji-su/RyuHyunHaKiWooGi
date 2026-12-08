@@ -43,7 +43,12 @@ export const SHOP_ITEMS = [
   { id: 'bath', cat: 'object', name: '욕조', desc: '보글보글 거품 목욕을 해요.', price: 120, unique: true, slot: true },
   { id: 'xmas_tree', cat: 'object', name: '크리스마스 트리', desc: '🎄 12월에만 파는 반짝반짝 트리.', price: 100, unique: true, slot: true, month: 12 },
   // 사진 액자(2026-12-07) — 왼쪽 벽에 걸린다(바닥 칸 아님). 눌러서 우리 사진(오늘의 기록·네컷)을 골라 넣는다. 사진 주소는 village.photo
-  { id: 'frame', cat: 'object', name: '사진 액자', desc: '벽에 거는 큰 액자. 눌러서 우리 사진을 골라 넣어요.', price: 70, unique: true, slot: true },
+  { id: 'frame', cat: 'object', name: '사진 액자', desc: '벽에 거는 큰 액자. 눌러서 우리 사진을 골라 넣어요. 꾸미기에서 왼쪽·오른쪽 벽을 고를 수 있어요.', price: 70, unique: true, slot: true },
+  // 조명(2026-12-08) — 저녁·밤이 되면 둘레가 환해진다(lib/daylight.js LIGHTS). 별 전구는 벽 위쪽에 자동으로 걸린다(바닥 칸 아님).
+  { id: 'lamp_stand', cat: 'object', name: '스탠드 조명', desc: '밤이 되면 노란 불빛이 은은하게.', price: 60, unique: true, slot: true },
+  { id: 'moodlight', cat: 'object', name: '무드등', desc: '보랏빛으로 방을 물들이는 무드등.', price: 50, unique: true, slot: true },
+  { id: 'candles', cat: 'object', name: '촛대', desc: '촛불이 일렁일렁, 둘레가 따뜻해요.', price: 40, unique: true, slot: true },
+  { id: 'fairy', cat: 'object', name: '별 전구', desc: '벽 위쪽에 걸리는 알록달록 별 전구 줄.', price: 70, unique: true, slot: true },
   // 벽지·바닥·문(2026-12-07 미니룸) — 하나씩 사서 섞으면 공주방(핑크·장미·레이스·대리석·로열 문), 상남자방(벽돌·콘크리트·고무 매트·철문), 캠핑(통나무·잔디·아치 문) 느낌이 난다. 테마 묶음은 없다(사용자 결정).
   { id: 'wall_cream', cat: 'wall', name: '크림 줄무늬 벽지', desc: '깔끔한 크림색 세로 줄무늬.', price: 40, unique: true },
   { id: 'wall_mint', cat: 'wall', name: '민트 체크 벽지', desc: '산뜻한 민트 깅엄 체크.', price: 60, unique: true },
@@ -70,10 +75,15 @@ export const SHOP_ITEMS = [
   { id: 'door_iron', cat: 'door', name: '철문', desc: '리벳이 박힌 튼튼한 철문.', price: 70, unique: true },
   { id: 'door_arch', cat: 'door', name: '아치 나무 문', desc: '둥근 머리의 오두막 문.', price: 70, unique: true },
   { id: 'door_royal', cat: 'door', name: '로열 문', desc: '금테에 보석이 박힌 공주님 문.', price: 100, unique: true },
-  { id: 'bg_sunset', cat: 'bg', name: '노을', desc: '주황빛으로 물드는 저녁 하늘.', price: 70, unique: true },
-  { id: 'bg_night', cat: 'bg', name: '밤하늘', desc: '달이 뜬 조용한 밤.', price: 90, unique: true },
-  { id: 'bg_forest', cat: 'bg', name: '숲', desc: '멀리 나무가 늘어선 숲속.', price: 100, unique: true },
-  { id: 'bg_stars', cat: 'bg', name: '별빛', desc: '별이 반짝이는 깊은 밤.', price: 160, unique: true },
+  // 창밖 풍경(2026-12-08 교체) — 예전 노을·밤하늘·숲·별빛은 없앴다(산 사람은 코인 환불, refundOldBgs). 풍경마다 움직이는 게 하나씩 있고, 시간대(아침·낮·저녁·밤)에 따라 하늘색이 바뀐다.
+  { id: 'bg_sunflower', cat: 'bg', name: '해바라기 밭', desc: '바람에 해바라기가 살랑살랑.', price: 30, unique: true },
+  { id: 'bg_rain', cat: 'bg', name: '비 오는 날', desc: '창에 빗방울이 주르륵 흘러요.', price: 40, unique: true },
+  { id: 'bg_balloon', cat: 'bg', name: '열기구 하늘', desc: '알록달록 열기구가 둥실둥실.', price: 50, unique: true },
+  { id: 'bg_cat', cat: 'bg', name: '창문 고양이', desc: '고양이가 창에 붙어 방 안을 빤히 봐요.', price: 50, unique: true },
+  { id: 'bg_sea', cat: 'bg', name: '바닷속', desc: '물고기와 해파리가 헤엄쳐 지나가요.', price: 60, unique: true },
+  { id: 'bg_dino', cat: 'bg', name: '공룡 들판', desc: '목 긴 공룡이 느릿느릿 지나가요.', price: 70, unique: true },
+  { id: 'bg_park', cat: 'bg', name: '놀이공원', desc: '관람차가 돌고 밤엔 불꽃놀이가 터져요.', price: 70, unique: true },
+  { id: 'bg_space', cat: 'bg', name: '우주', desc: '지구가 보이고 가끔 UFO가 휙!', price: 80, unique: true },
   // 햄찌 옷장(2026-12-08) — 메인 햄찌가 입는다(입양 햄찌는 안 입음). part마다 하나씩: head(모자·가발) eyes(안경) top(상의) bottom(하의) suit(컨셉복 = 상의+하의 대신) shoes(신발) hand(드는 소품) back(등).
   // 그림은 lib/pixelSprites.js WEAR_ART(같은 id). tone = 가구 그림 속 작은 햄찌에 쓰는 대표 색. 사면 바로 입는다(outfit), 벗기·입기는 드레스룸에서.
   { id: 'w_roundglass', cat: 'wear', part: 'eyes', name: '동그란 안경', desc: '똑똑해 보이는 동그란 뿔테.', price: 20, unique: true, tone: '#6b4a2b' },
@@ -190,8 +200,37 @@ export const photoOk = (u) => typeof u === 'string' && u.startsWith('https://') 
 export const villageOf = (u) => {
   const v = u?.village ?? {}, owned = ownedOf(u), out = {};
   for (const k of LOOK_KINDS) out[k] = v[k] === DEFAULT_LOOK[k] || (owned.includes(v[k]) && itemOf(v[k])?.cat === k) ? v[k] : DEFAULT_LOOK[k];
-  return { ...out, off: Array.isArray(v.off) ? v.off.filter((id) => itemOf(id)?.slot) : [], pos: cleanPos(v.pos), photo: photoOk(v.photo) ? v.photo : null };
+  return { ...out, off: Array.isArray(v.off) ? v.off.filter((id) => itemOf(id)?.slot) : [], pos: cleanPos(v.pos), photo: photoOk(v.photo) ? v.photo : null, frameSide: v.frameSide === 'r' ? 'r' : 'l' };
 };
+// 액자를 거는 벽: 'l' 왼쪽(기본, 크게) · 'r' 오른쪽(창문 옆 — 창이 조금 좁아진다)
+export const planFrameSide = (u, side) => (ownedOf(u).includes('frame') && (side === 'l' || side === 'r') ? { ok: true, village: { ...villageOf(u), frameSide: side } } : { ok: false });
+
+// ── 예전 창밖 풍경 환불(2026-12-08) ── 노을·밤하늘·숲·별빛을 상점에서 없애면서, 산 사람에게 그때 낸 값(2026-12-01 가격)을 돌려준다.
+// 트랜잭션 안에서 ownedItems에서 빼면서 코인을 더하므로 두 번 돌려주는 일이 없다. 적용 중이었으면 기본 하늘로. 기록은 <유저>.bgRefund.
+export const OLD_BG_REFUND = { bg_sunset: 70, bg_night: 110, bg_forest: 150, bg_stars: 240 };
+export function planBgRefund(u) {
+  const owned = ownedOf(u), ids = owned.filter((id) => id in OLD_BG_REFUND);
+  if (!ids.length) return { ok: false };
+  const coins = ids.reduce((a, id) => a + OLD_BG_REFUND[id], 0);
+  const v = u?.village && typeof u.village === 'object' ? u.village : {};
+  const patch = { coins: coinsOf(u) + coins, ownedItems: owned.filter((id) => !(id in OLD_BG_REFUND)) };
+  if (v.bg in OLD_BG_REFUND) patch.village = { ...v, bg: DEFAULT_LOOK.bg };
+  return { ok: true, ids, coins, patch };
+}
+export async function refundOldBgs(db, docRef, user, now = Date.now()) {
+  return runTransaction(db, async (tx) => {
+    const snap = await tx.get(docRef);
+    const u = snap.exists() ? snap.data()?.[user] : null;
+    if (!u) return { ok: false };
+    const r = planBgRefund(u);
+    if (!r.ok) return { ok: false };
+    const log = Array.isArray(u.bgRefund) ? u.bgRefund : [];
+    const upd = { [`${user}.bgRefund`]: [...log, { ids: r.ids, coins: r.coins, at: now }] };
+    for (const [k, v] of Object.entries(r.patch)) upd[`${user}.${k}`] = v;
+    tx.update(docRef, upd);
+    return { ok: true, ids: r.ids, coins: r.coins, user: { coins: r.patch.coins, ownedItems: r.patch.ownedItems, village: r.patch.village ?? u.village ?? null } };
+  });
+}
 // 마을에 놓인 물건 id들(산 것 중 치워 두지 않은 것, 칸이 있는 것만)
 export const placedOf = (u) => { const off = villageOf(u).off; return ownedOf(u).filter((id) => itemOf(id)?.slot && !off.includes(id)); };
 // 적용/해제 판정(순수). kind: 'wall' | 'floor' | 'door' | 'bg' | 'object'. 산 것만 가능. → { ok, village? }

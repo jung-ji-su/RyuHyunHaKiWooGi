@@ -383,6 +383,17 @@ const OBJ = {
   },
   // 사진 액자(상점 미리보기용 — 방에서는 왼쪽 벽에 진짜 사진이 들어간 액자로 그린다)
   frame: () => { const s = new S(24, 20); s.rect(0, 0, 24, 20, O.shelf).rect(2, 2, 20, 16, '#fff6e8').rect(4, 4, 16, 12, '#bfe3fb').ell(17, 7, 2, 2, '#f5d63a').rect(4, 12, 16, 4, '#7dba6e'); heartAt(s, 9, 7, 2.6, O.heart); return s.outline(C.ink).rim(O.shelf, O.shelfD); },
+  // ── 조명(2026-12-08) — 저녁·밤이면 둘레가 환해진다(빛은 HamsterVillage의 LightLayer가 그림). 촛대 불꽃은 일렁(2프레임) ──
+  lamp_stand: () => { const s = new S(18, 40); s.rect(3, 4, 12, 3, '#f7e0b0').rect(2, 7, 14, 6, '#f7e0b0').rect(1, 12, 16, 2, '#e8c890').rect(8, 14, 2, 22, '#8a6a4a').ell(9, 37.5, 6, 2, '#6b4a2b').rect(6, 8, 6, 3, '#fff3c8'); return s.outline(C.ink).rim('#f7e0b0', '#e3c48a'); },
+  moodlight: (f) => { const s = new S(18, 22); const t = f % 2; s.ell(9, 9, 7, 7.5, t ? '#d9b8ff' : '#cfa8ff').ell(7, 6.5, 2.2, 2.2, '#f2e6ff').rect(3, 15, 12, 5, '#8a6ac9').rect(2, 19, 14, 2, '#6a4aa9'); s.set(11, 9, '#fff').set(6, 11, '#fff'); return s.outline(C.ink); },
+  candles: (f) => {
+    const s = new S(22, 22), t = f % 2;
+    s.rect(2, 19, 18, 2, O.gold).rect(10, 12, 2, 7, '#e5b73b').rect(4, 16, 14, 2, '#e5b73b').rect(4, 14, 2, 2, '#e5b73b').rect(16, 14, 2, 2, '#e5b73b');
+    for (const [x, y, h] of [[4, 6, 8], [10, 3, 9], [16, 6, 8]]) { s.rect(x, y, 2, h, '#fff6ea').set(x, y + 1, '#f0e0c8'); s.ell(x + 1 + (t ? 0.4 : -0.2), y - 2, 1.4, 2.4, O.fire).set(x + (t ? 1 : 0), y - 2, O.fireL); }
+    return s.outline(C.ink);
+  },
+  // 별 전구(상점 미리보기용 — 방에서는 벽 위쪽을 따라 늘어진 줄로 그린다)
+  fairy: () => { const s = new S(30, 14); const cols = ['#ffd84a', '#ff7aa8', '#7fd1ff', '#9dee7a', '#c39bff']; for (let x = 0; x < 30; x++) s.set(x, Math.round(3 + Math.sin((x / 29) * Math.PI * 2) * -1.6 + 1.6), '#4a5a4a'); [2, 8, 14, 20, 26].forEach((x, i) => { const y = Math.round(5 + Math.sin((x / 29) * Math.PI * 2) * -1.6 + 1.6); s.px([[x, y], [x - 1, y + 1], [x + 1, y + 1], [x, y + 1], [x, y + 2]], cols[i]).set(x, y + 3, cols[i]); }); return s.outline(C.ink); },
   // ── 아기 용품(2026-12-08) ──
   // 요람 — busy면 아기가 이불 덮고 자요(Zzz). p.mobile(모빌을 샀고 놓아 둠)이면 위에 모빌이 달려 빙글빙글(별 위치가 프레임마다 돈다)
   cradle: (f, busy, p) => {
@@ -435,7 +446,7 @@ const OBJ = {
   gift: () => { const s = new S(17, 16); s.rect(1, 7, 15, 9, O.gift).rect(0, 4, 17, 4, O.giftL).rect(7, 4, 3, 12, O.ribbon).ell(5.5, 2.5, 2.6, 2, O.ribbon).ell(11.5, 2.5, 2.6, 2, O.ribbon).set(5, 2, O.gift).set(11, 2, O.gift); return s.outline(C.ink).rim(O.gift, '#c4506e'); },
 };
 // 움직이는 것: frames(프레임 수), ms(간격), busyOnly(쓰는 중일 때만)
-export const OBJ_ANIM = { cradle: { frames: 3, ms: 520 }, stroller: { frames: 3, ms: 600, busyOnly: true }, turntable: { frames: 4, ms: 260, busyOnly: true }, bath: { frames: 6, ms: 380, busyOnly: true }, xmas_tree: { frames: 2, ms: 700 }, house: { frames: 3, ms: 600, busyOnly: true }, wheel: { frames: 4, ms: 80, busyOnly: true }, campfire: { frames: 2, ms: 320 }, arcade: { frames: 2, ms: 500 }, seesaw: { frames: 2, ms: 480, busyOnly: true }, tent: { frames: 3, ms: 600, busyOnly: true }, sofa: { frames: 3, ms: 520, busyOnly: true }, bed: { frames: 3, ms: 560, busyOnly: true }, bench: { frames: 6, ms: 230, busyOnly: true } };
+export const OBJ_ANIM = { candles: { frames: 2, ms: 300 }, moodlight: { frames: 2, ms: 1400 }, cradle: { frames: 3, ms: 520 }, stroller: { frames: 3, ms: 600, busyOnly: true }, turntable: { frames: 4, ms: 260, busyOnly: true }, bath: { frames: 6, ms: 380, busyOnly: true }, xmas_tree: { frames: 2, ms: 700 }, house: { frames: 3, ms: 600, busyOnly: true }, wheel: { frames: 4, ms: 80, busyOnly: true }, campfire: { frames: 2, ms: 320 }, arcade: { frames: 2, ms: 500 }, seesaw: { frames: 2, ms: 480, busyOnly: true }, tent: { frames: 3, ms: 600, busyOnly: true }, sofa: { frames: 3, ms: 520, busyOnly: true }, bed: { frames: 3, ms: 560, busyOnly: true }, bench: { frames: 6, ms: 230, busyOnly: true } };
 // 집·쳇바퀴는 다른 물건보다 크게 그린다(한 점 = 2px × OBJ_MUL). 화면 크기 = OBJ_SIZE × 2 × OBJ_MUL = DIM
 export const OBJ_MUL = { house: 1.45, wheel: 1.45 };
 export const OBJ_SIZE = Object.fromEntries(Object.keys(OBJ).map((k) => { const s = OBJ[k](0, false, PAL.햄찌); return [k, [s.w, s.h]]; }));

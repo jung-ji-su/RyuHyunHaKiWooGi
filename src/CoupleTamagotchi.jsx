@@ -12,7 +12,7 @@ import { DIARY_BONUS_CAP, diaryBonusFor, fetchTodayDiaryCount } from './lib/diar
 import { toIso, isoAddDays, daysBetween } from './lib/date';
 import { applyPoopPenalty, withHealthFloor } from './lib/petDecay';
 import { claimXmasGift, XMAS_GIFT, isGiftDayKST, xmasClaimedToday } from './lib/xmas';
-import { COIN, coinsOf, villagePoopNow, xpMultOf, scaleXp, userPoop, dirtyCount, xpPenaltyFor, removePoops, poopCoinFor, cleanersOf, planEquip, planArrangeFor, villageOf, photoOk, leaveTrace, settleGuest, markGuestSeen, visitSentOf, VISIT } from './lib/hamsterEconomy';
+import { COIN, coinsOf, villagePoopNow, xpMultOf, scaleXp, userPoop, dirtyCount, xpPenaltyFor, removePoops, poopCoinFor, cleanersOf, planEquip, planArrangeFor, planFrameSide, refundOldBgs, villageOf, photoOk, leaveTrace, settleGuest, markGuestSeen, visitSentOf, VISIT } from './lib/hamsterEconomy';
 import { CoinPill, ShopDialog } from './components/HamsterShop';
 import VoiceGiftDialog from './components/VoiceGiftDialog';
 import { GIFT, giftSentOn, sendVoiceGift, openGiftTx } from './lib/voiceGift';
@@ -33,6 +33,8 @@ const USERS = ['지수', '현하'];
 const MONEY_KEYS = ['coins', 'ownedItems', 'pets', 'petsRemoved', 'villagePoop', 'village', 'guest', 'visitSent', 'giftSent', 'giftPending', 'xmasClaim', 'cleaners', 'poopCoin',
   // 햄찌홈피(lib/minihome.js): bgm(산 곡·재생 목록, 구매 트랜잭션)·postCoin(하루 첫 글 코인)·visits(상대가 놀러 온 수)·ilchonFor(일촌명)
   'bgm', 'postCoin', 'visits', 'ilchonFor',
+  // 예전 창밖 풍경 환불 기록(2026-12-08, refundOldBgs)
+  'bgRefund',
   // 옷장(2026-12-08): outfit(입은 옷) — 구매 트랜잭션과 드레스룸 저장(wear)에서만 쓴다
   'outfit',
   // 아기 옷장(2026-12-08): babyOutfit(입양 햄찌들이 입는 아기 옷)
@@ -1066,6 +1068,9 @@ function useHamsterCare(currentUser) {
         purgeNamelessPets(db, docRef, currentUser).then((r) => {   // 구매 버그(1.0.166~173)로 생긴 이름 없는 가짜 햄찌 정리 — 내 문서의 pets만, 지운 값은 petsRemoved에 기록
           if (r.removed?.length) { console.info('가짜 햄찌 정리:', JSON.stringify(r.removed)); patchMe({ pets: r.pets }); }
         }).catch((e) => console.error('가짜 햄찌 정리 오류:', e))
+          .then(() => refundOldBgs(db, docRef, currentUser))   // 예전 창밖 풍경(노을·밤하늘·숲·별빛)을 산 사람에게 그 값을 한 번만 돌려준다(트랜잭션, 내 문서만)
+          .then((r) => { if (r?.ok) { patchMe(r.user); showCoinGain(r.coins); } })
+          .catch((e) => console.error('배경 환불 오류:', e))
           .then(() => growBabies(db, docRef, currentUser, today))   // 입양 아기 햄찌: 오늘 들어온 점수 +1(하루 1번, 내 문서의 pets만)
           .then((r) => { if (r?.ok) patchMe({ pets: r.pets }); })
           .catch((e) => console.error('아기 햄찌 성장 오류:', e));
@@ -1268,6 +1273,14 @@ function useHamsterCare(currentUser) {
     setDoc(docRef, { [currentUser]: { village: plan.village } }, { merge: true }).catch((e) => console.error('배치 저장 오류:', e));
     return plan;
   };
+  // 액자 거는 벽 바꾸기('l' 왼쪽 · 'r' 오른쪽). village.frameSide 한 필드만 쓴다
+  const setFrameSide = (side) => {
+    const all = allRef.current; if (!all) return false;
+    const me = all[currentUser], plan = planFrameSide(me, side); if (!plan.ok) return false;
+    commit({ ...all, [currentUser]: { ...me, village: plan.village } });
+    setDoc(docRef, { [currentUser]: { village: { frameSide: side } } }, { merge: true }).catch((e) => console.error('액자 벽 저장 오류:', e));
+    return true;
+  };
   // 액자 사진 고르기(액자를 산 사람만). village.photo 한 필드만 쓴다. url = null이면 비우기
   const setPhoto = (url) => {
     const all = allRef.current; if (!all) return false;
@@ -1319,7 +1332,7 @@ function useHamsterCare(currentUser) {
   };
 
   return { allData, loading, loadError, retry, evolved, diaryBonus, coinGain, shakeControls, today, docRef, otherUser,
-    handleAction, handleResetPet, handleRevivePet, handleCheer, cleanVillagePoops, patchMe, equip, wear, feedBaby, arrange, setPhoto, syncGuest, markSeen, visit, claimXmas, showCoinGain };
+    handleAction, handleResetPet, handleRevivePet, handleCheer, cleanVillagePoops, patchMe, equip, wear, feedBaby, arrange, setPhoto, setFrameSide, syncGuest, markSeen, visit, claimXmas, showCoinGain };
 }
 
 const CareContext = createContext(null);
@@ -1703,7 +1716,7 @@ export function VillagePage({ currentUser }) {
             stage={STAGES[Math.min(cur.data.stage, STAGES.length - 1)]}
             owned={ownedOf(cur.data)} pets={petsOf(cur.data)} poop={cur.data.villagePoop} look={villageOf(cur.data)}
             cleaners={cleanersOf(cur.data)} onPoopClean={visiting ? null : care.cleanVillagePoops}
-            outfit={outfitOf(cur.data)} babyOutfit={babyOutfitOf(cur.data)} stages={STAGES} care={visiting ? null : careProps} gifts={gifts} onGift={visiting ? null : openBox} onArrange={visiting ? null : care.arrange} onPhoto={visiting ? null : care.setPhoto} music={bgm.playing} />
+            outfit={outfitOf(cur.data)} babyOutfit={babyOutfitOf(cur.data)} stages={STAGES} care={visiting ? null : careProps} gifts={gifts} onGift={visiting ? null : openBox} onArrange={visiting ? null : care.arrange} onPhoto={visiting ? null : care.setPhoto} onFrameSide={visiting ? null : care.setFrameSide} music={bgm.playing} />
         ) : (
           <Box sx={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', p: 3, textAlign: 'center' }}>
             <Box>

@@ -247,11 +247,12 @@ export const DOORS = {
 const pick = (table, id) => table[id] || table.worn;
 
 // 방 기하(저해상도 점 단위). 장면 W×H(px)와 L.room{cy, s}에서 계산 — 창문 위치는 VillageRoom이 하늘 그림을 뒤에 깔 때도 쓴다.
-export function roomGeometry(W, H, room) {
+// frameRight = 사진 액자를 오른쪽 벽(창문 옆)에 걸었나 → 창이 모서리 쪽을 비켜 조금 좁아진다
+export function roomGeometry(W, H, room, frameRight = false) {
   const w = Math.ceil(W / PX), h = Math.ceil(H / PX), M = W / 2 / PX, cy = room.cy / PX, s = room.s;
   // 문: 왼쪽 벽, 집(왼쪽 끝)에 안 가리게 집과 모서리 사이. 창: 오른쪽 벽 대부분(산 배경이 잘 보이게).
   const door = { x0: Math.round(w * 0.32), x1: Math.round(w * 0.45), h: Math.round(Math.min(cy * 0.8, 40)) };
-  const win = { u0: Math.round(w * 0.06), u1: Math.round(w * 0.45), h0: Math.round(cy * 0.2), h1: Math.round(Math.max(cy * 0.2 + 14, cy - 3)) };
+  const win = { u0: Math.round(w * (frameRight ? 0.25 : 0.06)), u1: Math.round(w * 0.45), h0: Math.round(cy * 0.2), h1: Math.round(Math.max(cy * 0.2 + 14, cy - 3)) };
   const pic = { x0: Math.round(w * 0.08), x1: Math.round(w * 0.2), h0: Math.round(cy * 0.62), h1: Math.round(cy * 0.88) };
   return { w, h, M, cy, s, door, win, pic };
 }
@@ -330,4 +331,11 @@ export function paintSwatch(img, kind, id) {
       d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; d[i + 3] = 255;
     }
   }
+}
+
+// 창문 유리의 네 꼭짓점(px) — 오른쪽 벽이라 벽 기울기대로 비스듬하다. 창으로 들어오는 햇빛(LightLayer)이 쓴다.
+// 돌려주는 값: top0·top1(위 모서리, 모서리 쪽→바깥쪽), bot0·bot1(아래 모서리), base0·base1(창 아래 벽 밑선 = 바닥이 시작하는 곳), drop(창 높이)
+export function windowQuad(g) {
+  const { M, cy, s, win } = g, P = (u, lev) => [(M + u) * PX, (cy - lev + u * s) * PX];
+  return { top0: P(win.u0, win.h1), top1: P(win.u1, win.h1), bot0: P(win.u0, win.h0), bot1: P(win.u1, win.h0), base0: P(win.u0, 0), base1: P(win.u1, 0), drop: (win.h1 - win.h0) * PX, s };
 }
