@@ -3,7 +3,7 @@ import { Box, Typography, Button, Dialog } from '@mui/material';
 import { keyframes } from '@mui/material/styles';
 import { motion, AnimatePresence } from 'framer-motion';
 import { alpha, B } from '../lib/constants';
-import { SHOP_TABS, MAX_EXTRA_PETS, PET_NAME_MAX, coinsOf, ownedOf, petsOf, priceOf, cleanersOf, hamsterCountOf, cleanPetName, purchaseItem, villageOf, LOOK_KINDS, shopItemsFor, onSale, WEAR_PARTS, WEAR_PART_LABEL, outfitOf, babyOutfitOf, outfitKey, putOn, takeOff, cleanOutfit, isBaby } from '../lib/hamsterEconomy';
+import { SHOP_TABS, MAX_EXTRA_PETS, PET_NAME_MAX, coinsOf, ownedOf, petsOf, priceOf, cleanersOf, hamsterCountOf, cleanPetName, purchaseItem, villageOf, LOOK_KINDS, SKIN_OF, skinOf, itemOf, shopItemsFor, onSale, WEAR_PARTS, WEAR_PART_LABEL, outfitOf, babyOutfitOf, outfitKey, putOn, takeOff, cleanOutfit, isBaby } from '../lib/hamsterEconomy';
 import { SkyArt } from './VillageDecor';
 import { RoomSwatch } from './VillageRoom';
 import { DIM, PHOTO_AR } from './villageDecorData';
@@ -74,7 +74,7 @@ function Thumb({ it, box = 56, stageName = '햄찌' }) {
   if (it.cat === 'wear') { const sn = it.baby ? '아기햄찌' : stageName, src = dressedSprite(sn, { [it.part]: it.id }) || stageSprite(sn); return <Box component="img" src={src} alt="" draggable={false} sx={{ ...PIXEL_IMG, width: box, height: box }} />; }
   if (it.cat === 'floor' || it.cat === 'wall' || it.cat === 'door') return <RoomSwatch kind={it.cat} id={it.id} w={Math.round(box * 0.42)} h={Math.round(box * 0.39)} />;
   if (it.cat === 'bg') return <Box sx={{ position: 'relative', width: box, height: box * 0.93, borderRadius: '12px', overflow: 'hidden' }}><SkyArt id={it.id} /></Box>;
-  if ((it.slot || it.id === 'baby_bottle') && OBJ_SIZE[it.id]) {   // 도트 물건·가구 — 칸에 맞춰 줄인다(키울 땐 최대 1.4배)
+  if ((it.slot || it.cat === 'skin' || SKIN_OF.includes(it.id) || it.id === 'baby_bottle') && OBJ_SIZE[it.id]) {   // 도트 물건·가구 — 칸에 맞춰 줄인다(키울 땐 최대 1.4배)
     const [w0, h0] = OBJ_SIZE[it.id], sc = Math.min((box * 0.86) / (w0 * 2), (box * 0.8) / (h0 * 2), 1.4);
     return <PixelObj id={it.id} s={sc} lit={0.4} />;
   }
@@ -143,14 +143,17 @@ export function ShopDialog({ open, onClose, db, docRef, userName, me, today, onP
   // 아이템 하나의 상태 — 타일·팝업이 같은 판단을 쓴다
   const infoOf = (it) => {
     const price = priceFor(it), has = !!it.free || (it.unique && owned.includes(it.id));
-    const equipKind = it.cat === 'wear' ? 'wear' : LOOK_KINDS.includes(it.cat) ? it.cat : it.slot ? 'object' : null;
-    const on = equipKind === 'wear' ? Object.values(it.baby ? myBaby : myOutfit).includes(it.id) : LOOK_KINDS.includes(equipKind) ? vlook[equipKind] === it.id : equipKind === 'object' ? !vlook.off.includes(it.id) : false;
+    // 집·쳇바퀴·침대 모양(skin): 산 모양은 [적용하기], 기본 물건도 다른 모양을 하나라도 가졌으면 [적용하기]로 기본 모양으로 돌린다
+    const baseHasSkins = SKIN_OF.includes(it.id) && owned.some((x) => itemOf(x)?.of === it.id);
+    const equipKind = it.cat === 'wear' ? 'wear' : it.cat === 'skin' || baseHasSkins ? 'skin' : LOOK_KINDS.includes(it.cat) ? it.cat : it.slot ? 'object' : null;
+    const on = equipKind === 'skin' ? skinOf(vlook, it.cat === 'skin' ? it.of : it.id) === it.id : equipKind === 'wear' ? Object.values(it.baby ? myBaby : myOutfit).includes(it.id) : LOOK_KINDS.includes(equipKind) ? vlook[equipKind] === it.id : equipKind === 'object' ? !vlook.off.includes(it.id) : false;
     const full = (it.id === 'ticket' && pets.length >= MAX_EXTRA_PETS) || (it.id === 'cleaner' && cleaners >= hamsters);
     const ended = !it.free && !onSale(it);
     const state = has && !equipKind ? '보유 중' : full ? '가득 참' : ended && !has ? '판매 끝' : null;
     return { price, has, equipKind, on, full, state, short: !has && !full && coins < price };
   };
-  const listFor = (cat) => [...(FREE[cat] ? [FREE[cat]] : []), ...shopItemsFor(cat, owned)].sort((a, b) => priceFor(a) - priceFor(b));   // 가격 오름차순(기본 무료가 맨 앞)
+  const HOME_ORDER = { house: 0, wheel: 1, bed: 2 };   // 집·바퀴·침대 탭: 종류별로 묶고 그 안에서 가격순
+  const listFor = (cat) => [...(FREE[cat] ? [FREE[cat]] : []), ...shopItemsFor(cat, owned)].sort((a, b) => (cat === 'home' ? HOME_ORDER[a.of ?? a.id] - HOME_ORDER[b.of ?? b.id] : 0) || priceFor(a) - priceFor(b));   // 가격 오름차순(기본 무료가 맨 앞)
 
   const buyOne = async (id, nm = '') => {
     const r = await purchaseItem(db, docRef, userName, id, nm, today);

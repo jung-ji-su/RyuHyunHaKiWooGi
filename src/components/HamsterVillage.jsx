@@ -3,7 +3,7 @@ import { Box, Typography } from '@mui/material';
 import { keyframes } from '@mui/material/styles';
 import { alpha, B } from '../lib/constants';
 import { HouseArt, WheelArt, BroomArt } from './HamsterShop';
-import { simulatePoop, DIRTY_MS, xpPenaltyFor, itemOf, DEFAULT_FLOOR, DEFAULT_BG, petStageOf, petScaleOf, genderOf, isBaby } from '../lib/hamsterEconomy';
+import { skinOf, simulatePoop, DIRTY_MS, xpPenaltyFor, itemOf, DEFAULT_FLOOR, DEFAULT_BG, petStageOf, petScaleOf, genderOf, isBaby } from '../lib/hamsterEconomy';
 import { SkyArt } from './VillageDecor';
 import VillageRoom from './VillageRoom';
 import { DIM, SLOTS, PHOTO_AR } from './villageDecorData';
@@ -1193,7 +1193,7 @@ export default function HamsterVillage({ breed = null, guest = null, mainAway = 
           <Box key={id} {...objProps(id)} sx={{ position: 'absolute', left: cx - w / 2, top: base - h, width: w, height: h, zIndex: editing ? 4 + Math.round(base) : Math.round(base), '&::before': canObj || editing ? { content: '""', position: 'absolute', inset: -8 } : undefined,
             outline: on ? '3px solid #FF6B9D' : 'none', outlineOffset: 3, borderRadius: '6px' }}>
             <Box sx={{ position: 'absolute', left: w * (0.5 - 0.42 * light.shadow.sx) + light.shadow.dx * unit * 1.6, width: w * 0.84 * light.shadow.sx, bottom: -3 * unit, height: 8 * unit, borderRadius: '50%', background: `radial-gradient(ellipse at center, rgba(0,0,0,${(light.shadow.o * 1.1).toFixed(3)}) 0%, rgba(0,0,0,${(light.shadow.o * 0.6).toFixed(3)}) 45%, rgba(0,0,0,0) 72%)`, zIndex: -1 }} />
-            {OBJECT_ART[id] && !gridOn ? (() => { const Art = OBJECT_ART[id]; return <Art lit={lit} s={unit} />; })() : <PixelObj id={id} s={unit} flip={!!flipOf(look?.pos, id)} busy={busy} lit={lit} who={(() => { const u = userOf(id); return !u || u.main ? whoOf : stIdx(u) <= 0 ? '알' : stageFor(u).name; })()} outfit={(() => { const u = userOf(id); return !u ? null : outfitFor(u); })()} mobile={id === 'cradle' && placed.includes('mobile')} react={react} shine={SHINY_FLOORS.has(floor)} />}
+            {OBJECT_ART[id] && !gridOn ? (() => { const Art = OBJECT_ART[id]; return <Art lit={lit} s={unit} />; })() : <PixelObj id={skinOf(look, id)} s={unit} flip={!!flipOf(look?.pos, id)} busy={busy} lit={lit} who={(() => { const u = userOf(id); return !u || u.main ? whoOf : stIdx(u) <= 0 ? '알' : stageFor(u).name; })()} outfit={(() => { const u = userOf(id); return !u ? null : outfitFor(u); })()} mobile={id === 'cradle' && placed.includes('mobile')} react={react} shine={SHINY_FLOORS.has(floor)} />}
           </Box>
         );
       })}

@@ -297,7 +297,7 @@ function AppInner() {
 
       {/* ── 알림 벨 (fixed) — 홈('/')에서는 HomePage 헤더 줄에 들어가므로 여기선 안 띄운다 ── */}
       {!notifDrawerOpen && pathname !== '/' && (
-        <Box className="bell-fixed" sx={{ position: 'fixed', top: 'calc(env(safe-area-inset-top, 0px) + 12px)', right: 12, zIndex: 1350 }}>
+        <Box className="bell-fixed" sx={{ position: 'fixed', top: 'calc(env(safe-area-inset-top, 0px) + 12px)', right: 12, zIndex: 1250 }}>
           <NotifBell unreadCount={unreadCount} onOpen={() => setNotifDrawerOpen(true)} />
         </Box>
       )}

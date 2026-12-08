@@ -141,6 +141,25 @@ const off1 = planEquip(own, 'object', 'bowl').village;
 check('물건 치우기/놓기 토글, 안 산 물건 거부', off1.off.includes('bowl') && !planEquip({ ...own, village: off1 }, 'object', 'bowl').village.off.includes('bowl') && !planEquip(own, 'object', 'lamp').ok && !planEquip(own, 'object', 'house').ok);
 check('placedOf: 산 물건 중 치워 두지 않은 것만(집·쳇바퀴 제외)', placedOf({ ownedItems: ['house', 'bowl', 'plant'], village: { off: ['plant'] } }).join() === 'bowl');
 check('villageOf: 안 산 바닥/배경이 저장돼 있어도 기본으로 안전하게', villageOf({ ownedItems: [], village: { floor: 'floor_grass', bg: 'bg_sea', off: ['bowl', 'zzz'] } }).floor === 'worn' && villageOf({ ownedItems: [], village: { bg: 'bg_sea' } }).bg === 'day' && villageOf({ village: { off: ['bowl', 'zzz'] } }).off.length === 1);
+// ── 집·쳇바퀴·침대 모양(2026-12-08) ──
+{
+  const u0 = { coins: 1000, ownedItems: [] };
+  const r1 = planPurchase(u0, 'bed_cloud', '', '2026-12-08');
+  check('모양: 침대 없이 구름 침대를 사면 침대도 생기고 바로 구름 모양', r1.ok && r1.patch.ownedItems.includes('bed') && r1.patch.ownedItems.includes('bed_cloud') && r1.patch.village.skin.bed === 'bed_cloud' && r1.patch.coins === 1000 - 130);
+  const u1 = { ...u0, ...r1.patch };
+  check('모양: 같은 모양 두 번 못 삼', planPurchase(u1, 'bed_cloud', '', '2026-12-08').error === 'owned');
+  check('모양: 모양을 사도 펫이 안 생김', !('pets' in r1.patch));
+  check('모양: placedOf에 침대(bed)가 놓임 → 섹수하기 판정 그대로', placedOf(u1).includes('bed') && !placedOf(u1).includes('bed_cloud'));
+  const e1 = planEquip(u1, 'skin', 'bed');
+  check('모양: 기본 모양으로 되돌리기(키는 base로 남김, merge 안전)', e1.ok && e1.village.skin.bed === 'bed' && villageOf({ ...u1, village: e1.village }).skin.bed === undefined);
+  check('모양: 안 산 모양은 적용 불가', !planEquip(u1, 'skin', 'bed_heart').ok && !planEquip(u1, 'skin', 'house_castle').ok);
+  check('모양: 안 산 모양이 저장돼 있어도 villageOf가 무시', villageOf({ ownedItems: ['house'], village: { skin: { house: 'house_castle', wheel: 'bed_wood' } } }).skin.house === undefined);
+  const off = { ...u1, village: { ...u1.village, off: ['bed'] } };
+  check('모양: 치워 둔 침대에 모양을 적용하면 다시 놓임', planEquip(off, 'skin', 'bed_cloud').village.off.includes('bed') === false);
+  check('모양: 상점 탭 — 집·바퀴·침대는 home에만, object에선 빠짐', shopItemsFor('home').length === 12 && !shopItemsFor('object').some((i) => ['house', 'wheel', 'bed'].includes(i.id)));
+  const ps = await import('./src/lib/pixelSprites.js').catch(() => null);
+  if (ps) check('모양: 그림 크기가 기본과 같음(문·바퀴·베개 자리 고정)', ['house_log', 'house_mushroom', 'house_castle'].every((k) => ps.OBJ_SIZE[k][0] === ps.OBJ_SIZE.house[0] && ps.OBJ_SIZE[k][1] === ps.OBJ_SIZE.house[1]) && ['wheel_wood', 'wheel_neon', 'wheel_gold'].every((k) => ps.OBJ_SIZE[k] + '' === ps.OBJ_SIZE.wheel + '') && ['bed_wood', 'bed_cloud', 'bed_heart'].every((k) => ps.OBJ_SIZE[k] + '' === ps.OBJ_SIZE.bed + ''));
+}
 check('villageOf: 옛 기본 바닥(sawdust)은 낡은 마루로, 벽지·문 기본은 worn', (() => { const v = villageOf({ ownedItems: [], village: { floor: 'sawdust' } }); return v.floor === 'worn' && v.wall === 'worn' && v.door === 'worn' && v.bg === 'day'; })());
 check('적용: 벽지·문도 산 것만, 종류가 맞아야', (() => { const o = { ownedItems: ['wall_brick', 'door_iron'] }; return planEquip(o, 'wall', 'wall_brick').village.wall === 'wall_brick' && planEquip(o, 'door', 'door_iron').village.door === 'door_iron' && !planEquip(o, 'wall', 'wall_rose').ok && !planEquip(o, 'door', 'wall_brick').ok && planEquip(o, 'wall', 'worn').ok; })());
 check('상품: 벽지·바닥·문 모두 그림이 있다', (() => { const ids = SHOP_ITEMS.filter((i) => ['wall', 'floor', 'door'].includes(i.cat)).map((i) => i.cat + ':' + i.id); return ids.every((k) => { const [c, id] = k.split(':'); return !!ART[c][id]; }); })());

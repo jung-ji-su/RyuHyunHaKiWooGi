@@ -458,3 +458,11 @@
   - 가구 반응(`PixelObj` react): 화분 = 햄찌가 곁에 있으면 skew 살랑, 소파·침대·쿠션·욕조·요람 = 쓰기 시작할 때 폭(한 번).
   - 표정(`pixelSprites.eyesOf`): 2.5~6초마다 깜빡, 밤에 가만히 있으면 졸린 눈, 메인 포만 30 미만이면 "꼬르륵~" + 배 들썩.
 - 검증: economy-test 263 PASS, village-actions-test ALL PASS, 빌드. **효과는 화면으로 확인 못 함(기울이기는 데스크톱 불가), 실기기 확인 못 함.**
+
+## 집·쳇바퀴·침대 모양 + 알림 버튼 겹침 (2026-12-08, 1.0.229)
+- **🔔 겹침**: 홈 밖의 떠 있는 벨(`.bell-fixed`, App.jsx)이 z 1350이라 상점 등 MUI 모달(1300) 닫기(X) 위에 떴다 → z 1250 + `index.css`에서 `body:has(.MuiModal-root:not(.MuiModal-hidden)) .bell-fixed { visibility: hidden }`. 다른 고정 오버레이는 모두 1300 이상이라 영향 없음.
+- **모양(skin)**: 사용자가 가장 중요하게 여기는 집·쳇바퀴·침대에 모양 3개씩(SHOP_ITEMS `cat: 'skin', of: 'house'|'wheel'|'bed'`) — 통나무 오두막 60·버섯집 90·햄찌 성 150 / 원목 80·무지개 LED 120·황금 160 / 원목 침대 90·구름 침대 130·하트 침대 170. 상점 새 탭 **'집·바퀴·침대'**(`home`, 기본 물건 + 모양, 물건 탭에서는 빠짐).
+  - **물건 id는 그대로**(house/wheel/bed) → 햄찌 동작·칸 배치·섹수하기 침대 판정(`placed.includes('bed')`)은 모양과 무관. 화면만 `skinOf(look, id)`로 그림을 바꾼다(`PixelObj id`).
+  - 저장 `village.skin = { house?, wheel?, bed? }`(`villageOf`가 산 모양만 남김). 모양을 사면 같은 트랜잭션에서 물건이 없으면 같이 주고 바로 적용(치워 둔 상태면 다시 놓음). 바꾸기는 `planEquip(u, 'skin', id)` — 기본으로 돌릴 땐 키를 지우지 않고 base로 저장(`setDoc merge`가 지운 키를 남기므로).
+  - 그림(`pixelSprites.js` HOME_SKINS): 모양마다 크기·문(16,24)·바퀴 중심(15.5,16)·베개(12,16)를 기본과 똑같이 → 자는/달리는 햄찌 그림(houseNap·wheelRun·bedNap) 공용. 기본 셋도 다시 그림(굴뚝·창문 불빛·기와줄 / 테 하이라이트·그물 / 커튼 주름·하트 이불). 쓰는 중 연출이 모양마다 다름: 오두막 굴뚝 연기, 버섯 포자 반짝, 성 깃발 펄럭, LED 무지개 회전, 황금 반짝이, 구름 둥실, 하트 퐁퐁.
+- 검증: economy-test 모양 10개 포함 0 FAIL, village-actions ALL PASS, 하네스에서 12종 그림(쉬는/쓰는 중)과 상점 탭 확인. **실기기 확인 못 함.**

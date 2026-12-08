@@ -15,8 +15,19 @@ const TICKET_PRICES = [120, 200];
 // 카테고리: object(마을에 놓는 물건 — 여러 개 동시에, 칸 slot에 자동 배치) · floor(바닥재 — 하나만 적용) · bg(배경 — 하나만 적용) · family(청소부·입양권)
 // 꾸미기 가격(2026-12-01, 하루 약 20코인 기준): 작은 물건 40~80(2~4일) → 중간 100~150(5~8일) → 큰 것 200~240(10~12일). 전부 사면 약 1,900코인(3개월 남짓)이라 오래 모을 거리가 된다.
 export const SHOP_ITEMS = [
-  { id: 'house', cat: 'object', name: '햄찌집', desc: '아늑한 우리 집. 한 번만 살 수 있어요.', price: 30, unique: true },
-  { id: 'wheel', cat: 'object', name: '쳇바퀴', desc: '열심히 굴러가는 쳇바퀴. 한 번만 살 수 있어요.', price: 50, unique: true },
+  { id: 'house', cat: 'object', name: '빨간 지붕 햄찌집', desc: '굴뚝과 창문이 달린 아늑한 나무집. 햄찌가 문간에서 쿨쿨 자요.', price: 30, unique: true },
+  { id: 'wheel', cat: 'object', name: '노란 쳇바퀴', desc: '열심히 굴러가는 기본 쳇바퀴.', price: 50, unique: true },
+  // 집·쳇바퀴·침대 모양(2026-12-08, cat 'skin', of = 어떤 것의 모양인지) — 사면 그 물건이 이 모양으로 바뀐다(하나만 적용, 상점에서 언제든 바꿈).
+  // 물건 자체(id house/wheel/bed)는 그대로라 햄찌 동작·섹수하기 침대 판정은 모양과 무관하게 같다. 아직 그 물건이 없으면 같이 생긴다.
+  { id: 'house_log', cat: 'skin', of: 'house', name: '통나무 오두막', desc: '통나무를 쌓아 만든 산장. 굴뚝에서 연기가 몽글몽글.', price: 60, unique: true },
+  { id: 'house_mushroom', cat: 'skin', of: 'house', name: '버섯집', desc: '빨간 점박이 버섯 지붕 집. 자는 동안 포자가 반짝반짝.', price: 90, unique: true },
+  { id: 'house_castle', cat: 'skin', of: 'house', name: '햄찌 성', desc: '깃발이 펄럭이는 작은 성. 자는 동안 깃발이 나부껴요.', price: 150, unique: true },
+  { id: 'wheel_wood', cat: 'skin', of: 'wheel', name: '원목 쳇바퀴', desc: '조용히 굴러가는 원목 쳇바퀴.', price: 80, unique: true },
+  { id: 'wheel_neon', cat: 'skin', of: 'wheel', name: '무지개 LED 쳇바퀴', desc: '달리면 무지개 불빛이 빙글빙글 돌아요.', price: 120, unique: true },
+  { id: 'wheel_gold', cat: 'skin', of: 'wheel', name: '황금 쳇바퀴', desc: '번쩍번쩍 챔피언 쳇바퀴. 달리면 반짝이가 튀어요.', price: 160, unique: true },
+  { id: 'bed_wood', cat: 'skin', of: 'bed', name: '원목 침대', desc: '체크 이불이 덮인 포근한 원목 침대.', price: 90, unique: true },
+  { id: 'bed_cloud', cat: 'skin', of: 'bed', name: '구름 침대', desc: '둥실둥실 떠 있는 구름 침대. 자는 동안 위아래로 둥실.', price: 130, unique: true },
+  { id: 'bed_heart', cat: 'skin', of: 'bed', name: '하트 침대', desc: '빨간 하트 머리판 침대. 자는 동안 하트가 퐁퐁.', price: 170, unique: true },
   { id: 'bowl', cat: 'object', name: '먹이통', desc: '밥그릇에 알곡이 소복해요.', price: 40, retired: true, unique: true, slot: true },
   { id: 'plant', cat: 'object', name: '화분', desc: '초록 잎이 마을을 싱그럽게 해요.', price: 50, unique: true, slot: true },
   { id: 'bottle', cat: 'object', name: '물병', desc: '시원한 물이 담긴 물병.', price: 60, retired: true, unique: true, slot: true },
@@ -36,7 +47,7 @@ export const SHOP_ITEMS = [
   { id: 'tent', cat: 'object', name: '텐트', desc: '쏙 들어가 쉬는 캠핑 텐트.', price: 110, unique: true, slot: true },
   { id: 'arcade', cat: 'object', name: '오락기', desc: '뿅뿅 레트로 오락기.', price: 120, unique: true, slot: true },
   { id: 'bench', cat: 'object', name: '벤치프레스', desc: '햄찌가 바벨을 들었다 놨다 해요.', price: 130, unique: true, slot: true },
-  { id: 'bed', cat: 'object', name: '캐노피 침대', desc: '레이스 커튼이 달린 공주님 침대.', price: 140, unique: true, slot: true },
+  { id: 'bed', cat: 'object', name: '캐노피 침대', desc: '레이스 커튼이 달린 공주님 침대. 섹수하기에 필요해요.', price: 140, unique: true, slot: true },
   // 2026-12-08 상점 정리: 먹이통·물병은 밥상 세트 하나로 합쳤고(둘 다 같은 오물오물 동작), 새 가구 셋 — 턴테이블(BGM이 나오면 햄찌가 춤), 욕조(거품 목욕), 크리스마스 트리(12월에만 판매).
   { id: 'table', cat: 'object', name: '밥상 세트', desc: '알곡 그릇과 물병이 놓인 작은 밥상.', price: 70, unique: true, slot: true },
   { id: 'turntable', cat: 'object', name: '턴테이블', desc: 'BGM이 나오면 레코드가 돌고 햄찌가 춤춰요.', price: 100, unique: true, slot: true },
@@ -153,7 +164,7 @@ export const SHOP_ITEMS = [
   { id: 'cleaner', cat: 'family', name: '청소부 햄찌', desc: '6시간에 똥 1개씩 쓸어 줘요(햄찌 1마리분). 햄찌 수만큼 둘 수 있어요.', unique: false },
   { id: 'ticket', cat: 'family', name: '입양권', desc: '아기 햄찌를 가족으로 맞아요. 이름을 지어 주면 성별은 랜덤! 매일 들어오면(젖병이 있으면 분유까지) 무럭무럭 자라요.', unique: false },
 ];
-export const SHOP_TABS = [{ id: 'wear', label: '드레스룸' }, { id: 'object', label: '물건' }, { id: 'wall', label: '벽지' }, { id: 'floor', label: '바닥' }, { id: 'door', label: '문' }, { id: 'bg', label: '배경' }, { id: 'family', label: '가족' }];
+export const SHOP_TABS = [{ id: 'wear', label: '드레스룸' }, { id: 'home', label: '집·바퀴·침대' }, { id: 'object', label: '물건' }, { id: 'wall', label: '벽지' }, { id: 'floor', label: '바닥' }, { id: 'door', label: '문' }, { id: 'bg', label: '배경' }, { id: 'family', label: '가족' }];
 export const itemOf = (id) => SHOP_ITEMS.find((i) => i.id === id);
 // ── 햄찌 옷장(2026-12-08) — <유저>.outfit = { head?, eyes?, top?, bottom?, suit?, shoes?, hand?, back? } (부위마다 아이템 id 하나). 컨셉복(suit)은 상의·하의 대신 입는다.
 export const WEAR_PARTS = ['head', 'eyes', 'face', 'top', 'bottom', 'suit', 'shoes', 'hand', 'back'];
@@ -188,7 +199,12 @@ export function planWear(u, outfit, baby = false) {
 // 지금 팔고 있나 — retired(상점 정리로 판매 종료, 이미 산 것은 그대로 쓰고 상점에도 '가진 것'으로 보인다) · month(그 달(KST)에만 판매)
 export const onSale = (it, now = Date.now()) => !!it && !it.retired && (!it.month || kstYmd(now).m === it.month);
 // 상점 목록: 파는 것 + 이미 가진 것(판매가 끝났어도 놓기/치우기·적용은 해야 하니까)
-export const shopItemsFor = (cat, owned = [], now = Date.now()) => SHOP_ITEMS.filter((i) => i.cat === cat && (onSale(i, now) || owned.includes(i.id)));
+export const SKIN_OF = ['house', 'wheel', 'bed'];   // 모양을 바꿀 수 있는 물건
+const skinCatOf = (i) => (i.cat === 'skin' ? i.of : SKIN_OF.includes(i.id) ? i.id : null);
+// 상점 탭 목록. 'home' = 집·쳇바퀴·침대(기본 물건 + 모양), 'object'에서는 이 셋을 뺀다.
+export const shopItemsFor = (cat, owned = [], now = Date.now()) => SHOP_ITEMS.filter((i) => (cat === 'home' ? !!skinCatOf(i) : cat === 'object' ? i.cat === 'object' && !SKIN_OF.includes(i.id) : i.cat === cat) && (onSale(i, now) || owned.includes(i.id)));
+// 지금 그 물건의 모양 id(기본이면 물건 id 그대로). 산 모양만.
+export const skinOf = (look, base) => look?.skin?.[base] ?? base;
 
 // 마을 모양: 벽지·바닥·문·배경은 종류마다 하나만, 물건은 산 것 중 "치워 둔 것"(off)만 빼고 전부 놓인다.
 // 기본(공짜)은 낡은 벽지·마루·문(worn)과 낮 하늘(day). 2026-12-07 전의 기본 바닥 'sawdust'는 이제 산 게 아니라서 낡은 마루로 보인다(톱밥은 floor_sawdust로 판다).
@@ -200,7 +216,9 @@ export const photoOk = (u) => typeof u === 'string' && u.startsWith('https://') 
 export const villageOf = (u) => {
   const v = u?.village ?? {}, owned = ownedOf(u), out = {};
   for (const k of LOOK_KINDS) out[k] = v[k] === DEFAULT_LOOK[k] || (owned.includes(v[k]) && itemOf(v[k])?.cat === k) ? v[k] : DEFAULT_LOOK[k];
-  return { ...out, off: Array.isArray(v.off) ? v.off.filter((id) => itemOf(id)?.slot) : [], pos: cleanPos(v.pos), photo: photoOk(v.photo) ? v.photo : null, frameSide: v.frameSide === 'r' ? 'r' : 'l' };
+  const skin = {};
+  for (const b of SKIN_OF) { const id = v.skin?.[b]; if (id && id !== b && owned.includes(id) && itemOf(id)?.of === b) skin[b] = id; }
+  return { ...out, skin, off: Array.isArray(v.off) ? v.off.filter((id) => itemOf(id)?.slot) : [], pos: cleanPos(v.pos), photo: photoOk(v.photo) ? v.photo : null, frameSide: v.frameSide === 'r' ? 'r' : 'l' };
 };
 // 액자를 거는 벽: 'l' 왼쪽(기본, 크게) · 'r' 오른쪽(창문 옆 — 창이 조금 좁아진다)
 export const planFrameSide = (u, side) => (ownedOf(u).includes('frame') && (side === 'l' || side === 'r') ? { ok: true, village: { ...villageOf(u), frameSide: side } } : { ok: false });
@@ -239,6 +257,12 @@ export function planEquip(u, kind, id) {
   if (LOOK_KINDS.includes(kind)) {
     if (id !== DEFAULT_LOOK[kind] && !(owned.includes(id) && itemOf(id)?.cat === kind)) return { ok: false };
     return { ok: true, village: { ...v, [kind]: id } };
+  }
+  if (kind === 'skin') {   // 모양 바꾸기: 기본 모양(물건 id) 또는 산 모양. 물건이 있어야 한다.
+    const it = itemOf(id), base = it?.cat === 'skin' ? it.of : SKIN_OF.includes(id) ? id : null;
+    if (!base || !owned.includes(base) || (id !== base && !owned.includes(id))) return { ok: false };
+    const skin = { ...v.skin, [base]: id };   // 기본으로 돌릴 땐 키를 지우지 않고 base로(setDoc merge가 지운 키를 남겨 두므로)
+    return { ok: true, village: { ...v, skin, off: v.off.filter((x) => x !== base) } };
   }
   if (kind === 'object') {
     if (!itemOf(id)?.slot || !owned.includes(id)) return { ok: false };
@@ -350,6 +374,11 @@ export function planPurchase(u, itemId, name, today, now = Date.now(), rand = Ma
   if (coins < price) return { ok: false, error: 'coins', price };
   const patch = { coins: coins - price };
   if (item.unique) patch.ownedItems = [...owned, itemId];
+  if (item.cat === 'skin') {   // 모양을 사면: 물건이 없으면 같이 생기고, 바로 이 모양으로(치워 둔 상태였으면 다시 놓는다)
+    if (!owned.includes(item.of)) patch.ownedItems = [...patch.ownedItems, item.of];
+    const v = villageOf(u);
+    patch.village = { ...v, skin: { ...v.skin, [item.of]: itemId }, off: v.off.filter((x) => x !== item.of) };
+  }
   if (itemId === 'cleaner') {
     patch.cleaners = cleaners + 1;
     if (!owned.includes('cleaner')) patch.ownedItems = [...owned, 'cleaner'];

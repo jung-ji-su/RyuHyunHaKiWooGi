@@ -188,8 +188,8 @@ function eyesOf(s, name, mode, ox = 0, oy = 0) {
 }
 export const stageSprite = (name, eyes = null) => (STAGE_FN[name] ? toUrl(`st:${name}${eyes ? ':' + eyes : ''}`, () => eyesOf(STAGE_FN[name](), name, eyes)) : null);
 export const eggSprite = (crack = false) => toUrl(`egg:${crack ? 1 : 0}`, () => egg(crack));
-export const houseSprite = () => toUrl('house', () => house());
-export const wheelSprite = (f = 0) => toUrl(`wheel:${f % 4}`, () => wheel(f % 4));
+export const houseSprite = () => toUrl('house2', () => houseBase());
+export const wheelSprite = (f = 0) => toUrl(`wheel2:${f % 4}`, () => wheelBase(f % 4));
 // ── 걷기(2026-12-07) — 앞모습/뒷모습 × 발 내딛기 4프레임. 좌우는 화면에서 뒤집는다(scaleX). ──
 // 뒷모습: 앞모습에서 얼굴·배를 몸 색으로 덮고(귀·발·소품은 남김) 그늘을 다시 넣는다. 단계마다 규칙이 다르다.
 const BACK = {
@@ -460,9 +460,212 @@ const OBJ = {
   gift: () => { const s = new S(17, 16); s.rect(1, 7, 15, 9, O.gift).rect(0, 4, 17, 4, O.giftL).rect(7, 4, 3, 12, O.ribbon).ell(5.5, 2.5, 2.6, 2, O.ribbon).ell(11.5, 2.5, 2.6, 2, O.ribbon).set(5, 2, O.gift).set(11, 2, O.gift); return s.outline(C.ink).rim(O.gift, '#c4506e'); },
 };
 // 움직이는 것: frames(프레임 수), ms(간격), busyOnly(쓰는 중일 때만)
-export const OBJ_ANIM = { candles: { frames: 2, ms: 300 }, moodlight: { frames: 2, ms: 1400 }, cradle: { frames: 3, ms: 520 }, stroller: { frames: 3, ms: 600, busyOnly: true }, turntable: { frames: 4, ms: 260, busyOnly: true }, bath: { frames: 6, ms: 380, busyOnly: true }, xmas_tree: { frames: 2, ms: 700 }, house: { frames: 3, ms: 600, busyOnly: true }, wheel: { frames: 4, ms: 80, busyOnly: true }, campfire: { frames: 2, ms: 320 }, arcade: { frames: 2, ms: 500 }, seesaw: { frames: 2, ms: 480, busyOnly: true }, tent: { frames: 3, ms: 600, busyOnly: true }, sofa: { frames: 3, ms: 520, busyOnly: true }, bed: { frames: 3, ms: 560, busyOnly: true }, bench: { frames: 6, ms: 230, busyOnly: true } };
+// ── 집·쳇바퀴·침대 모양(2026-12-08) ── 모양마다 크기·문 자리·바퀴 중심·베개 자리를 기본과 똑같이 맞춰서(집 32×30 문 (16,24) / 쳇바퀴 31×40 중심 (15.5,16) / 침대 42×34 베개 (12,16))
+// 햄찌가 들어가 자고·달리고·눕는 그림(houseNap·wheelRun·bedNap)을 모두 같이 쓴다. 기본 모양도 이 함수들로 다시 그렸다(고퀄리티).
+const H = {
+  brick: '#b5523e', brickD: '#8a3a2c', brickL: '#d97a5e', smoke: '#e9e6ef', glow: '#ffe08a', glowD: '#f2b84b', frameW: '#f4dfb8', grass: '#6cc24a', grassD: '#3f8f2f',
+  log: '#a8703e', logD: '#7d4f26', logL: '#c98f57', logEnd: '#e2b37c', shingle: '#6b4a32', shingleD: '#4e3423', shingleL: '#8a6446',
+  cap: '#e04848', capD: '#a92f34', capL: '#f27a6e', dot: '#fff6ea', stem: '#f6e6c8', stemD: '#dcc49b',
+  stone: '#b9b7c4', stoneD: '#8e8b9c', stoneL: '#d9d7e2', flag: '#ff6fa5', flagD: '#d24a80', wdoor: '#8b5a2b',
+  rim: '#f5c518', rimD: '#c99a0e', rimL: '#ffe57a', mesh: '#fde9e4', meshL: '#e8a49e', oak: '#c9925a', oakD: '#94612f', oakL: '#e6b680',
+  neon: '#2b2a40', neonD: '#1a1a2a', gold: '#f2c53d', goldD: '#b8860b', goldL: '#fff1a8',
+  sheet: '#ffffff', sheetD: '#e3e8f0', check: '#5b8fd6', checkL: '#9cc0f0', cloud: '#ffffff', cloudD: '#d6e4f5', cloudS: '#b8cdea', pastel: '#ffd1e3', pastelD: '#f3a9c6',
+  hred: '#e5394d', hredD: '#b02238', hredL: '#ff7f8f',
+};
+const RAIN = ['#ff5a5a', '#ffa53a', '#ffe14a', '#5fd35f', '#4ab0ff', '#a86bff'];
+function houseNap(s, f, p) {   // 문간에서 얼굴만 내밀고 자는 햄찌(문 중심 16,24)
+  const pet = new S(32, 30), b = f % 2;
+  pet.ell(12.6, 20.5, 1.3, 1.3, p.b).ell(19.4, 20.5, 1.3, 1.3, p.b).ell(16, 24.6 - b * 0.4, 4.1, 3.4, p.b).ell(16, 26, 2.6, 1.4, p.l);
+  pet.px([[13, 24], [14, 24], [18, 24], [19, 24]], C.k).set(16, 25, C.pink); acc(pet, p, 16, 20 - b, [[13, 24], [14, 24], [18, 24], [19, 24]]);
+  s.blit(pet.outline(C.ink).rim(p.b, p.d));
+}
+const zzz = (s, f, pts, c = '#5891c6') => pts.forEach(([x, y], i) => { if (f % 3 >= i) Z4(s, x, y, c); });
+function doorArch(s, frame) {   // 아치 문(가운데 16,24) + 문틀
+  s.ell(16, 23.4, 5.6, 6.4, frame).rect(10.4, 23, 11.2, 5, frame);
+  s.ell(16, 24, 4.6, 5.4, C.hole).rect(11.5, 24, 9, 4, C.hole);
+}
+function houseBase(f = 0, busy = false, p = PAL.햄찌) {   // 빨간 지붕 나무집: 굴뚝·기와줄·창문 불빛·꽃상자
+  const s = new S(32, 30), back = new S(32, 30);
+  back.rect(21, 2, 4, 8, H.brick).rect(20, 1, 6, 2, H.brickD).px([[22, 4], [24, 6], [22, 8]], H.brickL);
+  s.blit(back.outline(C.ink));
+  s.rect(4, 13, 24, 15, C.wood);
+  for (let x = 6; x < 28; x += 4) s.only(C.wood, (xx, yy) => xx === x && yy > 13, C.woodD);
+  s.only(C.wood, (xx, yy) => yy === 14, C.woodL);
+  for (let y = 3; y < 15; y++) { const half = Math.round((y - 2) * 15 / 12); s.rect(16 - half, y, half * 2, 1, C.roof); }
+  s.line(1, 14, 16, 2, C.roof).line(30, 14, 16, 2, C.roof);
+  for (const y of [6, 9, 12]) s.only(C.roof, (xx, yy) => yy === y && (xx + y) % 3 !== 0, C.roofD);
+  s.line(2, 14, 16, 3, C.roofL);
+  doorArch(s, H.frameW);
+  for (const x of [5, 23]) { s.rect(x, 16, 4, 4, H.glow).rect(x + 2, 16, 1, 4, H.glowD).rect(x, 18, 4, 1, H.glowD).rect(x - 1, 20, 6, 1, C.woodD).px([[x, 21], [x + 2, 21], [x + 4, 21]], C.pink).px([[x + 1, 21], [x + 3, 21]], C.pea); }
+  s.ell(16, 9.5, 2.2, 2.2, C.ylw).px([[16, 8], [15, 9]], C.w);
+  s.rect(3, 27, 26, 1, C.woodD).rect(12, 28, 8, 1, C.gray);
+  s.outline(C.ink).rim(C.roof, C.roofD).rim(C.wood, C.woodD);
+  if (busy) { houseNap(s, f, p); zzz(s, f, [[24, 9], [27, 5], [28, 1]]); }
+  return s;
+}
+function houseLog(f = 0, busy = false, p = PAL.햄찌) {   // 통나무 오두막: 쌓은 통나무 + 나무 지붕 + 돌 굴뚝(연기)
+  const s = new S(32, 30), back = new S(32, 30);
+  back.rect(22, 3, 4, 8, H.stone).px([[23, 4], [24, 6], [23, 8]], H.stoneD);
+  s.blit(back.outline(C.ink));
+  if (busy || f >= 0) { const t = f % 3; [[24, 1 - t * 0], [26, -1]].forEach(([x, y], i) => { if (busy || i === 0) s.ell(x + (t === 1 ? 1 : 0), y + 0.5, 1.4, 1.1, H.smoke); }); }
+  for (let y = 13; y < 28; y += 3) { s.rect(3, y, 26, 3, H.log).rect(3, y + 2, 26, 1, H.logD).rect(3, y, 26, 1, H.logL); s.ell(3, y + 1.5, 1.6, 1.5, H.logEnd).ell(28.5, y + 1.5, 1.6, 1.5, H.logEnd); }
+  for (let y = 3; y < 15; y++) { const half = Math.round((y - 2) * 16 / 12); s.rect(16 - half, y, half * 2, 1, H.shingle); }
+  for (const y of [5, 8, 11, 14]) s.only(H.shingle, (xx, yy) => yy === y, H.shingleD);
+  s.only(H.shingle, (xx, yy) => yy % 3 === 0 && xx % 4 === 1, H.shingleL);
+  doorArch(s, H.logD);
+  s.rect(5, 16, 4, 4, H.glow).rect(7, 16, 1, 4, H.logD).rect(5, 18, 4, 1, H.logD);
+  s.rect(23, 16, 4, 4, H.glow).rect(25, 16, 1, 4, H.logD).rect(23, 18, 4, 1, H.logD);
+  s.rect(2, 28, 28, 1, H.grassD).px([[4, 27], [9, 27], [24, 27], [28, 27]], H.grass);
+  s.outline(C.ink).rim(H.shingle, H.shingleD);
+  if (busy) { houseNap(s, f, p); zzz(s, f, [[6, 9], [3, 5], [1, 1]], '#7aa2d6'); }
+  return s;
+}
+function houseMushroom(f = 0, busy = false, p = PAL.햄찌) {   // 버섯집: 점박이 빨간 갓 + 크림 기둥 + 동그란 창
+  const s = new S(32, 30);
+  s.ell(16, 21, 10.5, 8, H.stem).rect(5.5, 20, 21, 8, H.stem);
+  s.only(H.stem, (x) => x >= 23, H.stemD);
+  s.ell(16, 10, 15.5, 9, H.cap).rect(0, 10, 32, 3, 0);
+  s.ell(16, 12.2, 15.5, 1.6, H.capD);
+  s.only(H.cap, (x, y) => y <= 4 && x < 14, H.capL);
+  for (const [x, y, r] of [[9, 6, 2.2], [17, 3.5, 1.6], [23, 7, 2.4], [5, 9.5, 1.3], [14, 8.6, 1.4], [27, 10, 1.2]]) s.ell(x, y, r, r * 0.85, H.dot);
+  doorArch(s, H.stemD);
+  s.ell(8.5, 18.5, 2, 2, H.glow).ell(23.5, 18.5, 2, 2, H.glow).px([[8, 18], [23, 18]], C.w);
+  s.rect(4, 28, 24, 1, H.grassD).px([[5, 27], [7, 26], [25, 27], [27, 26], [26, 27]], H.grass).px([[6, 26], [26, 25]], C.pink);
+  s.outline(C.ink).rim(H.cap, H.capD);
+  if (busy) { houseNap(s, f, p); const t = f % 3; [[3, 3], [29, 5], [27, 1], [5, 13]].forEach(([x, y], i) => { if ((i + t) % 2 === 0) s.px([[x, y - 1], [x - 1, y], [x + 1, y], [x, y + 1]], '#fff4a8').set(x, y, C.w); }); }
+  return s;
+}
+function houseCastle(f = 0, busy = false, p = PAL.햄찌) {   // 햄찌 성: 돌벽 + 양쪽 탑 + 성가퀴 + 깃발(자는 동안 펄럭)
+  const s = new S(32, 30), flags = new S(32, 30);
+  const w = busy ? f % 2 : 0;
+  for (const x of [4, 27]) { flags.line(x, 0, x, 6, C.steelD); flags.rect(x + 1, 0, 4, 2 + w, H.flag).set(x + 4, 1 + w, H.flagD).set(x + 4, 0, 0); }
+  s.blit(flags.outline(C.ink));
+  s.rect(7, 12, 18, 16, H.stone);
+  for (let x = 7; x < 25; x += 4) s.rect(x, 10, 2, 2, H.stone);
+  s.rect(1, 7, 7, 21, H.stone).rect(24, 7, 7, 21, H.stone);
+  for (const x0 of [1, 24]) for (let x = x0; x < x0 + 7; x += 3) s.rect(x, 5, 2, 2, H.stone);
+  for (let y = 9; y < 28; y += 3) s.only(H.stone, (xx, yy) => yy === y, H.stoneD);
+  for (let y = 9; y < 28; y += 3) for (let x = 2 + (y % 2) * 2; x < 31; x += 4) s.only(H.stone, (xx, yy) => xx === x && yy > y && yy < y + 3, H.stoneD);
+  s.only(H.stone, (xx, yy) => (xx === 2 || xx === 25 || xx === 8) && yy > 8, H.stoneL);
+  s.rect(3, 13, 3, 4, H.glow).rect(26, 13, 3, 4, H.glow).rect(3, 15, 3, 1, H.glowD).rect(26, 15, 3, 1, H.glowD);
+  s.ell(16, 23.4, 5.6, 6.4, H.wdoor).rect(10.4, 23, 11.2, 5, H.wdoor);
+  s.ell(16, 24, 4.6, 5.4, C.hole).rect(11.5, 24, 9, 4, C.hole);
+  s.ell(16, 15, 2, 2, H.flag).set(16, 14, C.w);
+  s.outline(C.ink).rim(H.stone, H.stoneD);
+  if (busy) { houseNap(s, f, p); zzz(s, f, [[19, 8], [21, 4], [22, 0]], '#6a7fd0'); }
+  return s;
+}
+
+function wheelRun(s, f, p) {   // 바퀴 안 바닥에서 달리는 햄찌(옆모습)
+  const pet = new S(31, 40), b = f % 2, y = 22.5 - b * 0.6;
+  pet.ell(14, y, 5.6, 3.6, p.m?.c ?? p.b).ell(13.5, y + 1.4, 3.6, 1.6, p.m?.cl ?? p.l).ell(19.2, y - 1.2, 3, 2.7, p.b).ell(18, y - 3.6, 1.1, 1.1, p.b);
+  pet.set(20, Math.round(y - 2), C.k).set(22, Math.round(y - 1), C.pink).set(8, Math.round(y - 1), p.b);
+  const feet = b ? [[11, 26], [12, 27], [17, 25], [18, 25]] : [[10, 25], [11, 25], [16, 26], [17, 27]];
+  pet.px(feet, p.d); acc(pet, p, 19, Math.round(y - 5), [[20, Math.round(y - 2)]]);
+  s.blit(pet.outline(C.ink).rim(p.b, p.d).rim(p.m?.c ?? p.b, p.m?.cd ?? p.d));
+  if (b) s.px([[3, 21], [2, 23], [4, 25]], C.w);
+}
+// 바퀴 공통: 받침(색 a, b) → 테(rim) → 그물 → 바퀴살(회전 f) → 축. ring(k) = 테 둘레 점 k 색(LED용)
+function wheelOf({ standA, standB, rim, rimD, rimL, mesh, spoke, hub, ring = null, spokes = 8 }, f, busy, p) {
+  const s = new S(31, 40), st = new S(31, 40);
+  st.line(15, 17, 6, 37, standA).line(16, 17, 7, 37, standA).line(15, 17, 24, 37, standB).line(16, 17, 25, 37, standB).rect(3, 37, 8, 2, standB).rect(21, 37, 8, 2, standB).rect(10, 30, 12, 1, standB);
+  s.blit(st.outline(C.ink));
+  s.ell(15.5, 16, 14, 14, rim).ell(15.5, 16, 11.5, 11.5, mesh);
+  s.only(rim, (x, y) => (x - 15.5) * -0.7 + (y - 16) * -0.7 > 8, rimL);
+  s.only(rim, (x, y) => (x - 15.5) * 0.7 + (y - 16) * 0.7 > 9, rimD);
+  for (let r = 4; r < 11.5; r += 3) for (let k = 0; k < 24; k++) { const a = (k * 15 * Math.PI) / 180; s.set(15.5 + Math.cos(a) * r, 16 + Math.sin(a) * r, mesh === H.neonD ? '#3a3a5a' : H.meshL); }
+  for (let k = 0; k < spokes; k++) { const a = ((k * (360 / spokes) + f * (360 / spokes / 4)) * Math.PI) / 180; s.line(15.5, 16, 15.5 + Math.cos(a) * 11.5, 16 + Math.sin(a) * 11.5, spoke); }
+  if (ring) for (let k = 0; k < 18; k++) { const a = (k * 20 * Math.PI) / 180, c = ring(k); for (const r of [12.1, 13.1]) for (const da of [-0.06, 0.06]) s.set(15.5 + Math.cos(a + da) * r, 16 + Math.sin(a + da) * r, c); }
+  s.ell(15.5, 16, 1.8, 1.8, hub).set(15, 15, C.w);
+  s.outline(C.ink);
+  if (busy) wheelRun(s, f, p);
+  return s;
+}
+const wheelBase = (f = 0, busy = false, p = PAL.햄찌) => wheelOf({ standA: C.steel, standB: C.steelD, rim: H.rim, rimD: H.rimD, rimL: H.rimL, mesh: H.mesh, spoke: '#e05b52', hub: C.steelD }, f, busy, p);
+const wheelWood = (f = 0, busy = false, p = PAL.햄찌) => wheelOf({ standA: H.oak, standB: H.oakD, rim: H.oak, rimD: H.oakD, rimL: H.oakL, mesh: '#fbf1df', spoke: H.oakD, hub: H.oakD, spokes: 6 }, f, busy, p);
+const wheelNeon = (f = 0, busy = false, p = PAL.햄찌) => wheelOf({ standA: '#555a70', standB: '#3a3d52', rim: H.neon, rimD: H.neonD, rimL: '#45446a', mesh: H.neonD, spoke: '#7df9ff', hub: '#ff4fd8', ring: (k) => RAIN[(k + f) % RAIN.length] }, f, busy, p);
+function wheelGold(f = 0, busy = false, p = PAL.햄찌) {
+  const s = wheelOf({ standA: H.gold, standB: H.goldD, rim: H.gold, rimD: H.goldD, rimL: H.goldL, mesh: '#fff8e1', spoke: H.goldD, hub: '#e05b52', ring: (k) => (k % 3 === 0 ? H.goldL : H.gold) }, f, busy, p);
+  if (busy) { const t = f % 2; [[2, 4], [28, 6], [27, 27], [3, 28], [15, 0]].forEach(([x, y], i) => { if ((i + t) % 2 === 0) s.px([[x, y - 1], [x - 1, y], [x + 1, y], [x, y + 1]], H.goldL).set(x, y, C.w); }); }
+  return s;
+}
+
+function bedNap(s, p) {   // 베개에 머리를 대고 자는 햄찌(이불은 위층이 덮는다)
+  const pet = new S(42, 34);
+  pet.ell(12, 16, 3.6, 3.2, p.b).ell(11, 13, 1.3, 1.3, p.b).ell(14.5, 13.5, 1.3, 1.3, p.b).px([[10, 16], [11, 16]], C.k).set(13, 17, C.pink); acc(pet, p, 12.5, 12, [[10, 16], [11, 16]]);
+  s.blit(pet.outline(C.ink).rim(p.b, p.d));
+}
+function bedBase(f = 0, busy = false, p = PAL.햄찌) {   // 캐노피 침대(공주님): 레이스 커튼 주름 + 하트 이불 무늬 + 폭신한 베개
+  const s = new S(42, 34), b = new S(42, 34), top = new S(42, 34);
+  b.rect(2, 3, 3, 28, O.vpink).rect(37, 3, 3, 28, O.vpink).rect(4, 20, 34, 6, O.sheet).rect(4, 26, 34, 3, O.vpinkD).rect(3, 29, 2, 4, O.gold).rect(37, 29, 2, 4, O.gold);
+  b.ell(10, 19.5, 4.5, 2.2, C.w).px([[7, 19], [8, 18]], H.sheetD).only(O.vpink, (x) => x === 3 || x === 38, '#f7c6d8');
+  b.outline(C.ink);
+  top.rect(1, 0, 40, 3, O.heart).rect(3, 3, 5, 15, O.heartL).rect(34, 3, 5, 15, O.heartL).rect(16, 19, 22, 7, O.heart);
+  top.only(O.heartL, (x, y) => (x === 5 || x === 36) && y > 4, O.heart);
+  for (let x = 2; x < 41; x += 3) top.set(x, 3, O.lace);
+  top.rect(16, 19, 22, 1, '#ffd0e0');
+  for (const [x, y] of [[21, 22], [28, 21], [34, 23]]) top.px([[x, y], [x + 2, y], [x, y + 1], [x + 1, y + 1], [x + 2, y + 1], [x + 1, y + 2]], C.w);
+  top.only(O.heart, (x, y) => y > 18 && y === 25, O.heartD);
+  top.outline(C.ink);
+  s.blit(b);
+  if (busy) bedNap(s, p);
+  s.blit(top);
+  if (busy) zzz(s, f, [[16, 8], [20, 6], [24, 4]], O.blanketD);
+  return s;
+}
+function bedWood(f = 0, busy = false, p = PAL.햄찌) {   // 원목 침대: 높은 머리판·발판 + 파란 체크 이불
+  const s = new S(42, 34), b = new S(42, 34), top = new S(42, 34);
+  b.rect(1, 8, 5, 25, H.oak).rect(2, 9, 3, 2, H.oakL).rect(36, 16, 5, 17, H.oak).rect(37, 17, 3, 1, H.oakL).rect(5, 20, 31, 6, H.sheet).rect(5, 26, 31, 3, H.oakD).rect(1, 6, 5, 2, H.oakD).rect(36, 14, 5, 2, H.oakD);
+  b.only(H.oak, (x, y) => y % 4 === 0 && x % 2 === 0, H.oakD);
+  b.ell(10.5, 19.5, 4.5, 2.2, C.w).px([[7, 19], [8, 18]], H.sheetD);
+  b.outline(C.ink);
+  top.rect(16, 19, 20, 7, H.check);
+  top.only(H.check, (x, y) => (Math.floor((x - 16) / 2) + Math.floor((y - 19) / 2)) % 2 === 0, H.checkL);
+  top.rect(16, 19, 20, 1, C.w);
+  top.outline(C.ink);
+  s.blit(b);
+  if (busy) bedNap(s, p);
+  s.blit(top);
+  if (busy) zzz(s, f, [[16, 8], [20, 6], [24, 4]], '#5b8fd6');
+  return s;
+}
+function bedCloud(f = 0, busy = false, p = PAL.햄찌) {   // 구름 침대: 몽실 구름 위 베개·이불. 자는 동안 위아래로 둥실(한 칸)
+  const s = new S(42, 34), b = new S(42, 34), top = new S(42, 34), oy = busy ? [0, -1, -1][f % 3] : 0;
+  for (const [x, y, rx, ry] of [[8, 24, 7, 5], [18, 25, 8, 5.5], [29, 24.5, 8, 5], [36, 23, 5, 4], [13, 28, 7, 3.5], [26, 28.5, 8, 3.5]]) b.ell(x, y + oy, rx, ry, H.cloud);
+  b.only(H.cloud, (x, y) => y > 28 + oy, H.cloudD);
+  b.ell(10, 19.5 + oy, 4.5, 2.2, H.pastel).px([[8, 19 + oy]], C.w);
+  b.outline('#8aa6cf');
+  top.rect(16, 19 + oy, 21, 6, H.pastel).rect(16, 19 + oy, 21, 1, '#ffe6f0');
+  top.only(H.pastel, (x, y) => (x + y) % 5 === 0, H.pastelD);
+  top.outline('#b06a8a');
+  s.ell(21, 32.5, 13, 1.3, '#dfe8f5');   // 바닥에 비친 옅은 그림자
+  s.blit(b);
+  if (busy) { const pet = new S(42, 34); bedNap(pet, p); s.blit(pet, 0, oy); }
+  s.blit(top);
+  for (const [x, y] of [[4, 9], [38, 12], [33, 4]]) s.px([[x, y - 1], [x - 1, y], [x + 1, y], [x, y + 1]], '#ffe57a').set(x, y, C.w);
+  if (busy) zzz(s, f, [[16, 8], [20, 6], [24, 4]], '#8aa6cf');
+  return s;
+}
+function bedHeart(f = 0, busy = false, p = PAL.햄찌) {   // 하트 침대: 빨간 하트 머리판 + 하트 무늬 이불. 자는 동안 작은 하트가 퐁퐁
+  const s = new S(42, 34), b = new S(42, 34), top = new S(42, 34);
+  heartAt(b, 7, 4, 7, H.hred); b.px([[3, 7], [4, 6], [3, 8]], H.hredL);
+  b.rect(4, 20, 34, 6, H.sheet).rect(4, 26, 34, 3, H.hredD).rect(37, 18, 3, 11, H.hred).rect(4, 29, 2, 4, O.gold).rect(36, 29, 2, 4, O.gold);
+  b.ell(10.5, 19.5, 4.5, 2.2, '#ffe0e6').px([[8, 19]], C.w);
+  b.outline(C.ink).rim(H.hred, H.hredD);
+  top.rect(16, 19, 21, 7, H.hred).rect(16, 19, 21, 1, H.hredL);
+  for (const [x, y] of [[19, 21], [25, 23], [31, 21]]) top.px([[x, y], [x + 2, y], [x, y + 1], [x + 1, y + 1], [x + 2, y + 1], [x + 1, y + 2]], '#ffd0d8');
+  top.outline(C.ink);
+  s.blit(b);
+  if (busy) bedNap(s, p);
+  s.blit(top);
+  if (busy) { const t = f % 3; [[18, 9], [23, 6], [28, 3]].forEach(([x, y], i) => { if (t >= i) { const h = new S(42, 34); heartAt(h, x, y - 2, 2.2, H.hredL); s.blit(h.outline('#a02040')); } }); }
+  return s;
+}
+const HOME_SKINS = { house: houseBase, wheel: wheelBase, bed: bedBase, house_log: houseLog, house_mushroom: houseMushroom, house_castle: houseCastle, wheel_wood: wheelWood, wheel_neon: wheelNeon, wheel_gold: wheelGold, bed_wood: bedWood, bed_cloud: bedCloud, bed_heart: bedHeart };
+for (const [k, fn] of Object.entries(HOME_SKINS)) OBJ[k] = (f, busy, p) => fn(f, busy, p);
+export const OBJ_ANIM = { candles: { frames: 2, ms: 300 }, moodlight: { frames: 2, ms: 1400 }, cradle: { frames: 3, ms: 520 }, stroller: { frames: 3, ms: 600, busyOnly: true }, turntable: { frames: 4, ms: 260, busyOnly: true }, bath: { frames: 6, ms: 380, busyOnly: true }, xmas_tree: { frames: 2, ms: 700 }, house: { frames: 3, ms: 600, busyOnly: true }, wheel: { frames: 4, ms: 80, busyOnly: true }, house_log: { frames: 3, ms: 600 }, house_mushroom: { frames: 3, ms: 600, busyOnly: true }, house_castle: { frames: 3, ms: 420, busyOnly: true }, wheel_wood: { frames: 4, ms: 110, busyOnly: true }, wheel_neon: { frames: 4, ms: 140 }, wheel_gold: { frames: 4, ms: 70, busyOnly: true }, bed_wood: { frames: 3, ms: 560, busyOnly: true }, bed_cloud: { frames: 3, ms: 700, busyOnly: true }, bed_heart: { frames: 3, ms: 480, busyOnly: true }, campfire: { frames: 2, ms: 320 }, arcade: { frames: 2, ms: 500 }, seesaw: { frames: 2, ms: 480, busyOnly: true }, tent: { frames: 3, ms: 600, busyOnly: true }, sofa: { frames: 3, ms: 520, busyOnly: true }, bed: { frames: 3, ms: 560, busyOnly: true }, bench: { frames: 6, ms: 230, busyOnly: true } };
 // 집·쳇바퀴는 다른 물건보다 크게 그린다(한 점 = 2px × OBJ_MUL). 화면 크기 = OBJ_SIZE × 2 × OBJ_MUL = DIM
-export const OBJ_MUL = { house: 1.45, wheel: 1.45 };
+export const OBJ_MUL = { house: 1.45, wheel: 1.45, house_log: 1.45, house_mushroom: 1.45, house_castle: 1.45, wheel_wood: 1.45, wheel_neon: 1.45, wheel_gold: 1.45 };
 export const OBJ_SIZE = Object.fromEntries(Object.keys(OBJ).map((k) => { const s = OBJ[k](0, false, PAL.햄찌); return [k, [s.w, s.h]]; }));
 // who = 쓰는 햄찌의 진화 단계 이름(그림 속 햄찌 색)
 export const objSprite = (id, { flip = false, frame = 0, busy = false, who = '햄찌', outfit = null, mobile = false } = {}) => {
