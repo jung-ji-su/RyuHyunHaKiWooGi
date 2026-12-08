@@ -22,6 +22,8 @@ import { useBgm } from './hooks/useBgm';
 import { playlistOf, visitsOf, countVisit } from './lib/minihome';
 import { awayTo, sendHamster, bringHome, rewardPlay } from './lib/hamsterAway';
 import ArcadeDialog from './components/ArcadeDialog';
+import FamilyTree from './components/FamilyTree';
+import { furOf, parentFurOf } from './lib/hamsterFur';
 import { recordGame, claimDuelWin, duelOf } from './lib/arcade';
 import { walkSprite, dressedSprite } from './lib/pixelSprites';
 import { tryBreed, nameBaby, namingPetOf, breedTriedToday, breedChanceOf, bornOf, BREED, PET_NAME_MAX } from './lib/hamsterEconomy';
@@ -1657,6 +1659,11 @@ export function VillagePage({ currentUser }) {
     catch (e) { console.error('같이 놀기 코인 오류:', e); }
   };
 
+  // ── 가족(2026-12-08): 가족 액자 그림 = [방 주인 메인, 상대 메인, 두 집의 태어난 아기들] 털색. 가계도 창은 읽기만 ──
+  const [famOpen, setFamOpen] = useState(false);
+  const famOther = visiting ? md : otherData;
+  const famFurs = curData ? [{ c: parentFurOf(curData) }, ...(famOther ? [{ c: parentFurOf(famOther) }] : []), ...[curData, famOther].filter(Boolean).flatMap((u) => petsOf(u).filter((q) => q.born)).map(furOf).filter(Boolean)] : null;
+
   // ── 햄찌 오락실(2026-12-08): 오락기를 누르면 미니게임. 코인·기록은 lib/arcade.js 트랜잭션(내 문서만), 대결은 상대 기록을 읽기만 한다 ──
   const [arcade, setArcade] = useState(() => (new URLSearchParams(location.search).get('arcade') ? { start: new URLSearchParams(location.search).get('arcade') === 'duel' ? 'duel' : null } : null));
   const [arcOther, setArcOther] = useState(null);
@@ -1824,6 +1831,8 @@ export function VillagePage({ currentUser }) {
             <Box component="button" type="button" onClick={sendMine} disabled={awayBusy} aria-label={`${otherUser}집에 햄찌 보내기`}
               sx={{ flexShrink: 0, height: 40, px: '10px', borderRadius: '999px', border: `1.5px solid ${alpha('#FF6B9D', '88')}`, bgcolor: alpha(B.cream, 'f0'), color: '#C2185B', fontFamily: "'Noto Sans KR',sans-serif", fontSize: '0.74rem', fontWeight: 800, lineHeight: 1, cursor: 'pointer', whiteSpace: 'nowrap' }}>🐹 {otherUser}집에 보내기</Box>
           )}
+          <Box component="button" type="button" aria-label="우리 햄찌 가계도" onClick={() => setFamOpen(true)}
+            sx={{ flexShrink: 0, width: 44, height: 44, p: 0, borderRadius: '50%', border: `1.5px solid ${alpha(B.pants, '55')}`, bgcolor: alpha(B.cream, 'f0'), fontSize: '1.2rem', lineHeight: 1, cursor: 'pointer' }}>🌳</Box>
           <Box sx={{ flex: 1 }} />
           {cur?.state === 'ready' && (
             <Box component="button" type="button" onClick={() => setEditTick((n) => n + 1)}
@@ -1892,7 +1901,7 @@ export function VillagePage({ currentUser }) {
             owned={ownedOf(cur.data)} pets={petsOf(cur.data)} poop={cur.data.villagePoop} look={villageOf(cur.data)}
             cleaners={cleanersOf(cur.data)} onPoopClean={visiting ? null : care.cleanVillagePoops}
             outfit={outfitOf(cur.data)} babyOutfit={babyOutfitOf(cur.data)} stages={STAGES} care={visiting ? null : careProps} gifts={gifts} onGift={visiting ? null : openBox} onArrange={visiting ? null : care.arrange} onPhoto={visiting ? null : care.setPhoto} onFrameSide={visiting ? null : care.setFrameSide} music={bgm.playing}
-            guest={roomGuest} mainAway={roomMainAway} event={event} onPlay={roomGuest && !roomGuest.called ? onPlay : null} breed={breedProps} onUnlock={visiting ? null : onUnlock} onArcade={visiting ? null : () => setArcade({ start: null })} />
+            guest={roomGuest} mainAway={roomMainAway} event={event} onPlay={roomGuest && !roomGuest.called ? onPlay : null} breed={breedProps} onUnlock={visiting ? null : onUnlock} onArcade={visiting ? null : () => setArcade({ start: null })} family={famFurs} onFamily={() => setFamOpen(true)} />
         ) : (
           <Box sx={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', p: 3, textAlign: 'center' }}>
             <Box>
@@ -1956,6 +1965,7 @@ export function VillagePage({ currentUser }) {
           <Button onClick={saveBabyName} disabled={nameBusy || !nameInput.trim()} sx={{ flex: 2, minHeight: 44, borderRadius: '12px', fontFamily: "'Jua',sans-serif", color: '#fff', bgcolor: '#FF6B9D', '&:hover': { bgcolor: '#E0558A' }, '&.Mui-disabled': { color: '#fff', opacity: 0.5 } }}>이름 짓기</Button>
         </Box>
       </Dialog>
+      {famOpen && curData && <FamilyTree open={famOpen} onClose={() => setFamOpen(false)} a={{ name: who, data: curData }} b={famOther ? { name: visiting ? currentUser : otherUser, data: famOther } : null} stages={STAGES} />}
       {arcade && md && <ArcadeDialog open={!!arcade} start={arcade.start} onClose={() => { setArcade(null); if (new URLSearchParams(location.search).get('arcade')) navigate('/village', { replace: true }); }} me={md} meName={currentUser} otherName={otherUser} other={arcOther} today={today} hamster={arcHamster} onRecord={onRecord} onDuelWin={onDuelWin} />}
       {bgmOpen && md && <BgmDialog open={bgmOpen} onClose={() => setBgmOpen(false)} db={db} docRef={care.docRef} me={currentUser} myData={md} onPatch={care.patchMe} bgm={bgm} />}
       {giftOpen && <VoiceGiftDialog open={giftOpen} toName={otherUser} onSend={sendVoice} onClose={(sentOk) => { setGiftOpen(false); if (sentOk) setVmsg(`🎁 ${otherUser}의 마을에 선물상자를 두고 왔어요! 알림도 갔어요`); }} />}

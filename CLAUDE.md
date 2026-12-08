@@ -509,3 +509,11 @@
 - 최고 기록 `arcadeBest {id: 점수}`, 대결 `duel {day, score}`(하루 1판). 상대가 이미 했으면 결과 알림, 아니면 도전 알림(`arcade_duel` → `/village?arcade=duel`). 필드 전부 MONEY_KEYS.
 - 캔버스는 CSS px 크기, 뒤집기는 캔버스 안 ctx.scale(요소 transform 없음). 루프는 rAF, 탭 숨기면 멈춤. 그림은 `pixelSprites.gameSprite`(씨앗·금씨·돌·하트·꽃) + 햄찌 걷기/옷 그림.
 - 검증: `node arcade-test.mjs` ALL PASS(10), 하네스(402×874)에서 4종 플레이·코인 상한 확인. **실기기 확인 못 함.**
+
+## 아기 햄찌 가족 — 털색 유전 · 가족 액자 · 가계도 (2026-12-09, 1.0.239, `lib/hamsterFur.js`·`components/FamilyTree.jsx`)
+- **털색 유전**: 섹수하기로 태어난 아기는 `tryBreed` 트랜잭션 안에서 엄마(누른 사람)·아빠(상대) 메인 햄찌의 털색을 섞어 `pets[i].fur = { c, s?, p?, from: [엄마, 아빠] }`로 저장한다(부모가 나중에 진화해도 그대로). 부모 털색 = 지금 단계 색(`FUR_BASE`: 회색·주황·꿀색·갈색(왕)·보라(전설)). 비율 30~70% + 밝기 ±8%, 3마리 중 1마리꼴로 덜 닮은 부모 색 무늬(얼룩·귀·줄무늬). 입양 아기는 `randomFur`. 예전 태어난 아기(fur 없음)는 id 해시로 늘 같은 색(`furOf`), 예전 입양 햄찌는 null → 예전 hue-rotate 그대로.
+- **그림**: `pixelSprites`의 `furize` — 다 그린 그림에서 단계별 털 색(`FUR_MAP`)만 바꿔 칠하고 무늬를 얹는다. `stageSprite/walkSprite/dressedSprite`의 마지막 인자 `fur`, 가구 속 햄찌는 `objSprite({ fur })`. 1단계는 완두콩 옷이라 얼굴만 바뀐다.
+- **성장 단계 이름**: 갓난이(0) → 꼬마(3) → 어린이(7) → 청소년(14) → 어른(28) — 점수는 기존 `GROW_AT` 그대로(메인 단계를 넘지 않음).
+- **가족 액자**(`family_frame`, 물건 60코인, 기본 칸 17): 액자 그림 안에 엄마·아빠 얼굴(크게) + 두 집의 태어난 아기 최대 4(털색대로). 누르면 햄찌가 가서 보고 가계도 창이 열린다. 도구줄 🌳 버튼으로도 연다.
+- **가계도**(`FamilyTree`, 읽기만): 부모 카드(단계·털색) ❤️, 아래 태어난 아기(두 집 모두, 성별·성장 단계·다음까지 점수·진행 막대·엄마색+아빠색→아기색·사는 집·태어난 날), 맨 아래 입양 가족. 상대 데이터는 VillagePage의 `otherData`(내 홈피) / `md`(구경 중).
+- 검증: `node family-test.mjs` ALL PASS(15), economy-test 296 PASS, village-actions ALL PASS, 하네스(402×874)에서 5단계×털색·무늬 그림, 액자, 가계도 창, 액자 탭 → 창 열림 확인. **실기기 확인 못 함.**

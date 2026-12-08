@@ -90,7 +90,7 @@ const SPARK = SPARK_C.map((c, i) => { const a = (i / SPARK_C.length) * Math.PI *
 ` }; });
 const REFLECT = 'below 0px linear-gradient(transparent 58%, rgba(255,255,255,0.2))';
 const reduceMotion = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-export default function PixelObj({ id, s = 1, flip = false, busy = false, lit = 0, who = '햄찌', outfit = null, mobile = false, react = null, shine = false, using = false }) {
+export default function PixelObj({ fur = null, family = null, id, s = 1, flip = false, busy = false, lit = 0, who = '햄찌', outfit = null, mobile = false, react = null, shine = false, using = false }) {
   const a = OBJ_ANIM[id], animate = !!a && (!a.busyOnly || busy);
   const [f, setF] = useState(0);
   useEffect(() => {
@@ -99,7 +99,7 @@ export default function PixelObj({ id, s = 1, flip = false, busy = false, lit = 
     return () => clearInterval(t);
   }, [animate, a]);
   const m = 2 * (OBJ_MUL[id] ?? 1), [w0, h0] = OBJ_SIZE[id] ?? [10, 10], w = w0 * m * s, h = h0 * m * s;
-  const src = objSprite(id, { flip, frame: animate ? f : 0, busy, who, outfit, mobile });   // outfit: 옷 입은 메인 햄찌가 쓰는 중이면 가구 속 햄찌도 따라 입는다
+  const src = objSprite(id, { flip, frame: animate ? f : 0, busy, who, outfit, mobile, fur, family });   // outfit: 옷 입은 메인 햄찌가 쓰는 중이면 가구 속 햄찌도 따라 입는다
   const still = reduceMotion();
   const anim = still || !react ? undefined : react === 'sway' ? `${leafSway} 0.9s ease-in-out 2` : `${squish} 0.5s ease-out 1`;
   const mo = MOTION[id], move = still || !mo ? undefined : (using && mo[1]) || mo[0] || undefined;

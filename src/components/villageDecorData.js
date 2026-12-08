@@ -4,7 +4,7 @@ export const DIM = { house: [93, 87], wheel: [90, 116], bowl: [46, 26], bottle: 
   cushion: [36, 28], campfire: [36, 34], bookshelf: [44, 64], dumbbell: [52, 36], punch: [30, 72], vanity: [44, 64], sofa: [84, 56], bed: [84, 68], bench: [96, 84], tent: [80, 62], arcade: [36, 66],
   table: [60, 40], turntable: [52, 56], bath: [80, 60], xmas_tree: [56, 84],
   cradle: [68, 72], lamp_stand: [36, 80], moodlight: [36, 44], candles: [44, 44], stroller: [72, 68], playmat: [80, 28], changer: [52, 64],
-  fishbowl: [48, 56], bubbles: [44, 36], trampoline: [64, 80], discoball: [44, 80] };
+  fishbowl: [48, 56], bubbles: [44, 36], trampoline: [64, 80], discoball: [44, 80], family_frame: [60, 60] };
 
 // 배치 칸(slot) — 이동 범위를 먹지 않도록 가장자리/뒤쪽에 둔다. row: 땅 높이에 대한 비율(back은 집·바퀴 줄), cx: 폭에 대한 비율.
 // 칸이 서로 겹치지 않게 정해져 있어서 어떤 조합으로 놓아도 겹치지 않는다(폭 402 기준 확인).

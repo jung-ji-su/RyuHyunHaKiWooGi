@@ -3,6 +3,8 @@
 // 화면에는 data URL(1점 = 1px) <img>로 내고 CSS 크기 + image-rendering: pixelated로 키운다(transform으로 크기를 잡지 않는다).
 // 진화 단계 그림은 기존 사진(1~5.hamzzi.webp)을 보고 따라 그렸다 — 마을(미니룸)에서만 쓰고 햄찌 탭 카드는 사진 그대로(사용자 결정).
 
+import { furShades, furKey } from './hamsterFur.js';
+
 class S {
   constructor(w, h) { this.w = w; this.h = h; this.p = new Array(w * h).fill(0); }
   set(x, y, c) { x = Math.floor(x); y = Math.floor(y); if (x >= 0 && y >= 0 && x < this.w && y < this.h) this.p[y * this.w + x] = c; return this; }
@@ -186,7 +188,35 @@ function eyesOf(s, name, mode, ox = 0, oy = 0) {
   }
   return s;
 }
-export const stageSprite = (name, eyes = null) => (STAGE_FN[name] ? toUrl(`st:${name}${eyes ? ':' + eyes : ''}`, () => eyesOf(STAGE_FN[name](), name, eyes)) : null);
+// ── 털색(2026-12-08, hamsterFur.js) — 아기 햄찌는 엄마·아빠 털색을 섞은 색. 다 그린 그림에서 그 단계의 "털" 색만 바꿔 칠한다.
+// 단계마다 털 색 → 바꿀 색(b 몸, d 그늘, l 배·얼굴, ld 배 그늘, hi 밝은 털). 무늬(patch 얼룩·ears 귀·stripe 줄무늬)는 바꾼 뒤 몸 색 칸 일부를 무늬 색으로.
+const FUR_MAP = {
+  아기햄찌: { [C.gray]: 'b', [C.grayD]: 'd', [C.grayL]: 'l' },
+  햄찌: { [C.or]: 'b', [C.orD]: 'd', [C.orL]: 'hi', [C.cream]: 'l', [C.creamD]: 'ld' },
+  통통햄찌: { [C.hny]: 'b', [C.hnyD]: 'd', [C.cream]: 'l', [C.creamD]: 'ld' },
+  왕햄찌: { [C.hair]: 'd', [C.hairL]: 'b' },
+  전설햄찌: { [C.pur]: 'b', [C.purD]: 'd', [C.purL]: 'hi' },
+};
+function furize(s, name, fur, ox = 0, oy = 0) {
+  const m = FUR_MAP[name]; if (!m || !fur?.c) return s;
+  const sh = furShades(fur.c), body = sh.b;
+  for (let i = 0; i < s.p.length; i++) { const k = m[s.p[i]]; if (k) s.p[i] = sh[k]; }
+  if (fur.s && fur.p) {
+    const sd = furShades(fur.s);
+    for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) {
+      if (s.get(x, y) !== body) continue;
+      const X = x - ox, Y = y - oy;
+      const hit = fur.p === 'patch' ? ((X - 11) / 4.5) ** 2 + ((Y - 12) / 4) ** 2 <= 1 || ((X - 22) / 3) ** 2 + ((Y - 22) / 2.6) ** 2 <= 1
+        : fur.p === 'ears' ? Y <= 11 && (X <= 12 || X >= 20)
+        : Y >= 6 && Y <= 20 && Y % 4 < 2;
+      if (hit) s.set(x, y, sd.b);
+    }
+  }
+  return s;
+}
+const fk = (fur) => (fur?.c ? ':f' + furKey(fur) : '');
+export const furPal = (fur) => { if (!fur?.c) return null; const sh = furShades(fur.c); return { b: sh.b, l: sh.l, d: sh.d }; };
+export const stageSprite = (name, eyes = null, fur = null) => (STAGE_FN[name] ? toUrl(`st:${name}${eyes ? ':' + eyes : ''}${fk(fur)}`, () => furize(eyesOf(STAGE_FN[name](), name, eyes), name, fur)) : null);
 export const eggSprite = (crack = false) => toUrl(`egg:${crack ? 1 : 0}`, () => egg(crack));
 export const houseSprite = () => toUrl('house2', () => houseBase());
 export const wheelSprite = (f = 0) => toUrl(`wheel2:${f % 4}`, () => wheelBase(f % 4));
@@ -214,7 +244,7 @@ function stepOf(s, frame) {
   for (let y = footY; y < s.h; y++) for (let x = 0; x < s.w; x++) { const c = s.get(x, y); if (c && (leftUp ? x < half : x >= half)) o.set(x, y - 2, c); }
   return o;
 }
-export const walkSprite = (name, back = false, frame = 0, eyes = null) => (STAGE_FN[name] ? toUrl(`w:${name}:${back ? 1 : 0}:${frame % 4}${eyes && !back ? ':' + eyes : ''}`, () => stepOf(back ? backOf(name, STAGE_FN[name]()) : eyesOf(STAGE_FN[name](), name, eyes), frame % 4)) : null);
+export const walkSprite = (name, back = false, frame = 0, eyes = null, fur = null) => (STAGE_FN[name] ? toUrl(`w:${name}:${back ? 1 : 0}:${frame % 4}${eyes && !back ? ':' + eyes : ''}${fk(fur)}`, () => stepOf(furize(back ? backOf(name, STAGE_FN[name]()) : eyesOf(STAGE_FN[name](), name, eyes), name, fur), frame % 4)) : null);
 
 // 청소부 햄찌(40×34) — 회색 햄찌 + 파란 앞치마 + 흰 마스크 + 머릿수건, 오른손에 빗자루. mode: walk(걸으며 빗자루를 좌우로) · sweep(제자리에서 빠르게 쓸기 + 먼지)
 function cleaner(frame, mode, back) {
@@ -740,15 +770,45 @@ function bedHeart(f = 0, busy = false, p = PAL.햄찌) {   // 하트 침대: 빨
 }
 const HOME_SKINS = { house: houseBase, wheel: wheelBase, bed: bedBase, house_log: houseLog, house_mushroom: houseMushroom, house_castle: houseCastle, wheel_wood: wheelWood, wheel_neon: wheelNeon, wheel_gold: wheelGold, bed_wood: bedWood, bed_cloud: bedCloud, bed_heart: bedHeart };
 for (const [k, fn] of Object.entries(HOME_SKINS)) OBJ[k] = (f, busy, p) => fn(f, busy, p);
+// 가족 액자(2026-12-08): 받침대에 세운 나무 액자 안에 가족 얼굴 — 윗줄 엄마·아빠(크게), 아랫줄 아기들(작게, 최대 4). p.family = 털색 목록.
+function famHead(L, cx, cy, r, fur) {
+  const sh = furShades(fur?.c ?? '#e89a4e');
+  L.ell(cx - r * 0.72, cy - r * 0.78, r * 0.4, r * 0.4, sh.b).ell(cx + r * 0.72, cy - r * 0.78, r * 0.4, r * 0.4, sh.b);
+  if (r > 3) L.set(cx - r * 0.72, cy - r * 0.78, C.pink).set(cx + r * 0.72, cy - r * 0.78, C.pink);
+  L.ell(cx, cy, r, r * 0.92, sh.b);
+  if (fur?.s) L.ell(cx - r * 0.45, cy - r * 0.3, r * 0.45, r * 0.4, furShades(fur.s).b);
+  L.ell(cx, cy + r * 0.38, r * 0.56, r * 0.42, sh.l);
+  const ey = Math.floor(cy - r * 0.12);
+  L.set(Math.floor(cx - r * 0.42), ey, C.k).set(Math.floor(cx + r * 0.42), ey, C.k);
+  if (r > 3) L.set(Math.floor(cx), Math.floor(cy + r * 0.3), C.pinkD);
+}
+OBJ.family_frame = (...args) => {   // (frame, busy, p) — 움직임 없음, p.family만 쓴다
+  const p = args[2] ?? {};
+  const s = new S(30, 30), fam = p.family?.length ? p.family : [{ c: '#e89a4e' }, { c: '#f3c88c' }, { c: '#d9a06a' }];
+  s.line(8, 22, 5, 29, C.woodD).line(9, 22, 6, 29, C.woodD).line(21, 22, 24, 29, C.woodD).line(20, 22, 23, 29, C.woodD);
+  s.rect(1, 1, 28, 23, C.wood).rect(1, 1, 28, 1, C.woodL).rect(1, 23, 28, 1, C.woodD);
+  s.rect(3, 3, 24, 19, '#fde3ea').rect(3, 14, 24, 8, '#fbf0dc').rect(3, 13, 24, 1, '#f6d9c8');
+  heartAt(s, 15, 3.4, 1.6, C.pink);
+  const L = new S(30, 30), kids = fam.slice(2, 6), n = kids.length;
+  famHead(L, 10.5, n ? 9 : 11, n ? 3.3 : 3.9, fam[0]); if (fam[1]) famHead(L, 19.5, n ? 9 : 11, n ? 3.3 : 3.9, fam[1]);
+  kids.forEach((k, i) => famHead(L, 15 + (i - (n - 1) / 2) * (n > 3 ? 5.3 : 6), 17.8, n > 3 ? 2.4 : 2.8, k));
+  s.blit(L.outline(C.ink));
+  s.rect(1, 1, 2, 23, C.wood).rect(27, 1, 2, 23, C.wood).rect(1, 1, 28, 2, C.wood).rect(1, 22, 28, 2, C.wood).rect(1, 1, 28, 1, C.woodL).rect(2, 23, 27, 1, C.woodD);
+  s.px([[2, 2], [27, 2], [2, 22], [27, 22]], C.ylw);
+  return s.outline(C.ink);
+};
 export const OBJ_ANIM = { fishbowl: { frames: 6, ms: 340 }, bubbles: { frames: 2, ms: 120 }, discoball: { frames: 4, ms: 170 }, trampoline: { frames: 6, ms: 140, busyOnly: true }, table: { frames: 3, ms: 420 }, vanity: { frames: 4, ms: 520 }, bookshelf: { frames: 4, ms: 1300 }, changer: { frames: 2, ms: 750 }, playmat: { frames: 10, ms: 260 }, candles: { frames: 2, ms: 300 }, moodlight: { frames: 2, ms: 1400 }, cradle: { frames: 3, ms: 520 }, stroller: { frames: 3, ms: 600, busyOnly: true }, turntable: { frames: 4, ms: 260, busyOnly: true }, bath: { frames: 6, ms: 380, busyOnly: true }, xmas_tree: { frames: 2, ms: 700 }, house: { frames: 3, ms: 600, busyOnly: true }, wheel: { frames: 4, ms: 80, busyOnly: true }, house_log: { frames: 3, ms: 600 }, house_mushroom: { frames: 3, ms: 600, busyOnly: true }, house_castle: { frames: 3, ms: 420, busyOnly: true }, wheel_wood: { frames: 4, ms: 110, busyOnly: true }, wheel_neon: { frames: 4, ms: 140 }, wheel_gold: { frames: 4, ms: 70, busyOnly: true }, bed_wood: { frames: 3, ms: 560, busyOnly: true }, bed_cloud: { frames: 3, ms: 700, busyOnly: true }, bed_heart: { frames: 3, ms: 480, busyOnly: true }, campfire: { frames: 2, ms: 320 }, arcade: { frames: 2, ms: 500 }, seesaw: { frames: 2, ms: 480, busyOnly: true }, tent: { frames: 3, ms: 600, busyOnly: true }, sofa: { frames: 3, ms: 520, busyOnly: true }, bed: { frames: 3, ms: 560, busyOnly: true }, bench: { frames: 6, ms: 230, busyOnly: true } };
 // 집·쳇바퀴는 다른 물건보다 크게 그린다(한 점 = 2px × OBJ_MUL). 화면 크기 = OBJ_SIZE × 2 × OBJ_MUL = DIM
 export const OBJ_MUL = { house: 1.45, wheel: 1.45, house_log: 1.45, house_mushroom: 1.45, house_castle: 1.45, wheel_wood: 1.45, wheel_neon: 1.45, wheel_gold: 1.45 };
 export const OBJ_SIZE = Object.fromEntries(Object.keys(OBJ).map((k) => { const s = OBJ[k](0, false, PAL.햄찌); return [k, [s.w, s.h]]; }));
 // who = 쓰는 햄찌의 진화 단계 이름(그림 속 햄찌 색)
-export const objSprite = (id, { flip = false, frame = 0, busy = false, who = '햄찌', outfit = null, mobile = false } = {}) => {
+// fur = 쓰는 아기 햄찌의 털색(가구 속 햄찌도 같은 색) · family = 가족 액자에 들어갈 털색 목록([엄마, 아빠, 아기…])
+export const objSprite = (id, { flip = false, frame = 0, busy = false, who = '햄찌', outfit = null, mobile = false, fur = null, family = null } = {}) => {
   if (!OBJ[id]) return null;
   const m = busy ? miniOf(outfit) : null;   // 옷 입은 메인 햄찌가 쓰는 중이면 가구 속 햄찌도 모자·안경·옷 색을 따라간다
-  return toUrl(`o:${id}:${frame}:${busy ? 1 : 0}:${busy ? who : ''}:${m ? okey(outfit) : ''}:${mobile ? 1 : 0}`, () => OBJ[id](frame, busy, { ...(m ? { ...palOf(who), m } : palOf(who)), mobile }), flip);
+  const fp = busy ? furPal(fur) : null;
+  const fam = Array.isArray(family) ? family.slice(0, 7) : null;
+  return toUrl(`o:${id}:${frame}:${busy ? 1 : 0}:${busy ? who : ''}:${m ? okey(outfit) : ''}:${mobile ? 1 : 0}${fp ? ':f' + furKey(fur) : ''}${fam ? ':fam' + fam.map(furKey).join('|') : ''}`, () => OBJ[id](frame, busy, { ...palOf(who), ...(fp ?? {}), ...(m ? { m } : {}), mobile, family: fam }), flip);
 };
 
 // ── 햄찌 옷장(2026-12-08) — 진화 단계 그림(32×32) 위에 옷을 겹쳐 그린다. 결과는 40×40(위로 8, 좌우 4 여백: 모자·풍선·날개 자리).
@@ -933,8 +993,8 @@ function dressed(name, o, back, eyes = null) {
 const okey = (o) => ['head', 'eyes', 'face', 'top', 'bottom', 'suit', 'shoes', 'hand', 'back'].map((p) => o?.[p] ?? '').join(',');
 export const hasOutfit = (o) => !!o && Object.values(o).some(Boolean);
 // 옷 입은 그림(40×40). frame = null이면 서 있는 그림, 0~3이면 걷기 프레임. 옷이 없으면 null(부르는 쪽이 원래 그림을 쓴다).
-export const dressedSprite = (name, outfit, back = false, frame = null, eyes = null) => (STAGE_FN[name] && hasOutfit(outfit)
-  ? toUrl(`dr:${name}:${back ? 1 : 0}:${frame ?? 's'}:${okey(outfit)}${eyes && !back ? ':' + eyes : ''}`, () => { const s = dressed(name, outfit, back, eyes); return frame == null ? s : stepOf(s, frame % 4); }) : null);
+export const dressedSprite = (name, outfit, back = false, frame = null, eyes = null, fur = null) => (STAGE_FN[name] && hasOutfit(outfit)
+  ? toUrl(`dr:${name}:${back ? 1 : 0}:${frame ?? 's'}:${okey(outfit)}${eyes && !back ? ':' + eyes : ''}${fk(fur)}`, () => { const s = furize(dressed(name, outfit, back, eyes), name, fur, OX, OY); return frame == null ? s : stepOf(s, frame % 4); }) : null);
 // 가구 속 작은 햄찌(소파·침대·욕조…)용 요약: 모자 색·가발 여부·안경·옷 색
 const TONE = { w_cap: '#3f6fc6', w_ribbon: '#f26b9a', w_beanie: '#e0553f', w_santa: '#d33b3b', w_flower: '#f7a8c8', w_frog: '#6cc24a', w_wig_blonde: '#f4d06f', w_wig_twin: '#f58cc0', w_wig_afro: '#5a3a26', w_crown: '#f5c518',
   w_tee: '#3d5a9e', w_hoodie: '#a98ad8', w_hawaii: '#2fa7a0', w_xmas_sweater: '#c8463c', w_prison: '#4a4a4a', w_lingerie: '#f6c6d8', w_santa_suit: '#d33b3b', w_police: '#2c3e78', w_fire: '#d9a441', w_tux: '#2a2a32', w_hanbok: '#f7d65a', w_princess: '#f7a8c8',

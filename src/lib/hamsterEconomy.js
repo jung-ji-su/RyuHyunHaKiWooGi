@@ -3,6 +3,7 @@
 import { runTransaction } from 'firebase/firestore';
 import { cleanPos, planArrangeRooms, gridItemsOf } from './villageGrid.js';
 import { kstYmd } from './xmas.js';
+import { mixFur, parentFurOf, randomFur } from './hamsterFur.js';
 
 // 행동별 코인(XP와 별개, 스트릭 배율 없음). 모든 행동이 하루 횟수 제한이라 하루 약 20, 최대 약 30.
 export const COIN = { visit: 8, interact: 3, feed: 2, snack: 1, cleanPoop: 2, cheerReceived: 3 };
@@ -163,6 +164,7 @@ export const SHOP_ITEMS = [
   { id: 'w_rattle', cat: 'wear', part: 'hand', baby: true, name: '딸랑이', desc: '아기 햄찌 전용. 흔들면 딸랑딸랑.', price: 20, unique: true, tone: '#ff8fb8' },
   // 아기 용품(2026-12-08) — 젖병이 있으면 마을에서 하루 1번 분유를 줘서 성장 점수 +1
   { id: 'baby_bottle', cat: 'family', name: '젖병', desc: '아기 햄찌에게 하루 1번 분유를 줄 수 있어요(성장 점수 +1, 두 배로 빨리 커요).', price: 40, unique: true },
+  { id: 'family_frame', cat: 'object', name: '가족 액자', desc: '엄마·아빠·아기 햄찌 얼굴이 쏙. 누르면 우리 가계도를 볼 수 있어요.', price: 60, unique: true, slot: true },
   { id: 'cradle', cat: 'object', name: '요람', desc: '아기 햄찌가 들어가 새근새근 자요.', price: 80, unique: true, slot: true },
   { id: 'mobile', cat: 'object', name: '모빌', desc: '요람 위에서 빙글빙글 도는 모빌(요람이 있어야 보여요).', price: 40, unique: true, slot: true },
   { id: 'stroller', cat: 'object', name: '유모차', desc: '햄찌가 올라타 꾸벅꾸벅 쉬어요.', price: 100, unique: true, slot: true },
@@ -415,7 +417,7 @@ export function planPurchase(u, itemId, name, today, now = Date.now(), rand = Ma
   if (item.cat === 'wear') { if (item.baby) patch.babyOutfit = putOn(babyOutfitOf(u), itemId); else patch.outfit = putOn(outfitOf(u), itemId); }   // 옷은 사면 바로 입는다(아기 옷은 입양 햄찌들이)
   if (LOOK_KINDS.includes(item.cat)) patch.village = { ...villageOf(u), [item.cat]: itemId };   // 사면 바로 적용(되돌리기는 상점의 [적용])
   // ⚠️ 입양권(ticket)만 햄찌를 만든다. (1.0.166~: 위 if 사이에 줄이 끼면서 else가 floor/bg 쪽에 붙어, 물건·청소부를 사도 이름 없는 햄찌가 하나씩 생겼다)
-  if (itemId === 'ticket') patch.pets = [...pets, { id: `p${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, name: cleanPetName(name), adoptedAt: today, baby: true, gender: randomGender(rand), grow: { pts: 0, day: today, fed: '' } }];   // 2026-12-08~: 아기로 와서 자란다
+  if (itemId === 'ticket') patch.pets = [...pets, { id: `p${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, name: cleanPetName(name), adoptedAt: today, baby: true, gender: randomGender(rand), grow: { pts: 0, day: today, fed: '' }, fur: randomFur(rand) }];   // 2026-12-08~: 아기로 와서 자란다
   return { ok: true, price, patch };
 }
 
@@ -451,7 +453,7 @@ const breedFails = (u) => Math.max(0, Math.floor(Number(u?.breed?.fails) || 0));
 export const breedChanceOf = (u) => Math.min(1, BREED.base + BREED.step * breedFails(u));
 export const breedTriedToday = (u, today) => u?.breed?.day === today;
 export const namingPetOf = (u) => petsOf(u).find((p) => p.naming === true) ?? null;
-export function planBreed(u, me, partner, today, now = Date.now(), rand = Math.random, shakes = 0) {
+export function planBreed(u, me, partner, today, now = Date.now(), rand = Math.random, shakes = 0, pu = null) {
   if (!u) return { ok: false, error: 'nodata' };
   if (u.isDead || (Number(u.health) || 0) <= 0) return { ok: false, error: 'dead' };
   if (!(Number(u.stage) > 0)) return { ok: false, error: 'egg' };
@@ -467,6 +469,7 @@ export function planBreed(u, me, partner, today, now = Date.now(), rand = Math.r
   let baby = null;
   if (success) {
     baby = { id: `b${now.toString(36)}${Math.random().toString(36).slice(2, 6)}`, name: BREED.tempName, naming: true, born: true, parents: [me, partner], adoptedAt: today, baby: true, gender: randomGender(rand), grow: { pts: 0, day: today, fed: '' } };
+    baby.fur = mixFur(parentFurOf(u), parentFurOf(pu), rand);   // 엄마·아빠 털색 섞기(hamsterFur.js)
     patch.pets = [...petsOf(u), baby];
     patch.villagePoop = userPoop(u, now);   // 햄찌 수가 바뀌기 전까지의 똥은 옛 수로 확정(입양권과 같은 이유)
   }
@@ -476,7 +479,7 @@ export async function tryBreed(db, docRef, me, partner, today, now = Date.now(),
   return runTransaction(db, async (tx) => {
     const snap = await tx.get(docRef);
     const u = snap.exists() ? snap.data()?.[me] : null;
-    const p = planBreed(u, me, partner, today, now, rand, shakes);
+    const p = planBreed(u, me, partner, today, now, rand, shakes, snap.exists() ? snap.data()?.[partner] ?? null : null);
     if (!p.ok) return p;
     const upd = {};
     for (const [k, v] of Object.entries(p.patch)) upd[`${me}.${k}`] = v;

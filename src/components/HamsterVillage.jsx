@@ -12,6 +12,7 @@ import { todOf, litOf, lightingOf, LIGHTS, FAIRY_COLORS } from '../lib/daylight'
 import { roomGeometry, windowQuad, PX } from '../lib/roomArt';
 import { OBJECT_ART } from './villageObjectArt';
 import PixelObj from './PixelObject';
+import { furOf } from '../lib/hamsterFur';
 import { splitRooms, cellXY, flipOf, CELLS, gridItemsOf } from '../lib/villageGrid';
 import { stageSprite, eggSprite, objSprite, walkSprite, cleanerSprite, broomSprite, dressedSprite, PIXEL_IMG } from '../lib/pixelSprites';
 import SpeechBubbleBody from './SpeechBubble';
@@ -732,7 +733,7 @@ const SOFT_OBJ = new Set(['sofa', 'bed', 'cushion', 'bath', 'cradle']);
 const SHINY_FLOORS = new Set(['floor_honey', 'floor_checker', 'floor_marble']);
 const REFLECT = 'below 0px linear-gradient(transparent 58%, rgba(255,255,255,0.2))';
 const DUO_EMOJI = { kiss: '💕', dance: '🎶', caught: '😆' };
-function Hamster({ ent, st, size: size0, tint, p, L, dead, egg, stage, selected, bubble, onTap, reduce, broom = false, happy = false, greet = false, W = 0, outfit = null, tag = null, shade = null, hat = false, tod = null, hungry = false, shine = false, music = false, strike = false, onLong = null }) {
+function Hamster({ fur = null, ent, st, size: size0, tint, p, L, dead, egg, stage, selected, bubble, onTap, reduce, broom = false, happy = false, greet = false, W = 0, outfit = null, tag = null, shade = null, hat = false, tod = null, hungry = false, shine = false, music = false, strike = false, onLong = null }) {
   const SZ = L.sz, k = SZ / 56;
   const depthAt = (y) => (L.fill ? 0.82 : 0.86) + ((y - L.yMin) / Math.max(1, L.yMax - L.yMin)) * (L.fill ? 0.3 : 0.2);
   const onWheel = p.mode === 'wheel';
@@ -803,8 +804,8 @@ function Hamster({ ent, st, size: size0, tint, p, L, dead, egg, stage, selected,
   const depth = depthAt(p.y);
   const dk = onWheel ? 0.62 : 1, size = size0 * dk, kk = k * dk;
   // 옷(2026-12-08): 메인 햄찌만, 미니룸 도트 그림에서만. 옷 입은 그림은 40×40(위 8·좌우 4 여백)이라 크기·자리를 그만큼 넓힌다(몸은 그대로 같은 자리).
-  const dressPx = L.room && !broom && outfit ? dressedSprite(stage.name, outfit, back, walking ? frame : null, eyes) : null;
-  const stagePx = !L.room ? null : dressPx ? dressPx : broom ? cleanerSprite(strike ? 'strike' : sweeping ? 'sweep' : 'walk', walking || sweeping ? frame : 0, back) : walking || back ? walkSprite(stage.name, back, walking ? frame : 0, eyes) : stageSprite(stage.name, eyes);
+  const dressPx = L.room && !broom && outfit ? dressedSprite(stage.name, outfit, back, walking ? frame : null, eyes, fur) : null;
+  const stagePx = !L.room ? null : dressPx ? dressPx : broom ? cleanerSprite(strike ? 'strike' : sweeping ? 'sweep' : 'walk', walking || sweeping ? frame : 0, back) : walking || back ? walkSprite(stage.name, back, walking ? frame : 0, eyes, fur) : stageSprite(stage.name, eyes, fur);
   const eggPx = L.room && egg ? eggSprite(ent.main ? st.level >= 3 : false) : null;
   const pw = (broom || dressPx) && L.room ? size * 40 / 32 : size, ph = dressPx ? size * 40 / 32 : broom && L.room ? size * 34 / 32 : size;   // 청소부 그림은 빗자루까지 40×34
   const DANCE_ANIM = { spin: `${dSpin} 0.76s ease-in-out infinite`, wiggle: `${dWiggle} 0.38s ease-in-out infinite`, jump: `${dJump} 0.76s ease-out infinite`, squat: `${dSquat} 0.5s ease-in-out infinite`, slide: `${dSlide} 0.4s ease-in-out infinite` };
@@ -982,7 +983,7 @@ function Cloud({ left, top, s }) {
 // fill: 부모(전체 화면 영역)를 가득 채움. readOnly: 구경 모드(조작 없이 말풍선만). visiting: 구경 중 표시(점선 테두리).
 // care: 내 마을에서만 주는 돌봄 정보 {data, canInteract, feedsLeft, snackLeft, cardPoop, onAction(action, opts)}. 보상·한도 계산은 전혀 없고 전부 onAction(공용 handleAction)으로 위임한다. 구경 모드는 null.
 // poop: 저장된 마을 똥(v2 {ts,gen,cln} 또는 옛 {n,at}). cleaners: 청소부 수(처리량). onPoopClean(생성시각[]): 손으로 치우기(내 마을만, 구경 모드는 null).
-export default function HamsterVillage({ onArcade = null, onUnlock = null, editTick = 0, editOutside = false, breed = null, guest = null, mainAway = false, event = null, onPlay = null, tod: todProp = null, onFrameSide = null, babyOutfit = null, stages = null, userName, main, stage, owned, pets, fill = false, readOnly = false, visiting = false, poop = null, cleaners = 0, onPoopClean = null, care = null, look = null, gifts = [], onGift = null, onArrange = null, onPhoto = null, music = false, outfit = null }) {
+export default function HamsterVillage({ onFamily = null, family = null, onArcade = null, onUnlock = null, editTick = 0, editOutside = false, breed = null, guest = null, mainAway = false, event = null, onPlay = null, tod: todProp = null, onFrameSide = null, babyOutfit = null, stages = null, userName, main, stage, owned, pets, fill = false, readOnly = false, visiting = false, poop = null, cleaners = 0, onPoopClean = null, care = null, look = null, gifts = [], onGift = null, onArrange = null, onPhoto = null, music = false, outfit = null }) {
   const ref = useRef(null);
   const [editing, setEditing] = useState(false);    // 꾸미기(배치 편집) 모드
   // 꾸미기 버튼이 미니룸 밖(VillagePage 도구줄)에 있을 때: 누를 때마다 editTick이 올라온다
@@ -1253,6 +1254,7 @@ export default function HamsterVillage({ onArcade = null, onUnlock = null, editT
     if (!canObj) return;
     if (objId === 'bed' && breed && !force && !mainAway) { setBedMenu(true); setDuoOpen(false); return; }
     setBedMenu(false);
+    if (objId === 'family_frame' && onFamily) { act(objId); onFamily(); return; }   // 가족 액자(2026-12-08): 가계도 창
     if (objId === 'arcade' && onArcade) { act(objId); onArcade(); return; }   // 오락실(2026-12-08): 햄찌가 오락기로 가고, 게임 화면이 열린다
     const r = act(objId);
     if (r.ok) setBubble(null);
@@ -1628,7 +1630,7 @@ export default function HamsterVillage({ onArcade = null, onUnlock = null, editT
           <Box key={id} {...objProps(id)} sx={{ position: 'absolute', left: cx - w / 2, top: base - h, width: w, height: h, zIndex: editing ? 4 + Math.round(base) : Math.round(base), '&::before': canObj || editing ? { content: '""', position: 'absolute', inset: -8 } : undefined,
             outline: on ? '3px solid #FF6B9D' : 'none', outlineOffset: 3, borderRadius: '6px' }}>
             <Box sx={{ position: 'absolute', left: w * (0.5 - 0.42 * light.shadow.sx) + light.shadow.dx * unit * 1.6, width: w * 0.84 * light.shadow.sx, bottom: -3 * unit, height: 8 * unit, borderRadius: '50%', background: `radial-gradient(ellipse at center, rgba(0,0,0,${(light.shadow.o * 1.1).toFixed(3)}) 0%, rgba(0,0,0,${(light.shadow.o * 0.6).toFixed(3)}) 45%, rgba(0,0,0,0) 72%)`, zIndex: -1 }} />
-            {OBJECT_ART[id] && !gridOn ? (() => { const Art = OBJECT_ART[id]; return <Art lit={lit} s={unit} />; })() : <PixelObj id={skinOf(look, id)} s={unit} flip={!!flipOf(look?.pos, id)} busy={busy} lit={lit} who={(() => { const u = userOf(id); return !u || u.main ? whoOf : stIdx(u) <= 0 ? '알' : stageFor(u).name; })()} outfit={(() => { const u = userOf(id); return !u ? null : outfitFor(u); })()} mobile={id === 'cradle' && placed.includes('mobile')} react={react} using={using} shine={SHINY_FLOORS.has(floor)} />}
+            {OBJECT_ART[id] && !gridOn ? (() => { const Art = OBJECT_ART[id]; return <Art lit={lit} s={unit} />; })() : <PixelObj id={skinOf(look, id)} s={unit} flip={!!flipOf(look?.pos, id)} busy={busy} lit={lit} who={(() => { const u = userOf(id); return !u || u.main ? whoOf : stIdx(u) <= 0 ? '알' : stageFor(u).name; })()} outfit={(() => { const u = userOf(id); return !u ? null : outfitFor(u); })()} fur={(() => { const u = userOf(id); return u?.pet ? furOf(u.pet) : null; })()} family={id === 'family_frame' ? family : null} mobile={id === 'cradle' && placed.includes('mobile')} react={react} using={using} shine={SHINY_FLOORS.has(floor)} />}
           </Box>
         );
       })}
@@ -1702,7 +1704,8 @@ export default function HamsterVillage({ onArcade = null, onUnlock = null, editT
 
       {W > 0 && ents.map((e) => pos[e.id] && (
         <Hamster key={e.id} ent={e} st={main} stage={stageFor(e)} L={L} size={e.main ? mainSize : Math.round((L.sz - 4) * (e.pet ? petScaleOf(e.pet) : 1))}
-          tint={e.main || e.guest ? 'none' : `hue-rotate(${(ids.indexOf(e.id) % 2 ? -1 : 1) * 14}deg) saturate(0.92)`}
+          fur={e.pet ? furOf(e.pet) : null}
+          tint={e.main || e.guest || (e.pet && furOf(e.pet)) ? 'none' : `hue-rotate(${(ids.indexOf(e.id) % 2 ? -1 : 1) * 14}deg) saturate(0.92)`}
           p={pos[e.id]} dead={dead && e.main} egg={stIdx(e) <= 0} reduce={reduce} selected={bubble?.id === e.id}
           bubble={bubble?.id === e.id ? bubble : null} onTap={() => tap(e)} happy={e.main && !!fb} W={W} outfit={outfitFor(e)}
           tag={e.guest ? (guest?.called ? CALL_TAG : GUEST_TAG) : e.pet && isBaby(e.pet) && L.room ? genderOf(e.pet) : null} shade={L.room ? light.shadow : null} hat={event?.kind === 'birthday' && !!L.room} tod={L.room ? tod : null} hungry={e.main && !dead && (main.hunger ?? 100) < 30} shine={!!L.room && SHINY_FLOORS.has(floor)}
