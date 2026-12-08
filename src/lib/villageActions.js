@@ -50,6 +50,14 @@ export const OBJ_ACTIONS = {
   bubbles: { kind: 'act', emoji: '🫧', label: '비눗방울 잡기', hold: [3.5, 5], anim: 'leap' },
   trampoline: { kind: 'use', emoji: '', label: '트램펄린 통통', hold: [4.5, 6.5] },
   discoball: { kind: 'act', emoji: '🪩', label: '미러볼 아래서 춤', hold: [5, 7], anim: 'dance' },
+  // 계절 한정(2026-12-09)
+  snowman: { kind: 'act', emoji: '⛄', label: '눈사람이랑 놀기', hold: [3, 4.5], anim: 'hop' },
+  yut: { kind: 'act', emoji: '🎲', label: '윷 던지기', hold: [3.5, 5], anim: 'leap' },
+  choco_box: { kind: 'act', emoji: '🍫', label: '초콜릿 냠냠', hold: [3, 4.5], anim: 'nibble' },
+  candy_jar: { kind: 'act', emoji: '🍬', label: '사탕 꺼내 먹기', hold: [3, 4.5], anim: 'nibble' },
+  sakura_pot: { kind: 'act', emoji: '🌸', label: '꽃잎 구경', hold: [3.5, 5], anim: 'sway' },
+  jack_lantern: { kind: 'act', emoji: '🎃', label: '호박등 구경', hold: [3, 4.5], anim: 'peek' },
+  songpyeon: { kind: 'act', emoji: '🌕', label: '송편 냠냠', hold: [3, 4.5], anim: 'nibble' },
 };
 export const TAPPABLE = Object.keys(OBJ_ACTIONS);
 

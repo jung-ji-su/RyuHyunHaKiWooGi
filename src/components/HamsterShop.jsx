@@ -11,6 +11,7 @@ import houseImg from '../assets/village/house.webp';
 import wheelImg from '../assets/village/wheel.webp';
 import { houseSprite, wheelSprite, objSprite, OBJ_SIZE, PIXEL_IMG, dressedSprite, stageSprite, walkSprite } from '../lib/pixelSprites';
 import PixelObj from './PixelObject';
+import { seasonOf, saleLabel } from '../lib/seasonEvent';
 
 // ── CSS로 그린 아이템/코인 (이모지 대신) ─────────────────────────────
 const GOLD = '#F5B731', GOLD_DK = '#C98A12';
@@ -152,8 +153,10 @@ export function ShopDialog({ open, onClose, db, docRef, userName, me, today, onP
     const state = has && !equipKind ? '보유 중' : full ? '가득 참' : ended && !has ? '판매 끝' : null;
     return { price, has, equipKind, on, full, state, short: !has && !full && coins < price };
   };
+  const limitedNow = (i) => (i.season && onSale(i) && !owned.includes(i.id) ? 1 : 0);   // 계절 한정(판매 중, 아직 안 삼)은 맨 앞
+  const seasonNow = seasonOf();
   const HOME_ORDER = { house: 0, wheel: 1, bed: 2 };   // 집·바퀴·침대 탭: 종류별로 묶고 그 안에서 가격순
-  const listFor = (cat) => [...(FREE[cat] ? [FREE[cat]] : []), ...shopItemsFor(cat, owned).filter((i) => !(i.id === 'gold_key' && vlook.room2))].sort((a, b) => (cat === 'home' ? HOME_ORDER[a.of ?? a.id] - HOME_ORDER[b.of ?? b.id] : 0) || priceFor(a) - priceFor(b));   // 가격 오름차순(기본 무료가 맨 앞)
+  const listFor = (cat) => [...(FREE[cat] ? [FREE[cat]] : []), ...shopItemsFor(cat, owned).filter((i) => !(i.id === 'gold_key' && vlook.room2))].sort((a, b) => (limitedNow(b) - limitedNow(a)) || (cat === 'home' ? HOME_ORDER[a.of ?? a.id] - HOME_ORDER[b.of ?? b.id] : 0) || priceFor(a) - priceFor(b));   // 가격 오름차순(기본 무료가 맨 앞)
 
   const buyOne = async (id, nm = '') => {
     const r = await purchaseItem(db, docRef, userName, id, nm, today);
@@ -213,6 +216,10 @@ export function ShopDialog({ open, onClose, db, docRef, userName, me, today, onP
               items={listFor('wear').filter((i) => !!i.baby === (wearWho === 'baby'))} priceFor={priceFor} buyOne={buyOne} onWear={(o, bought) => onWear?.(o, bought, wearWho === 'baby')} />
           </>
         ) : (
+          <>
+          {seasonNow && listFor(tab).some((i) => i.season === seasonNow.id && onSale(i)) && (
+            <Typography sx={{ fontSize: '0.78rem', fontWeight: 700, color: '#C2185B', fontFamily: font, mb: '8px', px: '2px' }}>{seasonNow.emoji} {seasonNow.name} 한정 판매 중 · {Number(seasonNow.end.slice(5, 7))}/{Number(seasonNow.end.slice(8))}까지</Typography>
+          )}
           <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '8px' }}>
             {listFor(tab).map((it) => {
               const f = infoOf(it);
@@ -220,10 +227,11 @@ export function ShopDialog({ open, onClose, db, docRef, userName, me, today, onP
                 <Tile key={it.id} it={it} stageName={wearStage} onClick={() => { setMsg(null); setName(''); setDetail(it); }}
                   badge={f.has && f.on && f.equipKind ? (f.equipKind === 'object' ? '놓임' : '사용 중') : f.has && f.equipKind ? '보유' : f.state}
                   price={f.has || f.state ? null : f.price} dim={!!f.state && !f.has} sel={f.has && f.on && !!f.equipKind}
-                  extra={it.id === 'ticket' ? `${pets.length}/${MAX_EXTRA_PETS}` : it.id === 'cleaner' ? `${cleaners}/${hamsters}` : null} />
+                  extra={it.id === 'ticket' ? `${pets.length}/${MAX_EXTRA_PETS}` : it.id === 'cleaner' ? `${cleaners}/${hamsters}` : it.season && !f.has ? saleLabel(it.season) || null : null} />
               );
             })}
           </Box>
+          </>
         )}
       </Box>
 
@@ -381,7 +389,7 @@ function DressingRoom({ stageName, isEgg, owned, coins, myOutfit, dead, busy, se
         {shown.map((it) => {
           const has = owned.includes(it.id), on = Object.values(trial).includes(it.id), ended = !onSale(it);
           return <Tile key={it.id} it={it} stageName={stageName} onClick={() => toggle(it)} tried={on} dim={ended && !has}
-            price={has || ended ? null : priceFor(it)} badge={has ? '보유' : ended ? '판매 끝' : null} />;
+            price={has || ended ? null : priceFor(it)} badge={has ? '보유' : ended ? '판매 끝' : null} extra={it.season && !has ? saleLabel(it.season) || null : null} />;
         })}
       </Box>
 

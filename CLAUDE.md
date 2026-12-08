@@ -524,3 +524,11 @@
 - **프로필**: `<유저>.profile = { mode: 'hamster'|'photo', photo, msg(40자), mood: {day, id} }`(MONEY_KEYS, 저장은 `updateDoc` 필드 경로 한 필드). 그림 = 옷 입은 햄찌 크게, 또는 사진 + 오른쪽 아래 동그라미 안 작은 햄찌. TODAY IS..(오늘 정한 기분만, 9종) · 상태 메시지 · 💑 D+N(사귄 날 = D+1) since. 사귄 날은 둘이 같이 `couple_config/jisu_hyunha.startDate`(merge). 프로필 사진을 올리면 사진첩에도 들어간다(같은 업로드 길).
 - 다이얼로그는 포털이라 `--cy-*` 변수가 없다 → Paper에 `className: 'cy-pop'` 필수.
 - 검증: `node album-test.mjs` ALL PASS(20), 하네스 + 규칙 없는 Firestore 에뮬레이터(임시 config)로 폴더 만들기·지우기, 폴더별 보기, 설명·댓글·폴더 옮기기 저장 확인, 프로필·편집 화면 확인. **사진 올리기(Storage)·사진 모드 프로필 그림은 화면으로 못 봤다(https 주소만 허용이라 로컬 이미지로 불가). 실기기 확인 못 함.**
+
+## 계절 이벤트 (2026-12-09, 1.0.241, `lib/seasonEvent.js`·`components/SeasonDecor.jsx`)
+- 날짜(KST)로 자동 판정, 저장 없음. 기간(양끝 포함): 크리스마스 12/1~12/31 · 설날 연휴 6일 전~연휴 끝(대체공휴일 포함) · 발렌타인 2/7~2/14 · 화이트데이 3/7~3/14 · 벚꽃 3/25~4/15 · 할로윈 10/24~10/31 · 추석 연휴 5일 전~연휴 끝. 설날·추석은 `holidays.js` 표에서 찾으므로 **표가 없는 해(2031~)엔 안 뜬다** — 표를 늘리면 같이 된다.
+- 겹치면 방 장식은 `PRIORITY`(설날 > 추석 > 크리스마스 > 발렌타인 …) 하나만, 한정 상품은 각자 기간이면 다 판다(`inSeason`).
+- **방 장식**(`SeasonDecor`, SVG, pointer-events none, 움직임 줄이기면 정지): 크리스마스 솔 화환 줄+리스 · 설날 색동 깃발+복주머니 · 발렌타인 하트 줄+떨어지는 하트 · 화이트데이 사탕 줄+반짝이 · 벚꽃 가지+꽃잎 · 할로윈 깃발+거미줄+박쥐 · 추석 청사초롱+보름달. 캘린더 장식(생일 등)이 있는 날엔 벽 위 줄(top)만 빼고 같이 그린다. HamsterVillage가 `seasonIdOf()`를 시간대가 바뀔 때마다 다시 본다(`season` prop은 하네스용).
+- **한정 상품**: `SHOP_ITEMS`의 `season: '<id>'`(onSale이 판정, 거부 코드 `season`). 크리스마스 옷·트리는 예전 `month: 12`에서 `season: 'christmas'`로(같은 기간). 새 물건 7종: 눈사람(크리스마스)·윷놀이 판(설날)·하트 초콜릿 상자(발렌타인)·사탕 병(화이트데이)·벚꽃 나무(벚꽃)·호박등(할로윈, 불빛)·송편 접시(추석). 산 건 기간이 끝나도 그대로. 상점: 판매 중인 한정 상품이 맨 앞 + 타일 배지 "🎄 D-n"(마지막 날 "오늘까지") + 탭 위 "OO 한정 판매 중 · M/D까지".
+- 공용 도형 `lib/svgShapes.js`(heartPath·starPath — RoomEventDecor도 이걸 씀).
+- 검증: `node season-test.mjs` ALL PASS(18, KST/UTC 경계·설날 대체공휴일·2029 설날+발렌타인 겹침·2031), economy-test 296 PASS, village-actions ALL PASS(43종), 하네스(402×874)에서 크리스마스·설날·할로윈(밤)·추석(저녁) 방과 상점 배지 확인. **실기기 확인 못 함.**

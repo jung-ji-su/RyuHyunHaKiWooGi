@@ -3,6 +3,7 @@
 import { runTransaction } from 'firebase/firestore';
 import { cleanPos, planArrangeRooms, gridItemsOf } from './villageGrid.js';
 import { kstYmd } from './xmas.js';
+import { inSeason } from './seasonEvent.js';
 import { mixFur, parentFurOf, randomFur } from './hamsterFur.js';
 
 // 행동별 코인(XP와 별개, 스트릭 배율 없음). 모든 행동이 하루 횟수 제한이라 하루 약 20, 최대 약 30.
@@ -53,7 +54,15 @@ export const SHOP_ITEMS = [
   { id: 'table', cat: 'object', name: '밥상 세트', desc: '알곡 그릇과 물병이 놓인 작은 밥상.', price: 70, unique: true, slot: true },
   { id: 'turntable', cat: 'object', name: '턴테이블', desc: 'BGM이 나오면 레코드가 돌고 햄찌가 춤춰요.', price: 100, unique: true, slot: true },
   { id: 'bath', cat: 'object', name: '욕조', desc: '보글보글 거품 목욕을 해요.', price: 120, unique: true, slot: true },
-  { id: 'xmas_tree', cat: 'object', name: '크리스마스 트리', desc: '🎄 12월에만 파는 반짝반짝 트리.', price: 100, unique: true, slot: true, month: 12 },
+  { id: 'xmas_tree', cat: 'object', name: '크리스마스 트리', desc: '🎄 크리스마스 한정. 반짝반짝 트리.', price: 100, unique: true, slot: true, season: 'christmas' },
+  // 계절 한정(2026-12-09, lib/seasonEvent.js) — 그 이벤트 기간에만 판매. 산 건 기간이 끝나도 그대로 쓴다.
+  { id: 'snowman', cat: 'object', name: '눈사람', desc: '⛄ 크리스마스 한정. 당근 코에 목도리를 두른 눈사람.', price: 60, unique: true, slot: true, season: 'christmas' },
+  { id: 'yut', cat: 'object', name: '윷놀이 판', desc: '🧧 설날 한정. 햄찌가 윷을 던지며 놀아요.', price: 60, unique: true, slot: true, season: 'seollal' },
+  { id: 'choco_box', cat: 'object', name: '하트 초콜릿 상자', desc: '🍫 발렌타인 한정. 하트 모양 초콜릿 상자.', price: 50, unique: true, slot: true, season: 'valentine' },
+  { id: 'candy_jar', cat: 'object', name: '사탕 병', desc: '🍬 화이트데이 한정. 알록달록 사탕이 가득.', price: 50, unique: true, slot: true, season: 'whiteday' },
+  { id: 'sakura_pot', cat: 'object', name: '벚꽃 나무', desc: '🌸 벚꽃 시즌 한정. 꽃잎이 살랑살랑 떨어져요.', price: 70, unique: true, slot: true, season: 'spring' },
+  { id: 'jack_lantern', cat: 'object', name: '호박등', desc: '🎃 할로윈 한정. 밤이면 안에서 불빛이 일렁여요.', price: 60, unique: true, slot: true, season: 'halloween' },
+  { id: 'songpyeon', cat: 'object', name: '송편 접시', desc: '🌕 추석 한정. 알록달록 송편 한 접시.', price: 50, unique: true, slot: true, season: 'chuseok' },
   // 사진 액자(2026-12-07) — 왼쪽 벽에 걸린다(바닥 칸 아님). 눌러서 우리 사진(오늘의 기록·네컷)을 골라 넣는다. 사진 주소는 village.photo
   { id: 'frame', cat: 'object', name: '사진 액자', desc: '벽에 거는 큰 액자. 눌러서 우리 사진을 골라 넣어요. 꾸미기에서 왼쪽·오른쪽 벽을 고를 수 있어요.', price: 70, unique: true, slot: true },
   // 조명(2026-12-08) — 저녁·밤이 되면 둘레가 환해진다(lib/daylight.js LIGHTS). 별 전구는 벽 위쪽에 자동으로 걸린다(바닥 칸 아님).
@@ -111,7 +120,7 @@ export const SHOP_ITEMS = [
   { id: 'w_cap', cat: 'wear', part: 'head', name: '야구 모자', desc: '챙이 달린 파란 야구 모자.', price: 30, unique: true, tone: '#3f6fc6' },
   { id: 'w_ribbon', cat: 'wear', part: 'head', name: '리본 머리띠', desc: '커다란 분홍 리본.', price: 30, unique: true, tone: '#f26b9a' },
   { id: 'w_beanie', cat: 'wear', part: 'head', name: '털모자', desc: '방울 달린 뜨개 털모자.', price: 30, unique: true, tone: '#e0553f' },
-  { id: 'w_santa', cat: 'wear', part: 'head', name: '산타 모자', desc: '🎄 12월에만 파는 산타 모자.', price: 40, unique: true, tone: '#d33b3b', month: 12 },
+  { id: 'w_santa', cat: 'wear', part: 'head', name: '산타 모자', desc: '🎄 12월에만 파는 산타 모자.', price: 40, unique: true, tone: '#d33b3b', season: 'christmas' },
   { id: 'w_flower', cat: 'wear', part: 'head', name: '꽃 화관', desc: '알록달록 꽃을 엮은 화관.', price: 50, unique: true, tone: '#f7a8c8' },
   { id: 'w_frog', cat: 'wear', part: 'head', name: '개구리 모자', desc: '눈이 툭 튀어나온 개구리 모자.', price: 50, unique: true, tone: '#6cc24a' },
   { id: 'w_wig_blonde', cat: 'wear', part: 'head', name: '금발 가발', desc: '찰랑찰랑 긴 금발.', price: 60, unique: true, tone: '#f4d06f', wig: true },
@@ -121,13 +130,13 @@ export const SHOP_ITEMS = [
   { id: 'w_tee', cat: 'wear', part: 'top', name: '줄무늬 티', desc: '남색 줄무늬 티셔츠.', price: 20, unique: true, tone: '#3d5a9e' },
   { id: 'w_hoodie', cat: 'wear', part: 'top', name: '후드티', desc: '주머니 달린 보라 후드티.', price: 40, unique: true, tone: '#a98ad8' },
   { id: 'w_hawaii', cat: 'wear', part: 'top', name: '하와이안 셔츠', desc: '휴가 온 기분, 꽃무늬 셔츠.', price: 50, unique: true, tone: '#2fa7a0' },
-  { id: 'w_xmas_sweater', cat: 'wear', part: 'top', name: '크리스마스 스웨터', desc: '🎄 12월에만 파는 뜨개 스웨터.', price: 50, unique: true, tone: '#c8463c', month: 12 },
+  { id: 'w_xmas_sweater', cat: 'wear', part: 'top', name: '크리스마스 스웨터', desc: '🎄 12월에만 파는 뜨개 스웨터.', price: 50, unique: true, tone: '#c8463c', season: 'christmas' },
   { id: 'w_shorts', cat: 'wear', part: 'bottom', name: '반바지', desc: '시원한 베이지 반바지.', price: 20, unique: true, tone: '#d9a866' },
   { id: 'w_jeans', cat: 'wear', part: 'bottom', name: '청바지', desc: '어디에나 어울리는 청바지.', price: 30, unique: true, tone: '#4a74b8' },
   { id: 'w_skirt', cat: 'wear', part: 'bottom', name: '체크 치마', desc: '빨간 체크 주름 치마.', price: 30, unique: true, tone: '#d9534f' },
   { id: 'w_prison', cat: 'wear', part: 'suit', name: '죄수복', desc: '줄무늬 죄수복. 무슨 죄를 지었을까?', price: 60, unique: true, tone: '#3a3a3a' },
   { id: 'w_lingerie', cat: 'wear', part: 'suit', name: '레이스 란제리', desc: '하늘하늘 레이스 슬립 잠옷.', price: 70, unique: true, tone: '#f6c6d8' },
-  { id: 'w_santa_suit', cat: 'wear', part: 'suit', name: '산타 옷', desc: '🎄 12월에만 파는 산타 옷.', price: 80, unique: true, tone: '#d33b3b', month: 12 },
+  { id: 'w_santa_suit', cat: 'wear', part: 'suit', name: '산타 옷', desc: '🎄 12월에만 파는 산타 옷.', price: 80, unique: true, tone: '#d33b3b', season: 'christmas' },
   { id: 'w_police', cat: 'wear', part: 'suit', name: '경찰복', desc: '금배지가 반짝이는 경찰 제복.', price: 80, unique: true, tone: '#2c3e78' },
   { id: 'w_fire', cat: 'wear', part: 'suit', name: '소방관복', desc: '반사띠가 달린 든든한 방화복.', price: 80, unique: true, tone: '#d9a441' },
   { id: 'w_tux', cat: 'wear', part: 'suit', name: '턱시도', desc: '나비넥타이까지 갖춘 턱시도.', price: 90, unique: true, tone: '#2a2a32' },
@@ -205,8 +214,8 @@ export function planWear(u, outfit, baby = false) {
   if (Object.values(want).some((id) => !owned.includes(id))) return { ok: false, error: 'notOwned' };
   return { ok: true, outfit: want };
 }
-// 지금 팔고 있나 — retired(상점 정리로 판매 종료, 이미 산 것은 그대로 쓰고 상점에도 '가진 것'으로 보인다) · month(그 달(KST)에만 판매)
-export const onSale = (it, now = Date.now()) => !!it && !it.retired && (!it.month || kstYmd(now).m === it.month);
+// 지금 팔고 있나 — retired(상점 정리로 판매 종료, 이미 산 것은 그대로 쓰고 상점에도 '가진 것'으로 보인다) · month(그 달(KST)에만 판매) · season(계절 이벤트 기간에만 판매, lib/seasonEvent.js)
+export const onSale = (it, now = Date.now()) => !!it && !it.retired && (!it.month || kstYmd(now).m === it.month) && (!it.season || inSeason(it.season, now));
 // 상점 목록: 파는 것 + 이미 가진 것(판매가 끝났어도 놓기/치우기·적용은 해야 하니까)
 export const SKIN_OF = ['house', 'wheel', 'bed'];   // 모양을 바꿀 수 있는 물건
 const skinCatOf = (i) => (i.cat === 'skin' ? i.of : SKIN_OF.includes(i.id) ? i.id : null);

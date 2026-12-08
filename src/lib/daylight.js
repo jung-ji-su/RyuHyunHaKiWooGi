@@ -43,6 +43,7 @@ export const LIGHTS = {
   turntable: { fy: 0.35, R: 36, c: '255,130,210' },
   discoball: { fy: 0.2, R: 84, c: '210,160,255', flick: true },
   fishbowl: { fy: 0.45, R: 34, c: '140,210,255' },
+  jack_lantern: { fy: 0.55, R: 70, c: '255,170,60', flick: true },
 };
 // 별 전구 한 줄의 전구 색(돌아가며)
 export const FAIRY_COLORS = ['#ffd84a', '#ff7aa8', '#7fd1ff', '#9dee7a', '#c39bff'];

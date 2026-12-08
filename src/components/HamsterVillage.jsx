@@ -19,6 +19,8 @@ import SpeechBubbleBody from './SpeechBubble';
 import FramePhotoPicker from './FramePhotoPicker';
 import { OBJ_ACTIONS, planCommand, groundBounds, clampSpot, houseDoorOf, wheelSpotOf } from '../lib/villageActions';
 import RoomEventDecor from './RoomEventDecor';
+import SeasonDecor from './SeasonDecor';
+import { seasonIdOf } from '../lib/seasonEvent';
 import { DUO } from '../lib/hamsterAway';
 import { onShake, setShakeQuiet, primeShake } from '../lib/shakeSensor';
 
@@ -983,7 +985,7 @@ function Cloud({ left, top, s }) {
 // fill: 부모(전체 화면 영역)를 가득 채움. readOnly: 구경 모드(조작 없이 말풍선만). visiting: 구경 중 표시(점선 테두리).
 // care: 내 마을에서만 주는 돌봄 정보 {data, canInteract, feedsLeft, snackLeft, cardPoop, onAction(action, opts)}. 보상·한도 계산은 전혀 없고 전부 onAction(공용 handleAction)으로 위임한다. 구경 모드는 null.
 // poop: 저장된 마을 똥(v2 {ts,gen,cln} 또는 옛 {n,at}). cleaners: 청소부 수(처리량). onPoopClean(생성시각[]): 손으로 치우기(내 마을만, 구경 모드는 null).
-export default function HamsterVillage({ onFamily = null, family = null, onArcade = null, onUnlock = null, editTick = 0, editOutside = false, breed = null, guest = null, mainAway = false, event = null, onPlay = null, tod: todProp = null, onFrameSide = null, babyOutfit = null, stages = null, userName, main, stage, owned, pets, fill = false, readOnly = false, visiting = false, poop = null, cleaners = 0, onPoopClean = null, care = null, look = null, gifts = [], onGift = null, onArrange = null, onPhoto = null, music = false, outfit = null }) {
+export default function HamsterVillage({ onFamily = null, family = null, onArcade = null, onUnlock = null, editTick = 0, editOutside = false, breed = null, guest = null, mainAway = false, event = null, season: seasonProp, onPlay = null, tod: todProp = null, onFrameSide = null, babyOutfit = null, stages = null, userName, main, stage, owned, pets, fill = false, readOnly = false, visiting = false, poop = null, cleaners = 0, onPoopClean = null, care = null, look = null, gifts = [], onGift = null, onArrange = null, onPhoto = null, music = false, outfit = null }) {
   const ref = useRef(null);
   const [editing, setEditing] = useState(false);    // 꾸미기(배치 편집) 모드
   // 꾸미기 버튼이 미니룸 밖(VillagePage 도구줄)에 있을 때: 누를 때마다 editTick이 올라온다
@@ -1038,6 +1040,8 @@ export default function HamsterVillage({ onFamily = null, family = null, onArcad
   const shown = gridItems.filter((id) => (gridOn ? id in cellOf : !!SLOTS[id]) && DIM[id]);
   // 시간대 채광(2026-12-08): 그림자 방향·길이, 불빛 자리(빛나는 물건 + 별 전구)
   const tod = useTod(todProp), light = lightingOf(tod), lit = litOf(tod);
+  // 계절 이벤트(lib/seasonEvent) — 시간대가 바뀔 때마다 다시 본다(앱을 켜 둔 채 날짜가 넘어가도). seasonProp: 하네스용(null = 없음)
+  const season = useMemo(() => (seasonProp !== undefined ? seasonProp : seasonIdOf()), [seasonProp, tod]);   // eslint-disable-line react-hooks/exhaustive-deps
   useTilt(ref, !!L.room && !reduce && active);
   const framed = placed.includes('frame') && view === 0;   // 액자·별 전구·똥·청소부·선물상자는 첫 방에만
   const frameRight = !!L.room && framed && look?.frameSide === 'r';
@@ -1549,6 +1553,7 @@ export default function HamsterVillage({ onFamily = null, family = null, onArcad
           ))}
         </Box>
       )}
+      {L.room && W > 0 && season && <SeasonDecor id={season} W={W} H={H} room={L.room} fairy={!!fairy} top={!event?.kind} reduce={reduce} />}
       {L.room && W > 0 && event?.kind && <RoomEventDecor kind={event.kind} W={W} H={H} room={L.room} yMin={L.yMin} fairy={!!fairy} reduce={reduce} />}
       {love && W > 0 && placed.includes('bed') && (() => {   // 이불 속 두 햄찌 위로 하트 뿅뿅
         const q = objAt('bed'), h = DIM.bed[1] * unit;

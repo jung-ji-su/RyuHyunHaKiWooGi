@@ -2,6 +2,7 @@
 // 크기·위치는 px 좌표로 직접(transform: scale 금지). 움직임은 SVG SMIL(움직임 줄이기면 정지).
 import { memo } from 'react';
 import { ROOM_EVENTS } from '../lib/roomEvent';
+import { heartPath, starPath } from '../lib/svgShapes';
 
 const FLAGS = {
   birthday: ['#FF6B9D', '#FFD54F', '#4FC3F7', '#81C784', '#BA68C8'],
@@ -12,8 +13,6 @@ const FLAGS = {
 };
 const BALLOON = ['#FF5C8A', '#FFD54F', '#4FC3F7', '#9CCC65', '#B388FF', '#FF8A65'];
 
-const heartPath = (x, y, r) => `M${x} ${y + r * 0.9} C${x - r * 1.6} ${y - r * 0.2} ${x - r * 0.7} ${y - r * 1.3} ${x} ${y - r * 0.45} C${x + r * 0.7} ${y - r * 1.3} ${x + r * 1.6} ${y - r * 0.2} ${x} ${y + r * 0.9}Z`;
-const starPath = (x, y, r) => Array.from({ length: 10 }, (_, i) => { const a = -Math.PI / 2 + (i * Math.PI) / 5, rr = i % 2 ? r * 0.45 : r; return `${i ? 'L' : 'M'}${(x + Math.cos(a) * rr).toFixed(1)} ${(y + Math.sin(a) * rr).toFixed(1)}`; }).join(' ') + 'Z';
 
 // 깃발 줄: 벽 윗부분을 벽 기울기대로(가운데 모서리에서 양옆으로 내려가며) 두 번 처진 줄
 function Bunting({ W, s, y0, colors, kind }) {
