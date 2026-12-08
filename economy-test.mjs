@@ -184,9 +184,9 @@ check('상품: 벽지·바닥·문 모두 그림이 있다', (() => { const ids 
   check('12월 한정 옷(산타 모자·산타 옷·스웨터)', ['w_santa', 'w_santa_suit', 'w_xmas_sweater'].every((id) => planPurchase(rich, id, '', T, NOW_DEC).ok && planPurchase(rich, id, '', T, NOW_JAN).error === 'season'));
   await reset({ coins: 500, ownedItems: ['w_cap'], outfit: { head: 'w_cap' } });
   const rw = await purchaseItem(db, ref, U, 'w_tux', '', T); let mw = await mine();
-  check('옷 구매 트랜잭션: 코인 차감 + 소유 + 입기(모자 유지)', rw.ok && mw.coins === 500 - 180 && mw.ownedItems.includes('w_tux') && mw.outfit.suit === 'w_tux' && mw.outfit.head === 'w_cap' && rw.user.outfit.suit === 'w_tux', JSON.stringify(mw));
+  check('옷 구매 트랜잭션: 코인 차감 + 소유 + 입기(모자 유지)', rw.ok && mw.coins === 500 - priceOf('w_tux') && mw.ownedItems.includes('w_tux') && mw.outfit.suit === 'w_tux' && mw.outfit.head === 'w_cap' && rw.user.outfit.suit === 'w_tux', JSON.stringify(mw));
   await updateDoc(ref, { [`${U}.outfit`]: { suit: 'w_tux' } }); mw = await mine();
-  check('입기 저장(필드 경로 updateDoc)은 맵을 통째 바꿔 벗은 부위가 지워진다, 코인 무변화', !mw.outfit.head && mw.outfit.suit === 'w_tux' && mw.coins === 320, JSON.stringify(mw));
+  check('입기 저장(필드 경로 updateDoc)은 맵을 통째 바꿔 벗은 부위가 지워진다, 코인 무변화', !mw.outfit.head && mw.outfit.suit === 'w_tux' && mw.coins === 500 - priceOf('w_tux'), JSON.stringify(mw));
 }
 check('가격 티어: 작은 물건 ≤ 80, 전부 사면 약 1,900', priceOf('bowl', 0) <= 80 && SHOP_ITEMS.filter((i) => i.price).reduce((a, i) => a + i.price, 0) + T1 + T2 > 1500, String(SHOP_ITEMS.filter((i) => i.price).reduce((a, i) => a + i.price, 0)));
 
