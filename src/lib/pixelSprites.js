@@ -232,16 +232,21 @@ function cleaner(frame, mode, back) {
     body.px([[10, 14], [21, 14]], C.w);
   }
   body.rect(8, 5, 16, 3, '#f29aa8').px([[24, 6], [25, 5], [25, 7]], '#f29aa8').px([[12, 6], [18, 6]], C.w);   // 머릿수건
-  body.ell(24.5, 19, 2, 2, C.grayL);                                                                       // 빗자루 잡은 손
+  const strike = mode === 'strike';                                                                          // 파업(이스터에그): 빗자루 없이 팔짱
+  if (strike) body.rect(9, 19, 14, 3, C.grayL).px([[9, 19], [22, 21]], C.gray);
+  else body.ell(24.5, 19, 2, 2, C.grayL);                                                                  // 빗자루 잡은 손
   body.outline(C.ink).rim(C.grayL, C.gray).rim(C.blue, '#5891c6');
   // 빗자루: 손에서 아래로, 솔이 좌우로 쓴다
   const bx = sweep ? (sw ? 36 : 31) : (sw ? 34 : 30), br = new S(40, 34);
   br.line(25, 16, bx - 1, 28, O.stick).line(26, 16, bx, 28, O.stick).rect(bx - 4, 28, 9, 4, O.bristle).rect(bx - 4, 27, 9, 1, O.band);
   br.outline(C.ink);
-  s.blit(br); s.blit(body);
+  if (!strike) s.blit(br);
+  s.blit(body);
   if (sweep) s.px(sw ? [[39, 31], [38, 29], [37, 33]] : [[28, 32], [27, 30], [29, 33]], '#cdb48a');   // 먼지
   return mode === 'walk' ? stepOf(s, frame % 4) : s;
 }
+// 던진 빗자루(파업 이스터에그) — 14×18
+export const broomSprite = () => toUrl('broom', () => { const s = new S(14, 18); s.line(3, 1, 7, 12, O.stick).line(4, 1, 8, 12, O.stick).rect(3, 12, 9, 4, O.bristle).rect(3, 11, 9, 1, O.band); return s.outline(C.ink); });
 export const cleanerSprite = (mode = 'walk', frame = 0, back = false) => toUrl(`cl:${mode}:${frame % 4}:${back ? 1 : 0}`, () => cleaner(frame % 4, mode, back));
 
 export const PIXEL_IMG = { display: 'block', imageRendering: 'pixelated', userSelect: 'none', pointerEvents: 'none' };
