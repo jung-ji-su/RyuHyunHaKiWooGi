@@ -517,3 +517,10 @@
 - **가족 액자**(`family_frame`, 물건 60코인, 기본 칸 17): 액자 그림 안에 엄마·아빠 얼굴(크게) + 두 집의 태어난 아기 최대 4(털색대로). 누르면 햄찌가 가서 보고 가계도 창이 열린다. 도구줄 🌳 버튼으로도 연다.
 - **가계도**(`FamilyTree`, 읽기만): 부모 카드(단계·털색) ❤️, 아래 태어난 아기(두 집 모두, 성별·성장 단계·다음까지 점수·진행 막대·엄마색+아빠색→아기색·사는 집·태어난 날), 맨 아래 입양 가족. 상대 데이터는 VillagePage의 `otherData`(내 홈피) / `md`(구경 중).
 - 검증: `node family-test.mjs` ALL PASS(15), economy-test 296 PASS, village-actions ALL PASS, 하네스(402×874)에서 5단계×털색·무늬 그림, 액자, 가계도 창, 액자 탭 → 창 열림 확인. **실기기 확인 못 함.**
+
+## 햄찌홈피 사진첩 · 프로필 탭 (2026-12-09, 1.0.240, `lib/minihomeAlbum.js`·`lib/albumUpload.js`·`components/MiniAlbum.jsx`·`MiniProfile.jsx`)
+- 홈피 오른쪽 세로 탭: 홈 · 프로필 · 사진첩 · 방명록(`?tab=profile|album|guest`).
+- **사진첩**: `minihome/{주인}/albums`(폴더 {name}) + `minihome/{주인}/photos`({url, path?, folder, caption, by, createdAt, comments[]}). 하위 컬렉션 + createdAt 단일 정렬 → 인덱스·규칙 변경 없음. 사진은 주인만 올린다: [📷 사진 올리기](긴 변 1600px JPEG → Storage `minihome/{주인}/photos/{id}.jpg`, 문서 저장 실패 시 파일 삭제) / [🖼 추억에서 고르기](오늘의 기록·네컷 주소만, path 없음). **지울 때 path가 있을 때만 파일 삭제 → 추억 원본은 절대 안 지운다.** 폴더는 최대 12개·10자, 빈 폴더만 지움(지운 폴더의 사진은 전체에만). 한 줄 설명(60자)은 주인, 댓글(100자·최대 50, arrayUnion)은 둘 다, 지우기는 쓴 사람·주인. 사진 올림·댓글 알림 `minihome_photo`(→ /village?tab=album, 손님이 씀) / `minihome_photo_visit`(→ /village?home=visit&tab=album, 주인이 씀).
+- **프로필**: `<유저>.profile = { mode: 'hamster'|'photo', photo, msg(40자), mood: {day, id} }`(MONEY_KEYS, 저장은 `updateDoc` 필드 경로 한 필드). 그림 = 옷 입은 햄찌 크게, 또는 사진 + 오른쪽 아래 동그라미 안 작은 햄찌. TODAY IS..(오늘 정한 기분만, 9종) · 상태 메시지 · 💑 D+N(사귄 날 = D+1) since. 사귄 날은 둘이 같이 `couple_config/jisu_hyunha.startDate`(merge). 프로필 사진을 올리면 사진첩에도 들어간다(같은 업로드 길).
+- 다이얼로그는 포털이라 `--cy-*` 변수가 없다 → Paper에 `className: 'cy-pop'` 필수.
+- 검증: `node album-test.mjs` ALL PASS(20), 하네스 + 규칙 없는 Firestore 에뮬레이터(임시 config)로 폴더 만들기·지우기, 폴더별 보기, 설명·댓글·폴더 옮기기 저장 확인, 프로필·편집 화면 확인. **사진 올리기(Storage)·사진 모드 프로필 그림은 화면으로 못 봤다(https 주소만 허용이라 로컬 이미지로 불가). 실기기 확인 못 함.**

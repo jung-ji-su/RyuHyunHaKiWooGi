@@ -40,6 +40,8 @@ const TYPE_META = {
   minihome_guest: { icon: '📒', color: '#3F7FCF', label: '방명록' },
   minihome_reply_mine: { icon: '💬', color: '#3F7FCF', label: '방명록 댓글' },
   minihome_reply_visit: { icon: '💬', color: '#3F7FCF', label: '방명록 댓글' },
+  minihome_photo: { icon: '📷', color: '#3F7FCF', label: '사진첩' },
+  minihome_photo_visit: { icon: '📷', color: '#3F7FCF', label: '사진첩' },
   shorts:       { icon: '🎬', color: '#FF6B9D', label: '숏폼' },
   jilta:        { icon: '😤', color: '#E53935', label: '질타' },
 };
@@ -81,7 +83,7 @@ const TYPE_ROUTES = {
   coupon: '/coupons', coupon_used: '/coupons',
   photo: '/photobooth', photo_done: '/photobooth',
   village_visit: '/village', hamster_visit: '/village', hamster_baby: '/village', arcade_duel: '/village?arcade=duel', voice_gift: '/village', voice_gift_open: '/hamzzigawang',
-  minihome_ilchon: '/village', minihome_guest: '/village?tab=guest', minihome_reply_mine: '/village?tab=guest', minihome_reply_visit: '/village?home=visit&tab=guest',
+  minihome_ilchon: '/village', minihome_guest: '/village?tab=guest', minihome_reply_mine: '/village?tab=guest', minihome_reply_visit: '/village?home=visit&tab=guest', minihome_photo: '/village?tab=album', minihome_photo_visit: '/village?home=visit&tab=album',
   shorts: '/shorts',
   jilta: '/',
 };

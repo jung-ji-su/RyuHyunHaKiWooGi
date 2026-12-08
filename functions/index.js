@@ -132,6 +132,8 @@ const ROUTE = {
   minihome_guest: `${BASE}/village?tab=guest`,
   minihome_reply_mine: `${BASE}/village?tab=guest`,
   minihome_reply_visit: `${BASE}/village?home=visit&tab=guest`,
+  minihome_photo: `${BASE}/village?tab=album`,
+  minihome_photo_visit: `${BASE}/village?home=visit&tab=album`,
   shorts:       `${BASE}/shorts`,
   jilta:        BASE,
 };

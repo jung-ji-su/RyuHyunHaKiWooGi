@@ -22,6 +22,9 @@ import { useBgm } from './hooks/useBgm';
 import { playlistOf, visitsOf, countVisit } from './lib/minihome';
 import { awayTo, sendHamster, bringHome, rewardPlay } from './lib/hamsterAway';
 import ArcadeDialog from './components/ArcadeDialog';
+import MiniAlbum from './components/MiniAlbum';
+import MiniProfile from './components/MiniProfile';
+import { planProfile, cleanStart } from './lib/minihomeAlbum';
 import FamilyTree from './components/FamilyTree';
 import { furOf, parentFurOf } from './lib/hamsterFur';
 import { recordGame, claimDuelWin, duelOf } from './lib/arcade';
@@ -42,6 +45,8 @@ const USERS = ['지수', '현하'];
 const MONEY_KEYS = ['coins', 'ownedItems', 'pets', 'petsRemoved', 'villagePoop', 'village', 'guest', 'visitSent', 'giftSent', 'giftPending', 'xmasClaim', 'cleaners', 'poopCoin',
   // 햄찌홈피(lib/minihome.js): bgm(산 곡·재생 목록, 구매 트랜잭션)·postCoin(하루 첫 글 코인)·visits(상대가 놀러 온 수)·ilchonFor(일촌명)
   'bgm', 'postCoin', 'visits', 'ilchonFor',
+  // 프로필(lib/minihomeAlbum.js, 2026-12-09): 프로필 그림·상태 메시지·오늘의 기분
+  'profile',
   // 햄찌 놀러 보내기(lib/hamsterAway.js): away(놀러 간 곳, 내 필드만 부분 쓰기)·playCoin(같이 놀기 하루 첫 코인)
   'away', 'playCoin',
   // 햄찌 오락실(lib/arcade.js): 게임 코인(하루 10)·최고 점수·오늘 대결 기록·승리 보너스
@@ -1529,7 +1534,7 @@ export function VillagePage({ currentUser }) {
   const [H, setH] = useState(0);
   // 햄찌 탭의 "놀러가기"(state.visit) 또는 알림 링크(?home=visit)로 들어오면 상대 홈피부터, ?tab=guest면 방명록부터
   const [startVisit] = useState(() => !!location.state?.visit || new URLSearchParams(location.search).get('home') === 'visit');
-  const [tab, setTab] = useState(() => (new URLSearchParams(location.search).get('tab') === 'guest' ? 'guest' : 'home'));   // 'home' | 'guest'(방명록)
+  const [tab, setTab] = useState(() => { const t = new URLSearchParams(location.search).get('tab'); return ['guest', 'album', 'profile'].includes(t) ? t : 'home'; });   // 'home' | 'profile' | 'album'(사진첩) | 'guest'(방명록)
   const [bgmOpen, setBgmOpen] = useState(false);
   const [view, setView] = useState(startVisit ? 'partner' : 'mine');   // 'mine' | 'partner'
   const [partner, setPartner] = useState(startVisit ? { state: 'loading' } : null);
@@ -1582,7 +1587,7 @@ export function VillagePage({ currentUser }) {
   // 알림 링크(?tab=guest, ?home=visit)를 이미 홈피를 보는 중에 눌렀을 때도 그 화면으로
   useEffect(() => {
     const p = new URLSearchParams(location.search);
-    if (p.get('tab') === 'guest') setTab('guest');   // 주소가 바뀔 때만(알림 링크)
+    if (['guest', 'album', 'profile'].includes(p.get('tab'))) setTab(p.get('tab'));   // 주소가 바뀔 때만(알림 링크)
     if (p.get('home') === 'visit' && view !== 'partner') { setView('partner'); load(otherUser, setPartner); }
   }, [location.search]);   // eslint-disable-line react-hooks/exhaustive-deps
   // ── 햄찌홈피 2단계: BGM · 방문자 수 · 일촌평/방명록(components/MiniHome.jsx) ──
@@ -1658,6 +1663,16 @@ export function VillagePage({ currentUser }) {
     try { const r = await rewardPlay(db, care.docRef, currentUser, today); if (r.ok && r.coin > 0) { care.patchMe({ coins: r.coins, playCoin: r.playCoin }); care.showCoinGain(r.coin); setVmsg(`놀다가 코인을 주웠어요! +${r.coin}코인 🪙`); } }
     catch (e) { console.error('같이 놀기 코인 오류:', e); }
   };
+
+  // ── 프로필(2026-12-09): 내 프로필은 <나>.profile 한 필드만(필드 경로), 사귄 날은 couple_config(둘이 같이) ──
+  const [startDate, setStartDate] = useState(null);
+  useEffect(() => { getDoc(doc(db, 'couple_config', COUPLE_ID)).then((s) => setStartDate(cleanStart(s.exists() ? s.data()?.startDate : null))).catch((e) => console.error('사귄 날 불러오기 오류:', e)); }, []);
+  const saveProfile = async (change) => {
+    const r = planProfile(md, change, today);
+    await updateDoc(care.docRef, { [`${currentUser}.profile`]: r.profile });
+    care.patchMe({ profile: r.profile });
+  };
+  const saveStart = async (s) => { await setDoc(doc(db, 'couple_config', COUPLE_ID), { startDate: s ?? null }, { merge: true }); setStartDate(s ?? null); };
 
   // ── 가족(2026-12-08): 가족 액자 그림 = [방 주인 메인, 상대 메인, 두 집의 태어난 아기들] 털색. 가계도 창은 읽기만 ──
   const [famOpen, setFamOpen] = useState(false);
@@ -1936,12 +1951,16 @@ export function VillagePage({ currentUser }) {
         )}
       </Box>
       {tab === 'home' && postProps && <IlchonStrip {...postProps} />}
+      {tab === 'album' && (curData ? <MiniAlbum db={db} storage={storage} me={currentUser} owner={who} visiting={visiting} />
+        : <Box sx={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: CY_FONT, fontSize: '0.8rem', color: 'var(--cy-muted)' }}>불러오는 중…</Box>)}
+      {tab === 'profile' && (curData ? <MiniProfile db={db} storage={storage} me={currentUser} owner={who} partnerName={who === currentUser ? otherUser : currentUser} ownerData={curData} stages={STAGES} today={today} startDate={startDate} onSave={saveProfile} onSaveStart={saveStart} />
+        : <Box sx={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: CY_FONT, fontSize: '0.8rem', color: 'var(--cy-muted)' }}>불러오는 중…</Box>)}
       {tab === 'guest' && (postProps ? <Guestbook {...postProps} myStage={myStage} />
         : <Box sx={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: CY_FONT, fontSize: '0.8rem', color: 'var(--cy-muted)' }}>{cur?.state === 'error' ? '불러오지 못했어요' : '불러오는 중…'}</Box>)}
       </Box>
       </Box>
       <Box role="tablist" aria-label="홈피 메뉴" sx={{ flexShrink: 0, width: 30, display: 'flex', flexDirection: 'column', gap: '3px', pt: '14px' }}>
-        {[['home', '홈'], ['guest', '방명록']].map(([k, t]) => (
+        {[['home', '홈'], ['profile', '프로필'], ['album', '사진첩'], ['guest', '방명록']].map(([k, t]) => (
           <Box key={k} component="button" type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
             sx={{ width: 30, minHeight: k === 'home' ? 48 : 72, p: 0, ml: '-1px', border: '1px solid var(--cy-line)', borderLeft: tab === k ? '1px solid var(--cy-panel)' : '1px solid var(--cy-line)', borderRadius: '0 6px 6px 0', cursor: 'pointer',
               writingMode: 'vertical-rl', textOrientation: 'upright', letterSpacing: '0.05em', fontFamily: CY_FONT, fontSize: '0.74rem', fontWeight: 800,
