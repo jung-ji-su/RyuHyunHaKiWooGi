@@ -3,7 +3,7 @@ import { Box, Typography } from '@mui/material';
 import { keyframes } from '@mui/material/styles';
 import { alpha, B } from '../lib/constants';
 import { HouseArt, WheelArt, BroomArt } from './HamsterShop';
-import { simulatePoop, DIRTY_MS, xpPenaltyFor, cleanIntervalMs, itemOf, DEFAULT_FLOOR, DEFAULT_BG, petStageOf, petScaleOf, genderOf, isBaby } from '../lib/hamsterEconomy';
+import { simulatePoop, DIRTY_MS, xpPenaltyFor, itemOf, DEFAULT_FLOOR, DEFAULT_BG, petStageOf, petScaleOf, genderOf, isBaby } from '../lib/hamsterEconomy';
 import { SkyArt } from './VillageDecor';
 import VillageRoom from './VillageRoom';
 import { DIM, SLOTS, PHOTO_AR } from './villageDecorData';
@@ -72,6 +72,67 @@ const dance = keyframes`
   25% { transform: translateY(-7px) rotate(0deg); }
   50% { transform: translateY(0) rotate(10deg); }
   75% { transform: translateY(-7px) rotate(0deg); }
+`;
+// 같이 놀기 연출(2026-12-08 "더 리얼하게") — 전부 그림 안쪽 상자의 transform 애니메이션(위치는 left/top이 맡는다)
+const kissLean = keyframes`
+  0%, 100% { transform: translateX(0) rotate(0); }
+  30% { transform: translateX(9%) rotate(7deg); }
+  45%, 70% { transform: translateX(13%) rotate(9deg); }
+  58% { transform: translateX(15%) rotate(10deg) scaleY(0.96); }
+  85% { transform: translateX(0) rotate(-2deg); }
+`;
+const pucker = keyframes`
+  0%, 22% { transform: scaleX(0); }
+  40%, 72% { transform: scaleX(1); }
+  56% { transform: scaleX(1.15) scaleY(1.1); }
+  88%, 100% { transform: scaleX(0); }
+`;
+const smack = keyframes`
+  0%, 48% { opacity: 0; transform: translate(-50%, 0) scale(0.4); }
+  58% { opacity: 1; transform: translate(-50%, -4px) scale(1.15); }
+  80% { opacity: 1; transform: translate(-50%, -12px) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -20px) scale(0.9); }
+`;
+const dSpin = keyframes`
+  0%, 100% { transform: translateY(0) scaleX(1); }
+  25% { transform: translateY(-32%) scaleX(0.15); }
+  50% { transform: translateY(-42%) scaleX(-1); }
+  75% { transform: translateY(-32%) scaleX(0.15); }
+`;
+const dWiggle = keyframes`
+  0%, 50%, 100% { transform: rotate(0) translateY(0); }
+  25% { transform: rotate(-18deg) translateY(-8%); }
+  75% { transform: rotate(18deg) translateY(-8%); }
+`;
+const dJump = keyframes`
+  0%, 100% { transform: translateY(0) scale(1, 1); }
+  15% { transform: translateY(0) scale(1.22, 0.78); }
+  45% { transform: translateY(-58%) scale(0.9, 1.14) rotate(-12deg); }
+  70% { transform: translateY(0) scale(1.18, 0.82); }
+  85% { transform: translateY(-10%) scale(1, 1); }
+`;
+const dSquat = keyframes`
+  0%, 100% { transform: scale(1, 1) rotate(0); }
+  25% { transform: scale(1.24, 0.7) rotate(-6deg); }
+  50% { transform: scale(0.9, 1.16) translateY(-10%) rotate(0); }
+  75% { transform: scale(1.24, 0.7) rotate(6deg); }
+`;
+const dSlide = keyframes`
+  0%, 100% { transform: rotate(-4deg) translateY(0); }
+  50% { transform: rotate(-16deg) translateY(-14%); }
+`;
+const runLean = keyframes`
+  0%, 100% { transform: translateY(0) rotate(10deg); }
+  50% { transform: translateY(-9%) rotate(14deg); }
+`;
+const bow = keyframes`
+  0%, 100% { transform: rotate(0) translateY(0); }
+  30%, 55% { transform: rotate(18deg) translateY(4%); }
+  75% { transform: rotate(-4deg) translateY(-6%); }
+`;
+const wave = keyframes`
+  0%, 100% { transform: translateX(-50%) rotate(-12deg); }
+  50% { transform: translateX(-50%) rotate(22deg); }
 `;
 const floatUp = keyframes`
   0% { transform: translate(-50%, 4px); opacity: 1; }
@@ -195,10 +256,11 @@ function useWander({ ids, W, H, L, active, frozen, hasHouse, hasWheel, blocks = 
       const dist = Math.hypot(to.x - from.x, to.y - from.y);
       const dur = Math.max(mul > 1 ? 0.5 : 0.8, dist / (L.speed * mul));
       tgt[id] = { x: to.x, y: to.y };
-      const patch = { x: to.x, y: to.y, mode, dur, dir: to.y < from.y - 6 && Math.abs(to.y - from.y) > Math.abs(to.x - from.x) * 0.25 ? 'b' : 'f', ...extra };   // 안쪽(벽 쪽)으로 걸어가면 뒷모습
+      const patch = { x: to.x, y: to.y, mode, dur, run: null, dm: null, dir: to.y < from.y - 6 && Math.abs(to.y - from.y) > Math.abs(to.x - from.x) * 0.25 ? 'b' : 'f', ...extra };   // 안쪽(벽 쪽)으로 걸어가면 뒷모습
       if (to.x !== from.x) patch.flip = to.x > from.x ? 1 : -1;
       upd(id, patch);
       laterFor(id, then, dur * 1000);
+      return dur;
     };
     // 다른 햄찌의 (목적지 또는 현재) 위치에서 가장 먼 후보를 고른다 — 두 마리가 겹쳐 이름표가 가려지는 것을 줄인다
     const spot = (id) => {
@@ -249,7 +311,7 @@ function useWander({ ids, W, H, L, active, frozen, hasHouse, hasWheel, blocks = 
 
     // ── 오브젝트 탭 → 가장 가까운 햄찌 한 마리: 걸어간다 → 도착 → 동작 → 일정 시간 뒤 복귀(다시 돌아다님) ──
     // 상태: walk(이동 중) → act/wheel/hidden(동작) → idle → wander. 도중에 다른 오브젝트를 탭하면 세대 번호가 올라 이전 계획이 전부 무효가 된다.
-    const rest = (id) => { upd(id, { mode: 'idle', dur: 0, hidden: false, act: null }); laterFor(id, () => step(id), rnd(1200, 2500)); };
+    const rest = (id) => { upd(id, { mode: 'idle', dur: 0, hidden: false, act: null, run: null, dm: null }); laterFor(id, () => step(id), rnd(1200, 2500)); };
     const run = (plan) => {
       const { id, objId, kind } = plan, secs = () => rnd(plan.hold[0], plan.hold[1]) * 1000;
       tok[id] = (tok[id] ?? 0) + 1;           // 이전 목표(걷기·동작·집 안 휴식)의 남은 타이머 무효화
@@ -306,7 +368,7 @@ function useWander({ ids, W, H, L, active, frozen, hasHouse, hasWheel, blocks = 
       [A, G].forEach((id) => { tok[id] = (tok[id] ?? 0) + 1; gens[id] = tok[id]; cmd[id] = 'duo'; if (wheel.by === id) wheel.by = null; });
       const both = (fn, ms) => later(() => { if (tok[A] === gens[A] && tok[G] === gens[G]) fn(); }, ms);   // 둘 중 하나라도 다른 일을 시작하면 무효
       const go = { hidden: false, act: null };
-      const gap = L.sz * (kind === 'kiss' ? 0.36 : 0.5);   // 뽀뽀는 바짝 붙어서
+      const gap = L.sz * (kind === 'kiss' ? 0.62 : 0.5);   // 뽀뽀: 몸을 기울이고 입술을 내밀면 딱 닿는 거리
       const end = (ms) => both(() => { rest(A); rest(G); }, ms);
       if (kind === 'love') {                 // 섹수하기: 둘이 방 주인 침대로 가서 이불 속으로(침대 그림이 '쓰는 중') → 3초 → 나온다
         Object.keys(cmd).forEach((k) => { if (cmd[k] === 'bed' && k !== A && k !== G) { tok[k] = (tok[k] ?? 0) + 1; rest(k); } });   // 침대를 쓰던 다른 햄찌는 비켜 준다
@@ -324,32 +386,63 @@ function useWander({ ids, W, H, L, active, frozen, hasHouse, hasWheel, blocks = 
         travel(G, { x: sp.x + L.sz * 0.3, y: sp.y }, () => arrive(G), 'walk', go);
         return { ok: true };
       }
-      if (kind === 'tag') {
+      if (kind === 'tag') {                 // 술래잡기: 술래(주인)가 전력으로 바짝 따라붙으면 손님이 마지막 순간 휙 피한다(옆으로 꺾고 멀리) → 5번째에 잡힘
+        const R = 5;
         let round = 0;
+        upd(G, { run: 'flee' });
         const chase = () => {
-          if (round >= 3) {                     // 잡았다! 둘이 마주 보고 깡충
+          if (round >= R) {                     // 잡았다! 둘이 마주 보고 깡충
             const g = posRef.current[G] ?? pg;
-            upd(A, { mode: 'duo', act: 'caught', dur: 0, flip: (posRef.current[A]?.x ?? 0) < g.x ? 1 : -1 });
-            upd(G, { mode: 'duo', act: 'caught', dur: 0, flip: (posRef.current[A]?.x ?? 0) < g.x ? -1 : 1 });
+            upd(A, { mode: 'duo', act: 'caught', dur: 0, run: null, flip: (posRef.current[A]?.x ?? 0) < g.x ? 1 : -1 });
+            upd(G, { mode: 'duo', act: 'caught', dur: 0, run: null, flip: (posRef.current[A]?.x ?? 0) < g.x ? -1 : 1 });
             end(2600); return;
           }
           round += 1;
-          const to = spot(G);
-          travel(G, to, () => upd(G, { mode: 'idle', dur: 0 }), 'walk', go, 1.7);
-          both(() => {
-            const g = posRef.current[G] ?? to, side = (posRef.current[A]?.x ?? 0) < g.x ? -1 : 1;
-            travel(A, { x: g.x + side * gap * 1.4, y: g.y }, () => both(chase, 250), 'walk', go, 1.5);
-          }, 380);
+          const g = tgt[G] ?? posRef.current[G] ?? pg, a = tgt[A] ?? posRef.current[A] ?? pa;
+          const side = a.x < g.x ? -1 : 1;      // 술래가 오는 쪽
+          const last = round >= R;
+          const d = travel(A, { x: g.x + side * gap * (last ? 0.55 : 0.7), y: g.y }, () => both(chase, last ? 0 : 140), 'walk', { ...go, run: 'chase' }, 2.4);
+          if (last) return;                     // 마지막엔 못 피한다
+          both(() => {                          // 술래가 거의 닿았을 때(72%) 반대쪽으로 비스듬히 휙 → 멀리 달아남
+            const cur = tgt[G] ?? g;
+            const j = { x: cur.x - side * L.sz * 1.1, y: cur.y + (Math.random() < 0.5 ? -1 : 1) * L.sz * 0.7 };
+            travel(G, j, () => travel(G, spot(G), () => upd(G, { mode: 'idle', dur: 0, run: 'flee' }), 'walk', { ...go, run: 'flee' }, 2.7), 'walk', { ...go, run: 'flee' }, 3.4);
+          }, d * 1000 * 0.72);
         };
-        chase();
+        later(chase, 200);
       } else {
         const mx = Math.min(Math.max(gap, (pa.x + pg.x) / 2), maxX - gap), my = Math.min(Math.max(L.yMin + 8, (pa.y + pg.y) / 2), L.yMax);
         const at = new Set();
         const arrive = (id) => {
           at.add(id);
           if (at.size < 2) { upd(id, { mode: 'idle', dur: 0, flip: id === A ? 1 : -1 }); return; }
-          upd(A, { mode: 'duo', act: kind, dur: 0, flip: 1 }); upd(G, { mode: 'duo', act: kind, dur: 0, flip: -1 });
-          end(kind === 'dance' ? 5200 : 4200);
+          if (kind === 'kiss') {                // 뽀뽀: 마주 보고 몸을 기울이며 입술이 쭉 → 쪽!
+            upd(A, { mode: 'duo', act: 'kiss', dur: 0, flip: 1, dir: 'f' }); upd(G, { mode: 'duo', act: 'kiss', dur: 0, flip: -1, dir: 'f' });
+            end(4800); return;
+          }
+          // 춤: 안무를 바꿔 가며(돌기·흔들기·자리 바꾸기·점프·스쿼트…) 둘이 거울처럼 춘다
+          const moves = ['wiggle', 'spin', 'swap', 'jump', 'squat', 'swap', 'spin', 'jump'];
+          const pos0 = { [A]: { x: mx - gap, y: my }, [G]: { x: mx + gap, y: my } };
+          let m = 0, swapped = false;
+          const next = () => {
+            if (m >= moves.length) { end(0); return; }
+            const mv = moves[m++];
+            if (mv === 'swap') {                // 서로 자리 바꾸기(빙글 스치며)
+              swapped = !swapped;
+              const ta = swapped ? pos0[G] : pos0[A], tg = swapped ? pos0[A] : pos0[G];
+              const d = travel(A, { x: ta.x, y: ta.y + L.sz * 0.35 }, () => {}, 'duo', { act: 'dance', dm: 'slide', dir: 'f' }, 2.2);
+              travel(G, { x: tg.x, y: tg.y - L.sz * 0.35 }, () => {}, 'duo', { act: 'dance', dm: 'slide', dir: 'f' }, 2.2);
+              both(() => {
+                upd(A, { x: ta.x, y: ta.y, dur: 0.25, flip: ta.x < tg.x ? 1 : -1, dm: 'squat' }); upd(G, { x: tg.x, y: tg.y, dur: 0.25, flip: ta.x < tg.x ? -1 : 1, dm: 'squat' });
+                both(next, 420);
+              }, d * 1000);
+              return;
+            }
+            upd(A, { mode: 'duo', act: 'dance', dm: mv, dur: 0, dir: 'f' }); upd(G, { mode: 'duo', act: 'dance', dm: mv, dur: 0, dir: 'f' });
+            both(next, mv === 'wiggle' ? 1150 : 760);
+          };
+          upd(A, { flip: 1 }); upd(G, { flip: -1 });
+          next();
         };
         travel(A, { x: mx - gap, y: my }, () => arrive(A), 'walk', go);
         travel(G, { x: mx + gap, y: my }, () => arrive(G), 'walk', go);
@@ -422,7 +515,7 @@ function fairyPath(W, room) {
 }
 
 const DUO_EMOJI = { kiss: '💕', dance: '🎶', caught: '😆' };
-function Hamster({ ent, st, size, tint, p, L, dead, egg, stage, selected, bubble, onTap, reduce, broom = false, happy = false, W = 0, outfit = null, tag = null, shade = null, hat = false }) {
+function Hamster({ ent, st, size, tint, p, L, dead, egg, stage, selected, bubble, onTap, reduce, broom = false, happy = false, greet = false, W = 0, outfit = null, tag = null, shade = null, hat = false }) {
   const SZ = L.sz, k = SZ / 56;
   const depth = (L.fill ? 0.82 : 0.86) + ((p.y - L.yMin) / Math.max(1, L.yMax - L.yMin)) * (L.fill ? 0.3 : 0.2);
   const onWheel = p.mode === 'wheel';
@@ -431,21 +524,24 @@ function Hamster({ ent, st, size, tint, p, L, dead, egg, stage, selected, bubble
   const [imgFailed, setImgFailed] = useState(false);
   // 미니룸(전체 화면)에서는 도트 그림(2026-12-07). 작은 마을·실패 시엔 예전 사진/CSS 알.
   // 걷기(2026-12-07): 프레임을 바꿔 가며 발을 내딛는다(뚜벅뚜벅) — 몸을 기울이는 CSS 흔들기 대신. 벽 쪽으로 가면 뒷모습, 좌우는 scaleX.
-  const walking = p.mode === 'walk' && p.dur > 0, sweeping = broom && p.mode === 'sweep';
+  const dancing = p.mode === 'duo' && p.act === 'dance' && !reduce;   // 춤출 땐 발도 구른다(걷기 프레임)
+  const kissing = p.mode === 'duo' && p.act === 'kiss' && !reduce;
+  const walking = (p.mode === 'walk' && p.dur > 0) || dancing, sweeping = broom && p.mode === 'sweep' && !greet;
   const [frame, setFrame] = useState(0);
   useEffect(() => {
     if (!L.room || reduce || !(walking || sweeping)) return undefined;
-    const t = setInterval(() => setFrame((n) => (n + 1) % 4), sweeping ? 140 : 150);
+    const t = setInterval(() => setFrame((n) => (n + 1) % 4), sweeping ? 140 : p.run ? 75 : dancing ? 110 : 150);   // 술래잡기는 발이 더 빠르게
     return () => clearInterval(t);
-  }, [L.room, reduce, walking, sweeping]);
+  }, [L.room, reduce, walking, sweeping, p.run, dancing]);
   const back = walking && p.dir === 'b';
   // 옷(2026-12-08): 메인 햄찌만, 미니룸 도트 그림에서만. 옷 입은 그림은 40×40(위 8·좌우 4 여백)이라 크기·자리를 그만큼 넓힌다(몸은 그대로 같은 자리).
   const dressPx = L.room && !broom && outfit ? dressedSprite(stage.name, outfit, back, walking ? frame : null) : null;
   const stagePx = !L.room ? null : dressPx ? dressPx : broom ? cleanerSprite(sweeping ? 'sweep' : 'walk', walking || sweeping ? frame : 0, back) : walking ? walkSprite(stage.name, back, frame) : stageSprite(stage.name);
   const eggPx = L.room && egg ? eggSprite(ent.main ? st.level >= 3 : false) : null;
   const pw = (broom || dressPx) && L.room ? size * 40 / 32 : size, ph = dressPx ? size * 40 / 32 : broom && L.room ? size * 34 / 32 : size;   // 청소부 그림은 빗자루까지 40×34
+  const DANCE_ANIM = { spin: `${dSpin} 0.76s ease-in-out infinite`, wiggle: `${dWiggle} 0.38s ease-in-out infinite`, jump: `${dJump} 0.76s ease-out infinite`, squat: `${dSquat} 0.5s ease-in-out infinite`, slide: `${dSlide} 0.4s ease-in-out infinite` };
   const ACT_ANIM = { nibble: `${nibble} 0.45s ease-in-out infinite`, hop: `${hop} 0.5s ease-in-out infinite`, jab: `${jab} 0.32s ease-out infinite`, sway: `${sway} 1.4s ease-in-out infinite`, dance: `${dance} 0.7s ease-in-out infinite`, rest: undefined };
-  const anim = reduce ? undefined : happy ? `${hop} 0.4s ease-in-out 2` : p.mode === 'walk' ? (L.room && !egg ? undefined : `${hop} 0.38s ease-in-out infinite`) : onWheel ? `${run} 0.3s ease-in-out infinite` : acting ? (OBJ_ACTIONS[p.act].anim in ACT_ANIM ? ACT_ANIM[OBJ_ACTIONS[p.act].anim] : `${run} 0.55s ease-in-out infinite`) : duoE ? (p.act === 'dance' ? ACT_ANIM.dance : `${hop} 0.5s ease-in-out infinite`) : undefined;
+  const anim = reduce ? undefined : greet ? `${bow} 0.7s ease-in-out 3` : p.run && p.mode === 'walk' && p.dur > 0 ? `${runLean} 0.24s ease-in-out infinite` : kissing ? `${kissLean} 1.6s ease-in-out infinite` : happy ? `${hop} 0.4s ease-in-out 2` : p.mode === 'walk' ? (L.room && !egg ? undefined : `${hop} 0.38s ease-in-out infinite`) : onWheel ? `${run} 0.3s ease-in-out infinite` : acting ? (OBJ_ACTIONS[p.act].anim in ACT_ANIM ? ACT_ANIM[OBJ_ACTIONS[p.act].anim] : `${run} 0.55s ease-in-out infinite`) : duoE ? (p.act === 'dance' ? DANCE_ANIM[p.dm] ?? ACT_ANIM.dance : `${hop} 0.5s ease-in-out infinite`) : undefined;
   const touch = Math.max(48, SZ * 0.85);
   const below = (p.y - SZ) < 124;
   const bdx = W > 126 ? Math.max(63, Math.min(W - 63, p.x + SZ / 2)) - (p.x + SZ / 2) : 0;   // 말풍선(118px)이 마을 좌우 밖으로 잘리지 않게 밀어 준다   // 위쪽 줄에 있으면 말풍선이 마을 밖으로 잘리지 않게 아래에
@@ -466,6 +562,13 @@ function Hamster({ ent, st, size, tint, p, L, dead, egg, stage, selected, bubble
                 // 투명 컷아웃이라 마스크는 필요 없다. 그림자와 살짝 낮춘 채도로 풍경에 붙인다.
                 sx={{ width: pw, height: ph, objectFit: 'contain', display: 'block', ml: `${dressPx ? (SZ - pw) / 2 : (SZ - pw) / 2 + (pw - size) / 2}px`, mt: `${SZ - ph}px`, userSelect: 'none', filter: tint, pointerEvents: 'none', imageRendering: stagePx ? 'pixelated' : 'auto' }} />
             : <Box component="span" sx={{ display: 'block', textAlign: 'center', fontSize: size * 0.9, lineHeight: 1 }}>{stage.emoji}</Box>)}
+          {kissing && !p.hidden && (   // 뽀뽀: 얼굴 옆(상대 쪽)에서 입술이 쭉 나온다 — 그림과 같이 기울고 뒤집힌다
+            <Box component="svg" aria-hidden="true" viewBox="0 0 12 9" sx={{ position: 'absolute', left: `calc(50% + ${size * 0.33}px)`, bottom: size * 0.37, width: size * 0.2, height: size * 0.15, transformOrigin: '0 50%', animation: `${pucker} 1.6s ease-in-out infinite`, pointerEvents: 'none', overflow: 'visible', shapeRendering: 'crispEdges' }}>
+              <path d="M0 3 H3 V1 H6 V0 H10 V1 H11 V2 H12 V7 H11 V8 H10 V9 H6 V8 H3 V6 H0 Z" fill="#7a2e4a" />
+              <path d="M1 4 H4 V2 H7 V1 H10 V3 H11 V6 H10 V8 H7 V7 H4 V5 H1 Z" fill="#FF5C8A" />
+              <path d="M4 4.2 H11 V4.8 H4 Z" fill="#B8325A" /><path d="M7 2 H9 V3 H7 Z" fill="#FFC1D6" />
+            </Box>
+          )}
           {hat && !dead && !egg && !broom && (   // 생일 파티 모자(캘린더 연동) — 그림과 같이 기울고 뒤집힌다
             <Box component="svg" aria-hidden="true" viewBox="0 0 20 24" sx={{ position: 'absolute', left: '50%', bottom: (dressPx ? ph * 32 / 40 : ph) * 0.74, width: 18 * k, height: 22 * k, ml: `${-9 * k}px`, pointerEvents: 'none', overflow: 'visible' }}>
               <path d="M10 1 L18 22 L2 22 Z" fill="#FF6B9D" stroke="#7a2e4a" strokeWidth="1.2" />
@@ -482,6 +585,15 @@ function Hamster({ ent, st, size, tint, p, L, dead, egg, stage, selected, bubble
       </Box>
       {duoE && !p.hidden && (   // 같이 노는 중 머리 위 표시(하트는 둥실 떠오른다)
         <Box aria-hidden="true" sx={{ position: 'absolute', left: '50%', top: -22 * k, transform: 'translateX(-50%)', fontSize: `${1.15 * k}rem`, lineHeight: 1, pointerEvents: 'none', zIndex: 5, animation: reduce ? undefined : `${floatUp} 1.4s ease-out infinite` }}>{duoE}</Box>
+      )}
+      {p.run && !p.hidden && !duoE && (   // 술래잡기: 도망가는 쪽 💦, 쫓는 쪽 ❗
+        <Box aria-hidden="true" sx={{ position: 'absolute', left: '50%', top: -16 * k, transform: 'translateX(-50%)', fontSize: `${0.95 * k}rem`, lineHeight: 1, pointerEvents: 'none', zIndex: 5 }}>{p.run === 'flee' ? '💦' : '❗'}</Box>
+      )}
+      {kissing && !p.hidden && p.flip === 1 && (   // 입술이 닿는 순간 "쪽!" (한 마리만 그린다)
+        <Box aria-hidden="true" sx={{ position: 'absolute', left: SZ * 1.15, top: SZ * 0.12, fontSize: `${0.78 * k}rem`, fontWeight: 800, color: '#FF4F86', fontFamily: "'Noto Sans KR',sans-serif", whiteSpace: 'nowrap', lineHeight: 1, pointerEvents: 'none', zIndex: 6, textShadow: '0 0 3px #fff, 0 0 3px #fff', animation: `${smack} 1.6s ease-out infinite` }}>쪽! 💋</Box>
+      )}
+      {greet && (   // 청소부 인사: 손 흔들기
+        <Box aria-hidden="true" sx={{ position: 'absolute', left: '50%', top: -18 * k, transformOrigin: '50% 90%', fontSize: `${1.1 * k}rem`, lineHeight: 1, pointerEvents: 'none', zIndex: 6, animation: reduce ? undefined : `${wave} 0.35s ease-in-out 6`, transform: 'translateX(-50%)' }}>👋</Box>
       )}
       {acting && OBJ_ACTIONS[p.act].emoji && (   // 동작 중 머리 위 표시(🍚 먹는 중, 💧 물 마시는 중, 💤 쉬는 중…)
         <Box aria-hidden="true" sx={{ position: 'absolute', left: '50%', top: -2 * k, transform: 'translateX(-50%)', fontSize: `${0.95 * k}rem`, lineHeight: 1, pointerEvents: 'none', zIndex: 5 }}>{OBJ_ACTIONS[p.act].emoji}</Box>
@@ -564,6 +676,10 @@ export default function HamsterVillage({ breed = null, guest = null, mainAway = 
   const [picking, setPicking] = useState(false);    // 액자 사진 고르기 창
   const [size, setSize] = useState({ W: 0, H: 0 });
   const [bubble, setBubble] = useState(null);       // { id, text, catImg? } — catImg가 있으면 고양이식 말풍선
+  const [greet, setGreet] = useState(null);         // 청소부 인사 {id, k}
+  useEffect(() => { if (!greet) return undefined; const t = setTimeout(() => setGreet(null), 2200); return () => clearTimeout(t); }, [greet]);
+  const [notice, setNotice] = useState(null);       // 같이 놀기·섹수하기 안내(장면 위 가운데, 햄찌 위치와 무관하게 늘 보이게)
+  useEffect(() => { if (!notice) return undefined; const t = setTimeout(() => setNotice(null), 3000); return () => clearTimeout(t); }, [notice]);
   const [fb, setFb] = useState(null);               // 메뉴 위 잠깐 피드백 {text, key}
   const [happy, setHappy] = useState(0);
   const active = useSceneActive(ref);
@@ -690,9 +806,6 @@ export default function HamsterVillage({ breed = null, guest = null, mainAway = 
     }
     return () => { alive = false; timers.forEach(clearTimeout); };
   }, [shownCleaners, W, H, active]);
-  const nextCleanAt = M > 0 && list.length ? sim.cln + cleanIntervalMs(M) : null;
-  const hhmm = (ms) => { const d = new Date(ms); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
-  const cleanerText = () => `청소부 ${M}마리 · 6시간에 ${M}개씩 쓸어요${M < hamsters ? ` (햄찌 ${hamsters}마리라 ${hamsters - M}마리분 모자라요)` : ''}${nextCleanAt ? ` · 다음 ${hhmm(nextCleanAt)}` : ''}`;
 
   useEffect(() => {
     const el = ref.current; if (!el) return;
@@ -725,9 +838,9 @@ export default function HamsterVillage({ breed = null, guest = null, mainAway = 
   const playLove = () => {
     setDuoOpen(false);
     if (!breed || loveBusy.current) return;
-    if (!bedHere) { setBubble({ id: 'guest', text: visiting ? `${userName}네 방에 침대가 있어야 해요 🛏️` : '섹수하기를 하려면 침대를 구입해 주세요 🛏️' }); return; }
-    if (breed.tried) { setBubble({ id: 'guest', text: '오늘은 이미 했어요. 내일 또 해요 💞' }); return; }
-    if (breed.full) { setBubble({ id: 'guest', text: '아기가 가득 찼어요 (최대 10마리)' }); return; }
+    if (!bedHere) { setNotice(visiting ? `${userName}네 방에 침대가 있어야 해요 🛏️` : '섹수하기를 하려면 침대를 구입해 주세요 🛏️'); return; }
+    if (breed.tried) { setNotice('오늘은 이미 했어요. 내일 또 해요 💞'); return; }
+    if (breed.full) { setNotice('아기가 가득 찼어요 (최대 10마리)'); return; }
     loveBusy.current = true;
     const tx = breed.onTry().catch((e) => { console.error('섹수하기 오류:', e); return { ok: false, error: 'net' }; });
     let shown = false;
@@ -735,21 +848,21 @@ export default function HamsterVillage({ breed = null, guest = null, mainAway = 
       if (shown) return; shown = true; setLove(false);
       const r = await tx;
       loveBusy.current = false;
-      if (!r.ok) { setBubble({ id: 'guest', text: r.error === 'done' ? '오늘은 이미 했어요. 내일 또 해요 💞' : r.error === 'full' ? '아기가 가득 찼어요 (최대 10마리)' : '잠시 후 다시 해 주세요' }); return; }
+      if (!r.ok) { setNotice(r.error === 'done' ? '오늘은 이미 했어요. 내일 또 해요 💞' : r.error === 'full' ? '아기가 가득 찼어요 (최대 10마리)' : '잠시 후 다시 해 주세요'); return; }
       breed.onResult(r);
-      if (!r.success) setBubble({ id: 'guest', text: `이번엔 아기가 안 생겼어요… 다음엔 ${Math.round(r.nextChance * 100)}% 💞` });
+      if (!r.success) setNotice(`이번엔 아기가 안 생겼어요… 다음엔 ${Math.round(r.nextChance * 100)}% 💞`);
     };
     const r = duo('love', { onIn: () => setLove(true), onDone: reveal });
     if (!r.ok) { reveal(); return; }
     setTimeout(reveal, 14000);   // 연출이 끊겨도(다른 물건을 눌러 목표가 바뀜 등) 결과는 꼭 보여 준다
-    setBubble({ id: 'guest', text: '💞 침대로 가요…' });
+    setNotice('💞 침대로 가요…');
   };
   const playDuo = (d) => {
     if (d.k === 'love') { playLove(); return; }
     setDuoOpen(false);
     const r = duo(d.k);
-    if (!r.ok) { setBubble({ id: 'guest', text: '지금은 못 놀아요 😢' }); return; }
-    setBubble({ id: 'guest', text: `${d.emoji} ${d.label}!` });
+    if (!r.ok) { setNotice('지금은 못 놀아요 😢'); return; }
+    setNotice(`${d.emoji} ${d.label}!`);
     onPlay?.(d.k);
   };
   useEffect(() => { if (!duoOpen) return undefined; const t = setTimeout(() => setDuoOpen(false), 9000); return () => clearTimeout(t); }, [duoOpen]);
@@ -868,6 +981,11 @@ export default function HamsterVillage({ breed = null, guest = null, mainAway = 
           </Box>
         );
       })()}
+      {notice && !duoOpen && (   // 같이 놀기·섹수하기 안내 — 장면 위 가운데(햄찌가 위쪽 줄이어도 잘리지 않게)
+        <Box role="status" aria-live="polite" sx={{ position: 'absolute', top: 10, left: '50%', ml: '-130px', width: 260, display: 'flex', justifyContent: 'center', zIndex: 5100, pointerEvents: 'none' }}>
+          <Box sx={{ px: '12px', py: '7px', borderRadius: '12px', bgcolor: alpha('#2B1D22', 'e6'), color: '#fff', fontSize: '0.82rem', fontWeight: 700, lineHeight: 1.35, textAlign: 'center', wordBreak: 'keep-all', fontFamily: "'Noto Sans KR',sans-serif", boxShadow: '0 2px 8px rgba(0,0,0,0.25)' }}>{notice}</Box>
+        </Box>
+      )}
       {duoOpen && canDuo && (
         <Box role="dialog" aria-label="같이 놀기" onClick={(e) => e.stopPropagation()} sx={{ position: 'absolute', top: 6, left: 6, right: 6, zIndex: 5100, p: '8px 10px', borderRadius: '12px', bgcolor: alpha('#2B1D22', 'e6'), color: '#fff', fontFamily: "'Noto Sans KR',sans-serif" }}>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
@@ -977,9 +1095,9 @@ export default function HamsterVillage({ breed = null, guest = null, mainAway = 
 
       {W > 0 && cls.slice(0, shownCleaners).map((cl, i) => cl && (
         <Hamster key={`cleaner${i}`} ent={{ id: `cleaner${i}`, name: '청소부' }} st={main} L={L} size={L.sz - 8} tint={L.room ? 'none' : 'grayscale(0.55) contrast(1.05)'}
-          stage={{ ...stage, image: stage.image ?? '/assets/2.hamzzi.webp' }} p={{ ...cl, hidden: false }} dead={false} egg={false} broom reduce={reduce}
-          selected={bubble?.id === `cleaner${i}`} bubble={bubble?.id === `cleaner${i}` ? bubble : null}
-          onTap={() => setBubble({ id: `cleaner${i}`, text: cleanerText() })} />
+          stage={{ ...stage, image: stage.image ?? '/assets/2.hamzzi.webp' }} p={greet?.id === i ? { ...cl, hidden: false, mode: 'idle', dur: 0, flip: 1 } : { ...cl, hidden: false }} dead={false} egg={false} broom reduce={reduce}
+          selected={false} bubble={null} greet={greet?.id === i}
+          onTap={() => { setBubble(null); setGreet({ id: i, k: Date.now() }); }} />
       ))}
 
       {careItems.length > 0 && (
