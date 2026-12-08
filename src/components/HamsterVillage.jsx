@@ -398,7 +398,7 @@ function useWander({ ids, W, H, L, active, frozen, hasHouse, hasWheel, blocks = 
     const laterFor = (id, fn, ms) => { const g = tok[id] ?? 0; later(() => { if ((tok[id] ?? 0) === g) fn(); }, ms); };
 
     if (!active || frozen) {                  // 멈춤: 걷던 중이면 제자리로 서게 한다
-      setPos((p) => Object.fromEntries(Object.entries(p).map(([id, v]) => [id, { ...v, mode: 'idle', dur: 0, hidden: false, act: null }])));
+      setPos((p) => Object.fromEntries(Object.entries(p).map(([id, v]) => [id, { ...v, ...hereOf(v), mode: 'idle', dur: 0, hidden: false, act: null }])));   // 걷던 중이면 지금 보이는 자리에 선다(목적지로 순간이동 X)
       ctrl.current = null; duoRef.current = null; exitRef.current = null; eggRef.current = null;
       return () => { alive = false; timers.forEach(clearTimeout); };
     }
@@ -407,7 +407,7 @@ function useWander({ ids, W, H, L, active, frozen, hasHouse, hasWheel, blocks = 
     const travel = (id, to0, then, mode = 'walk', extra = {}, mul = 1) => {
       const cur = posRef.current[id];
       const to = clampSpot(to0, gb, cur ?? undefined);
-      const from = cur ?? { x: to.x, y: to.y };
+      const from = cur ? hereOf(cur) : { x: to.x, y: to.y };   // 출발점 = 지금 보이는 자리(걷던 도중 목표가 바뀌어도 거리·속도가 맞게)
       const dist = Math.hypot(to.x - from.x, to.y - from.y);
       const dur = Math.max(mul > 1 ? 0.5 : 0.8, dist / (L.speed * mul));
       tgt[id] = { x: to.x, y: to.y };
@@ -573,7 +573,7 @@ function useWander({ ids, W, H, L, active, frozen, hasHouse, hasWheel, blocks = 
           if (round >= R) {                     // 잡았다! 둘이 마주 보고 깡충
             const g = posRef.current[G] ?? pg;
             upd(A, { mode: 'duo', act: 'caught', dur: 0, run: null, flip: (posRef.current[A]?.x ?? 0) < g.x ? 1 : -1 });
-            upd(G, { mode: 'duo', act: 'caught', dur: 0, run: null, flip: (posRef.current[A]?.x ?? 0) < g.x ? -1 : 1 });
+            upd(G, { ...hereOf(posRef.current[G]), mode: 'duo', act: 'caught', dur: 0, run: null, flip: (posRef.current[A]?.x ?? 0) < g.x ? -1 : 1 });
             end(2600); return;
           }
           round += 1;
@@ -1081,6 +1081,7 @@ export default function HamsterVillage({ onUnlock = null, editTick = 0, editOuts
   const ctx = useRef({});
   const [cls, setCls] = useState([]);                  // 청소부들 [{x,y,flip,mode,dur}]
   const clsRef = useRef([]);
+  const clPause = useRef({});   // 청소부 i가 인사·파업으로 멈춰 있는 끝 시각(그동안 걸음 시작 보류)
   const canCare = !!care && !readOnly;
   useEffect(() => {                                    // 최신 값을 타이머 콜백들이 읽도록
     listRef.current = list; clsRef.current = cls;
@@ -1104,10 +1105,12 @@ export default function HamsterVillage({ onUnlock = null, editTick = 0, editOuts
     };
     const setOne = (i, f) => setCls((arr) => { const a = [...arr]; a[i] = f(a[i]); return a; });
     const go = (i, to, then) => {
-      const from = clsRef.current[i] ?? to;
+      const wait = (clPause.current[i] ?? 0) - Date.now();   // 인사·파업 중이면 끝날 때까지 출발하지 않는다(멈춘 자리에서 다시 걷기 시작)
+      if (wait > 0) { later(() => go(i, to, then), wait + 30); return; }
+      const from = clsRef.current[i] ? hereOf(clsRef.current[i]) : to;
       const dist = Math.hypot(to.x - from.x, to.y - from.y);
       const dur = ctx.current.reduce || dist < 2 ? 0 : Math.max(0.8, dist / (Lc.speed * 1.1));
-      setOne(i, (c) => ({ ...(c ?? {}), x: to.x, y: to.y, flip: to.x === from.x ? (c?.flip ?? 1) : to.x > from.x ? 1 : -1, mode: dur ? 'walk' : 'idle', dur, dir: to.y < from.y - 6 && Math.abs(to.y - from.y) > Math.abs(to.x - from.x) * 0.25 ? 'b' : 'f' }));
+      setOne(i, (c) => ({ ...(c ?? {}), x: to.x, y: to.y, from: { x: from.x, y: from.y }, t0: Date.now(), flip: to.x === from.x ? (c?.flip ?? 1) : to.x > from.x ? 1 : -1, mode: dur ? 'walk' : 'idle', dur, dir: to.y < from.y - 6 && Math.abs(to.y - from.y) > Math.abs(to.x - from.x) * 0.25 ? 'b' : 'f' }));
       later(then, Math.max(300, dur * 1000));
     };
     const loop = (i) => {
@@ -1378,8 +1381,12 @@ export default function HamsterVillage({ onUnlock = null, editTick = 0, editOuts
     const now = Date.now(), r = clTaps.current[i], n = r && now - r.t < 900 ? r.n + 1 : 1;
     clTaps.current[i] = n >= 5 ? null : { n, t: now };
     setBubble(null);
-    if (n >= 5 && L.room) { setGreet(null); setStrike({ id: i, k: now }); return; }
-    setGreet({ id: i, k: now });
+    const at = hereOf(clsRef.current[i]);
+    clPause.current[i] = now + (n >= 5 && L.room ? 7000 : 2200);
+    if (clsRef.current[i]) setCls((arr) => { const a = [...arr]; if (a[i]) a[i] = { ...a[i], ...at, mode: 'idle', dur: 0 }; return a; });   // 실제 상태도 그 자리로(인사가 끝난 뒤 목적지로 튀지 않게)
+    // ↑ 걷던 중이면 지금 보이는 자리에 세운다 — 예전엔 목적지 좌표에 dur 0을 줘서 목적지로 순간이동했다(청소부 순간이동 버그)
+    if (n >= 5 && L.room) { setGreet(null); setStrike({ id: i, k: now, at }); return; }
+    setGreet({ id: i, k: now, at });
   };
   const [hearts, setHearts] = useState([]);
   const addHeart = (x, y) => { const k = Date.now() + Math.random(); setHearts((h) => [...h.slice(-3), { k, x, y }]); setTimeout(() => setHearts((h) => h.filter((v) => v.k !== k)), 1700); };
@@ -1698,7 +1705,7 @@ export default function HamsterVillage({ onUnlock = null, editTick = 0, editOuts
 
       {W > 0 && cls.slice(0, shownCleaners).map((cl, i) => cl && (
         <Hamster key={`cleaner${i}`} ent={{ id: `cleaner${i}`, name: '청소부' }} st={main} L={L} size={L.sz - 8} tint={L.room ? 'none' : 'grayscale(0.55) contrast(1.05)'}
-          stage={{ ...stage, image: stage.image ?? '/assets/2.hamzzi.webp' }} p={strike?.id === i ? { ...cl, hidden: false, mode: 'idle', dur: 0 } : greet?.id === i ? { ...cl, hidden: false, mode: 'idle', dur: 0, flip: 1 } : { ...cl, hidden: false }} dead={false} egg={false} broom reduce={reduce}
+          stage={{ ...stage, image: stage.image ?? '/assets/2.hamzzi.webp' }} p={strike?.id === i ? { ...cl, hidden: false, mode: 'idle' } : greet?.id === i ? { ...cl, hidden: false, mode: 'idle', flip: 1 } : { ...cl, hidden: false }} dead={false} egg={false} broom reduce={reduce}
           selected={false} bubble={null} greet={greet?.id === i} strike={strike?.id === i}
           onTap={() => cleanerTap(i)} />
       ))}
