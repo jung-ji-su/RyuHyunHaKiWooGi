@@ -21,6 +21,9 @@ import { BgmBar, BgmDialog, IlchonStrip, Guestbook } from './components/MiniHome
 import { useBgm } from './hooks/useBgm';
 import { playlistOf, visitsOf, countVisit } from './lib/minihome';
 import { awayTo, sendHamster, bringHome, rewardPlay } from './lib/hamsterAway';
+import ArcadeDialog from './components/ArcadeDialog';
+import { recordGame, claimDuelWin, duelOf } from './lib/arcade';
+import { walkSprite, dressedSprite } from './lib/pixelSprites';
 import { tryBreed, nameBaby, namingPetOf, breedTriedToday, breedChanceOf, bornOf, BREED, PET_NAME_MAX } from './lib/hamsterEconomy';
 import { keyframes } from '@mui/material/styles';
 import { roomEventOf, ROOM_EVENTS } from './lib/roomEvent';
@@ -39,6 +42,8 @@ const MONEY_KEYS = ['coins', 'ownedItems', 'pets', 'petsRemoved', 'villagePoop',
   'bgm', 'postCoin', 'visits', 'ilchonFor',
   // 햄찌 놀러 보내기(lib/hamsterAway.js): away(놀러 간 곳, 내 필드만 부분 쓰기)·playCoin(같이 놀기 하루 첫 코인)
   'away', 'playCoin',
+  // 햄찌 오락실(lib/arcade.js): 게임 코인(하루 10)·최고 점수·오늘 대결 기록·승리 보너스
+  'gameCoin', 'arcadeBest', 'duel', 'duelWin',
   // 아기 낳기(섹수하기): 하루 1번·실패 누적·태어난 수
   'breed',
   // 예전 창밖 풍경 환불 기록(2026-12-08, refundOldBgs)
@@ -1652,6 +1657,35 @@ export function VillagePage({ currentUser }) {
     catch (e) { console.error('같이 놀기 코인 오류:', e); }
   };
 
+  // ── 햄찌 오락실(2026-12-08): 오락기를 누르면 미니게임. 코인·기록은 lib/arcade.js 트랜잭션(내 문서만), 대결은 상대 기록을 읽기만 한다 ──
+  const [arcade, setArcade] = useState(() => (new URLSearchParams(location.search).get('arcade') ? { start: new URLSearchParams(location.search).get('arcade') === 'duel' ? 'duel' : null } : null));
+  const [arcOther, setArcOther] = useState(null);
+  useEffect(() => {
+    if (!arcade) return;
+    getDoc(doc(db, 'couple_tamagotchi', COUPLE_ID)).then((snap) => setArcOther((snap.exists() ? snap.data() : {})[otherUser] ?? null)).catch((e) => console.error('오락실 상대 기록 오류:', e));
+  }, [arcade]);   // eslint-disable-line react-hooks/exhaustive-deps -- 열 때마다 상대 대결 기록을 새로 읽는다
+  useEffect(() => { const a = new URLSearchParams(location.search).get('arcade'); if (a) setArcade({ start: a === 'duel' ? 'duel' : null }); }, [location.search]);
+  const arcStage = md ? STAGES[Math.max(1, Math.min(md.stage ?? 1, STAGES.length - 1))].name : '아기햄찌';   // 알이면 아기햄찌로
+  const arcOutfit = md ? outfitOf(md) : null;
+  const arcHamster = (f) => dressedSprite(arcStage, arcOutfit, false, f) || walkSprite(arcStage, false, f);
+  const onRecord = async (id, score) => {
+    const r = await recordGame(db, care.docRef, currentUser, today, id, score);
+    if (!r.ok) return r;
+    care.patchMe({ coins: r.coins, gameCoin: r.gameCoin, arcadeBest: r.arcadeBest, ...(id === 'duel' ? { duel: { day: today, score: r.score } } : {}) });
+    if (r.coin > 0) care.showCoinGain(r.coin);
+    if (id === 'duel') {   // 도전장/결과 알림(상대에게)
+      const ob = duelOf(arcOther, today);
+      const content = ob == null ? `🥜 ${currentUser}가 씨앗 먹기 대결에서 ${r.score}개를 먹었어요! 오락실에서 도전해 보세요` : `🥜 씨앗 먹기 대결 결과: ${currentUser} ${r.score} vs ${otherUser} ${ob} — ${r.score > ob ? currentUser + ' 승!' : r.score < ob ? otherUser + ' 승!' : '무승부!'}`;
+      addDoc(collection(db, 'notifications'), { writer: currentUser, type: 'arcade_duel', content, createdAt: serverTimestamp(), isRead: false }).catch((e) => console.error('대결 알림 오류:', e));
+    }
+    return r;
+  };
+  const onDuelWin = async () => {
+    const r = await claimDuelWin(db, care.docRef, currentUser, otherUser, today);
+    if (r.ok) { care.patchMe({ coins: r.coins, gameCoin: r.gameCoin, duelWin: today }); if (r.coin > 0) care.showCoinGain(r.coin); }
+    return r;
+  };
+
   // ── 섹수하기(손님 햄찌 ↔ 방 주인 햄찌, 메인 햄찌끼리만): 누른 사람에게 아기. 판정은 트랜잭션, 결과는 3초 이불 연출 뒤에 반영 ──
   const [shaking, setShaking] = useState(false);
   const [nameLater, setNameLater] = useState(false);
@@ -1858,7 +1892,7 @@ export function VillagePage({ currentUser }) {
             owned={ownedOf(cur.data)} pets={petsOf(cur.data)} poop={cur.data.villagePoop} look={villageOf(cur.data)}
             cleaners={cleanersOf(cur.data)} onPoopClean={visiting ? null : care.cleanVillagePoops}
             outfit={outfitOf(cur.data)} babyOutfit={babyOutfitOf(cur.data)} stages={STAGES} care={visiting ? null : careProps} gifts={gifts} onGift={visiting ? null : openBox} onArrange={visiting ? null : care.arrange} onPhoto={visiting ? null : care.setPhoto} onFrameSide={visiting ? null : care.setFrameSide} music={bgm.playing}
-            guest={roomGuest} mainAway={roomMainAway} event={event} onPlay={roomGuest && !roomGuest.called ? onPlay : null} breed={breedProps} onUnlock={visiting ? null : onUnlock} />
+            guest={roomGuest} mainAway={roomMainAway} event={event} onPlay={roomGuest && !roomGuest.called ? onPlay : null} breed={breedProps} onUnlock={visiting ? null : onUnlock} onArcade={visiting ? null : () => setArcade({ start: null })} />
         ) : (
           <Box sx={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', p: 3, textAlign: 'center' }}>
             <Box>
@@ -1922,6 +1956,7 @@ export function VillagePage({ currentUser }) {
           <Button onClick={saveBabyName} disabled={nameBusy || !nameInput.trim()} sx={{ flex: 2, minHeight: 44, borderRadius: '12px', fontFamily: "'Jua',sans-serif", color: '#fff', bgcolor: '#FF6B9D', '&:hover': { bgcolor: '#E0558A' }, '&.Mui-disabled': { color: '#fff', opacity: 0.5 } }}>이름 짓기</Button>
         </Box>
       </Dialog>
+      {arcade && md && <ArcadeDialog open={!!arcade} start={arcade.start} onClose={() => { setArcade(null); if (new URLSearchParams(location.search).get('arcade')) navigate('/village', { replace: true }); }} me={md} meName={currentUser} otherName={otherUser} other={arcOther} today={today} hamster={arcHamster} onRecord={onRecord} onDuelWin={onDuelWin} />}
       {bgmOpen && md && <BgmDialog open={bgmOpen} onClose={() => setBgmOpen(false)} db={db} docRef={care.docRef} me={currentUser} myData={md} onPatch={care.patchMe} bgm={bgm} />}
       {giftOpen && <VoiceGiftDialog open={giftOpen} toName={otherUser} onSend={sendVoice} onClose={(sentOk) => { setGiftOpen(false); if (sentOk) setVmsg(`🎁 ${otherUser}의 마을에 선물상자를 두고 왔어요! 알림도 갔어요`); }} />}
       {md && <ShopDialog open={!!shopOpen} initialTab={shopOpen === 'wear' ? 'wear' : 'object'} onClose={() => setShopOpen(false)} db={db} docRef={care.docRef} userName={currentUser} me={md} today={today} stageName={myStage?.name} onPurchased={care.patchMe} onEquip={care.equip} onWear={care.wear} />}

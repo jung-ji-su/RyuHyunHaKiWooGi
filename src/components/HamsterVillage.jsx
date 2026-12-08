@@ -982,7 +982,7 @@ function Cloud({ left, top, s }) {
 // fill: 부모(전체 화면 영역)를 가득 채움. readOnly: 구경 모드(조작 없이 말풍선만). visiting: 구경 중 표시(점선 테두리).
 // care: 내 마을에서만 주는 돌봄 정보 {data, canInteract, feedsLeft, snackLeft, cardPoop, onAction(action, opts)}. 보상·한도 계산은 전혀 없고 전부 onAction(공용 handleAction)으로 위임한다. 구경 모드는 null.
 // poop: 저장된 마을 똥(v2 {ts,gen,cln} 또는 옛 {n,at}). cleaners: 청소부 수(처리량). onPoopClean(생성시각[]): 손으로 치우기(내 마을만, 구경 모드는 null).
-export default function HamsterVillage({ onUnlock = null, editTick = 0, editOutside = false, breed = null, guest = null, mainAway = false, event = null, onPlay = null, tod: todProp = null, onFrameSide = null, babyOutfit = null, stages = null, userName, main, stage, owned, pets, fill = false, readOnly = false, visiting = false, poop = null, cleaners = 0, onPoopClean = null, care = null, look = null, gifts = [], onGift = null, onArrange = null, onPhoto = null, music = false, outfit = null }) {
+export default function HamsterVillage({ onArcade = null, onUnlock = null, editTick = 0, editOutside = false, breed = null, guest = null, mainAway = false, event = null, onPlay = null, tod: todProp = null, onFrameSide = null, babyOutfit = null, stages = null, userName, main, stage, owned, pets, fill = false, readOnly = false, visiting = false, poop = null, cleaners = 0, onPoopClean = null, care = null, look = null, gifts = [], onGift = null, onArrange = null, onPhoto = null, music = false, outfit = null }) {
   const ref = useRef(null);
   const [editing, setEditing] = useState(false);    // 꾸미기(배치 편집) 모드
   // 꾸미기 버튼이 미니룸 밖(VillagePage 도구줄)에 있을 때: 누를 때마다 editTick이 올라온다
@@ -1253,6 +1253,7 @@ export default function HamsterVillage({ onUnlock = null, editTick = 0, editOuts
     if (!canObj) return;
     if (objId === 'bed' && breed && !force && !mainAway) { setBedMenu(true); setDuoOpen(false); return; }
     setBedMenu(false);
+    if (objId === 'arcade' && onArcade) { act(objId); onArcade(); return; }   // 오락실(2026-12-08): 햄찌가 오락기로 가고, 게임 화면이 열린다
     const r = act(objId);
     if (r.ok) setBubble(null);
     else if (r.reason === 'busy' && r.by) setBubble({ id: r.by, text: '쳇바퀴 타는 중!' });

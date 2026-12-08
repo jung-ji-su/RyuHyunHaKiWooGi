@@ -956,3 +956,21 @@ function acc(s, p, cx, top, eyes) {
   if (m.eyes === 'w_sunglass' || m.eyes === 'w_heartglass') s.px(eyes.map(([x, y]) => [x, y]), m.eyes === 'w_sunglass' ? '#1e1e24' : '#ff5c8a');
 }
 export const WEAR_ART_IDS = new Set([...Object.keys(HATS), ...Object.keys(WIG), ...Object.keys(CLOTH), ...Object.keys(SHOES), ...Object.keys(HAND), 'w_sunglass', 'w_heartglass', 'w_roundglass', 'w_rainbow_glass', 'w_pacifier', 'w_wings', 'w_cape', 'w_rainbow_cape']);   // economy-test: 상점의 옷마다 그림이 있는지
+
+// 오락실 게임 그림(2026-12-08, components/ArcadeDialog.jsx): 해바라기씨·황금씨·돌·하트·해바라기
+export const gameSprite = (kind) => toUrl(`game:${kind}`, () => {
+  if (kind === 'seed' || kind === 'gseed') {
+    // 해바라기씨: 위는 둥글고 아래로 뾰족한 물방울 + 세로 줄무늬(가로 줄을 넣으면 십자가처럼 보였다). 테두리 자리 1칸씩 비움
+    const g = kind === 'gseed', s = new S(11, 15), a = g ? '#f5c518' : '#2f2a28', b = g ? '#fff3a8' : '#bdb5aa';
+    s.ell(5.5, 5, 3.8, 4.2, a);
+    for (let y = 6; y < 14; y++) { const hw = Math.max(0.5, 3.6 * (1 - (y - 6) / 8)); s.rect(Math.round(5.5 - hw), y, Math.max(1, Math.round(hw * 2)), 1, a); }
+    s.line(4, 2, 4, 9, b).line(7, 2, 7, 9, b).line(5, 10, 5, 11, b);
+    s.set(5, 2, g ? '#ffffff' : '#57504b');
+    if (g) s.px([[6, 4], [6, 5]], '#ffffff');
+    return s.outline(g ? '#8a6200' : '#14100e');
+  }
+  if (kind === 'rock') { const s = new S(14, 10); s.ell(7, 6, 6.6, 4, '#8d8a86').ell(6, 5, 4, 2.4, '#b4b0ab').px([[4, 4], [5, 4]], '#d6d2cd'); return s.outline('#3a3632'); }
+  if (kind === 'heart') { const s = new S(13, 12), c = '#ff6b9d'; s.ell(4, 4, 3, 3, c).ell(9, 4, 3, 3, c); for (let y = 4; y < 11; y++) { const hw = 5.5 * (1 - (y - 4) / 7); s.rect(Math.round(6.5 - hw), y, Math.max(1, Math.round(hw * 2)), 1, c); } s.px([[3, 2], [2, 3], [3, 3]], '#ffd1e0'); return s.outline('#7a2e4a'); }
+  if (kind === 'flower') { const s = new S(16, 16); for (let i = 0; i < 8; i++) { const t = (i / 8) * Math.PI * 2; s.ell(8 + Math.cos(t) * 4.6, 8 + Math.sin(t) * 4.6, 2.4, 2.4, '#f5c518'); } s.ell(8, 8, 3.4, 3.4, '#6b4423').px([[7, 7], [9, 9], [8, 6]], '#3b2614'); return s.outline('#8a6200'); }
+  return new S(1, 1);
+});

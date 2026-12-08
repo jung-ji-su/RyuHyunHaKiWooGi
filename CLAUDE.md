@@ -502,3 +502,10 @@
   - 고친 것: 탭하면 `hereOf`(지금 보이는 자리)에 실제 상태를 세우고, 인사·파업 동안 청소부 걸음을 보류한다(`clPause`). `travel`의 출발점도 hereOf라서 걷던 중 목표가 바뀌어도 거리·속도가 맞다. 멈춤(!active) 분기와 술래잡기에서 잡힐 때도 hereOf를 쓴다.
   - **규칙: 위치를 바꾸며 `dur: 0`을 주려면 그 위치는 반드시 hereOf(지금 보이는 자리)여야 한다.**
   - 측정 방법: chrome-devtools MCP 페이지(앞에 떠 있어 transition이 실제로 돈다)에서 rAF마다 `[data-hid]`의 getBoundingClientRect를 기록했다. 내장 브라우저 창이 숨겨져 있으면 transition이 멈춰서 측정이 안 된다. 실기기 확인 못 함.
+
+## 햄찌 오락실 (2026-12-08, 1.0.238, `lib/arcade.js`·`components/ArcadeDialog.jsx`)
+- 미니룸의 오락기(`arcade`)를 탭하면 햄찌가 가서 동작한 뒤 오락실 창(전체 화면)이 열린다. 게임 4종: 해바라기씨 받기(30초, 끌어서 이동, 금씨 +30·똥 −20) · 쳇바퀴 달리기(탭 점프·2단 점프) · 짝꿍 카드(4×4) · 씨앗 먹기 대결(10초 연타, 비동기 대결).
+- **게임 코인 하루 최대 10**(`ARCADE.cap`, `<유저>.gameCoin {day,n}`), 판당 최대 3(점수 ÷ `coinPer`), 대결은 참가 1 + 이긴 쪽 보너스 2(`duelWin` = 받은 날, 한 번만). 전부 `recordGame`/`claimDuelWin` 트랜잭션, 점수는 `cleanScore`로 게임별 상한(`maxScore`) 안으로 자른다(클라이언트 점수라 조작 가능 — 상한·하루 10으로 피해를 묶음).
+- 최고 기록 `arcadeBest {id: 점수}`, 대결 `duel {day, score}`(하루 1판). 상대가 이미 했으면 결과 알림, 아니면 도전 알림(`arcade_duel` → `/village?arcade=duel`). 필드 전부 MONEY_KEYS.
+- 캔버스는 CSS px 크기, 뒤집기는 캔버스 안 ctx.scale(요소 transform 없음). 루프는 rAF, 탭 숨기면 멈춤. 그림은 `pixelSprites.gameSprite`(씨앗·금씨·돌·하트·꽃) + 햄찌 걷기/옷 그림.
+- 검증: `node arcade-test.mjs` ALL PASS(10), 하네스(402×874)에서 4종 플레이·코인 상한 확인. **실기기 확인 못 함.**

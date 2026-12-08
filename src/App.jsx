@@ -104,7 +104,7 @@ const TOAST_ROUTES = {
   thermo: '/thermo', hug: '/thermo', temp_diff: '/thermo',
   coupon: '/coupons', coupon_used: '/coupons',
   photo: '/photobooth', photo_done: '/photobooth',
-  village_visit: '/village', hamster_visit: '/village', hamster_baby: '/village', voice_gift: '/village', voice_gift_open: '/hamzzigawang',
+  village_visit: '/village', hamster_visit: '/village', hamster_baby: '/village', arcade_duel: '/village?arcade=duel', voice_gift: '/village', voice_gift_open: '/hamzzigawang',
   minihome_ilchon: '/village', minihome_guest: '/village?tab=guest', minihome_reply_mine: '/village?tab=guest', minihome_reply_visit: '/village?home=visit&tab=guest',
   shorts: '/shorts',
 };

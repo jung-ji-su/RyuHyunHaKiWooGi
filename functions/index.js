@@ -125,6 +125,7 @@ const ROUTE = {
   village_visit: `${BASE}/village`,
   hamster_visit: `${BASE}/village`,
   hamster_baby: `${BASE}/village`,
+  arcade_duel: `${BASE}/village?arcade=duel`,
   voice_gift:   `${BASE}/village`,
   voice_gift_open: `${BASE}/hamzzigawang`,
   minihome_ilchon: `${BASE}/village`,
