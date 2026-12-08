@@ -9,7 +9,9 @@ export class ShakeDetector {
     this.o = Object.assign({ threshold: 10, minGap: 0.04, maxGap: 0.32, minPulses: 3, window: 0.95, minDot: -0.25, emitGap: 0.14, gravityTau: 0.35, warmup: 0.3 }, opts);
     this.reset();
   }
-  reset() { this.g = null; this.lastT = null; this.t0 = null; this.pulse = null; this.chain = []; this.lastEmit = -1e9; }
+  // 흔들기 테스트용 누적 통계(판정에는 안 씀): 끝난 펄스(한쪽으로 휙 = 반 번 흔들기) 수, 최대 세기(m/s²)
+  resetStats() { this.stat = { pulses: 0, peak: 0 }; }
+  reset() { this.resetStats(); this.g = null; this.lastT = null; this.t0 = null; this.pulse = null; this.chain = []; this.lastEmit = -1e9; }
   setSensitivity(sens) { this.o.threshold = 10 / Math.max(0.2, sens); }
   // t: 초, (x,y,z): m/s², includesGravity: accelerationIncludingGravity면 true. 흔들기로 판정되면 {strength(0.2~1), peak, pulses, dx, dy} 반환
   push(t, x, y, z, includesGravity = true) {
@@ -38,6 +40,7 @@ export class ShakeDetector {
   }
   _end(t) {
     const o = this.o, p = this.pulse; this.pulse = null;
+    this.stat.pulses += 1; if (p.peak > this.stat.peak) this.stat.peak = p.peak;
     const last = this.chain[this.chain.length - 1];
     if (last) {
       const gap = p.tPeak - last.tPeak, dot = p.dx * last.dx + p.dy * last.dy + p.dz * last.dz;

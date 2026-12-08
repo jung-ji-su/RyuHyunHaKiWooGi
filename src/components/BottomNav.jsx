@@ -1,4 +1,4 @@
-import { useState, useContext, useSyncExternalStore } from 'react';
+import { useState, useContext, useSyncExternalStore, useRef, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { Box, Typography, Drawer } from '@mui/material';
 import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
@@ -15,7 +15,7 @@ import { buri1, buri2, buriCouple } from '../lib/buriAssets';
 import { createBuriPang, vibrate } from '../touchEffects';
 import { UserContext } from '../lib/UserContext';
 import { isSeasonKST } from '../lib/xmas';
-import { getSensorState, subscribeSensor, enableSensor, sensorNeedsPermission } from '../lib/shakeSensor';
+import { getSensorState, subscribeSensor, enableSensor, sensorNeedsPermission, onShake, resetShakeStats, shakeStats } from '../lib/shakeSensor';
 
 const MODE_OPTIONS = [
   { value: 'system', label: '시스템', Icon: SettingsBrightnessIcon },
@@ -58,6 +58,66 @@ function ShakeRow() {
       {denied && (
         <Typography sx={{ mt: 0.75, fontSize: '0.7rem', lineHeight: 1.45, fontFamily: font, color: alpha(B.dark, '88'), textAlign: 'center' }}>
           눌러도 허용 창이 안 뜨면 iOS가 이전 거부를 기억하고 있는 걸 수 있어요. 그럴 땐 홈 화면 앱을 지웠다가 다시 추가해 보세요.
+        </Typography>
+      )}
+    </Box>
+  );
+}
+
+// 3초 흔들기 테스트(2026-12-08): 섹수하기 흔들기 부스트를 만들기 전에 실기기에서 3초에 몇 번 세지는지 잰다.
+// 기존 감지기(shakeDetector) 그대로: "흔들기 N회" = 흔들기 판정 횟수(부스트에 쓸 값), 방향 전환 = 끝난 펄스 수, 최대 세기 = m/s²
+function ShakeTest() {
+  const state = useSyncExternalStore(subscribeSensor, getSensorState, () => 'idle');
+  const [phase, setPhase] = useState('idle');   // idle · count(3·2·1) · shake · done · nosensor
+  const [cd, setCd] = useState(3);
+  const [n, setN] = useState(0);
+  const [res, setRes] = useState(null);
+  const [hist, setHist] = useState([]);
+  const timers = useRef([]);
+  const unsub = useRef(null);
+  useEffect(() => () => { timers.current.forEach(clearTimeout); unsub.current?.(); }, []);
+  if (typeof DeviceMotionEvent === 'undefined' || state === 'unsupported') return null;
+  const font = "'Noto Sans KR',sans-serif";
+  const later = (fn, ms) => timers.current.push(setTimeout(fn, ms));
+  const start = async () => {
+    if (phase === 'count' || phase === 'shake') return;
+    vibrate(10);
+    if (getSensorState() !== 'listening') await enableSensor();   // 버튼 터치 안에서 권한 요청(iOS)
+    if (getSensorState() !== 'listening') { setPhase('nosensor'); return; }
+    setRes(null); setN(0); setPhase('count'); setCd(3);
+    later(() => setCd(2), 1000); later(() => setCd(1), 2000);
+    later(() => {
+      let c = 0;
+      resetShakeStats();
+      unsub.current = onShake(() => { c += 1; setN(c); });
+      setPhase('shake');
+      later(() => {
+        unsub.current?.(); unsub.current = null;
+        const st = shakeStats();
+        const r = { n: c, pulses: st.pulses, peak: Math.round(st.peak * 10) / 10, th: Math.round(st.threshold * 10) / 10 };
+        if (getSensorState() !== 'listening') { setPhase('nosensor'); return; }   // 센서 값이 끝내 안 왔다(데스크톱 등)
+        setRes(r); setHist((h) => [r.n, ...h].slice(0, 5)); setPhase('done'); vibrate(20);
+      }, 3000);
+    }, 3000);
+  };
+  const busy = phase === 'count' || phase === 'shake';
+  return (
+    <Box sx={{ mt: 1, px: 0.5 }}>
+      <Box component="button" type="button" disabled={busy} onClick={start}
+        sx={{ width: '100%', minHeight: 44, borderRadius: '999px', cursor: busy ? 'default' : 'pointer', fontSize: '0.8rem', fontWeight: 700, fontFamily: font,
+          bgcolor: alpha(B.pants, '14'), color: B.pants, border: `1px dashed ${alpha(B.pants, '66')}` }}>
+        {phase === 'count' ? `준비… ${cd}` : phase === 'shake' ? `📳 흔들어요! ${n}회` : phase === 'done' ? '📳 3초 흔들기 테스트 다시 하기' : '📳 3초 흔들기 테스트'}
+      </Box>
+      {phase === 'shake' && <Typography sx={{ mt: 0.75, fontSize: '1.6rem', fontWeight: 800, textAlign: 'center', fontFamily: font, color: B.pants }}>{n}회</Typography>}
+      {phase === 'done' && res && (
+        <Typography sx={{ mt: 0.75, fontSize: '0.76rem', lineHeight: 1.5, fontFamily: font, color: B.dark, textAlign: 'center' }}>
+          흔들기 <b style={{ fontSize: '1.05rem' }}>{res.n}회</b> · 방향 전환 {res.pulses}번 · 최대 세기 {res.peak} (기준 {res.th})
+          {hist.length > 1 && <><br />최근: {hist.join(' / ')}회</>}
+        </Typography>
+      )}
+      {phase === 'nosensor' && (
+        <Typography sx={{ mt: 0.75, fontSize: '0.7rem', lineHeight: 1.45, fontFamily: font, color: alpha(B.dark, '88'), textAlign: 'center' }}>
+          {state === 'denied' ? '동작 센서가 거부돼 있어요. 위 "흔들기 다시 허용하기"를 눌러 주세요.' : '이 기기에서는 동작 센서 값이 안 와요.'}
         </Typography>
       )}
     </Box>
@@ -205,7 +265,7 @@ export default function BottomNav({ logout, colorMode = 'system', setColorMode, 
             {setColorMode && <SegRow label="화면 모드" options={MODE_OPTIONS} value={colorMode} onChange={setColorMode} />}
             <Box>
               {setSeason && <SegRow label="시즌 테마" options={SEASON_OPTIONS.filter((o) => !o.decemberOnly || isSeasonKST())} value={season} onChange={setSeason} />}
-              <ShakeRow />{/* 흔들기 폭발(ShakeBurst)은 모든 테마에서 동작 → 버튼도 테마 무관, 권한 필요한 기기에서만 보임 */}
+              <ShakeRow /><ShakeTest />{/* 흔들기 폭발(ShakeBurst)은 모든 테마에서 동작 → 버튼도 테마 무관, 권한 필요한 기기에서만 보임 */}
             </Box>
             {setColorMode && <Box sx={{ height: '1px', bgcolor: alpha(B.pants, '22') }} />}
             <Box onClick={logout} role="button"

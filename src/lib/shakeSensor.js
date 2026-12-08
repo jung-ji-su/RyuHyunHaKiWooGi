@@ -50,6 +50,9 @@ function bind() {
 function unbind() { if (bound) { window.removeEventListener('devicemotion', onMotion); bound = false; } clearTimeout(watchTimer); }
 
 export const getSensorState = () => state;
+// 흔들기 테스트(더보기 설정): 지금부터 센 펄스 수·최대 세기. 감지 판정에는 영향 없음
+export const resetShakeStats = () => detector?.resetStats();
+export const shakeStats = () => ({ pulses: detector?.stat?.pulses ?? 0, peak: detector?.stat?.peak ?? 0, threshold: detector?.o.threshold ?? 0 });
 export const sensorNeedsPermission = () => needsPermission();
 export const subscribeSensor = (cb) => { stateCbs.add(cb); return () => stateCbs.delete(cb); };
 export const onShake = (cb) => { shakeCbs.add(cb); return () => shakeCbs.delete(cb); };
