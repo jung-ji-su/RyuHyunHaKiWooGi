@@ -7,7 +7,8 @@ import { sendGiftTx, openGiftTx, deleteGiftTx, GIFT, extOf } from './src/lib/voi
 import { claimXmasGift, XMAS_GIFT, kstYmd, seasonFor, isGiftDayKST, isSeasonKST } from './src/lib/xmas.js';
 import { purgeNamelessPets, petsOf, isRealPet } from './src/lib/hamsterEconomy.js';
 import { WALLS, FLOORS, DOORS } from './src/lib/roomArt.js';
-import { OBJ_SIZE, OBJ_MUL } from './src/lib/pixelSprites.js';
+import { OBJ_SIZE, OBJ_MUL, WEAR_ART_IDS } from './src/lib/pixelSprites.js';
+import { putOn, takeOff, cleanOutfit, outfitOf, planWear, WEAR_PARTS } from './src/lib/hamsterEconomy.js';
 import { DIM } from './src/components/villageDecorData.js';
 import { OBJ_ACTIONS } from './src/lib/villageActions.js';
 const ART = { wall: WALLS, floor: FLOORS, door: DOORS };
@@ -171,6 +172,21 @@ check('상품: 벽지·바닥·문 모두 그림이 있다', (() => { const ids 
   check('크리스마스 트리: 12월(KST)에만 판매', planPurchase(rich, 'xmas_tree', '', T, NOW_DEC).ok && planPurchase(rich, 'xmas_tree', '', T, NOW_JAN).error === 'season' && planPurchase(rich, 'xmas_tree', '', T, NOW_NOV).error === 'season' && shopItemsFor('object', [], NOW_JAN).every((i) => i.id !== 'xmas_tree') && shopItemsFor('object', ['xmas_tree'], NOW_JAN).some((i) => i.id === 'xmas_tree'));
   check('새 가구 4종: 그림 크기 = DIM, 동작·기본 칸 있음, 구매 가능', ['table', 'turntable', 'bath', 'xmas_tree'].every((id) => OBJ_SIZE[id] && DIM[id][0] === OBJ_SIZE[id][0] * 2 && DIM[id][1] === OBJ_SIZE[id][1] * 2 && OBJ_ACTIONS[id] && planPurchase(rich, id, '', T, NOW_DEC).ok && placedOf({ ownedItems: [id], village: {} })[0] === id));
   check('욕조 = use(그림 속 목욕), 턴테이블 = 춤', OBJ_ACTIONS.bath.kind === 'use' && OBJ_ACTIONS.turntable.anim === 'dance');
+}
+// 햄찌 옷장(2026-12-08)
+{
+  const WEAR = SHOP_ITEMS.filter((i) => i.cat === 'wear'), rich = { coins: 99999, ownedItems: [] };
+  check('옷: 40종, 부위가 맞고, 전부 도트 그림이 있다', WEAR.length >= 40 && WEAR.every((i) => WEAR_PARTS.includes(i.part) && WEAR_ART_IDS.has(i.id) && i.price > 0 && i.unique), WEAR.filter((i) => !WEAR_ART_IDS.has(i.id)).map((i) => i.id).join());
+  check('옷 구매 = 바로 입는다(같은 부위는 바꿔 입음)', (() => { const r = planPurchase({ ...rich, ownedItems: ['w_cap'], outfit: { head: 'w_cap', eyes: 'zz' } }, 'w_crown', '', T, NOW_DEC); return r.ok && r.patch.outfit.head === 'w_crown' && !r.patch.outfit.eyes && r.patch.ownedItems.includes('w_crown'); })());
+  check('컨셉복 ↔ 상의·하의는 서로 벗긴다', (() => { const a = putOn({ top: 'w_tee', bottom: 'w_jeans', head: 'w_cap' }, 'w_police'); const b = putOn(a, 'w_jeans'); return a.suit === 'w_police' && !a.top && !a.bottom && a.head === 'w_cap' && b.bottom === 'w_jeans' && !b.suit; })());
+  check('벗기·정리: 모르는 id·부위 안 맞는 것·안 산 것 제거', !takeOff({ head: 'w_cap' }, 'w_cap').head && JSON.stringify(cleanOutfit({ head: 'w_tee', top: 'w_tee', zz: 1, suit: 'w_tux' })) === JSON.stringify({ suit: 'w_tux' }) && JSON.stringify(outfitOf({ ownedItems: ['w_cap'], outfit: { head: 'w_cap', eyes: 'w_sunglass' } })) === JSON.stringify({ head: 'w_cap' }));
+  check('입기 저장(planWear): 산 것만', planWear({ ownedItems: ['w_cap'] }, { head: 'w_cap' }).ok && planWear({ ownedItems: ['w_cap'] }, { head: 'w_cap', eyes: 'w_sunglass' }).error === 'notOwned');
+  check('12월 한정 옷(산타 모자·산타 옷·스웨터)', ['w_santa', 'w_santa_suit', 'w_xmas_sweater'].every((id) => planPurchase(rich, id, '', T, NOW_DEC).ok && planPurchase(rich, id, '', T, NOW_JAN).error === 'season'));
+  await reset({ coins: 500, ownedItems: ['w_cap'], outfit: { head: 'w_cap' } });
+  const rw = await purchaseItem(db, ref, U, 'w_tux', '', T); let mw = await mine();
+  check('옷 구매 트랜잭션: 코인 차감 + 소유 + 입기(모자 유지)', rw.ok && mw.coins === 500 - 180 && mw.ownedItems.includes('w_tux') && mw.outfit.suit === 'w_tux' && mw.outfit.head === 'w_cap' && rw.user.outfit.suit === 'w_tux', JSON.stringify(mw));
+  await updateDoc(ref, { [`${U}.outfit`]: { suit: 'w_tux' } }); mw = await mine();
+  check('입기 저장(필드 경로 updateDoc)은 맵을 통째 바꿔 벗은 부위가 지워진다, 코인 무변화', !mw.outfit.head && mw.outfit.suit === 'w_tux' && mw.coins === 320, JSON.stringify(mw));
 }
 check('가격 티어: 작은 물건 ≤ 80, 전부 사면 약 1,900', priceOf('bowl', 0) <= 80 && SHOP_ITEMS.filter((i) => i.price).reduce((a, i) => a + i.price, 0) + T1 + T2 > 1500, String(SHOP_ITEMS.filter((i) => i.price).reduce((a, i) => a + i.price, 0)));
 

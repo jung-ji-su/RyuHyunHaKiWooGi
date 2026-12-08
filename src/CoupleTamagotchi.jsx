@@ -6,7 +6,7 @@ import PetsIcon from '@mui/icons-material/Pets';
 import CelebrationIcon from '@mui/icons-material/Celebration';
 import { motion, AnimatePresence, useAnimation } from 'framer-motion';
 import { db, storage } from './firebase';
-import { doc, getDoc, getDocs, query, where, setDoc, addDoc, collection, serverTimestamp, increment } from 'firebase/firestore';
+import { doc, getDoc, getDocs, query, where, setDoc, updateDoc, addDoc, collection, serverTimestamp, increment } from 'firebase/firestore';
 import { alpha, B } from './lib/constants';
 import { DIARY_BONUS_CAP, diaryBonusFor, fetchTodayDiaryCount } from './lib/diaryBonus';
 import { toIso, isoAddDays, daysBetween } from './lib/date';
@@ -20,7 +20,7 @@ import HamsterVillage from './components/HamsterVillage';
 import { BgmBar, BgmDialog, IlchonStrip, Guestbook } from './components/MiniHome';
 import { useBgm } from './hooks/useBgm';
 import { playlistOf, visitsOf, countVisit } from './lib/minihome';
-import { ownedOf, petsOf, purgeNamelessPets } from './lib/hamsterEconomy';
+import { ownedOf, petsOf, purgeNamelessPets, planWear, outfitOf } from './lib/hamsterEconomy';
 
 const COUPLE_ID = 'jisu_hyunha';
 const USERS = ['지수', '현하'];
@@ -32,7 +32,9 @@ const USERS = ['지수', '현하'];
 // cleaners(청소부 수)는 구매 트랜잭션, poopCoin(마을 똥 하루 코인 기록)은 손으로 치울 때만 쓴다.
 const MONEY_KEYS = ['coins', 'ownedItems', 'pets', 'petsRemoved', 'villagePoop', 'village', 'guest', 'visitSent', 'giftSent', 'giftPending', 'xmasClaim', 'cleaners', 'poopCoin',
   // 햄찌홈피(lib/minihome.js): bgm(산 곡·재생 목록, 구매 트랜잭션)·postCoin(하루 첫 글 코인)·visits(상대가 놀러 온 수)·ilchonFor(일촌명)
-  'bgm', 'postCoin', 'visits', 'ilchonFor'];
+  'bgm', 'postCoin', 'visits', 'ilchonFor',
+  // 옷장(2026-12-08): outfit(입은 옷) — 구매 트랜잭션과 드레스룸 저장(wear)에서만 쓴다
+  'outfit'];
 // 알로 되돌리기·되살리기에서도 그대로 남기는 필드(= MONEY_KEYS 전부)
 const keepMoney = (d) => Object.fromEntries(MONEY_KEYS.map((k) => [k, d?.[k]]));
 const withoutMoney = (d) => { const o = { ...d }; for (const k of MONEY_KEYS) delete o[k]; return o; };
@@ -1238,6 +1240,14 @@ function useHamsterCare(currentUser) {
     commit({ ...all, [currentUser]: { ...all[currentUser], village: plan.village } });
     setDoc(docRef, { [currentUser]: { village: plan.village } }, { merge: true }).catch((e) => console.error('꾸미기 저장 오류:', e));
   };
+  // 옷 입기·벗기(드레스룸) — 산 것만(planWear). outfit 맵을 통째로 바꿔야 벗은 부위가 지워지므로 updateDoc(필드 경로)로 쓴다. 돈과 무관.
+  // justBought: 방금 산 것(구매 트랜잭션 결과가 화면 상태에 아직 안 들어왔을 수 있어서 소유로 쳐 준다 — 서버 판정은 아니고, 규칙상 outfit은 그냥 표시용 필드)
+  const wear = async (outfit, justBought = []) => {
+    const all = allRef.current; if (!all) return false;
+    const me = all[currentUser]; const plan = planWear({ ...me, ownedItems: [...ownedOf(me), ...justBought] }, outfit); if (!plan.ok) return false;
+    commit({ ...all, [currentUser]: { ...me, outfit: plan.outfit } });
+    try { await updateDoc(docRef, { [`${currentUser}.outfit`]: plan.outfit }); return true; } catch (e) { console.error('옷 저장 오류:', e); return false; }
+  };
   // 미니룸 꾸미기: 물건을 다른 칸으로 옮기거나 좌우로 뒤집는다(planArrangeFor). 돈과 무관, village 필드만 쓴다. 결과를 돌려줘 화면이 실패 이유를 보여 준다.
   const arrange = (id, change) => {
     const all = allRef.current; if (!all) return { ok: false };
@@ -1297,7 +1307,7 @@ function useHamsterCare(currentUser) {
   };
 
   return { allData, loading, loadError, retry, evolved, diaryBonus, coinGain, shakeControls, today, docRef, otherUser,
-    handleAction, handleResetPet, handleRevivePet, handleCheer, cleanVillagePoops, patchMe, equip, arrange, setPhoto, syncGuest, markSeen, visit, claimXmas, showCoinGain };
+    handleAction, handleResetPet, handleRevivePet, handleCheer, cleanVillagePoops, patchMe, equip, wear, arrange, setPhoto, syncGuest, markSeen, visit, claimXmas, showCoinGain };
 }
 
 const CareContext = createContext(null);
@@ -1456,8 +1466,8 @@ export default function CoupleTamagotchi({ currentUser }) {
       </motion.div>
 
       <ShopDialog open={shopOpen} onClose={() => setShopOpen(false)} db={db} docRef={care.docRef} userName={currentUser}
-        me={allData[currentUser]} today={today}
-        onPurchased={care.patchMe} onEquip={care.equip} />
+        me={allData[currentUser]} today={today} stageName={STAGES[Math.min(allData[currentUser]?.stage ?? 0, STAGES.length - 1)].name}
+        onPurchased={care.patchMe} onEquip={care.equip} onWear={care.wear} />
     </>
   );
 }
@@ -1630,9 +1640,11 @@ export function VillagePage({ currentUser }) {
       <BgmBar bgm={bgm} mine={!visiting && !!md} onOpen={() => setBgmOpen(true)} />
       <Box sx={{ flex: 1, minHeight: 0, display: tab === 'home' ? 'block' : 'none', position: 'relative', isolation: 'isolate', overflow: 'hidden', borderRadius: '4px', border: '1px solid var(--cy-line)' }}>   {/* 마을 안의 z-index(밤 틴트 2500, 코인 칩 5000)가 상점 모달 위로 나오지 않게 */}
         {/* 코인(내 마을에서만) — 눌러서 상점을 연다 */}
-        {!visiting && md && (
-          <Box sx={{ position: 'absolute', top: 8, left: 10, zIndex: 5000, borderRadius: '999px', bgcolor: alpha(B.cream, 'f0') }}>
-            <CoinPill coins={coinsOf(md)} gain={care.coinGain} onClick={() => setShopOpen(true)} />
+        {!visiting && md && (   // 코인(누르면 상점) + 👗 드레스룸 바로가기(상점의 드레스룸 탭)
+          <Box sx={{ position: 'absolute', top: 8, left: 10, zIndex: 5000, display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <Box sx={{ borderRadius: '999px', bgcolor: alpha(B.cream, 'f0') }}><CoinPill coins={coinsOf(md)} gain={care.coinGain} onClick={() => setShopOpen(true)} /></Box>
+            <Box component="button" type="button" aria-label="드레스룸 열기" onClick={() => setShopOpen('wear')}
+              sx={{ width: 44, height: 44, p: 0, borderRadius: '50%', border: `1.5px solid ${alpha(B.pants, '55')}`, bgcolor: alpha(B.cream, 'f0'), fontSize: '1.25rem', lineHeight: 1, cursor: 'pointer' }}>👗</Box>
           </Box>
         )}
         {/* 위쪽 알림 줄: 상대가 다녀갔다는 표시 + 방금 연 목소리 재생 카드 */}
@@ -1678,7 +1690,7 @@ export function VillagePage({ currentUser }) {
             stage={STAGES[Math.min(cur.data.stage, STAGES.length - 1)]}
             owned={ownedOf(cur.data)} pets={petsOf(cur.data)} poop={cur.data.villagePoop} look={villageOf(cur.data)}
             cleaners={cleanersOf(cur.data)} onPoopClean={visiting ? null : care.cleanVillagePoops}
-            care={visiting ? null : careProps} gifts={gifts} onGift={visiting ? null : openBox} onArrange={visiting ? null : care.arrange} onPhoto={visiting ? null : care.setPhoto} music={bgm.playing} />
+            outfit={outfitOf(cur.data)} care={visiting ? null : careProps} gifts={gifts} onGift={visiting ? null : openBox} onArrange={visiting ? null : care.arrange} onPhoto={visiting ? null : care.setPhoto} music={bgm.playing} />
         ) : (
           <Box sx={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', p: 3, textAlign: 'center' }}>
             <Box>
@@ -1728,7 +1740,7 @@ export function VillagePage({ currentUser }) {
       </Box>
       {bgmOpen && md && <BgmDialog open={bgmOpen} onClose={() => setBgmOpen(false)} db={db} docRef={care.docRef} me={currentUser} myData={md} onPatch={care.patchMe} bgm={bgm} />}
       {giftOpen && <VoiceGiftDialog open={giftOpen} toName={otherUser} onSend={sendVoice} onClose={(sentOk) => { setGiftOpen(false); if (sentOk) setVmsg(`🎁 ${otherUser}의 마을에 선물상자를 두고 왔어요! 알림도 갔어요`); }} />}
-      {md && <ShopDialog open={shopOpen} onClose={() => setShopOpen(false)} db={db} docRef={care.docRef} userName={currentUser} me={md} today={today} onPurchased={care.patchMe} onEquip={care.equip} />}
+      {md && <ShopDialog open={!!shopOpen} initialTab={shopOpen === 'wear' ? 'wear' : 'object'} onClose={() => setShopOpen(false)} db={db} docRef={care.docRef} userName={currentUser} me={md} today={today} stageName={myStage?.name} onPurchased={care.patchMe} onEquip={care.equip} onWear={care.wear} />}
     </Box>
   );
 }

@@ -84,7 +84,7 @@ function stage3() {   // 머리띠 두르고 혀 내민 통통햄찌
   s.px([[10, 15], [22, 15]], C.pink);
   return s.outline(C.ink).rim(C.hny, C.hnyD).rim(C.cream, C.creamD);
 }
-function stage4() {   // 젓가락 든 사람(왕햄찌 단계 그림을 따라)
+function stage4(o = {}) {   // 젓가락 든 사람(왕햄찌 단계 그림을 따라)
   const s = new S(32, 32);
   s.ell(16, 12, 9.5, 9.5, C.hair).rect(6.5, 12, 4, 15, C.hair).rect(21.5, 12, 4, 15, C.hair);
   s.ell(16, 27.5, 8, 6, C.pj);
@@ -92,7 +92,7 @@ function stage4() {   // 젓가락 든 사람(왕햄찌 단계 그림을 따라)
   s.ell(16, 14.5, 6.5, 6.6, C.skin).rect(9, 5, 14, 5, C.hair).px([[10, 10], [13, 10], [17, 10], [21, 10]], C.hair);
   s.px([[12, 15], [13, 15], [19, 15], [20, 15]], C.k).px([[11, 17], [21, 17]], C.pink).set(16, 18, C.pinkD);
   s.ell(7, 21, 1.9, 1.9, C.skin).ell(25, 20, 1.9, 1.9, C.skin);
-  s.line(6, 21, 3, 12, C.pinkD).line(26, 20, 29, 11, C.blue);
+  s.line(6, 21, 3, 12, C.pinkD); if (!o.noStick) s.line(26, 20, 29, 11, C.blue);
   s.ell(16, 30, 4.2, 1.8, C.w).px([[14, 29], [15, 29], [17, 29], [18, 29]], C.woodD);
   return s.outline('#2b1d22').rim(C.skin, C.skinD).rim(C.hair, C.hairL, -1, -1);
 }
@@ -130,7 +130,7 @@ function house(f = 0, busy = false, p = PAL.햄찌) {   // 나무 햄찌집(32×
   if (busy) {   // 문 안에서 얼굴만 내밀고 자는 햄찌 + 지붕 옆으로 떠오르는 Z
     const pet = new S(32, 30), b = f % 2;
     pet.ell(12.6, 20.5, 1.3, 1.3, p.b).ell(19.4, 20.5, 1.3, 1.3, p.b).ell(16, 24.6 - b * 0.4, 4.1, 3.4, p.b).ell(16, 26, 2.6, 1.4, p.l);
-    pet.px([[13, 24], [14, 24], [18, 24], [19, 24]], C.k).set(16, 25, C.pink);
+    pet.px([[13, 24], [14, 24], [18, 24], [19, 24]], C.k).set(16, 25, C.pink); acc(pet, p, 16, 20 - b, [[13, 24], [14, 24], [18, 24], [19, 24]]);
     s.blit(pet.outline(C.ink).rim(p.b, p.d));
     [[23, 9], [26, 5], [28, 1]].forEach(([x, y], i) => { if (f % 3 >= i) Z4(s, x, y, '#5891c6'); });
   }
@@ -145,11 +145,11 @@ function wheel(f = 0, busy = false, p = PAL.햄찌) {   // 쳇바퀴(31×40, 기
   s.outline(C.ink).rim(C.ylw, C.ylwD);
   if (busy) {   // 바퀴 안 바닥에서 앞으로 달리는 햄찌(옆모습) — 다리를 번갈아 내딛고 몸이 통통 튄다
     const pet = new S(31, 40), b = f % 2, y = 22.5 - b * 0.6;
-    pet.ell(14, y, 5.6, 3.6, p.b).ell(13.5, y + 1.4, 3.6, 1.6, p.l).ell(19.2, y - 1.2, 3, 2.7, p.b).ell(18, y - 3.6, 1.1, 1.1, p.b);
+    pet.ell(14, y, 5.6, 3.6, p.m?.c ?? p.b).ell(13.5, y + 1.4, 3.6, 1.6, p.m?.cl ?? p.l).ell(19.2, y - 1.2, 3, 2.7, p.b).ell(18, y - 3.6, 1.1, 1.1, p.b);
     pet.set(20, Math.round(y - 2), C.k).set(22, Math.round(y - 1), C.pink).set(8, Math.round(y - 1), p.b);
     const feet = b ? [[11, 26], [12, 27], [17, 25], [18, 25]] : [[10, 25], [11, 25], [16, 26], [17, 27]];
-    pet.px(feet, p.d);
-    s.blit(pet.outline(C.ink).rim(p.b, p.d));
+    pet.px(feet, p.d); acc(pet, p, 19, Math.round(y - 5), [[20, Math.round(y - 2)]]);
+    s.blit(pet.outline(C.ink).rim(p.b, p.d).rim(p.m?.c ?? p.b, p.m?.cd ?? p.d));
     if (b) s.px([[3, 21], [2, 23], [4, 25]], C.w);   // 바람 선
   }
   return s;
@@ -247,7 +247,7 @@ const O = {
 const Z4 = (s, x, y, c) => s.px([[x, y], [x + 1, y], [x + 2, y], [x + 2, y + 1], [x + 1, y + 2], [x, y + 3], [x + 1, y + 3], [x + 2, y + 3]], c);
 function heartAt(s, cx, top, r, c) { s.ell(cx - r * 0.55, top + r * 0.55, r * 0.6, r * 0.6, c).ell(cx + r * 0.55, top + r * 0.55, r * 0.6, r * 0.6, c); for (let y = Math.round(top + r * 0.6); y < top + r * 1.9; y++) { const half = (top + r * 1.9 - y) * 0.95; s.rect(Math.round(cx - half), y, Math.round(half * 2), 1, c); } }
 // 누워 있는 햄찌(소파·침대 위), 눈 감고 숨쉬기
-function sleeper(s, x, y, b, p) { s.ell(x + 9, y + 1 - b * 0.4, 8, 3.4, p.b).ell(x + 9, y - 0.5 - b * 0.4, 5.5, 1.6, p.l).ell(x, y, 3.6, 3.2, p.b).ell(x - 1, y - 3, 1.3, 1.3, p.b).px([[x - 2, y], [x - 1, y]], C.k).set(x + 1, y + 1, C.pink); }
+function sleeper(s, x, y, b, p) { s.ell(x + 9, y + 1 - b * 0.4, 8, 3.4, p.m?.c ?? p.b).ell(x + 9, y - 0.5 - b * 0.4, 5.5, 1.6, p.m?.cl ?? p.l).ell(x, y, 3.6, 3.2, p.b).ell(x - 1, y - 3, 1.3, 1.3, p.b).px([[x - 2, y], [x - 1, y]], C.k).set(x + 1, y + 1, C.pink); acc(s, p, x - 0.5, y - 4, [[x - 2, y], [x - 1, y]]); }
 
 const OBJ = {
   bowl: () => { const s = new S(23, 13); s.rect(2, 6, 19, 4, O.bowl).ell(11.5, 9.5, 9.5, 3, O.bowl).ell(11.5, 5.5, 10, 2.2, O.bowlL).ell(11.5, 4.6, 7.5, 2, O.seed).px([[8, 4], [12, 3], [15, 5], [10, 5]], O.seedD); return s.outline(C.ink).rim(O.bowl, O.bowl === O.bowlL ? O.bowl : '#b9503f'); },
@@ -264,7 +264,7 @@ const OBJ = {
     s.line(3, l, 49, r, O.plank).line(3, l + 1, 49, r + 1, O.plank).line(3, l + 2, 49, r + 2, O.plankD);
     s.rect(5, l - 4, 2, 5, O.seat).rect(45, r - 4, 2, 5, O.seat);
     s.outline(C.ink);
-    if (busy) { const pet = new S(52, 23); pet.ell(12, l - 3.5, 4.5, 3.6, p.b).ell(12, l - 2.6, 2.6, 2, p.l).ell(9.5, l - 7, 1.2, 1.2, p.b).ell(14.5, l - 7, 1.2, 1.2, p.b).px([[11, l - 5], [13, l - 5]], C.k).set(12, l - 4, C.pink); s.blit(pet.outline(C.ink).rim(p.b, p.d)); if (up === 1) s.px([[18, l - 8], [20, l - 9]], C.ylw); }
+    if (busy) { const pet = new S(52, 23); pet.ell(12, l - 3.5, 4.5, 3.6, p.b).ell(12, l - 2.6, 2.6, 2, p.l).ell(9.5, l - 7, 1.2, 1.2, p.b).ell(14.5, l - 7, 1.2, 1.2, p.b).px([[11, l - 5], [13, l - 5]], C.k).set(12, l - 4, C.pink); acc(pet, p, 12, l - 8, [[11, l - 5], [13, l - 5]]); s.blit(pet.outline(C.ink).rim(p.b, p.d)); if (up === 1) s.px([[18, l - 8], [20, l - 9]], C.ylw); }
     return s;
   },
   fence: () => { const s = new S(44, 15); s.rect(0, 5, 44, 2, O.rail).rect(0, 10, 44, 2, O.rail); for (let x = 1; x < 44; x += 5) s.rect(x, 2, 3, 13, O.fence).set(x + 1, 1, O.fence); s.only(O.fence, (x) => (x - 1) % 5 === 2, O.fenceD); return s.outline('#a07a52'); },
@@ -284,7 +284,7 @@ const OBJ = {
     if (busy) front.rect(14, 14, 16, 4, O.blanket).only(O.blanket, (x) => x % 3 === 0, O.blanketD);
     front.outline(C.ink).rim(O.sofa, O.sofaD);
     s.blit(back);
-    if (busy) { const pet = new S(42, 28); sleeper(pet, 11, 12, f % 2, p); s.blit(pet.outline(C.ink).rim(p.b, p.d)); }
+    if (busy) { const pet = new S(42, 28); sleeper(pet, 11, 12, f % 2, p); s.blit(pet.outline(C.ink).rim(p.b, p.d).rim(p.m?.c ?? p.b, p.m?.cd ?? p.d)); }
     s.blit(front);
     if (busy) [[16, 2], [20, 0], [24, -2]].forEach(([x, y], i) => { if (f % 3 >= i) Z4(s, x, y + 2, O.blanketD); });
     return s;
@@ -298,7 +298,7 @@ const OBJ = {
     top.only(O.heart, (x, y) => y > 18 && (x + y) % 4 === 0, O.heartD);
     top.outline(C.ink);
     s.blit(b);
-    if (busy) { const pet = new S(42, 34); pet.ell(12, 16, 3.6, 3.2, p.b).ell(11, 13, 1.3, 1.3, p.b).ell(14.5, 13.5, 1.3, 1.3, p.b).px([[10, 16], [11, 16]], C.k).set(13, 17, C.pink); s.blit(pet.outline(C.ink).rim(p.b, p.d)); }
+    if (busy) { const pet = new S(42, 34); pet.ell(12, 16, 3.6, 3.2, p.b).ell(11, 13, 1.3, 1.3, p.b).ell(14.5, 13.5, 1.3, 1.3, p.b).px([[10, 16], [11, 16]], C.k).set(13, 17, C.pink); acc(pet, p, 12.5, 12, [[10, 16], [11, 16]]); s.blit(pet.outline(C.ink).rim(p.b, p.d)); }
     s.blit(top);
     if (busy) [[16, 8], [20, 6], [24, 4]].forEach(([x, y], i) => { if (f % 3 >= i) Z4(s, x, y, O.blanketD); });
     return s;
@@ -311,9 +311,10 @@ const OBJ = {
     s.blit(rig);
     if (busy) {
       const pet = new S(48, 42);
-      pet.ell(25, 24, 9, 4, p.b).ell(25, 22, 6.8, 2.2, p.l).ell(14.5, 23, 4, 3.6, p.b).ell(13.5, 20, 1.4, 1.4, p.b).set(13, 23, C.k).set(11, 24, C.pink).px([[34, 20], [35, 19], [33, 20]], p.l);
+      pet.ell(25, 24, 9, 4, p.m?.c ?? p.b).ell(25, 22, 6.8, 2.2, p.m?.cl ?? p.l).ell(14.5, 23, 4, 3.6, p.b).ell(13.5, 20, 1.4, 1.4, p.b).set(13, 23, C.k).set(11, 24, C.pink).px([[34, 20], [35, 19], [33, 20]], p.l);
       pet.line(20, 21, 20, by + 2, p.b).line(29, 21, 29, by + 2, p.b).ell(20, by + 1, 1.4, 1.4, p.l).ell(29, by + 1, 1.4, 1.4, p.l);
-      s.blit(pet.outline(C.ink).rim(p.b, p.d));
+      acc(pet, p, 14, 19, [[13, 23]]);
+      s.blit(pet.outline(C.ink).rim(p.b, p.d).rim(p.m?.c ?? p.b, p.m?.cd ?? p.d));
     }
     bar.rect(4, by, 40, 1, C.steel).rect(6, by - 4, 3, 9, O.iron).rect(39, by - 4, 3, 9, O.iron).rect(9, by - 3, 2, 7, O.ironL).rect(37, by - 3, 2, 7, O.ironL).outline(C.ink);
     s.blit(bar);
@@ -321,7 +322,7 @@ const OBJ = {
     return s;
   },
   tent: (f, busy, p) => { const s = new S(40, 31); for (let y = 2; y < 29; y++) { const half = (y - 1) * 0.72; s.rect(Math.round(20 - half), y, Math.round(half * 2), 1, O.tent); } for (let y = 13; y < 29; y++) { const half = (y - 12) * 0.45; s.rect(Math.round(20 - half), y, Math.max(1, Math.round(half * 2)), 1, O.tentD); } s.line(20, 2, 20, 12, O.tentL).line(4, 28, 13, 15, O.tentL).set(20, 0, C.woodD).set(20, 1, C.woodD); s.rect(0, 29, 40, 1, C.woodD); s.outline(C.ink).rim(O.tent, '#3a7a33');
-    if (busy) { const pet = new S(40, 31), b = f % 2; pet.ell(17.4, 22, 1.2, 1.2, p.b).ell(22.6, 22, 1.2, 1.2, p.b).ell(20, 25.4 - b * 0.4, 3.8, 3.1, p.b).ell(20, 26.8, 2.4, 1.3, p.l).px([[17, 25], [18, 25], [21, 25], [22, 25]], C.k).set(20, 26, C.pink); s.blit(pet.outline(C.ink).rim(p.b, p.d)); [[27, 10], [30, 6], [33, 2]].forEach(([x, y], i) => { if (f % 3 >= i) Z4(s, x, y, '#5891c6'); }); }
+    if (busy) { const pet = new S(40, 31), b = f % 2; pet.ell(17.4, 22, 1.2, 1.2, p.b).ell(22.6, 22, 1.2, 1.2, p.b).ell(20, 25.4 - b * 0.4, 3.8, 3.1, p.b).ell(20, 26.8, 2.4, 1.3, p.l).px([[17, 25], [18, 25], [21, 25], [22, 25]], C.k).set(20, 26, C.pink); acc(pet, p, 20, 21 - b, [[17, 25], [18, 25], [21, 25], [22, 25]]); s.blit(pet.outline(C.ink).rim(p.b, p.d)); [[27, 10], [30, 6], [33, 2]].forEach(([x, y], i) => { if (f % 3 >= i) Z4(s, x, y, '#5891c6'); }); }
     return s; },
   arcade: (f) => { const s = new S(18, 33); s.rect(2, 2, 14, 30, O.cab).rect(2, 2, 14, 4, O.seat).rect(4, 8, 10, 8, O.scr).rect(1, 18, 16, 3, O.cabL).set(5, 17, O.cap).set(5, 16, C.k).set(10, 19, C.blue).set(13, 19, O.heart); const t = f % 2; s.px(t ? [[6, 10], [7, 10], [10, 13], [11, 12]] : [[8, 11], [9, 11], [6, 13], [12, 10]], '#6cc47a').set(9 + t, 14, O.heart); s.only(O.cab, (x) => x === 3, O.cabL); return s.outline(C.ink); },
   // 밥상 세트(2026-12-08) — 먹이통·물병을 합친 낮은 밥상
@@ -360,7 +361,7 @@ const OBJ = {
     s.blit(tub);
     if (busy) {
       const pet = new S(40, 30), b = f % 2;
-      const y = 7 - b; pet.ell(15, y, 4.8, 4, p.b).ell(15, y + 1.6, 3, 1.6, p.l).ell(11.2, y - 3.4, 1.4, 1.4, p.b).ell(18.8, y - 3.4, 1.4, 1.4, p.b).px([[12, y], [13, y], [17, y], [18, y]], C.k).set(15, y + 1, C.pink).px([[11, y + 1], [19, y + 1]], C.pink);
+      const y = 7 - b; pet.ell(15, y, 4.8, 4, p.b).ell(15, y + 1.6, 3, 1.6, p.l).ell(11.2, y - 3.4, 1.4, 1.4, p.b).ell(18.8, y - 3.4, 1.4, 1.4, p.b).px([[12, y], [13, y], [17, y], [18, y]], C.k).set(15, y + 1, C.pink).px([[11, y + 1], [19, y + 1]], C.pink); acc(pet, p, 15, y - 5, [[12, y], [13, y], [17, y], [18, y]]);
       s.blit(pet.outline(C.ink).rim(p.b, p.d));
       [[5, 11.5, 3], [10, 12.5, 2.4], [21, 12, 3], [27, 12.5, 2.6], [32, 11.5, 3]].forEach(([x, y, rr]) => foam.ell(x, y, rr, rr * 0.8, C.w));
       const up = [[24, 6], [27, 3], [9, 5], [21, 1]];
@@ -392,4 +393,180 @@ export const OBJ_ANIM = { turntable: { frames: 4, ms: 260, busyOnly: true }, bat
 export const OBJ_MUL = { house: 1.45, wheel: 1.45 };
 export const OBJ_SIZE = Object.fromEntries(Object.keys(OBJ).map((k) => { const s = OBJ[k](0, false, PAL.햄찌); return [k, [s.w, s.h]]; }));
 // who = 쓰는 햄찌의 진화 단계 이름(그림 속 햄찌 색)
-export const objSprite = (id, { flip = false, frame = 0, busy = false, who = '햄찌' } = {}) => (OBJ[id] ? toUrl(`o:${id}:${frame}:${busy ? 1 : 0}:${busy ? who : ''}`, () => OBJ[id](frame, busy, palOf(who)), flip) : null);
+export const objSprite = (id, { flip = false, frame = 0, busy = false, who = '햄찌', outfit = null } = {}) => {
+  if (!OBJ[id]) return null;
+  const m = busy ? miniOf(outfit) : null;   // 옷 입은 메인 햄찌가 쓰는 중이면 가구 속 햄찌도 모자·안경·옷 색을 따라간다
+  return toUrl(`o:${id}:${frame}:${busy ? 1 : 0}:${busy ? who : ''}:${m ? okey(outfit) : ''}`, () => OBJ[id](frame, busy, m ? { ...palOf(who), m } : palOf(who)), flip);
+};
+
+// ── 햄찌 옷장(2026-12-08) — 진화 단계 그림(32×32) 위에 옷을 겹쳐 그린다. 결과는 40×40(위로 8, 좌우 4 여백: 모자·풍선·날개 자리).
+// 상의·하의·컨셉복은 단계마다 정한 "몸 영역"(DRESS.top/bot)의 픽셀만 옷 무늬로 다시 칠해서 몸 모양을 그대로 따른다(새 외곽선 불필요).
+// 모자·가발·신발·소품·날개는 따로 그린 뒤 외곽선을 둘러 겹친다. 뒷모습은 backOf 뒤에 같은 규칙(안경은 안 보임, 망토·날개는 앞으로).
+// 걷기는 다 입힌 그림에 stepOf를 적용하므로 신발이 발과 같이 들린다. 좌표는 32×32 기준(그릴 때 +OX, +OY).
+export const DRESS_PAD = { w: 40, h: 40, ox: 4, oy: 8 };
+const OX = 4, OY = 8;
+const hex2 = (n) => n.toString(16).padStart(2, '0');
+const mixHex = (a, b, k) => { const x = parseInt(a.slice(1), 16), y = parseInt(b.slice(1), 16); const ch = (s) => Math.round(((x >> s) & 255) * (1 - k) + ((y >> s) & 255) * k); return '#' + hex2(ch(16)) + hex2(ch(8)) + hex2(ch(0)); };
+const dk = (c, k = 0.22) => mixHex(c, '#000000', k), lt = (c, k = 0.35) => mixHex(c, '#ffffff', k);
+const isPj = (c) => c === C.pj || c === C.pjD;
+const DRESS = {   // hat [cx, 챙 y, 반폭] · eye [y, 높이, 왼눈 x, 오른눈 x] · top/bot(x, y, 색) → 옷 영역 · feet/fr 신발 · hand 소품 잡는 점 · neck 목 · wig 가발
+  아기햄찌: { hat: [16, 7, 5.5], eye: [14, 2, 12, 19], top: (x, y) => y >= 21 && y <= 26, bot: (x, y) => y >= 27, feet: [[12.5, 29.6], [19.5, 29.6]], fr: [2.6, 1.4], hand: [25, 21], neck: 20, wig: { b: 8, hw: 6.5, len: 10 } },
+  햄찌: { hat: [16, 8, 6.5], eye: [12, 2, 11, 20], top: (x, y, c) => y >= 19 && y <= 24 && c !== C.orL, bot: (x, y, c) => y >= 25 && c !== C.pink, feet: [[12, 29], [20, 29]], fr: [2.8, 1.5], hand: [6, 14], neck: 17, wig: { b: 8, hw: 7, len: 10 } },
+  통통햄찌: { hat: [16, 9, 7], eye: [12, 2, 11, 20], top: (x, y, c) => y >= 20 && y <= 25 && !(c === C.cream && x >= 25), bot: (x, y, c) => y >= 26 && c !== C.pink, feet: [[12, 29.5], [20, 29.5]], fr: [2.8, 1.4], hand: [4, 10], neck: 18, wig: { b: 8, hw: 7.5, len: 10 } },
+  왕햄찌: { hat: [16, 5, 8], eye: [15, 1, 12, 19], top: (x, y, c) => isPj(c) && y <= 27, bot: (x, y, c) => isPj(c) && y >= 28, feet: [[13.5, 30.3], [18.5, 30.3]], fr: [2.4, 1.5], hand: [25, 20], neck: 22, hair: true },
+  전설햄찌: { hat: [16, 6, 7.5], eye: [17, 1, 12, 18], top: (x, y, c) => c === C.grn || c === C.grnL || c === '#2c7a3d', bot: (x, y, c) => (c === C.pur || c === C.purL || c === C.purD) && y >= 28, feet: [[12.5, 30.6], [19.5, 30.6]], fr: [2.6, 1.3], hand: [25, 25], neck: 24, wig: { b: 13, hw: 7, len: 9, noDome: true } },
+};
+// 옷 무늬: (x, y, r) → 색. r = { y0, y1, cx, part: 'top'|'bot' } (32×32 기준 좌표)
+const CLOTH = {
+  w_tee: (x, y) => (y % 2 ? '#3d5a9e' : '#f5f5f5'),
+  w_hoodie: (x, y, r) => (y <= r.y0 + 1 && (x === r.cx - 2 || x === r.cx + 2) ? '#f5f5f5' : y >= r.y1 - 1 && Math.abs(x - r.cx) <= 3 ? '#8f72c4' : '#a98ad8'),
+  w_hawaii: (x, y) => ((x * 3 + y * 5) % 7 === 0 ? '#ffd34d' : (x * 5 + y * 3) % 9 === 0 ? '#ff7f9e' : '#2fa7a0'),
+  w_xmas_sweater: (x, y, r) => (y === r.y0 + 1 && x % 2 ? '#f5f5f5' : y === r.y1 - 1 && x % 3 === 0 ? '#2e8b57' : y === r.y0 + 3 && x % 4 === 1 ? '#f5d63a' : '#c8463c'),
+  w_shorts: (x, y, r) => (x === r.cx ? '#c08e4e' : '#d9a866'),
+  w_jeans: (x, y, r) => (x === r.cx ? '#3a5f9a' : y === r.y0 ? '#36568c' : '#4a74b8'),
+  w_skirt: (x, y) => ((x >> 1) % 2 ? (y % 2 ? '#b83b37' : '#d9534f') : x % 4 === 0 ? '#f2d16b' : '#d9534f'),
+  w_prison: (x, y, r) => (r.part === 'top' && y === r.y0 + 2 && x >= r.cx - 4 && x <= r.cx - 1 ? '#f6e27a' : y % 2 ? '#2b2b2b' : '#f1f1f1'),
+  w_lingerie: (x, y, r) => (r.part === 'top' && y === r.y0 ? (x % 2 ? '#ffffff' : '#f6c6d8') : r.part === 'top' && y === r.y0 + 1 && x === r.cx ? '#e05b8a' : r.part === 'bot' && y === r.y1 && (x + y) % 2 ? '#ffffff' : '#f6c6d8'),
+  w_santa_suit: (x, y, r) => (r.part === 'top' && y === r.y0 ? '#ffffff' : r.part === 'bot' && y === r.y0 ? (x === r.cx || x === r.cx + 1 ? '#f5c518' : '#2b2b2b') : r.part === 'bot' && y === r.y1 ? '#ffffff' : '#d33b3b'),
+  w_police: (x, y, r) => (r.part === 'top' && (y === r.y0 + 1 || y === r.y0 + 2) && x === r.cx - 3 ? '#f5c518' : r.part === 'top' && x === r.cx ? '#f5c518' : r.part === 'bot' && y === r.y0 ? '#1b1b1b' : r.part === 'bot' ? '#22305e' : '#2c3e78'),
+  w_fire: (x, y, r) => ((r.part === 'top' && y === r.y1 - 1) || (r.part === 'bot' && y === r.y0 + 1) ? '#dfe6e9' : (r.part === 'top' && y === r.y1) || (r.part === 'bot' && y === r.y0 + 2) ? '#f5d63a' : '#d9a441'),
+  w_tux: (x, y, r) => (r.part === 'top' && Math.abs(x - r.cx) <= Math.max(0, 3 - (y - r.y0)) + 0.5 ? (y === r.y0 && Math.abs(x - r.cx) === 1 ? '#c8463c' : '#f5f5f5') : '#2a2a32'),
+  w_hanbok: (x, y, r) => (r.part === 'top' ? ((x === r.cx + 1 || x === r.cx + 2) && y >= r.y0 + 1 && y <= r.y0 + 3 ? '#d6334a' : y === r.y0 ? '#f5f5f5' : '#f7d65a') : y === r.y1 ? '#c22d52' : '#e0426a'),
+  w_princess: (x, y, r) => (r.part === 'top' ? (y === r.y0 ? '#ffffff' : y === r.y0 + 1 && x === r.cx ? '#f5c518' : '#f7a8c8') : '#f28bb5'),
+};
+const FLARE = { w_princess: ['#f28bb5', '#ffffff'], w_hanbok: ['#e0426a', '#c22d52'], w_skirt: ['#d9534f', null] };
+// 위가 둥근 반원(모자 몸통) — 밑줄이 b
+function dome(L, cx, b, rx, ry, c) { for (let y = Math.floor(b - ry); y <= b; y++) for (let x = Math.floor(cx - rx); x <= Math.ceil(cx + rx); x++) { const dx = (x + 0.5 - cx) / rx, dy = (y + 0.5 - b) / ry; if (dx * dx + dy * dy <= 1) L.set(x, y, c); } }
+function arc(L, cx, b, hw, h, c, fn) { for (let dx = -Math.floor(hw); dx <= Math.floor(hw); dx++) { const y = b - Math.round(Math.sqrt(Math.max(0, 1 - (dx / hw) ** 2)) * h); L.set(cx + dx, y, c); if (fn) fn(cx + dx, y); } }
+const HATS = {
+  w_cap: (L, cx, b, hw, back) => { dome(L, cx, b, hw, 4.2, '#3f6fc6'); L.set(cx, b - 4, '#2c4f94'); if (!back) { L.px([[cx - 1, b - 2], [cx, b - 2]], '#ffffff'); L.rect(Math.round(cx - hw - 1), b, Math.round(hw * 2 + 3), 1, '#2c4f94'); } },
+  w_beanie: (L, cx, b, hw) => { dome(L, cx, b, hw + 0.5, 5, '#e0553f'); L.only('#e0553f', (x, y) => y < b - 1 && x % 3 === 0, '#c4432f'); for (let x = Math.round(cx - hw - 0.5); x <= Math.round(cx + hw + 0.5); x++) { L.set(x, b, x % 2 ? '#f2efe8' : '#d9d2c7'); L.set(x, b - 1, x % 2 ? '#f2efe8' : '#d9d2c7'); } L.ell(cx, b - 5.6, 1.9, 1.9, '#f2efe8'); },
+  w_ribbon: (L, cx, b, hw) => { arc(L, cx, b, hw, 3.4, '#f26b9a'); const bx = cx + hw - 2, by = b - 3; L.ell(bx - 2.3, by, 2.2, 1.8, '#f26b9a').ell(bx + 2.3, by, 2.2, 1.8, '#f26b9a').ell(bx, by, 1, 1, '#d94c7e').px([[bx - 3, by - 1], [bx + 3, by - 1]], '#ffb3cc'); },
+  w_flower: (L, cx, b, hw) => { arc(L, cx, b, hw, 3, '#4f9a45'); const cols = ['#f7a8c8', '#fff3a0', '#ffffff', '#f58cc0', '#a7d8ff']; [-hw + 1, -hw / 2, 0, hw / 2, hw - 1].forEach((dx, i) => { const y = b - Math.round(Math.sqrt(Math.max(0, 1 - (dx / hw) ** 2)) * 3); L.ell(cx + dx, y - 0.5, 1.5, 1.4, cols[i]); L.set(cx + dx, y - 1, '#f5c518'); }); },
+  w_crown: (L, cx, b, hw) => { const x0 = Math.round(cx - hw + 1), w = Math.round(hw * 2 - 1); L.rect(x0, b - 2, w, 3, '#f5c518'); [x0, Math.round(cx), x0 + w - 1].forEach((sx) => { L.rect(sx - 1, b - 3, 3, 1, '#f5c518'); L.set(sx, b - 4, '#f5c518'); L.set(sx, b - 5, '#fff3a0'); }); L.px([[Math.round(cx), b - 1]], '#e8384f').px([[x0 + 2, b - 1], [x0 + w - 3, b - 1]], '#3f9be0').set(x0 + 1, b - 2, '#fff3a0'); },
+  w_santa: (L, cx, b, hw) => { dome(L, cx, b, hw, 4, '#d33b3b'); for (let i = 0; i < 6; i++) L.ell(cx + 1.5 + i * 0.95, b - 4 - i * 0.55, Math.max(0.9, 3 - i * 0.42), 1.4, '#d33b3b'); L.rect(Math.round(cx - hw - 0.5), b - 1, Math.round(hw * 2 + 2), 2, '#ffffff'); L.ell(cx + 7.4, b - 7.2, 1.9, 1.9, '#ffffff'); },
+  w_frog: (L, cx, b, hw, back) => { dome(L, cx, b, hw + 0.5, 4.6, '#6cc24a'); L.ell(cx - 3.6, b - 4.6, 2.3, 2.3, '#6cc24a').ell(cx + 3.6, b - 4.6, 2.3, 2.3, '#6cc24a'); if (!back) { L.ell(cx - 3.6, b - 4.8, 1.3, 1.3, '#ffffff').ell(cx + 3.6, b - 4.8, 1.3, 1.3, '#ffffff').px([[Math.round(cx - 3.6), b - 5], [Math.round(cx + 3.6), b - 5]], C.k); L.px([[cx - 2, b - 1], [cx - 1, b], [cx, b], [cx + 1, b], [cx + 2, b - 1]], '#e05b8a'); } },
+};
+const WIG = { w_wig_blonde: ['#f4d06f', '#d9b04a'], w_wig_twin: ['#f58cc0', '#d9679f'], w_wig_afro: ['#5a3a26', '#7a5236'] };
+function wigLayer(L, id, st, back) {   // 햄찌 단계(머리가 몸에 붙은 모양): 위를 덮는 머리 + 양옆 머리/양갈래/뽀글
+  const [col, dkc] = WIG[id], { b, hw, len, noDome } = st.wig, cx = 16 + OX, by = b + OY;
+  if (id === 'w_wig_afro') {
+    if (noDome) { L.ell(cx - hw - 1, by + 3, 3, 5, col).ell(cx + hw + 1, by + 3, 3, 5, col); }
+    else for (let y = Math.floor(by - 7.5); y <= by + 2; y++) for (let x = Math.floor(cx - hw - 4); x <= Math.ceil(cx + hw + 4); x++) { const dx = (x + 0.5 - cx) / (hw + 3.6), dy = (y + 0.5 - (by - 1)) / 6.6; if (dx * dx + dy * dy <= 1 && (y <= by || Math.abs(x + 0.5 - cx) > hw - 1)) L.set(x, y, col); }
+    L.only(col, (x, y) => (x * 2 + y) % 5 === 0, dkc);
+    return;
+  }
+  if (!noDome) {
+    dome(L, cx, by + 1, hw + 1.5, 5.2, col);
+    if (!back) for (let x = Math.round(cx - hw); x <= Math.round(cx + hw); x++) L.set(x, by + 2, x % 3 === 0 ? dkc : col);
+    else L.rect(Math.round(cx - hw - 1), by, Math.round(hw * 2 + 3), Math.round(len * 0.7), col);
+  }
+  if (id === 'w_wig_blonde') { L.rect(Math.round(cx - hw - 2), by, 3, len, col).rect(Math.round(cx + hw), by, 3, len, col); L.only(col, (x, y) => y > by + 1 && x % 2 === 0, dkc); }
+  else { L.ell(cx - hw - 2.6, by + 5, 2.3, 4.6, col).ell(cx + hw + 2.6, by + 5, 2.3, 4.6, col); L.ell(cx - hw - 1.2, by + 1.4, 1.2, 1.2, '#ffe066').ell(cx + hw + 1.2, by + 1.4, 1.2, 1.2, '#ffe066'); }
+}
+const SHOES = {
+  w_sneakers: (L, x, y, rx, ry) => { L.ell(x, y, rx + 0.3, ry + 0.2, '#e94f4f'); L.only('#e94f4f', (xx, yy) => yy >= Math.round(y + ry - 0.6), '#f5f5f5'); L.set(Math.round(x), Math.round(y - 0.6), '#f5f5f5'); },
+  w_boots: (L, x, y, rx, ry) => { L.rect(Math.round(x - rx + 0.5), Math.round(y - 3), Math.round(rx * 2), 3, '#f5c518'); L.ell(x + 0.3, y, rx + 0.4, ry + 0.1, '#f5c518'); L.only('#f5c518', (xx, yy) => yy >= Math.round(y + ry - 0.5), '#c79a10'); },
+  w_slippers: (L, x, y, rx, ry) => { L.ell(x, y, rx + 0.4, ry + 0.2, '#f7f2ee'); L.rect(Math.round(x - 1.5), Math.round(y - ry - 2), 1, 2, '#f7f2ee').rect(Math.round(x + 0.5), Math.round(y - ry - 2), 1, 2, '#f7f2ee'); L.set(Math.round(x - 0.5), Math.round(y), '#f29aa8'); },
+  w_redshoes: (L, x, y, rx, ry) => { L.ell(x, y, rx + 0.2, ry + 0.1, '#c8263c'); L.set(Math.round(x - 1), Math.round(y - 0.6), '#ffd1d9'); },
+};
+const HAND = {
+  w_bouquet: (L, x, y) => { L.line(x, y, x, y - 3, '#4f9a45'); L.rect(x - 1, y - 2, 3, 3, '#fdf3e1'); L.ell(x - 1.4, y - 5, 1.5, 1.4, '#f26b9a').ell(x + 1.6, y - 5, 1.5, 1.4, '#e8384f').ell(x + 0.1, y - 6.7, 1.5, 1.4, '#f7d65a'); },
+  w_balloon: (L, x, y) => { L.line(x, y, x + 1, y - 8, '#857e77'); heartAt(L, x + 1.5, y - 15, 3.2, '#e8384f'); L.px([[x, y - 13], [x, y - 12]], '#ff9aa8'); },
+  w_mic: (L, x, y) => { L.rect(x, y - 3, 1, 4, '#2b2b2b'); L.ell(x + 0.5, y - 5, 1.9, 1.9, '#9aa3ad'); L.set(x, y - 6, '#dfe6ee'); },
+  w_wand: (L, x, y) => { L.line(x, y, x + 1, y - 6, '#f29aa8'); const sx = x + 1, sy = y - 9; L.px([[sx, sy - 2], [sx, sy - 1], [sx - 2, sy], [sx - 1, sy], [sx, sy], [sx + 1, sy], [sx + 2, sy], [sx, sy + 1], [sx - 1, sy + 2], [sx + 1, sy + 2]], '#f5c518'); L.set(sx, sy, '#fff3a0'); },
+  w_icecream: (L, x, y) => { for (let i = 0; i < 4; i++) L.rect(Math.round(x - 1.5 + i * 0.5), y - 2 + i, Math.max(1, Math.round(3 - i)), 1, '#d9a35a'); L.ell(x, y - 3.6, 2.2, 1.8, '#f6a6c1').ell(x, y - 5.7, 1.9, 1.6, '#9fe0c7'); },
+  w_coffee: (L, x, y) => { L.rect(x - 1, y - 4, 3, 5, '#e8e2d6'); L.rect(x - 1, y - 2, 3, 3, '#6b4226'); L.rect(x - 1, y - 5, 3, 1, '#ffffff'); L.line(x + 1, y - 6, x + 2, y - 8, '#4f9a45'); },
+};
+function rowSpan(s, y) { let a = -1, b = -1; for (let x = 0; x < s.w; x++) { const c = s.get(x, y); if (c && !OUTLINES.has(c)) { if (a < 0) a = x; b = x; } } return a < 0 ? null : [a, b]; }
+// 몸 영역(test)의 픽셀만 무늬(pat)로 다시 칠한다 — 아래/오른쪽이 외곽선이면 한 톤 어둡게(그늘)
+function paintCloth(out, test, pat, part) {
+  const pts = []; let y0 = 99, y1 = -1;
+  for (let y = 0; y < out.h; y++) for (let x = 0; x < out.w; x++) { const c = out.get(x, y); if (c && !OUTLINES.has(c) && test(x - OX, y - OY, c)) { pts.push([x, y]); y0 = Math.min(y0, y - OY); y1 = Math.max(y1, y - OY); } }
+  if (!pts.length) return null;
+  const r = { y0, y1, cx: 16, part };
+  const cols = pts.map(([x, y]) => { const c = pat(x - OX, y - OY, r), n = out.get(x + 1, y + 1); return !n || OUTLINES.has(n) ? dk(c, 0.16) : c; });
+  pts.forEach(([x, y], i) => out.set(x, y, cols[i]));
+  return r;
+}
+function flare(out, r, [col, hem]) {   // 치마: 허리부터 아래로 갈수록 넓어진다(최대 ±3)
+  const L = new S(out.w, out.h), n = Math.max(1, r.y1 - r.y0);
+  for (let y = r.y0; y <= r.y1; y++) { const sp = rowSpan(out, y + OY); if (!sp) continue; const k = Math.round(((y - r.y0) / n) * 3); for (let x = sp[0] - k; x <= sp[1] + k; x++) L.set(x, y + OY, y === r.y1 && hem && x % 2 ? hem : (x === sp[0] - k || x === sp[1] + k) && y > r.y0 ? dk(col, 0.15) : col); }
+  out.blit(L.outline(C.ink));
+  // 원래 몸 영역은 무늬 그대로 두고 바깥만 넓힌 것처럼 보이게 다시 무늬를 얹지는 않는다(작은 그림이라 단색 치마가 더 또렷하다)
+}
+function backLayer(id, st, back, base) {   // 망토·날개 — 앞모습이면 몸 뒤, 뒷모습이면 몸 위
+  const L = new S(40, 40), cx = 16 + OX, ny = st.neck + OY, sp = rowSpan(base, st.neck) ?? [10, 22], footY = 30 + OY;
+  if (id === 'w_wings') {
+    const wx = back ? 3.5 : (sp[1] - sp[0]) / 2 + 2.4;
+    for (const d of [-1, 1]) { L.ell(cx + d * wx, ny + 0.5, 4.2, 5.2, '#ffffff'); L.ell(cx + d * (wx + 2.4), ny - 2.5, 2.2, 2.4, '#ffffff'); }
+    L.only('#ffffff', (x, y) => y % 2 === 0 && Math.abs(x - cx) > (back ? 2 : 4), '#e3e9f1');
+  } else {   // 망토
+    for (let y = ny; y < footY; y++) { const half = back ? 4 + (y - ny) * 0.32 : (rowSpan(base, Math.min(31, y - OY))?.[1] ?? 22) - 16 + 2.6 + (y - ny) * 0.1; L.rect(Math.round(cx - half), y, Math.round(half * 2), 1, '#d33b3b'); }
+    L.only('#d33b3b', (x, y) => back && x % 3 === 0 && y > ny + 1, '#b3262b');
+    if (back) L.rect(cx - 3, ny, 7, 1, '#f5c518');
+  }
+  return L.outline(C.ink);
+}
+function eyeWear(out, id, st) {
+  const [ey, eh, lx, rx] = st.eye, t = ey - 1 + OY, h = eh + 2, X = (x) => x + OX;
+  const fill = { w_sunglass: '#1e1e24', w_heartglass: '#ff5c8a' }[id], frame = id === 'w_roundglass' ? '#6b4a2b' : fill;
+  for (const ex of [lx, rx]) {
+    const x0 = X(ex - 1);
+    if (fill) { out.rect(x0, t, 4, h, fill); out.set(x0 + 1, t, id === 'w_sunglass' ? '#6c6c80' : '#ffd1de'); if (id === 'w_heartglass') { out.set(x0, t + h - 1, out.get(x0 - 1, t + h - 1) || 0); out.set(x0 + 3, t + h - 1, out.get(x0 + 4, t + h - 1) || 0); } }
+    else { out.rect(x0 + 1, t, 2, 1, frame).rect(x0 + 1, t + h - 1, 2, 1, frame).rect(x0, t + 1, 1, h - 2, frame).rect(x0 + 3, t + 1, 1, h - 2, frame); }
+  }
+  out.rect(X(lx + 3), t, Math.max(1, rx - lx - 4), 1, frame);
+  out.set(X(lx - 2), t, frame).set(X(rx + 3), t, frame);
+}
+function dressed(name, o, back) {
+  const st = DRESS[name];
+  let base = STAGE_FN[name]({ noStick: !!o.hand });
+  if (back) base = backOf(name, base);
+  const out = new S(40, 40);
+  if (o.back && !back) out.blit(backLayer(o.back, st, false, base));
+  if (st.hair && o.head === 'w_wig_afro') { const L = new S(40, 40); L.ell(16 + OX, 10 + OY, 13.5, 11.5, WIG.w_wig_afro[0]).only(WIG.w_wig_afro[0], (x, y) => (x * 2 + y) % 5 === 0, WIG.w_wig_afro[1]); out.blit(L.outline(C.ink)); }
+  out.blit(base, OX, OY);
+  if (st.hair && WIG[o.head]) { const [c1, c2] = WIG[o.head]; out.only(C.hair, () => true, c1); out.only(C.hairL, () => true, c2); }
+  // 옷(몸 영역 다시 칠하기)
+  const tp = o.suit ?? o.top, bt = o.suit ?? o.bottom;
+  if (tp && CLOTH[tp]) paintCloth(out, st.top, CLOTH[tp], 'top');
+  if (bt && CLOTH[bt]) { const r = paintCloth(out, st.bot, CLOTH[bt], 'bot'); if (r && FLARE[bt]) flare(out, r, FLARE[bt]); }
+  if (o.shoes && SHOES[o.shoes]) { const L = new S(40, 40); st.feet.forEach(([x, y]) => SHOES[o.shoes](L, x + OX, y + OY, st.fr[0], st.fr[1])); out.blit(L.outline(C.ink)); }
+  if (o.back && back) out.blit(backLayer(o.back, st, true, base));
+  if (o.head) {
+    const L = new S(40, 40), [hx, hb, hw] = st.hat;
+    if (HATS[o.head]) HATS[o.head](L, hx + OX, hb + OY, hw, back);
+    else if (WIG[o.head] && !st.hair) wigLayer(L, o.head, st, back);
+    else if (st.hair && o.head === 'w_wig_twin') { L.ell(16 + OX - 10.5, 14 + OY, 2.4, 5, WIG.w_wig_twin[0]).ell(16 + OX + 10.5, 14 + OY, 2.4, 5, WIG.w_wig_twin[0]).ell(16 + OX - 9, 9 + OY, 1.2, 1.2, '#ffe066').ell(16 + OX + 9, 9 + OY, 1.2, 1.2, '#ffe066'); }
+    out.blit(L.outline(C.ink));
+  }
+  if (o.eyes && !back) eyeWear(out, o.eyes, st);
+  if (o.hand && HAND[o.hand]) { const L = new S(40, 40); HAND[o.hand](L, st.hand[0] + OX, st.hand[1] + OY); out.blit(L.outline(C.ink)); }
+  return out;
+}
+const okey = (o) => ['head', 'eyes', 'top', 'bottom', 'suit', 'shoes', 'hand', 'back'].map((p) => o?.[p] ?? '').join(',');
+export const hasOutfit = (o) => !!o && Object.values(o).some(Boolean);
+// 옷 입은 그림(40×40). frame = null이면 서 있는 그림, 0~3이면 걷기 프레임. 옷이 없으면 null(부르는 쪽이 원래 그림을 쓴다).
+export const dressedSprite = (name, outfit, back = false, frame = null) => (STAGE_FN[name] && hasOutfit(outfit)
+  ? toUrl(`dr:${name}:${back ? 1 : 0}:${frame ?? 's'}:${okey(outfit)}`, () => { const s = dressed(name, outfit, back); return frame == null ? s : stepOf(s, frame % 4); }) : null);
+// 가구 속 작은 햄찌(소파·침대·욕조…)용 요약: 모자 색·가발 여부·안경·옷 색
+const TONE = { w_cap: '#3f6fc6', w_ribbon: '#f26b9a', w_beanie: '#e0553f', w_santa: '#d33b3b', w_flower: '#f7a8c8', w_frog: '#6cc24a', w_wig_blonde: '#f4d06f', w_wig_twin: '#f58cc0', w_wig_afro: '#5a3a26', w_crown: '#f5c518',
+  w_tee: '#3d5a9e', w_hoodie: '#a98ad8', w_hawaii: '#2fa7a0', w_xmas_sweater: '#c8463c', w_prison: '#4a4a4a', w_lingerie: '#f6c6d8', w_santa_suit: '#d33b3b', w_police: '#2c3e78', w_fire: '#d9a441', w_tux: '#2a2a32', w_hanbok: '#f7d65a', w_princess: '#f7a8c8' };
+function miniOf(o) {
+  if (!hasOutfit(o)) return null;
+  const cloth = TONE[o.suit ?? o.top];
+  return { head: o.head && TONE[o.head] ? { id: o.head, c: TONE[o.head], wig: !!WIG[o.head] } : null, eyes: o.eyes ?? null, c: cloth ?? null, cl: cloth ? lt(cloth, 0.3) : null, cd: cloth ? dk(cloth) : null };
+}
+// 가구 그림 속 머리(cx, 정수리 top, 눈 픽셀들)에 모자/가발·안경을 얹는다
+function acc(s, p, cx, top, eyes) {
+  const m = p.m; if (!m) return;
+  const h = m.head;
+  if (h) {
+    if (h.id === 'w_crown') s.rect(Math.round(cx - 2), top - 1, 5, 2, h.c).px([[Math.round(cx - 2), top - 2], [Math.round(cx), top - 2], [Math.round(cx + 2), top - 2]], h.c);
+    else if (h.wig) s.ell(cx, top + 1.4, 4, 2.1, h.c);
+    else s.ell(cx, top + 0.8, 3.5, 2, h.c);
+  }
+  if (m.eyes === 'w_sunglass' || m.eyes === 'w_heartglass') s.px(eyes.map(([x, y]) => [x, y]), m.eyes === 'w_sunglass' ? '#1e1e24' : '#ff5c8a');
+}
+export const WEAR_ART_IDS = new Set([...Object.keys(HATS), ...Object.keys(WIG), ...Object.keys(CLOTH), ...Object.keys(SHOES), ...Object.keys(HAND), 'w_sunglass', 'w_heartglass', 'w_roundglass', 'w_wings', 'w_cape']);   // economy-test: 상점의 옷마다 그림이 있는지
