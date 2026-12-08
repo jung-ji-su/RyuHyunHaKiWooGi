@@ -39,7 +39,7 @@ function makeLayout(W, H, fill, barH = 0) {   // barH: 아래 돌봄 버튼 줄�
   const w = Math.round(44 * scale), h = Math.round(w / PHOTO_AR.house);   // 집(사진 비율)
   const wh = Math.round(44 * scale), ww = Math.round(wh * PHOTO_AR.wheel);   // 쳇바퀴(세로로 긴 사진)
   // 미니룸(싸이월드 방 시점): 가운데 모서리에서 바닥이 시작하는 높이 cy, 벽 밑선 기울기 s(양옆으로 갈수록 내려감). 방 그림은 VillageRoom.
-  const cy = Math.round(Math.min(H * 0.22, 190)), s = 0.5;
+  const cy = Math.round(Math.min(H * 0.24, 190)), s = 0.5;   // 2026-12-08: 액자를 크게 걸려고 벽을 조금 높임(0.22 → 0.24)
   const side = cy + (W / 2) * s;                                       // 양 끝 벽 밑선
   const horizon = cy;                                                  // 바닥이 시작하는 가장 높은 곳(물건 칸 row 비율의 기준)
   const base = Math.round(side + 10);                                  // 집·쳇바퀴는 양쪽 벽 앞에 붙여 둔다
@@ -763,9 +763,12 @@ function Cloud({ left, top, s }) {
 // fill: 부모(전체 화면 영역)를 가득 채움. readOnly: 구경 모드(조작 없이 말풍선만). visiting: 구경 중 표시(점선 테두리).
 // care: 내 마을에서만 주는 돌봄 정보 {data, canInteract, feedsLeft, snackLeft, cardPoop, onAction(action, opts)}. 보상·한도 계산은 전혀 없고 전부 onAction(공용 handleAction)으로 위임한다. 구경 모드는 null.
 // poop: 저장된 마을 똥(v2 {ts,gen,cln} 또는 옛 {n,at}). cleaners: 청소부 수(처리량). onPoopClean(생성시각[]): 손으로 치우기(내 마을만, 구경 모드는 null).
-export default function HamsterVillage({ breed = null, guest = null, mainAway = false, event = null, onPlay = null, tod: todProp = null, onFrameSide = null, babyOutfit = null, stages = null, userName, main, stage, owned, pets, fill = false, readOnly = false, visiting = false, poop = null, cleaners = 0, onPoopClean = null, care = null, look = null, gifts = [], onGift = null, onArrange = null, onPhoto = null, music = false, outfit = null }) {
+export default function HamsterVillage({ editTick = 0, editOutside = false, breed = null, guest = null, mainAway = false, event = null, onPlay = null, tod: todProp = null, onFrameSide = null, babyOutfit = null, stages = null, userName, main, stage, owned, pets, fill = false, readOnly = false, visiting = false, poop = null, cleaners = 0, onPoopClean = null, care = null, look = null, gifts = [], onGift = null, onArrange = null, onPhoto = null, music = false, outfit = null }) {
   const ref = useRef(null);
   const [editing, setEditing] = useState(false);    // 꾸미기(배치 편집) 모드
+  // 꾸미기 버튼이 미니룸 밖(VillagePage 도구줄)에 있을 때: 누를 때마다 editTick이 올라온다
+  const [lastTick, setLastTick] = useState(editTick);
+  if (editTick !== lastTick) { setLastTick(editTick); if (editTick) setEditing((v) => !v); }
   const [sel, setSel] = useState(null);             // 꾸미기에서 고른 물건 id
   const [editMsg, setEditMsg] = useState(null);
   const [picking, setPicking] = useState(false);    // 액자 사진 고르기 창
@@ -1087,8 +1090,10 @@ export default function HamsterVillage({ breed = null, guest = null, mainAway = 
           크기·위치는 px로 직접, skewY는 비스듬한 모양만(빠져도 반듯한 액자로 보일 뿐). */}
       {L.room && W > 0 && placed.includes('frame') && (() => {
         const { cy, s } = L.room, right = frameRight;
-        const x0 = right ? W * 0.53 : W * 0.03, x1 = right ? W * 0.72 : W * 0.3;
-        const yb = cy + Math.abs(x0 - W / 2) * s, h1 = cy * (right ? 0.95 : 1.17), h0 = cy * (right ? 0.3 : 0.42);
+        // 2026-12-08 크게(사용자 요청 "3배"): 왼쪽 벽은 벽 끝(0.02W)부터 문 앞(0.37W)까지, 위로는 비스듬한 윗변이 벽 꼭대기 4px 아래까지, 아래는 걸레받이 바로 위
+        const x0 = right ? W * 0.52 : W * 0.02, x1 = right ? W * 0.76 : W * 0.37, fw = x1 - x0;
+        const yb = cy + Math.abs(x0 - W / 2) * s, h0 = cy * 0.1;
+        const h1 = right ? Math.min(cy * 1.05, yb - 4) : Math.max(h0 + 40, yb - fw * s - 4);
         const mine = !!onPhoto && !readOnly && !visiting, photo = look?.photo, on = editing && sel === 'frame';
         return (
           <Box role={mine ? 'button' : undefined} data-obj="frame" aria-label={editing ? '사진 액자 고르기' : mine ? '액자 사진 고르기' : '사진 액자'}
@@ -1198,7 +1203,7 @@ export default function HamsterVillage({ breed = null, guest = null, mainAway = 
         );
       })}
       {/* 꾸미기 버튼·도구줄(내 미니룸) */}
-      {canEdit && W > 0 && !editing && (
+      {canEdit && W > 0 && !editing && !editOutside && (
         <Box component="button" type="button" onClick={(e) => { e.stopPropagation(); setEditing(true); setSel(null); setEditMsg(null); }}
           sx={{ position: 'absolute', top: dirtyN > 0 ? 48 : 8, right: 10, zIndex: 5000, minHeight: 36, px: '12px', borderRadius: '999px', border: 'none', cursor: 'pointer', font: 'inherit',
             bgcolor: alpha('#3E2723', 'd9'), color: '#FFE0B2', fontFamily: "'Noto Sans KR',sans-serif", fontSize: '0.78rem', fontWeight: 700, boxShadow: '0 2px 8px rgba(0,0,0,0.25)' }}>🛠 꾸미기</Box>

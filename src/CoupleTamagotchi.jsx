@@ -1684,6 +1684,7 @@ export function VillagePage({ currentUser }) {
   // ── 캘린더 연동: 오늘 일정(생일·100일·기념일·데이트·중요)으로 방이 저절로 꾸며진다. 저장 없음, 들어올 때 한 번 읽는다 ──
   const [event, setEvent] = useState(null);
   const [eventHide, setEventHide] = useState(false);
+  const [editTick, setEditTick] = useState(0);   // 미니룸 밖 [🛠 꾸미기] 버튼 → HamsterVillage가 꾸미기 모드를 켜고 끈다
   useEffect(() => {
     let alive = true;
     const qs = [query(collection(db, 'schedules'), where('dateIso', '==', today)), query(collection(db, 'schedules'), where('date', '==', new Date(today + 'T00:00:00').toDateString()))];   // 예전 문서는 dateIso가 없다
@@ -1772,26 +1773,31 @@ export function VillagePage({ currentUser }) {
       <Box className="cy-frame" sx={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', p: '3px', boxSizing: 'border-box' }}>
       <Box className="cy-inner" sx={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', gap: '3px', p: '3px', boxSizing: 'border-box' }}>
       <BgmBar bgm={bgm} mine={!visiting && !!md} onOpen={() => setBgmOpen(true)} />
+      {/* 내 홈피 도구줄(2026-12-08): 코인·드레스룸·보내기·꾸미기를 미니룸 밖으로 — 방 안에 띄우면 왼쪽 벽 액자를 가렸다 */}
+      {tab === 'home' && !visiting && md && (
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0, minHeight: 44, overflowX: 'auto', scrollbarWidth: 'none', '&::-webkit-scrollbar': { display: 'none' } }}>
+          <Box sx={{ flexShrink: 0, borderRadius: '999px', bgcolor: alpha(B.cream, 'f0') }}><CoinPill coins={coinsOf(md)} gain={care.coinGain} onClick={() => setShopOpen(true)} /></Box>
+          <Box component="button" type="button" aria-label="드레스룸 열기" onClick={() => setShopOpen('wear')}
+            sx={{ flexShrink: 0, width: 44, height: 44, p: 0, borderRadius: '50%', border: `1.5px solid ${alpha(B.pants, '55')}`, bgcolor: alpha(B.cream, 'f0'), fontSize: '1.2rem', lineHeight: 1, cursor: 'pointer' }}>👗</Box>
+          {!myAway && !md.isDead && (md.stage ?? 0) > 0 && (
+            <Box component="button" type="button" onClick={sendMine} disabled={awayBusy} aria-label={`${otherUser}집에 햄찌 보내기`}
+              sx={{ flexShrink: 0, height: 40, px: '10px', borderRadius: '999px', border: `1.5px solid ${alpha('#FF6B9D', '88')}`, bgcolor: alpha(B.cream, 'f0'), color: '#C2185B', fontFamily: "'Noto Sans KR',sans-serif", fontSize: '0.74rem', fontWeight: 800, lineHeight: 1, cursor: 'pointer', whiteSpace: 'nowrap' }}>🐹 {otherUser}집에 보내기</Box>
+          )}
+          <Box sx={{ flex: 1 }} />
+          {cur?.state === 'ready' && (
+            <Box component="button" type="button" onClick={() => setEditTick((n) => n + 1)}
+              sx={{ flexShrink: 0, height: 40, px: '12px', borderRadius: '999px', border: 'none', cursor: 'pointer', bgcolor: alpha('#3E2723', 'd9'), color: '#FFE0B2', fontFamily: "'Noto Sans KR',sans-serif", fontSize: '0.76rem', fontWeight: 700, whiteSpace: 'nowrap' }}>🛠 꾸미기</Box>
+          )}
+        </Box>
+      )}
       <Box sx={{ flex: 1, minHeight: 0, display: tab === 'home' ? 'block' : 'none', position: 'relative', isolation: 'isolate', overflow: 'hidden', borderRadius: '4px', border: '1px solid var(--cy-line)' }}>   {/* 마을 안의 z-index(밤 틴트 2500, 코인 칩 5000)가 상점 모달 위로 나오지 않게 */}
-        {/* 코인(내 마을에서만) — 눌러서 상점을 연다 */}
-        {!visiting && md && (   // 코인(누르면 상점) + 👗 드레스룸 바로가기(상점의 드레스룸 탭)
-          <Box sx={{ position: 'absolute', top: 8, left: 10, zIndex: 5000, display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <Box sx={{ borderRadius: '999px', bgcolor: alpha(B.cream, 'f0') }}><CoinPill coins={coinsOf(md)} gain={care.coinGain} onClick={() => setShopOpen(true)} /></Box>
-            <Box component="button" type="button" aria-label="드레스룸 열기" onClick={() => setShopOpen('wear')}
-              sx={{ width: 44, height: 44, p: 0, borderRadius: '50%', border: `1.5px solid ${alpha(B.pants, '55')}`, bgcolor: alpha(B.cream, 'f0'), fontSize: '1.25rem', lineHeight: 1, cursor: 'pointer' }}>👗</Box>
-          </Box>
-        )}
         {/* 위쪽 알림 줄: 상대가 다녀갔다는 표시 + 방금 연 목소리 재생 카드 */}
-        <Box sx={{ position: 'absolute', top: 56, left: 10, right: 10, zIndex: 5000, display: 'flex', flexDirection: 'column', gap: '8px', pointerEvents: 'none' }}>
+        <Box sx={{ position: 'absolute', top: 10, left: 10, right: 10, zIndex: 5000, display: 'flex', flexDirection: 'column', gap: '8px', pointerEvents: 'none' }}>
         {event && !eventHide && ROOM_EVENTS[event.kind] && (   // 캘린더 연동: 오늘 일정 때문에 방이 꾸며졌다는 표시
           <Box role="status" sx={{ pointerEvents: 'auto', alignSelf: 'center', display: 'flex', alignItems: 'center', gap: '4px', maxWidth: '100%', pl: '12px', pr: '2px', minHeight: 36, borderRadius: '999px', bgcolor: alpha(B.cream, 'f2'), border: '1.5px solid #FF9EC0', boxShadow: '0 2px 8px rgba(0,0,0,0.14)' }}>
             <Typography sx={{ fontSize: '0.76rem', fontWeight: 700, color: '#C2185B', fontFamily: "'Noto Sans KR',sans-serif", whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{ROOM_EVENTS[event.kind].emoji} 오늘은 {event.titles[0] || ROOM_EVENTS[event.kind].label}{event.titles.length > 1 ? ` 외 ${event.titles.length - 1}` : ''}</Typography>
             <Box component="button" type="button" aria-label="장식 안내 닫기" onClick={() => setEventHide(true)} sx={{ width: 32, height: 32, flexShrink: 0, border: 'none', bgcolor: 'transparent', color: alpha(B.dark, '88'), cursor: 'pointer', font: 'inherit' }}>✕</Box>
           </Box>
-        )}
-        {!visiting && md && !myAway && !md.isDead && (md.stage ?? 0) > 0 && (   // 햄찌 놀러 보내기 — 코인 줄 아래 따로(한 줄에 두면 좁은 폭에서 꾸미기 버튼과 겹쳤다)
-          <Box component="button" type="button" onClick={sendMine} disabled={awayBusy} aria-label={`${otherUser}집에 햄찌 보내기`}
-            sx={{ pointerEvents: 'auto', alignSelf: 'flex-start', height: 36, px: '12px', borderRadius: '999px', border: `1.5px solid ${alpha('#FF6B9D', '88')}`, bgcolor: alpha(B.cream, 'f0'), color: '#C2185B', fontFamily: "'Noto Sans KR',sans-serif", fontSize: '0.76rem', fontWeight: 800, lineHeight: 1, cursor: 'pointer', whiteSpace: 'nowrap', boxShadow: '0 1px 4px rgba(0,0,0,0.12)' }}>🐹 {otherUser}집에 보내기</Box>
         )}
         {!visiting && myAway && (   // 내 햄찌가 놀러 가 있는 동안: 메인 햄찌는 방에 없고 돌봄 버튼 대신 여기서 데려온다
           <Box role="status" sx={{ pointerEvents: 'auto', display: 'flex', alignItems: 'center', gap: '6px', px: '12px', py: '8px', borderRadius: '14px', bgcolor: alpha(B.cream, 'f6'), border: `1.5px solid ${alpha('#FF6B9D', '77')}`, boxShadow: '0 2px 10px rgba(0,0,0,0.16)' }}>
@@ -1840,7 +1846,7 @@ export function VillagePage({ currentUser }) {
         )}
         </Box>
         {cur?.state === 'ready' ? (
-          <HamsterVillage key={view} fill readOnly={visiting} visiting={visiting} userName={who} main={cur.data}
+          <HamsterVillage key={view} fill editTick={visiting ? 0 : editTick} editOutside={!visiting} readOnly={visiting} visiting={visiting} userName={who} main={cur.data}
             stage={STAGES[Math.min(cur.data.stage, STAGES.length - 1)]}
             owned={ownedOf(cur.data)} pets={petsOf(cur.data)} poop={cur.data.villagePoop} look={villageOf(cur.data)}
             cleaners={cleanersOf(cur.data)} onPoopClean={visiting ? null : care.cleanVillagePoops}

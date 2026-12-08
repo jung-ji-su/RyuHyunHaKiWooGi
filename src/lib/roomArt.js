@@ -251,8 +251,9 @@ const pick = (table, id) => table[id] || table.worn;
 export function roomGeometry(W, H, room, frameRight = false) {
   const w = Math.ceil(W / PX), h = Math.ceil(H / PX), M = W / 2 / PX, cy = room.cy / PX, s = room.s;
   // 문: 왼쪽 벽, 집(왼쪽 끝)에 안 가리게 집과 모서리 사이. 창: 오른쪽 벽 대부분(산 배경이 잘 보이게).
-  const door = { x0: Math.round(w * 0.32), x1: Math.round(w * 0.45), h: Math.round(Math.min(cy * 0.8, 40)) };
-  const win = { u0: Math.round(w * (frameRight ? 0.25 : 0.06)), u1: Math.round(w * 0.45), h0: Math.round(cy * 0.2), h1: Math.round(Math.max(cy * 0.2 + 14, cy - 3)) };
+  const door = { x0: Math.round(w * 0.39), x1: Math.round(w * 0.49),   // 2026-12-08: 커진 액자 자리를 비키려고 모서리 쪽으로
+    h: Math.round(Math.min(cy * 0.8, 40)) };
+  const win = { u0: Math.round(w * (frameRight ? 0.29 : 0.06)), u1: Math.round(w * 0.45), h0: Math.round(cy * 0.2), h1: Math.round(Math.max(cy * 0.2 + 14, cy - 3)) };
   const pic = { x0: Math.round(w * 0.08), x1: Math.round(w * 0.2), h0: Math.round(cy * 0.62), h1: Math.round(cy * 0.88) };
   return { w, h, M, cy, s, door, win, pic };
 }
