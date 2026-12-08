@@ -449,10 +449,11 @@ function XPHistorySparkline({ history, color }) {
 
 // ── 파티클 ────────────────────────────────────────────────────────────
 function FloatingParticle({ emoji, offsetX, delay }) {
+  const [drift] = useState(() => (Math.random() - 0.5) * 30);   // 처음 한 번만 뽑는다(렌더마다 바뀌지 않게)
   return (
     <motion.div
       initial={{ opacity: 1, y: 0, x: offsetX, scale: 1 }}
-      animate={{ opacity: 0, y: -65, x: offsetX + (Math.random()-0.5)*30, scale: 1.4 }}
+      animate={{ opacity: 0, y: -65, x: offsetX + drift, scale: 1.4 }}
       transition={{ duration: 0.85, delay, ease: 'easeOut' }}
       style={{ position: 'absolute', bottom: '100%', left: '50%', fontSize: '16px', pointerEvents: 'none', zIndex: 200 }}
     >
@@ -463,7 +464,7 @@ function FloatingParticle({ emoji, offsetX, delay }) {
 
 // ── [신규] 진화 컨페티 조각 ────────────────────────────────────────────
 function ConfettiPiece({ x, color, delay, duration, shape }) {
-  const spin = (Math.random() > 0.5 ? 1 : -1) * (540 + Math.random() * 360);
+  const [spin] = useState(() => (Math.random() > 0.5 ? 1 : -1) * (540 + Math.random() * 360));
   return (
     <motion.div
       initial={{ top: '-6%', opacity: 1, rotate: 0 }}
@@ -486,14 +487,14 @@ function EvolutionCelebration({ stageColor, isLegendary }) {
     : [stageColor, '#FFD700', '#FFFFFF'];
   const confettiCount = isLegendary ? 90 : 50;
 
-  const confetti = useMemo(() => Array.from({ length: confettiCount }).map((_, i) => ({
+  const [confetti] = useState(() => Array.from({ length: confettiCount }).map((_, i) => ({
     id: i,
     x: Math.random() * 100,
     color: confettiColors[i % confettiColors.length],
     delay: Math.random() * 0.5,
     duration: 2.2 + Math.random() * 1.8,
     shape: Math.random() > 0.5 ? 'circle' : 'rect',
-  })), [isLegendary]); // eslint-disable-line react-hooks/exhaustive-deps
+  })));   // 축하 연출 한 번(마운트)마다 한 번만 뽑는다
 
   return (
     <motion.div
@@ -1513,7 +1514,7 @@ const shakeAll = keyframes`
   10%, 50%, 90% { transform: translate(-7px, 2px); }
   30%, 70% { transform: translate(7px, -2px); }
 `;
-const CY_FONT = '"Gulim","굴림","Dotum","돋움","Noto Sans KR",sans-serif';
+const CY_FONT = '"Galmuri11","Gulim","굴림","Dotum","돋움","Noto Sans KR",sans-serif';
 export function VillagePage({ currentUser }) {
   const navigate = useNavigate();
   const location = useLocation();
@@ -1760,7 +1761,7 @@ export function VillagePage({ currentUser }) {
         <Button aria-label="뒤로가기" onClick={goBack} className="glass-btn" sx={{ minWidth: 44, width: 44, height: 44, p: 0, color: 'var(--cy-title)', borderRadius: '50%', flexShrink: 0 }}><ChevronLeftIcon /></Button>
         <Box sx={{ flex: 1, minWidth: 0 }}>
           <Typography sx={{ fontFamily: CY_FONT, fontWeight: 800, color: 'var(--cy-title)', fontSize: '1rem', lineHeight: 1.2, letterSpacing: '-0.02em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-            ♡ {who}의 햄찌홈피
+            <span className="cy-twinkle" aria-hidden="true">✦</span> <span className="cy-glitter">♡ {who}의 햄찌홈피</span> <span className="cy-twinkle b" aria-hidden="true">✧</span>
           </Typography>
           <Typography sx={{ fontFamily: CY_FONT, fontSize: '0.7rem', fontWeight: 700, color: 'var(--cy-sub)', lineHeight: 1.3, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
             {visiting ? '🌊 ' : ''}TODAY <Box component="span" sx={{ color: '#e5432f' }}>{vis.today}</Box> <Box component="span" sx={{ color: 'var(--cy-muted)' }}>|</Box> TOTAL <Box component="span" sx={{ color: 'var(--cy-text)' }}>{vis.total}</Box>

@@ -400,7 +400,7 @@ const LetterWriteForm = ({ currentUser, onClose }) => {
     setLoading(true);
     try {
       const openAt = getOpenAt();
-      const ref = await addDoc(collection(db, "letters"), {
+      await addDoc(collection(db, "letters"), {
         content: content.trim(),
         from: currentUser,
         envelopeColor: envColor,

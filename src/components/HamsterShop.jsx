@@ -50,8 +50,8 @@ export function WheelArt({ spin = false, s = 1 }) {
   );
 }
 
-export function BroomArt() {   // 도트 빗자루(2026-12-07)
-  return <Box component="img" src={objSprite('broom')} alt="" aria-hidden="true" draggable={false} sx={{ ...PIXEL_IMG, width: 44, height: 40 }} />;
+export function BroomArt({ s = 1 }) {   // 도트 빗자루(2026-12-07), s = 배율(px로 곱함)
+  return <Box component="img" src={objSprite('broom')} alt="" aria-hidden="true" draggable={false} sx={{ ...PIXEL_IMG, width: 44 * s, height: 40 * s }} />;
 }
 
 function TicketArt() {

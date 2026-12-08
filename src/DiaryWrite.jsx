@@ -39,7 +39,7 @@ const emotions = [
   { label: "최고", emoji: "🔥", buriImg: buriLucky    },
 ];
 
-const sendNotification = async (currentUser, diaryId) => {
+const sendNotification = async (currentUser) => {
   try {
     await addDoc(collection(db, "notifications"), {
       writer: currentUser, type: "diary",
@@ -128,7 +128,7 @@ const DiaryWrite = ({ currentUser }) => {
         if (finalImagePath) await deleteStorageFile(storage, { path: finalImagePath }).catch(() => {});   // 문서 저장 실패 시 방금 올린 사진을 남기지 않는다
         throw err;
       }
-      await sendNotification(currentUser, docRef.id);
+      await sendNotification(currentUser);
       recordCheckin(currentUser).catch(console.error);
       // 햄찌 보너스 안내 — 오늘 내가 쓴 일기 1편당 밥·간식 +1회(최대 DIARY_BONUS_CAP편). 조회 실패(0)면 안내만 생략.
       const todayCount = await fetchTodayDiaryCount(db, currentUser || "지수");

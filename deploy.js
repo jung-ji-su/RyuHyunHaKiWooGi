@@ -15,7 +15,7 @@ fs.writeFileSync(versionFilePath, JSON.stringify(versionData, null, 2));
 // 2. changelog.json 업데이트 (public/changelog.json)
 const changelogPath = './public/changelog.json';
 let changelog = [];
-try { changelog = JSON.parse(fs.readFileSync(changelogPath, 'utf8')); } catch {}
+try { changelog = JSON.parse(fs.readFileSync(changelogPath, 'utf8')); } catch { /* 없거나 깨졌으면 새로 시작 */ }
 
 const notes = process.argv[2] || '';
 changelog.unshift({

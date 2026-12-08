@@ -1169,6 +1169,22 @@ h1 {
 }
 .cy-frame { background: var(--cy-panel); border: 1px solid var(--cy-line); border-radius: 10px; box-shadow: 2px 2px 0 var(--cy-dot); }
 .cy-inner { border: 2px dotted var(--cy-line); border-radius: 7px; }
+/* 미니홈피 픽셀 글꼴(2026-12-08): 갈무리11(SIL OFL 1.1, src/assets/fonts/Galmuri-OFL.md). 아이폰엔 굴림/돋움이 없어 기본 고딕으로 보이던 것.
+   홈피 화면에서 글자를 그릴 때만 내려받는다(font-display: swap — 받기 전엔 예전 글꼴). 굵게(700~900)는 Bold 파일. */
+@font-face { font-family: 'Galmuri11'; src: url('./assets/fonts/Galmuri11.woff2') format('woff2'); font-weight: 100 600; font-display: swap; }
+@font-face { font-family: 'Galmuri11'; src: url('./assets/fonts/Galmuri11-Bold.woff2') format('woff2'); font-weight: 700 900; font-display: swap; }
+/* 반짝이 글씨(싸이월드 제목): 글자 안을 빛줄기가 지나가고 옆에 별이 반짝. 위치·크기는 그대로(배경 위치만 움직임), 움직임 줄이기면 정지 */
+.cy-glitter {
+  background: linear-gradient(100deg, var(--cy-title) 0%, var(--cy-title) 38%, #ff8fc8 46%, #fff6b0 50%, #8fe3ff 54%, var(--cy-title) 62%, var(--cy-title) 100%);
+  background-size: 260% 100%; background-position: 100% 0;
+  -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; color: var(--cy-title);
+  animation: cyGlitter 3.6s ease-in-out infinite;
+}
+.cy-twinkle { display: inline-block; color: #ffb400; -webkit-text-fill-color: #ffb400; animation: cyTwinkle 1.8s ease-in-out infinite; }
+.cy-twinkle.b { animation-delay: -0.9s; color: #ff7bbd; -webkit-text-fill-color: #ff7bbd; }
+@keyframes cyGlitter { 0%, 30% { background-position: 100% 0; } 70%, 100% { background-position: 0 0; } }
+@keyframes cyTwinkle { 0%, 100% { opacity: 0.25; } 50% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .cy-glitter, .cy-twinkle { animation: none; } .cy-twinkle { opacity: 1; } }
 
 /* 미니룸 방 색(2026-12-07, components/VillageRoom.jsx) — 흰 판자 벽 + 분홍 꽃 벽지 띠 + 꿀색 마루. 다크는 어두운 방. */
 .hv-room {

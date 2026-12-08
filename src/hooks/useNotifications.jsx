@@ -28,7 +28,7 @@ function saveShownId(id) {
     const cutoff = Date.now() - 86400000;
     Object.keys(obj).forEach(k => { if (obj[k] < cutoff) delete obj[k]; });
     sessionStorage.setItem('shownNotifIds', JSON.stringify(obj));
-  } catch {}
+  } catch { /* 무시 */ }
 }
 
 export function useNotifications(currentUser) {

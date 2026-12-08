@@ -657,18 +657,19 @@ function useWander({ ids, W, H, L, active, frozen, hasHouse, hasWheel, blocks = 
 }
 
 // ── 스프라이트 ──
+// 크기는 배율 k를 px에 직접 곱한다(transform: scale 금지 — iOS WebKit에서 탭 뒤 scale이 빠진 전례)
 function Egg({ crack, k }) {
   return (
-    <Box aria-hidden="true" sx={{ position: 'absolute', left: '50%', bottom: 2, width: 34, height: 42, ml: '-17px', transform: `scale(${k})`, transformOrigin: '50% 100%', borderRadius: '50% 50% 48% 48% / 62% 62% 38% 38%',
-      background: 'radial-gradient(circle at 35% 30%, #FFF6D6 0%, #F6DC8A 70%, #E8B800 100%)', boxShadow: 'inset 0 -3px 0 rgba(0,0,0,0.08)',
-      '&::before': { content: '""', position: 'absolute', left: 8, top: 14, width: 5, height: 5, borderRadius: '50%', bgcolor: 'rgba(160,110,20,0.35)', boxShadow: '12px 8px 0 -1px rgba(160,110,20,0.3)' },
-      '&::after': crack ? { content: '""', position: 'absolute', left: 6, right: 6, top: 18, height: 2, bgcolor: 'rgba(120,80,30,0.55)', transform: 'rotate(-8deg)' } : undefined }} />
+    <Box aria-hidden="true" sx={{ position: 'absolute', left: '50%', bottom: 2 * k, width: 34 * k, height: 42 * k, ml: `${-17 * k}px`, borderRadius: '50% 50% 48% 48% / 62% 62% 38% 38%',
+      background: 'radial-gradient(circle at 35% 30%, #FFF6D6 0%, #F6DC8A 70%, #E8B800 100%)', boxShadow: `inset 0 ${-3 * k}px 0 rgba(0,0,0,0.08)`,
+      '&::before': { content: '""', position: 'absolute', left: 8 * k, top: 14 * k, width: 5 * k, height: 5 * k, borderRadius: '50%', bgcolor: 'rgba(160,110,20,0.35)', boxShadow: `${12 * k}px ${8 * k}px 0 ${-1 * k}px rgba(160,110,20,0.3)` },
+      '&::after': crack ? { content: '""', position: 'absolute', left: 6 * k, right: 6 * k, top: 18 * k, height: 2 * k, bgcolor: 'rgba(120,80,30,0.55)', transform: 'rotate(-8deg)' } : undefined }} />
   );
 }
 function Tomb({ k }) {
   return (
-    <Box aria-hidden="true" sx={{ position: 'absolute', left: '50%', bottom: 2, width: 30, height: 40, ml: '-15px', transform: `scale(${k})`, transformOrigin: '50% 100%', borderRadius: '15px 15px 3px 3px', bgcolor: '#9AA0A6',
-      boxShadow: 'inset 0 -4px 0 rgba(0,0,0,0.12)', '&::after': { content: '""', position: 'absolute', left: 13, top: 9, width: 4, height: 14, bgcolor: 'rgba(255,255,255,0.7)', boxShadow: '-5px 4px 0 rgba(255,255,255,0.7), 5px 4px 0 rgba(255,255,255,0.7)' } }} />
+    <Box aria-hidden="true" sx={{ position: 'absolute', left: '50%', bottom: 2 * k, width: 30 * k, height: 40 * k, ml: `${-15 * k}px`, borderRadius: `${15 * k}px ${15 * k}px ${3 * k}px ${3 * k}px`, bgcolor: '#9AA0A6',
+      boxShadow: `inset 0 ${-4 * k}px 0 rgba(0,0,0,0.12)`, '&::after': { content: '""', position: 'absolute', left: 13 * k, top: 9 * k, width: 4 * k, height: 14 * k, bgcolor: 'rgba(255,255,255,0.7)', boxShadow: `${-5 * k}px ${4 * k}px 0 rgba(255,255,255,0.7), ${5 * k}px ${4 * k}px 0 rgba(255,255,255,0.7)` } }} />
   );
 }
 
@@ -731,9 +732,9 @@ const SOFT_OBJ = new Set(['sofa', 'bed', 'cushion', 'bath', 'cradle']);
 const SHINY_FLOORS = new Set(['floor_honey', 'floor_checker', 'floor_marble']);
 const REFLECT = 'below 0px linear-gradient(transparent 58%, rgba(255,255,255,0.2))';
 const DUO_EMOJI = { kiss: '💕', dance: '🎶', caught: '😆' };
-function Hamster({ ent, st, size, tint, p, L, dead, egg, stage, selected, bubble, onTap, reduce, broom = false, happy = false, greet = false, W = 0, outfit = null, tag = null, shade = null, hat = false, tod = null, hungry = false, shine = false, music = false, strike = false, onLong = null }) {
+function Hamster({ ent, st, size: size0, tint, p, L, dead, egg, stage, selected, bubble, onTap, reduce, broom = false, happy = false, greet = false, W = 0, outfit = null, tag = null, shade = null, hat = false, tod = null, hungry = false, shine = false, music = false, strike = false, onLong = null }) {
   const SZ = L.sz, k = SZ / 56;
-  const depth = (L.fill ? 0.82 : 0.86) + ((p.y - L.yMin) / Math.max(1, L.yMax - L.yMin)) * (L.fill ? 0.3 : 0.2);
+  const depthAt = (y) => (L.fill ? 0.82 : 0.86) + ((y - L.yMin) / Math.max(1, L.yMax - L.yMin)) * (L.fill ? 0.3 : 0.2);
   const onWheel = p.mode === 'wheel';
   const acting = p.mode === 'act' && !!OBJ_ACTIONS[p.act];
   const duoE = p.mode === 'duo' ? DUO_EMOJI[p.act] ?? null : null;   // 손님 햄찌와 같이 노는 중
@@ -797,6 +798,10 @@ function Hamster({ ent, st, size, tint, p, L, dead, egg, stage, selected, bubble
     const id = setInterval(() => { const f = Math.min(1, (Date.now() - t0) / D); set(from + (to - from) * f); if (f >= 1) clearInterval(id); }, 120);
     return () => clearInterval(id);
   }, [p.y, p.dur]);
+  // 깊이(멀수록 작게)·쳇바퀴 축소는 transform: scale이 아니라 그림 크기(px)에 직접 곱한다 — iOS WebKit에서 탭 뒤 transform이 빠져 크기·위치가 튀던 전례(1.0.179·1.0.225).
+  // 깊이는 걷는 동안 보간되는 zy 기준이라 출발하자마자 크기가 확 바뀌지 않는다.
+  const depth = depthAt(zy);
+  const dk = onWheel ? 0.62 : depth, size = size0 * dk, kk = k * dk;
   // 옷(2026-12-08): 메인 햄찌만, 미니룸 도트 그림에서만. 옷 입은 그림은 40×40(위 8·좌우 4 여백)이라 크기·자리를 그만큼 넓힌다(몸은 그대로 같은 자리).
   const dressPx = L.room && !broom && outfit ? dressedSprite(stage.name, outfit, back, walking ? frame : null, eyes) : null;
   const stagePx = !L.room ? null : dressPx ? dressPx : broom ? cleanerSprite(strike ? 'strike' : sweeping ? 'sweep' : 'walk', walking || sweeping ? frame : 0, back) : walking || back ? walkSprite(stage.name, back, walking ? frame : 0, eyes) : stageSprite(stage.name, eyes);
@@ -821,10 +826,10 @@ function Hamster({ ent, st, size, tint, p, L, dead, egg, stage, selected, bubble
       {/* 큰 터치 영역(44pt 이상) */}
       <Box sx={{ position: 'absolute', left: '50%', top: '50%', width: touch, height: touch, ml: `${-touch / 2}px`, mt: `${-touch / 2}px` }} />
       {!onWheel && <Box aria-hidden="true" sx={{ position: 'absolute', left: '50%', bottom: -2 * k, width: 36 * k * depth * (shade?.sx ?? 1), height: 8 * k, ml: `${-18 * k * depth * (shade?.sx ?? 1) + (shade?.dx ?? 0) * k}px`, borderRadius: '50%', ...(L.room ? { height: 10 * k, background: `radial-gradient(ellipse at center, rgba(0,0,0,${((shade?.o ?? 0.18) * 1.35).toFixed(3)}) 0%, rgba(0,0,0,${((shade?.o ?? 0.18) * 0.75).toFixed(3)}) 42%, rgba(0,0,0,0) 72%)` } : { bgcolor: `rgba(0,0,0,${shade?.o ?? 0.18})` }) }} />}   {/* 미니룸은 가장자리가 번지는 부드러운 그림자 */}
-      <Box style={{ transform: `${onWheel ? `translateY(${-SZ * 0.25}px) scale(0.62)` : `scale(${depth})`} scaleX(${p.flip})`, transition: 'transform 0.3s ease' }}
-        sx={{ position: 'absolute', inset: 0, transformOrigin: '50% 100%' }}>
+      <Box style={{ top: onWheel ? -SZ * 0.25 : 0, transform: `scaleX(${p.flip})`, transition: 'transform 0.3s ease' }}   /* 좌우 뒤집기만 transform(빠져도 방향만 바뀜) */
+        sx={{ position: 'absolute', left: 0, width: SZ, height: SZ, transformOrigin: '50% 100%' }}>
         <Box sx={{ position: 'absolute', inset: 0, animation: anim, transformOrigin: '50% 100%' }}>
-          {dead ? <Tomb k={k} /> : egg ? (eggPx ? <Box component="img" src={eggPx} alt="" draggable={false} sx={{ ...PIXEL_IMG, position: 'absolute', left: '50%', bottom: 2, width: 22 * 1.8 * k, height: 26 * 1.8 * k, ml: `${-11 * 1.8 * k}px` }} /> : <Egg k={k} crack={ent.main ? st.level >= 3 : false} />) : (stage.image && !imgFailed
+          {dead ? <Tomb k={kk} /> : egg ? (eggPx ? <Box component="img" src={eggPx} alt="" draggable={false} sx={{ ...PIXEL_IMG, position: 'absolute', left: '50%', bottom: 2 * dk, width: 22 * 1.8 * kk, height: 26 * 1.8 * kk, ml: `${-11 * 1.8 * kk}px` }} /> : <Egg k={kk} crack={ent.main ? st.level >= 3 : false} />) : (stage.image && !imgFailed
             ? <Box component="img" src={stagePx || stage.image} alt="" draggable={false} onError={() => setImgFailed(true)}
                 // 투명 컷아웃이라 마스크는 필요 없다. 그림자와 살짝 낮춘 채도로 풍경에 붙인다.
                 sx={{ width: pw, height: ph, objectFit: 'contain', display: 'block', ml: `${dressPx ? (SZ - pw) / 2 : (SZ - pw) / 2 + (pw - size) / 2}px`, mt: `${SZ - ph}px`, userSelect: 'none', filter: tint, pointerEvents: 'none', imageRendering: stagePx ? 'pixelated' : 'auto', WebkitBoxReflect: shine && stagePx ? REFLECT : undefined }} />
@@ -837,15 +842,15 @@ function Hamster({ ent, st, size, tint, p, L, dead, egg, stage, selected, bubble
             </Box>
           )}
           {hat && !dead && !egg && !broom && (   // 생일 파티 모자(캘린더 연동) — 그림과 같이 기울고 뒤집힌다
-            <Box component="svg" aria-hidden="true" viewBox="0 0 20 24" sx={{ position: 'absolute', left: '50%', bottom: (dressPx ? ph * 32 / 40 : ph) * 0.74, width: 18 * k, height: 22 * k, ml: `${-9 * k}px`, pointerEvents: 'none', overflow: 'visible' }}>
+            <Box component="svg" aria-hidden="true" viewBox="0 0 20 24" sx={{ position: 'absolute', left: '50%', bottom: (dressPx ? ph * 32 / 40 : ph) * 0.74, width: 18 * kk, height: 22 * kk, ml: `${-9 * kk}px`, pointerEvents: 'none', overflow: 'visible' }}>
               <path d="M10 1 L18 22 L2 22 Z" fill="#FF6B9D" stroke="#7a2e4a" strokeWidth="1.2" />
               <path d="M6 12 L14 12 M4.5 17 L15.5 17" stroke="#FFE082" strokeWidth="2.2" />
               <circle cx="10" cy="1.5" r="2.6" fill="#FFD54F" stroke="#7a2e4a" strokeWidth="0.8" />
             </Box>
           )}
           {broom && !L.room && (
-            <Box aria-hidden="true" sx={{ position: 'absolute', left: '56%', bottom: 0, transform: `scale(${k * 0.9})`, transformOrigin: '0 100%' }}>
-              <Box sx={{ transformOrigin: '50% 100%', animation: p.mode === 'sweep' && !reduce ? `${sweep} 0.45s ease-in-out infinite` : undefined }}><BroomArt /></Box>
+            <Box aria-hidden="true" sx={{ position: 'absolute', left: '56%', bottom: 0 }}>
+              <Box sx={{ transformOrigin: '50% 100%', animation: p.mode === 'sweep' && !reduce ? `${sweep} 0.45s ease-in-out infinite` : undefined }}><BroomArt s={kk * 0.9} /></Box>
             </Box>
           )}
         </Box>
@@ -870,7 +875,7 @@ function Hamster({ ent, st, size, tint, p, L, dead, egg, stage, selected, bubble
         <Box aria-hidden="true" sx={{ position: 'absolute', left: '50%', top: -2 * k, transform: 'translateX(-50%)', fontSize: `${0.95 * k}rem`, lineHeight: 1, pointerEvents: 'none', zIndex: 5 }}>{OBJ_ACTIONS[p.act].emoji}</Box>
       )}
       {tag && !p.hidden && !duoE && (   // 입양 아기 햄찌: 머리 위 성별 표시(입양할 때 랜덤). 깃발 줄무늬 띠 + 글자
-        <Box aria-hidden="true" sx={{ position: 'absolute', left: '50%', bottom: Math.min(SZ + 2, (ph * depth) + 4), transform: 'translateX(-50%)', display: 'flex', alignItems: 'center', gap: '3px', pl: '3px', pr: '7px', height: 18, borderRadius: '999px', whiteSpace: 'nowrap', pointerEvents: 'none', zIndex: 6,
+        <Box aria-hidden="true" sx={{ position: 'absolute', left: '50%', bottom: Math.min(SZ + 2, ph + 4), transform: 'translateX(-50%)', display: 'flex', alignItems: 'center', gap: '3px', pl: '3px', pr: '7px', height: 18, borderRadius: '999px', whiteSpace: 'nowrap', pointerEvents: 'none', zIndex: 6,
           bgcolor: '#fffdf8', border: `1.5px solid ${tag.color}`, boxShadow: '0 1px 3px rgba(0,0,0,0.18)' }}>
           {tag.stripes ? <Box sx={{ width: 14, height: 10, borderRadius: '3px', overflow: 'hidden', display: 'flex', flexDirection: 'column', border: '1px solid rgba(0,0,0,0.25)' }}>{tag.stripes.map((c, i) => <Box key={i} sx={{ flex: 1, bgcolor: c }} />)}</Box>
             : <Box component="span" sx={{ fontSize: '0.72rem', lineHeight: 1 }}>{tag.emoji}</Box>}

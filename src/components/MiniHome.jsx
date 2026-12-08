@@ -7,7 +7,7 @@ import { BGM, POST_COIN, TEXT_MAX, REPLIES_MAX, bgmOf, buySong, editBgm, rewardP
 import { coinsOf } from '../lib/hamsterEconomy';
 
 // 햄찌홈피 2단계(2026-12-07) — BGM 플레이어 · 일촌평 · 방명록. 저장·코인 규칙은 lib/minihome.js.
-const CY_FONT = '"Gulim","굴림","Dotum","돋움","Noto Sans KR",sans-serif';
+const CY_FONT = '"Galmuri11","Gulim","굴림","Dotum","돋움","Noto Sans KR",sans-serif';
 const songSearch = httpsCallable(functions, 'songSearch');
 
 const sendNotif = (db, writer, type, content) =>
@@ -111,7 +111,7 @@ export function BgmDialog({ open, onClose, db, docRef, me, myData, onPatch, bgm 
   return (
     <Dialog open={open} onClose={close} fullWidth maxWidth="xs" PaperProps={{ className: 'cy-pop', sx: { borderRadius: '10px', maxHeight: '82vh', border: '1px solid var(--cy-line)' } }}>
       <Box sx={{ p: '10px 8px 0 14px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-        <Typography sx={{ flex: 1, fontFamily: CY_FONT, fontWeight: 800, fontSize: '0.98rem', color: 'var(--cy-title)' }}>🎵 BGM</Typography>
+        <Typography sx={{ flex: 1, fontFamily: CY_FONT, fontWeight: 800, fontSize: '0.98rem', color: 'var(--cy-title)' }}>🎵 <span className="cy-glitter">BGM</span></Typography>
         <Typography sx={{ fontFamily: CY_FONT, fontSize: '0.76rem', fontWeight: 800, color: 'var(--cy-sub)' }}>🪙 {coins}</Typography>
         <Box component="button" type="button" aria-label="닫기" onClick={close} sx={{ ...iconBtn, width: 44, height: 44, color: 'var(--cy-muted)', fontSize: '1rem' }}>✕</Box>
       </Box>
@@ -330,7 +330,7 @@ export function Guestbook({ db, docRef, me, owner, visiting, myData, ownerData, 
   return (
     <Box sx={{ flex: 1, minHeight: 0, overflowY: 'auto', WebkitOverflowScrolling: 'touch', border: '1px solid var(--cy-line)', borderRadius: '4px', bgcolor: 'var(--cy-panel)', p: '8px', fontFamily: CY_FONT }}>
       <Box sx={{ display: 'flex', alignItems: 'baseline', gap: '6px', mb: '6px', borderBottom: '2px solid var(--cy-title)', pb: '3px' }}>
-        <Typography sx={{ fontFamily: CY_FONT, fontWeight: 800, color: 'var(--cy-title)', fontSize: '0.9rem' }}>방명록</Typography>
+        <Typography sx={{ fontFamily: CY_FONT, fontWeight: 800, color: 'var(--cy-title)', fontSize: '0.9rem' }}><span className="cy-glitter">방명록</span> <span className="cy-twinkle" aria-hidden="true">✦</span></Typography>
         <Typography sx={{ fontFamily: CY_FONT, fontSize: '0.68rem', color: 'var(--cy-muted)' }}>{list ? `${list.length}개` : ''}</Typography>
         {msg && <Typography role="status" sx={{ fontFamily: CY_FONT, fontSize: '0.68rem', fontWeight: 700, color: 'var(--cy-sub)', ml: 'auto' }}>{msg}</Typography>}
       </Box>

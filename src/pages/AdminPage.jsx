@@ -152,7 +152,7 @@ export default function AdminPage() {
     try {
       const data = await fetch(`/changelog.json?v=${Date.now()}`).then(r => r.json());
       setChangelog(data);
-    } catch {}
+    } catch { /* 무시 */ }
   };
 
   const loadStats = async () => {

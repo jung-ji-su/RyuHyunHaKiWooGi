@@ -184,7 +184,7 @@ function AppInner() {
         } else if (!lv) {
           localStorage.setItem('app_version', sv);
         }
-      } catch {}
+      } catch { /* 무시 */ }
     };
     check();
     const id = setInterval(check, 30000);
@@ -199,7 +199,7 @@ function AppInner() {
         try {
           const url = new URL(event.data.url);
           navigate(url.pathname);
-        } catch {}
+        } catch { /* 무시 */ }
       }
     };
     navigator.serviceWorker.addEventListener('message', handler);
@@ -241,7 +241,7 @@ function AppInner() {
         const keys = await caches.keys();
         await Promise.all(keys.map(k => caches.delete(k)));
       }
-    } catch {}
+    } catch { /* 무시 */ }
     window.location.replace(window.location.pathname + '?_cb=' + Date.now());
   };
 
