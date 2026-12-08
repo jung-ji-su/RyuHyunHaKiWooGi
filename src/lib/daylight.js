@@ -41,6 +41,8 @@ export const LIGHTS = {
   xmas_tree: { fy: 0.45, R: 76, c: '255,215,140' },
   arcade: { fy: 0.3, R: 46, c: '120,200,255' },
   turntable: { fy: 0.35, R: 36, c: '255,130,210' },
+  discoball: { fy: 0.2, R: 84, c: '210,160,255', flick: true },
+  fishbowl: { fy: 0.45, R: 34, c: '140,210,255' },
 };
 // 별 전구 한 줄의 전구 색(돌아가며)
 export const FAIRY_COLORS = ['#ffd84a', '#ff7aa8', '#7fd1ff', '#9dee7a', '#c39bff'];

@@ -44,6 +44,11 @@ export const OBJ_ACTIONS = {
   lamp_stand: { kind: 'act', emoji: '📖', label: '불빛 아래서 책 읽기', hold: [3.5, 5], anim: 'rest' },
   moodlight: { kind: 'act', emoji: '💜', label: '무드등 앞에서 멍', hold: [3, 4.5], anim: 'sway' },
   candles: { kind: 'act', emoji: '🕯️', label: '촛불 구경', hold: [3, 4.5], anim: 'sway' },
+  // 움직이는 놀이 아이템(2026-12-08, 1.0.231)
+  fishbowl: { kind: 'act', emoji: '🐟', label: '금붕어 구경', hold: [3.5, 5], anim: 'peek' },
+  bubbles: { kind: 'act', emoji: '🫧', label: '비눗방울 잡기', hold: [3.5, 5], anim: 'leap' },
+  trampoline: { kind: 'use', emoji: '', label: '트램펄린 통통', hold: [4.5, 6.5] },
+  discoball: { kind: 'act', emoji: '🪩', label: '미러볼 아래서 춤', hold: [5, 7], anim: 'dance' },
 };
 export const TAPPABLE = Object.keys(OBJ_ACTIONS);
 

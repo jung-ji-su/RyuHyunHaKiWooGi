@@ -15,6 +15,8 @@ export const DEFAULT_CELL = {
   cradle: 20, stroller: 21, playmat: 22, changer: 23,
   // 2026-12-08 조명(별 전구는 벽에 걸려서 칸 없음)
   lamp_stand: 4, moodlight: 13, candles: 16,
+  // 2026-12-08 움직이는 놀이 아이템(칸이 차 있으면 빈 칸으로)
+  fishbowl: 6, bubbles: 8, trampoline: 10, discoball: 19,
 };
 export const isGridItem = (id) => id !== 'fence' && id in DEFAULT_CELL;
 // 막힌 칸 — 집·쳇바퀴도 칸에 놓이게 되면서 지금은 없다(예전 저장값 호환용으로 함수만 남김)

@@ -284,10 +284,10 @@ const OBJ = {
   fence: () => { const s = new S(44, 15); s.rect(0, 5, 44, 2, O.rail).rect(0, 10, 44, 2, O.rail); for (let x = 1; x < 44; x += 5) s.rect(x, 2, 3, 13, O.fence).set(x + 1, 1, O.fence); s.only(O.fence, (x) => (x - 1) % 5 === 2, O.fenceD); return s.outline('#a07a52'); },
   cushion: () => { const s = new S(18, 14); heartAt(s, 9, 1, 7, O.heart); s.px([[5, 3], [6, 3], [5, 4]], O.heartL); return s.outline(C.ink).rim(O.heart, O.heartD); },
   campfire: (f) => { const s = new S(18, 17); s.ell(9, 14.5, 8, 2.3, O.stone); s.line(2, 15, 15, 11, O.logA).line(2, 14, 15, 10, O.logA).line(2, 11, 15, 15, O.logB).line(2, 10, 15, 14, O.logB); const t = f % 2; s.ell(9, 8 + t * 0.5, 4, 5.5 - t * 0.5, O.fire).ell(9, 9, 2.5, 3.6, O.fireL).set(8 + t * 2, 1 + t, O.fire).set(6 - t, 4, O.fireR); return s.outline(C.ink); },
-  bookshelf: () => { const s = new S(22, 32); s.rect(0, 0, 22, 32, O.shelf).rect(2, 2, 18, 28, O.shelfD); const cols = ['#e05b52', '#5891c6', '#f5d63a', '#7cc46a', '#b27ad6', '#f39bbb', '#e89a4e']; [10, 20, 30].forEach((y1, r) => { s.rect(2, y1 - 2, 18, 2, O.shelf); let x = 2; let i = r * 3; while (x < 19) { const w = 2 + ((i * 7) % 2), h = 6 + ((i * 5) % 3); s.rect(x, y1 - 2 - h, w, h, cols[i % cols.length]); x += w + ((i % 3) === 0 ? 1 : 0); i++; } }); return s.outline(C.ink); },
+  bookshelf: (f = 0) => { const s = new S(22, 32); s.rect(0, 0, 22, 32, O.shelf).rect(2, 2, 18, 28, O.shelfD); const cols = ['#e05b52', '#5891c6', '#f5d63a', '#7cc46a', '#b27ad6', '#f39bbb', '#e89a4e']; [10, 20, 30].forEach((y1, r) => { s.rect(2, y1 - 2, 18, 2, O.shelf); let x = 2; let i = r * 3; while (x < 19) { const w = 2 + ((i * 7) % 2), h = 6 + ((i * 5) % 3); s.rect(x, y1 - 2 - h, w, h, cols[i % cols.length]); x += w + ((i % 3) === 0 ? 1 : 0); i++; } }); if (f % 4 === 1) s.rect(9, 16, 2, 2, '#f5d63a').rect(9, 15, 2, 1, '#cfa91b'); if (f % 4 === 3) s.set(14, 4, '#ffffff').set(15, 3, '#fff6c8'); return s.outline(C.ink); },
   dumbbell: () => { const s = new S(26, 18); s.rect(2, 10, 22, 2, O.ironL).rect(3, 12, 2, 6, O.iron).rect(21, 12, 2, 6, O.iron); [[4, 7], [11, 7], [18, 7], [7, 2], [15, 2]].forEach(([x, y]) => s.rect(x + 1, y + 2, 4, 1, C.steel).rect(x, y, 2, 5, O.iron).rect(x + 5, y, 2, 5, O.iron)); return s.outline(C.ink); },
   punch: () => { const s = new S(15, 36); s.line(7, 0, 7, 4, C.steel); s.rect(2, 6, 11, 25, O.bag).ell(7.5, 6.5, 5.5, 2.2, O.bag).ell(7.5, 30.5, 5.5, 2.6, O.bag).rect(2, 12, 11, 2, O.iron).rect(2, 24, 11, 2, O.iron); s.only(O.bag, (x) => x === 4, O.bagL); return s.outline(C.ink).rim(O.bag, '#9c3229'); },
-  vanity: () => { const s = new S(22, 32); s.ell(11, 8, 7, 7.5, O.gold).ell(11, 8, 5.4, 6, O.mirror).px([[8, 5], [9, 4], [8, 6]], C.w).rect(1, 16, 20, 4, O.vpink).rect(2, 20, 18, 8, O.vpinkD).rect(2, 28, 2, 4, O.gold).rect(18, 28, 2, 4, O.gold).set(10, 23, O.gold).set(11, 23, O.gold).px([[4, 14], [4, 15], [16, 15], [17, 15], [16, 14]], C.pink).set(4, 13, O.gold); s.rect(1, 16, 20, 1, '#fbe4ec'); return s.outline(C.ink); },
+  vanity: (f) => { const s = new S(22, 32); const g = [[[7, 6], [8, 5], [7, 7]], [[9, 5], [10, 4], [9, 6]], [[12, 7], [13, 6], [12, 8]], [[14, 10], [13, 11], [14, 9]]][f % 4]; s.ell(11, 8, 7, 7.5, O.gold).ell(11, 8, 5.4, 6, O.mirror).px(g, C.w).rect(1, 16, 20, 4, O.vpink).rect(2, 20, 18, 8, O.vpinkD).rect(2, 28, 2, 4, O.gold).rect(18, 28, 2, 4, O.gold).set(10, 23, O.gold).set(11, 23, O.gold).px([[4, 14], [4, 15], [16, 15], [17, 15], [16, 14]], C.pink).set(4, 13, O.gold); s.rect(1, 16, 20, 1, '#fbe4ec'); return s.outline(C.ink); },
   house: (f, busy, p) => house(f, busy, p),
   wheel: (f, busy, p) => wheel(f, busy, p),
   sofa: (f, busy, p) => {
@@ -340,13 +340,72 @@ const OBJ = {
     return s; },
   arcade: (f) => { const s = new S(18, 33); s.rect(2, 2, 14, 30, O.cab).rect(2, 2, 14, 4, O.seat).rect(4, 8, 10, 8, O.scr).rect(1, 18, 16, 3, O.cabL).set(5, 17, O.cap).set(5, 16, C.k).set(10, 19, C.blue).set(13, 19, O.heart); const t = f % 2; s.px(t ? [[6, 10], [7, 10], [10, 13], [11, 12]] : [[8, 11], [9, 11], [6, 13], [12, 10]], '#6cc47a').set(9 + t, 14, O.heart); s.only(O.cab, (x) => x === 3, O.cabL); return s.outline(C.ink); },
   // 밥상 세트(2026-12-08) — 먹이통·물병을 합친 낮은 밥상
-  table: () => {
+  table: (f = 0) => {
     const s = new S(30, 20);
     s.rect(4, 13, 2, 6, C.woodD).rect(24, 13, 2, 6, C.woodD).rect(1, 10, 28, 3, C.wood).rect(1, 13, 28, 1, C.woodD).rect(2, 10, 26, 1, C.woodL);
     s.rect(4, 6, 10, 3, O.bowl).ell(9, 8.6, 5, 1.6, O.bowl).ell(9, 5.6, 5.4, 1.4, O.bowlL).ell(9, 5, 3.8, 1.2, O.seed).px([[7, 5], [10, 4], [11, 5]], O.seedD);
     s.rect(19, 2, 6, 8, O.glass).rect(19, 5, 6, 5, O.water).rect(20, 0, 4, 2, O.cap);
     s.only(O.glass, (x) => x === 20, C.w); s.only(O.water, (x) => x === 20, '#9fd3f5');
-    return s.outline(C.ink).rim(C.wood, C.woodD);
+    s.outline(C.ink).rim(C.wood, C.woodD);
+    const t = f % 3; [[7, 3 - t], [8, 2 - t], [7, 1 - t], [11, 3 - ((t + 1) % 3)], [10, 2 - ((t + 1) % 3)], [11, 1 - ((t + 1) % 3)]].forEach(([x, y]) => { if (y >= 0 && y < 4) s.set(x, y, '#f4f7fb'); });
+    return s;
+  },
+  // 움직이는 새 아이템(2026-12-08, 1.0.231)
+  // 어항: 금붕어가 왔다 갔다, 물풀이 흔들, 공기방울
+  fishbowl: (f = 0) => {
+    const s = new S(24, 28), GL = '#d8f1fd', WA = '#7cc6ef';
+    s.ell(12, 13, 10.5, 10, GL).ell(12, 14, 9.5, 8.5, WA); s.only(WA, (x, y) => y < 8, GL); s.only(WA, (x, y) => y === 8, '#a6dcf6');
+    s.rect(7, 2, 10, 2, '#eefaff').rect(5, 23, 14, 3, C.wood).rect(6, 26, 12, 2, C.woodD).rect(5, 23, 14, 1, C.woodL);
+    s.px([[7, 20], [9, 21], [11, 20], [14, 21], [16, 20]], '#f5d6a0').px([[8, 21], [13, 20], [15, 21]], '#e9a3b8');
+    const w = f % 2; s.px([[8, 19], [8 + w, 18], [8, 17], [8 + w, 16], [17, 19], [17 - w, 18], [17, 17]], '#4caf50');
+    const fx = [6, 9, 12, 15, 12, 9][f % 6], right = f % 6 < 3, fy = 12 + (f % 2);
+    s.rect(fx, fy, 3, 2, '#ff8a3d').set(right ? fx - 1 : fx + 3, fy, '#ffb06a').set(right ? fx - 1 : fx + 3, fy + 1, '#ffb06a').set(right ? fx + 2 : fx, fy, C.k);
+    s.set(right ? fx + 4 : fx - 2, 10 - (f % 3), '#ffffff').set(right ? fx + 3 : fx - 1, 7 + (f % 2), '#eefaff');
+    s.px([[4, 10], [4, 11], [5, 9]], '#ffffff');
+    return s.outline(C.ink);
+  },
+  // 비눗방울 기계: 팬이 돌고 방울은 화면 위에 CSS로 날린다(PixelObject)
+  bubbles: (f = 0) => {
+    const s = new S(22, 18);
+    s.rect(3, 7, 16, 9, '#f39bbb').rect(3, 6, 16, 1, '#fbc7d8').rect(4, 16, 2, 2, C.woodD).rect(16, 16, 2, 2, C.woodD);
+    s.rect(13, 2, 4, 4, '#c8b5f0').rect(14, 1, 2, 1, '#8a5cf0').set(14, 3, '#ffffff');
+    s.ell(9.5, 11, 3.6, 3.6, '#7fd1ff').ell(9.5, 11, 2.2, 2.2, '#e8f7ff');
+    s.px(f % 2 ? [[9, 9], [9, 12], [7, 11], [11, 10]] : [[8, 10], [10, 12], [8, 12], [10, 10]], '#5891c6');
+    s.set(15, 10, f % 2 ? '#ffe58a' : '#fff6c8').set(15, 12, f % 2 ? '#7cc46a' : '#c9f0be');
+    s.only('#f39bbb', (x) => x === 4, '#f7b7cc');
+    return s.outline(C.ink).rim('#f39bbb', '#d97096');
+  },
+  // 미러볼: 거울 조각이 돌면서 반짝(색 불빛은 PixelObject가 CSS로 흩뿌림)
+  discoball: (f = 0) => {
+    const s = new S(22, 40), M = ['#eef1f6', '#b6bdca', '#8f97a8', '#d7dce5'];
+    s.ell(11, 38, 6, 1.8, C.steelD).rect(10, 16, 2, 22, C.steel).rect(10, 16, 1, 22, '#c3cad2').rect(10, 15, 2, 1, C.steelD);
+    s.ell(11, 8.5, 7.6, 7.6, M[0]);
+    for (let y = 0; y < 17; y++) for (let x = 2; x < 20; x++) if (s.get(x, y) === M[0]) s.set(x, y, M[(((x + f * 2) >> 1) + (y >> 1)) % 4]);
+    const tw = [[[6, 4], [14, 11]], [[9, 3], [5, 10]], [[13, 5], [8, 13]], [[15, 8], [7, 7]]][f % 4];
+    s.px(tw, '#ffffff').set(tw[0][0] + 1, tw[0][1], '#ff9ad5').set(tw[1][0], tw[1][1] + 1, '#8fe3ff');
+    return s.outline(C.ink);
+  },
+  // 트램펄린: 햄찌가 통통 뛴다(쓰는 중), 착지할 때 매트가 푹 꺼진다
+  trampoline: (f = 0, busy, p) => {
+    const s = new S(32, 40), k = f % 6, h = busy ? [0, 5, 10, 13, 10, 5][k] : 0, dip = busy && k === 0 ? 1 : 0;
+    s.rect(4, 33, 2, 6, C.steel).rect(26, 33, 2, 6, C.steel).rect(15, 34, 2, 5, C.steelD).rect(3, 39, 4, 1, C.steelD).rect(25, 39, 4, 1, C.steelD);
+    s.ell(16, 31, 14, 3.6, '#3f8ef0').ell(16, 31 + dip * 0.6, 11.5, 2.4 + dip * 0.6, '#2b2b36');
+    s.only('#3f8ef0', (x, y) => y < 30 && (x % 4 === 0), '#8fc3ff');
+    s.outline(C.ink).rim('#3f8ef0', '#2a62b8');
+    if (busy && p) {
+      const pet = new S(32, 40), y0 = 27 - h, sq = k === 0;
+      if (sq) pet.ell(16, 28.5, 5, 2.8, p.b).ell(16, 29, 3, 1.4, p.l).px([[14, 28], [18, 28]], C.k);
+      else {
+        pet.ell(16, y0, 4, 4.4, p.b).ell(16, y0 + 1.5, 2.4, 2, p.l).ell(13.5, y0 - 3.6, 1.3, 1.3, p.b).ell(18.5, y0 - 3.6, 1.3, 1.3, p.b);
+        if (h >= 10) pet.px([[13, y0 - 1], [14, y0 - 2], [18, y0 - 2], [19, y0 - 1]], C.k).px([[11, y0 - 3], [21, y0 - 3]], p.l);
+        else pet.px([[14, y0 - 1], [18, y0 - 1]], C.k).px([[11, y0 + 1], [21, y0 + 1]], p.l);
+        pet.set(16, y0 + 0.5, C.pink);
+      }
+      acc(pet, p, 16, (sq ? 25 : y0 - 5), sq ? [[14, 28], [18, 28]] : [[14, y0 - 1], [18, y0 - 1]]);
+      s.blit(pet.outline(C.ink).rim(p.b, p.d));
+      if (h === 13) s.px([[9, 10], [23, 9], [8, 6]], '#ffe58a');
+    }
+    return s;
   },
   // 턴테이블(2026-12-08) — busy(BGM이 나오는 중·누가 춤추는 중)면 레코드가 돌고 음표가 올라간다
   turntable: (f, busy) => {
@@ -452,9 +511,9 @@ const OBJ = {
     return s;
   },
   // 놀이매트 — 퍼즐 매트(납작)
-  playmat: () => { const s = new S(40, 14), cols = ['#f39bbb', '#f5d63a', '#7fb6e6', '#7cc46a']; for (let y = 3; y < 13; y++) { const sh = Math.round((13 - y) * 0.6); for (let x = 2 + sh; x < 38 - sh; x++) s.set(x, y, cols[(Math.floor((x - sh) / 9) + (y < 8 ? 0 : 2)) % 4]); } s.rect(2, 12, 36, 1, '#d9c2a5'); return s.outline(C.ink); },
+  playmat: (f = 0) => { const s = new S(40, 14), cols = ['#f39bbb', '#f5d63a', '#7fb6e6', '#7cc46a']; for (let y = 3; y < 13; y++) { const sh = Math.round((13 - y) * 0.6); for (let x = 2 + sh; x < 38 - sh; x++) s.set(x, y, cols[(Math.floor((x - sh) / 9) + (y < 8 ? 0 : 2)) % 4]); } s.rect(2, 12, 36, 1, '#d9c2a5'); s.outline(C.ink); const bx = [8, 12, 16, 20, 24, 28, 24, 20, 16, 12][f % 10]; s.ell(bx + 0.5, 6.5, 2, 2, '#e8384f').set(bx - 1 + (f % 2) * 2, 6, '#ffffff').set(bx, 5 + (f % 2), '#ffffff'); return s; },
   // 기저귀 갈이대 — 서랍장 위에 기저귀·파우더
-  changer: () => { const s = new S(26, 32); s.rect(1, 12, 24, 18, C.w).rect(1, 12, 24, 2, '#f6c6d8').rect(3, 16, 20, 5, '#fbe3ea').rect(3, 23, 20, 5, '#fbe3ea').set(12, 18, O.gold).set(13, 18, O.gold).set(12, 25, O.gold).set(13, 25, O.gold).rect(2, 30, 2, 2, C.woodD).rect(22, 30, 2, 2, C.woodD); s.rect(0, 10, 26, 2, '#bfe0f7'); s.rect(3, 5, 8, 5, C.w).rect(3, 7, 8, 1, '#f39bbb').rect(15, 3, 5, 7, '#ffe58a').rect(16, 1, 3, 2, '#7fb6e6'); return s.outline(C.ink); },
+  changer: (f = 0) => { const s = new S(26, 32); s.rect(1, 12, 24, 18, C.w).rect(1, 12, 24, 2, '#f6c6d8').rect(3, 16, 20, 5, '#fbe3ea').rect(3, 23, 20, 5, '#fbe3ea').set(12, 18, O.gold).set(13, 18, O.gold).set(12, 25, O.gold).set(13, 25, O.gold).rect(2, 30, 2, 2, C.woodD).rect(22, 30, 2, 2, C.woodD); s.rect(0, 10, 26, 2, '#bfe0f7'); s.rect(3, 5, 8, 5, C.w).rect(3, 7, 8, 1, '#f39bbb').rect(15, 3 - (f % 2), 5, 7, '#ffe58a').rect(16, 1 - (f % 2), 3, 2, '#7fb6e6'); return s.outline(C.ink); },
   poop: (f, dirty) => { const s = new S(12, 10), p = dirty ? [O.dpoop0, O.dpoop1, O.dpoop2] : [O.poop0, O.poop1, O.poop2]; s.ell(6, 8, 5.6, 2, p[0]).ell(6, 5.6, 4.2, 1.9, p[1]).ell(6, 3.2, 2.6, 1.6, p[2]).set(7, 1, p[2]); if (!dirty) s.px([[4, 5], [5, 5]], '#b58a5f'); return s.outline('#2a180a'); },
   broom: () => { const s = new S(22, 20); s.line(12, 0, 10, 13, O.stick).line(13, 0, 11, 13, O.stick).rect(4, 13, 13, 6, O.bristle).rect(3, 12, 15, 2, O.band); for (let x = 5; x < 17; x += 2) s.set(x, 18, '#c09040'); return s.outline(C.ink); },
   gift: () => { const s = new S(17, 16); s.rect(1, 7, 15, 9, O.gift).rect(0, 4, 17, 4, O.giftL).rect(7, 4, 3, 12, O.ribbon).ell(5.5, 2.5, 2.6, 2, O.ribbon).ell(11.5, 2.5, 2.6, 2, O.ribbon).set(5, 2, O.gift).set(11, 2, O.gift); return s.outline(C.ink).rim(O.gift, '#c4506e'); },
@@ -663,7 +722,7 @@ function bedHeart(f = 0, busy = false, p = PAL.햄찌) {   // 하트 침대: 빨
 }
 const HOME_SKINS = { house: houseBase, wheel: wheelBase, bed: bedBase, house_log: houseLog, house_mushroom: houseMushroom, house_castle: houseCastle, wheel_wood: wheelWood, wheel_neon: wheelNeon, wheel_gold: wheelGold, bed_wood: bedWood, bed_cloud: bedCloud, bed_heart: bedHeart };
 for (const [k, fn] of Object.entries(HOME_SKINS)) OBJ[k] = (f, busy, p) => fn(f, busy, p);
-export const OBJ_ANIM = { candles: { frames: 2, ms: 300 }, moodlight: { frames: 2, ms: 1400 }, cradle: { frames: 3, ms: 520 }, stroller: { frames: 3, ms: 600, busyOnly: true }, turntable: { frames: 4, ms: 260, busyOnly: true }, bath: { frames: 6, ms: 380, busyOnly: true }, xmas_tree: { frames: 2, ms: 700 }, house: { frames: 3, ms: 600, busyOnly: true }, wheel: { frames: 4, ms: 80, busyOnly: true }, house_log: { frames: 3, ms: 600 }, house_mushroom: { frames: 3, ms: 600, busyOnly: true }, house_castle: { frames: 3, ms: 420, busyOnly: true }, wheel_wood: { frames: 4, ms: 110, busyOnly: true }, wheel_neon: { frames: 4, ms: 140 }, wheel_gold: { frames: 4, ms: 70, busyOnly: true }, bed_wood: { frames: 3, ms: 560, busyOnly: true }, bed_cloud: { frames: 3, ms: 700, busyOnly: true }, bed_heart: { frames: 3, ms: 480, busyOnly: true }, campfire: { frames: 2, ms: 320 }, arcade: { frames: 2, ms: 500 }, seesaw: { frames: 2, ms: 480, busyOnly: true }, tent: { frames: 3, ms: 600, busyOnly: true }, sofa: { frames: 3, ms: 520, busyOnly: true }, bed: { frames: 3, ms: 560, busyOnly: true }, bench: { frames: 6, ms: 230, busyOnly: true } };
+export const OBJ_ANIM = { fishbowl: { frames: 6, ms: 340 }, bubbles: { frames: 2, ms: 120 }, discoball: { frames: 4, ms: 170 }, trampoline: { frames: 6, ms: 140, busyOnly: true }, table: { frames: 3, ms: 420 }, vanity: { frames: 4, ms: 520 }, bookshelf: { frames: 4, ms: 1300 }, changer: { frames: 2, ms: 750 }, playmat: { frames: 10, ms: 260 }, candles: { frames: 2, ms: 300 }, moodlight: { frames: 2, ms: 1400 }, cradle: { frames: 3, ms: 520 }, stroller: { frames: 3, ms: 600, busyOnly: true }, turntable: { frames: 4, ms: 260, busyOnly: true }, bath: { frames: 6, ms: 380, busyOnly: true }, xmas_tree: { frames: 2, ms: 700 }, house: { frames: 3, ms: 600, busyOnly: true }, wheel: { frames: 4, ms: 80, busyOnly: true }, house_log: { frames: 3, ms: 600 }, house_mushroom: { frames: 3, ms: 600, busyOnly: true }, house_castle: { frames: 3, ms: 420, busyOnly: true }, wheel_wood: { frames: 4, ms: 110, busyOnly: true }, wheel_neon: { frames: 4, ms: 140 }, wheel_gold: { frames: 4, ms: 70, busyOnly: true }, bed_wood: { frames: 3, ms: 560, busyOnly: true }, bed_cloud: { frames: 3, ms: 700, busyOnly: true }, bed_heart: { frames: 3, ms: 480, busyOnly: true }, campfire: { frames: 2, ms: 320 }, arcade: { frames: 2, ms: 500 }, seesaw: { frames: 2, ms: 480, busyOnly: true }, tent: { frames: 3, ms: 600, busyOnly: true }, sofa: { frames: 3, ms: 520, busyOnly: true }, bed: { frames: 3, ms: 560, busyOnly: true }, bench: { frames: 6, ms: 230, busyOnly: true } };
 // 집·쳇바퀴는 다른 물건보다 크게 그린다(한 점 = 2px × OBJ_MUL). 화면 크기 = OBJ_SIZE × 2 × OBJ_MUL = DIM
 export const OBJ_MUL = { house: 1.45, wheel: 1.45, house_log: 1.45, house_mushroom: 1.45, house_castle: 1.45, wheel_wood: 1.45, wheel_neon: 1.45, wheel_gold: 1.45 };
 export const OBJ_SIZE = Object.fromEntries(Object.keys(OBJ).map((k) => { const s = OBJ[k](0, false, PAL.햄찌); return [k, [s.w, s.h]]; }));

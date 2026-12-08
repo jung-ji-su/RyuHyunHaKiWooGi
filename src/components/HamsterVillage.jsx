@@ -89,6 +89,21 @@ const jab = keyframes`
   40% { transform: translateX(4px) rotate(7deg); }
   60% { transform: translateX(4px) rotate(7deg); }
 `;
+// 금붕어 구경: 몸을 앞으로 기울여 들여다보다가 고개 갸웃
+const peek = keyframes`
+  0%, 100% { transform: rotate(0) translateY(0); }
+  30% { transform: rotate(9deg) translateY(1px); }
+  55% { transform: rotate(9deg) translateY(1px); }
+  75% { transform: rotate(-4deg) translateY(0); }
+`;
+// 비눗방울 잡기: 높이 뛰어올라 앞발 쭉(눌림 → 늘어남 → 착지)
+const leap = keyframes`
+  0%, 100% { transform: translateY(0) scale(1, 1); }
+  12% { transform: translateY(0) scale(1.16, 0.84); }
+  45% { transform: translateY(-16px) scale(0.9, 1.14) rotate(-8deg); }
+  60% { transform: translateY(-14px) scale(0.94, 1.08) rotate(6deg); }
+  86% { transform: translateY(0) scale(1.12, 0.88); }
+`;
 const dance = keyframes`
   0%, 100% { transform: translateY(0) rotate(-10deg); }
   25% { transform: translateY(-7px) rotate(0deg); }
@@ -314,7 +329,7 @@ function useWander({ ids, W, H, L, active, frozen, hasHouse, hasWheel, blocks = 
       cmd[id] = null;
       const r = Math.random();
       if (L.room) {                            // 미니룸: 3번에 1번쯤은 물건을 쓰러 간다. BGM이 나오면 절반은 턴테이블 앞에서 춤
-        if (musicRef.current && r < 0.5 && tryObj(id, 'turntable')) return;
+        if (musicRef.current && r < 0.5 && (tryObj(id, r < 0.25 ? 'discoball' : 'turntable') || tryObj(id, 'turntable') || tryObj(id, 'discoball'))) return;   // 미러볼이 있으면 그 아래서도 춤
         if (r < 0.34 && tryObj(id)) return;
         travel(id, spot(id), () => { upd(id, { mode: 'idle', dur: 0 }); laterFor(id, () => step(id), rnd(1200, 3600)); });
         return;
@@ -631,7 +646,7 @@ function Hamster({ ent, st, size, tint, p, L, dead, egg, stage, selected, bubble
   const eggPx = L.room && egg ? eggSprite(ent.main ? st.level >= 3 : false) : null;
   const pw = (broom || dressPx) && L.room ? size * 40 / 32 : size, ph = dressPx ? size * 40 / 32 : broom && L.room ? size * 34 / 32 : size;   // 청소부 그림은 빗자루까지 40×34
   const DANCE_ANIM = { spin: `${dSpin} 0.76s ease-in-out infinite`, wiggle: `${dWiggle} 0.38s ease-in-out infinite`, jump: `${dJump} 0.76s ease-out infinite`, squat: `${dSquat} 0.5s ease-in-out infinite`, slide: `${dSlide} 0.4s ease-in-out infinite` };
-  const ACT_ANIM = { nibble: `${nibble} 0.45s ease-in-out infinite`, hop: `${hop} 0.5s ease-in-out infinite`, jab: `${jab} 0.32s ease-out infinite`, sway: `${sway} 1.4s ease-in-out infinite`, dance: `${dance} 0.7s ease-in-out infinite`, rest: undefined };
+  const ACT_ANIM = { nibble: `${nibble} 0.45s ease-in-out infinite`, hop: `${hop} 0.5s ease-in-out infinite`, jab: `${jab} 0.32s ease-out infinite`, sway: `${sway} 1.4s ease-in-out infinite`, dance: `${dance} 0.7s ease-in-out infinite`, peek: `${peek} 2.2s ease-in-out infinite`, leap: `${leap} 0.9s ease-in-out infinite`, rest: undefined };
   const caught = p.mode === 'duo' && p.act === 'caught';
   const anim = reduce ? undefined : caught && ent.guest ? `${tumble} 0.95s ease-out 1` : greet ? `${bow} 0.7s ease-in-out 3` : p.run && p.mode === 'walk' && p.dur > 0 ? `${runLean} 0.24s ease-in-out infinite` : kissing ? `${kissLean} 1.6s ease-in-out infinite` : happy ? `${hop} 0.4s ease-in-out 2` : p.mode === 'walk' ? (L.room && !egg ? undefined : `${hop} 0.38s ease-in-out infinite`) : onWheel ? `${run} 0.3s ease-in-out infinite` : acting ? (OBJ_ACTIONS[p.act].anim in ACT_ANIM ? ACT_ANIM[OBJ_ACTIONS[p.act].anim] : `${run} 0.55s ease-in-out infinite`) : duoE ? (p.act === 'dance' ? DANCE_ANIM[p.dm] ?? ACT_ANIM.dance : `${hop} 0.5s ease-in-out infinite`) : growl && idle ? `${rumble} 0.42s ease-in-out 4` : undefined;
   const touch = Math.max(48, SZ * 0.85);
@@ -1194,11 +1209,12 @@ export default function HamsterVillage({ editTick = 0, editOutside = false, bree
         const near = id === 'plant' && ents.some((e) => { const q = pos[e.id]; return q && !q.hidden && Math.abs(q.x + L.sz / 2 - cx) < w * 0.9 && Math.abs(q.y - base) < 36; });
         const soft = SOFT_OBJ.has(id) && (busy || ents.some((e) => pos[e.id]?.mode === 'act' && pos[e.id]?.act === id));
         const react = near ? 'sway' : soft ? 'squish' : null;
+        const using = busy || ents.some((e) => pos[e.id]?.mode === 'act' && pos[e.id]?.act === id);   // 누가 쓰는 중 → 샌드백 휘청·공 데굴·책장 들썩 등(PixelObject)
         return (
           <Box key={id} {...objProps(id)} sx={{ position: 'absolute', left: cx - w / 2, top: base - h, width: w, height: h, zIndex: editing ? 4 + Math.round(base) : Math.round(base), '&::before': canObj || editing ? { content: '""', position: 'absolute', inset: -8 } : undefined,
             outline: on ? '3px solid #FF6B9D' : 'none', outlineOffset: 3, borderRadius: '6px' }}>
             <Box sx={{ position: 'absolute', left: w * (0.5 - 0.42 * light.shadow.sx) + light.shadow.dx * unit * 1.6, width: w * 0.84 * light.shadow.sx, bottom: -3 * unit, height: 8 * unit, borderRadius: '50%', background: `radial-gradient(ellipse at center, rgba(0,0,0,${(light.shadow.o * 1.1).toFixed(3)}) 0%, rgba(0,0,0,${(light.shadow.o * 0.6).toFixed(3)}) 45%, rgba(0,0,0,0) 72%)`, zIndex: -1 }} />
-            {OBJECT_ART[id] && !gridOn ? (() => { const Art = OBJECT_ART[id]; return <Art lit={lit} s={unit} />; })() : <PixelObj id={skinOf(look, id)} s={unit} flip={!!flipOf(look?.pos, id)} busy={busy} lit={lit} who={(() => { const u = userOf(id); return !u || u.main ? whoOf : stIdx(u) <= 0 ? '알' : stageFor(u).name; })()} outfit={(() => { const u = userOf(id); return !u ? null : outfitFor(u); })()} mobile={id === 'cradle' && placed.includes('mobile')} react={react} shine={SHINY_FLOORS.has(floor)} />}
+            {OBJECT_ART[id] && !gridOn ? (() => { const Art = OBJECT_ART[id]; return <Art lit={lit} s={unit} />; })() : <PixelObj id={skinOf(look, id)} s={unit} flip={!!flipOf(look?.pos, id)} busy={busy} lit={lit} who={(() => { const u = userOf(id); return !u || u.main ? whoOf : stIdx(u) <= 0 ? '알' : stageFor(u).name; })()} outfit={(() => { const u = userOf(id); return !u ? null : outfitFor(u); })()} mobile={id === 'cradle' && placed.includes('mobile')} react={react} using={using} shine={SHINY_FLOORS.has(floor)} />}
           </Box>
         );
       })}

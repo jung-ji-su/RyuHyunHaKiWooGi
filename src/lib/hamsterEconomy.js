@@ -59,6 +59,11 @@ export const SHOP_ITEMS = [
   { id: 'lamp_stand', cat: 'object', name: '스탠드 조명', desc: '밤이 되면 노란 불빛이 은은하게.', price: 60, unique: true, slot: true },
   { id: 'moodlight', cat: 'object', name: '무드등', desc: '보랏빛으로 방을 물들이는 무드등.', price: 50, unique: true, slot: true },
   { id: 'candles', cat: 'object', name: '촛대', desc: '촛불이 일렁일렁, 둘레가 따뜻해요.', price: 40, unique: true, slot: true },
+  // 움직이는 놀이 아이템(2026-12-08, 1.0.231)
+  { id: 'fishbowl', cat: 'object', name: '금붕어 어항', desc: '금붕어가 뻐끔뻐끔 헤엄쳐요. 햄찌가 가만히 구경해요.', price: 60, unique: true, slot: true },
+  { id: 'bubbles', cat: 'object', name: '비눗방울 기계', desc: '비눗방울이 퐁퐁 떠올라요. 햄찌가 방울을 잡으려고 폴짝!', price: 70, unique: true, slot: true },
+  { id: 'trampoline', cat: 'object', name: '트램펄린', desc: '햄찌가 올라가 통통 높이 뛰어요.', price: 90, unique: true, slot: true },
+  { id: 'discoball', cat: 'object', name: '미러볼', desc: '빙글빙글 돌며 알록달록 불빛을 뿌려요. 햄찌가 그 아래서 춤춰요.', price: 110, unique: true, slot: true },
   { id: 'fairy', cat: 'object', name: '별 전구', desc: '벽 위쪽에 걸리는 알록달록 별 전구 줄.', price: 70, unique: true, slot: true },
   // 벽지·바닥·문(2026-12-07 미니룸) — 하나씩 사서 섞으면 공주방(핑크·장미·레이스·대리석·로열 문), 상남자방(벽돌·콘크리트·고무 매트·철문), 캠핑(통나무·잔디·아치 문) 느낌이 난다. 테마 묶음은 없다(사용자 결정).
   { id: 'wall_cream', cat: 'wall', name: '크림 줄무늬 벽지', desc: '깔끔한 크림색 세로 줄무늬.', price: 40, unique: true },

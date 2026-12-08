@@ -105,7 +105,8 @@ ck('후보가 없으면 null', nearestHamster([], { x: 0, y: 0 }) === null && ne
 
 // ── 모든 동작 정의의 형태 ──
 ck('모든 동작: kind·hold(양수 구간)·label 있음', Object.values(OBJ_ACTIONS).every((a) => a.kind && a.label && a.hold[0] > 0 && a.hold[1] >= a.hold[0]));
-ck('물건 종류: 집·바퀴 + 슬롯 7종 + 가구 11종 + 새 가구 4종 + 아기 용품 4종 + 조명 3종(2026-12-08)', Object.keys(OBJ_ACTIONS).length === 31);
+ck('물건 종류: 집·바퀴 + 슬롯 7종 + 가구 11종 + 새 가구 4종 + 아기 용품 4종 + 조명 3종 + 놀이 4종(2026-12-08)', Object.keys(OBJ_ACTIONS).length === 35);
+ck('놀이 아이템: 어항 구경·비눗방울 폴짝·트램펄린 use·미러볼 춤', OBJ_ACTIONS.fishbowl.anim === 'peek' && OBJ_ACTIONS.bubbles.anim === 'leap' && OBJ_ACTIONS.trampoline.kind === 'use' && OBJ_ACTIONS.discoball.anim === 'dance');
 
 // ── 무작위 입력(퍼즈): 어떤 입력에서도 결과 좌표는 땅 안의 유한값 ──
 { let s = 12345; const r = () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296; const bad = [NaN, undefined, null, Infinity, -Infinity, 1e9, -1e9, 'x'];

@@ -193,6 +193,7 @@ check('상품: 벽지·바닥·문 모두 그림이 있다', (() => { const ids 
   check('판매 끝 물건도 가진 건 그대로 놓이고 치울 수 있다', placedOf({ ownedItems: ['lamp', 'bowl'], village: {} }).join() === 'lamp,bowl' && planEquip({ ownedItems: ['lamp'], village: {} }, 'object', 'lamp').ok);
   check('크리스마스 트리: 12월(KST)에만 판매', planPurchase(rich, 'xmas_tree', '', T, NOW_DEC).ok && planPurchase(rich, 'xmas_tree', '', T, NOW_JAN).error === 'season' && planPurchase(rich, 'xmas_tree', '', T, NOW_NOV).error === 'season' && shopItemsFor('object', [], NOW_JAN).every((i) => i.id !== 'xmas_tree') && shopItemsFor('object', ['xmas_tree'], NOW_JAN).some((i) => i.id === 'xmas_tree'));
   check('새 가구 4종: 그림 크기 = DIM, 동작·기본 칸 있음, 구매 가능', ['table', 'turntable', 'bath', 'xmas_tree'].every((id) => OBJ_SIZE[id] && DIM[id][0] === OBJ_SIZE[id][0] * 2 && DIM[id][1] === OBJ_SIZE[id][1] * 2 && OBJ_ACTIONS[id] && planPurchase(rich, id, '', T, NOW_DEC).ok && placedOf({ ownedItems: [id], village: {} })[0] === id));
+  check('놀이 아이템 4종(1.0.231): 그림 크기 = DIM, 동작·기본 칸 있음, 구매 가능', ['fishbowl', 'bubbles', 'trampoline', 'discoball'].every((id) => OBJ_SIZE[id] && DIM[id][0] === OBJ_SIZE[id][0] * 2 && DIM[id][1] === OBJ_SIZE[id][1] * 2 && OBJ_ACTIONS[id] && planPurchase(rich, id, '', T, NOW_DEC).ok && placedOf({ ownedItems: [id], village: {} })[0] === id));
   check('욕조 = use(그림 속 목욕), 턴테이블 = 춤', OBJ_ACTIONS.bath.kind === 'use' && OBJ_ACTIONS.turntable.anim === 'dance');
 }
 // 햄찌 옷장(2026-12-08)
