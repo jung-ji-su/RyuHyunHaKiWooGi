@@ -358,7 +358,7 @@ function useReducedMotion() {
 }
 
 // 목적지 스케줄러: id별로 {x, y, flip, mode, hidden, dur} 상태를 만든다.
-function useWander({ ids, W, H, L, active, frozen, hasHouse, hasWheel, blocks = [], music = false, spawn = null }) {
+function useWander({ ids, W, H, L, active, frozen, hasHouse, hasWheel, blocks = [], music = false, spawn = null, eggCb = null }) {
   const [pos, setPos] = useState({});
   const posRef = useRef({});
   useEffect(() => { posRef.current = pos; }, [pos]);   // 이동 계산이 최신 좌표를 읽도록
@@ -532,6 +532,7 @@ function useWander({ ids, W, H, L, active, frozen, hasHouse, hasWheel, blocks = 
       const flip = o.face ?? (o.flipAway ? -(p.flip || 1) : undefined);
       const doIt = () => {
         upd(id, { mode: 'egg', act: kind, dur: 0, run: null, dm: null, dir: o.dir ?? 'f', ...(flip ? { flip } : {}) });
+        eggCb?.current?.(kind);   // 도감(lib/dex) 이스터에그 발견 기록
         o.onArrive?.();
         laterFor(id, () => { o.onDone?.(); rest(id); }, o.ms ?? 3000);
       };
@@ -735,7 +736,7 @@ const SOFT_OBJ = new Set(['sofa', 'bed', 'cushion', 'bath', 'cradle']);
 const SHINY_FLOORS = new Set(['floor_honey', 'floor_checker', 'floor_marble']);
 const REFLECT = 'below 0px linear-gradient(transparent 58%, rgba(255,255,255,0.2))';
 const DUO_EMOJI = { kiss: '💕', dance: '🎶', caught: '😆' };
-function Hamster({ fur = null, ent, st, size: size0, tint, p, L, dead, egg, stage, selected, bubble, onTap, reduce, broom = false, happy = false, greet = false, W = 0, outfit = null, tag = null, shade = null, hat = false, tod = null, hungry = false, shine = false, music = false, strike = false, onLong = null }) {
+function Hamster({ eggCb = null, fur = null, ent, st, size: size0, tint, p, L, dead, egg, stage, selected, bubble, onTap, reduce, broom = false, happy = false, greet = false, W = 0, outfit = null, tag = null, shade = null, hat = false, tod = null, hungry = false, shine = false, music = false, strike = false, onLong = null }) {
   const SZ = L.sz, k = SZ / 56;
   const depthAt = (y) => (L.fill ? 0.82 : 0.86) + ((y - L.yMin) / Math.max(1, L.yMax - L.yMin)) * (L.fill ? 0.3 : 0.2);
   const onWheel = p.mode === 'wheel';
@@ -779,10 +780,10 @@ function Hamster({ fur = null, ent, st, size: size0, tint, p, L, dead, egg, stag
   useEffect(() => {
     if (!music || reduce || !L.room || broom || egg || dead) return undefined;
     let t1, t2;
-    const loop = () => { t1 = setTimeout(() => { setBob(true); t2 = setTimeout(() => { setBob(false); loop(); }, 2000); }, 2500 + Math.random() * 6000); };
+    const loop = () => { t1 = setTimeout(() => { setBob(true); eggCb?.current?.('bob'); t2 = setTimeout(() => { setBob(false); loop(); }, 2000); }, 2500 + Math.random() * 6000); };
     loop();
     return () => { clearTimeout(t1); clearTimeout(t2); setBob(false); };
-  }, [music, reduce, L.room, broom, egg, dead]);
+  }, [music, reduce, L.room, broom, egg, dead, eggCb]);
   // 꾹 누르기(이스터에그): 1.5초 누르고 있으면 onLong, 그 뒤 오는 click은 삼킨다. 손가락이 움직이면 취소
   const lp = useRef(null);
   useEffect(() => () => clearTimeout(lp.current?.t), []);
@@ -985,7 +986,7 @@ function Cloud({ left, top, s }) {
 // fill: 부모(전체 화면 영역)를 가득 채움. readOnly: 구경 모드(조작 없이 말풍선만). visiting: 구경 중 표시(점선 테두리).
 // care: 내 마을에서만 주는 돌봄 정보 {data, canInteract, feedsLeft, snackLeft, cardPoop, onAction(action, opts)}. 보상·한도 계산은 전혀 없고 전부 onAction(공용 handleAction)으로 위임한다. 구경 모드는 null.
 // poop: 저장된 마을 똥(v2 {ts,gen,cln} 또는 옛 {n,at}). cleaners: 청소부 수(처리량). onPoopClean(생성시각[]): 손으로 치우기(내 마을만, 구경 모드는 null).
-export default function HamsterVillage({ onFamily = null, family = null, onArcade = null, onUnlock = null, editTick = 0, editOutside = false, breed = null, guest = null, mainAway = false, event = null, season: seasonProp, onPlay = null, tod: todProp = null, onFrameSide = null, babyOutfit = null, stages = null, userName, main, stage, owned, pets, fill = false, readOnly = false, visiting = false, poop = null, cleaners = 0, onPoopClean = null, care = null, look = null, gifts = [], onGift = null, onArrange = null, onPhoto = null, music = false, outfit = null }) {
+export default function HamsterVillage({ onEgg = null, onFamily = null, family = null, onArcade = null, onUnlock = null, editTick = 0, editOutside = false, breed = null, guest = null, mainAway = false, event = null, season: seasonProp, onPlay = null, tod: todProp = null, onFrameSide = null, babyOutfit = null, stages = null, userName, main, stage, owned, pets, fill = false, readOnly = false, visiting = false, poop = null, cleaners = 0, onPoopClean = null, care = null, look = null, gifts = [], onGift = null, onArrange = null, onPhoto = null, music = false, outfit = null }) {
   const ref = useRef(null);
   const [editing, setEditing] = useState(false);    // 꾸미기(배치 편집) 모드
   // 꾸미기 버튼이 미니룸 밖(VillagePage 도구줄)에 있을 때: 누를 때마다 editTick이 올라온다
@@ -1051,7 +1052,9 @@ export default function HamsterVillage({ onFamily = null, family = null, onArcad
   const whoOf = egg ? '알' : stage.name;   // 가구 그림 속 햄찌 색 = 지금 진화 단계(쓰는 햄찌가 아기면 그 아기의 단계)
   const userOf = (id) => ents.find((e) => pos[e.id]?.mode === 'use' && pos[e.id]?.act === id);
   const blocks = fill && W ? shown.map((id) => ({ id, ...objAt(id), hw: (DIM[id][0] * unit) / 2 })) : [];
-  const { pos, act, duo, exit, pose } = useWander({ ids, W, H: fill ? H : 0, L, active: active && !reduce, frozen: dead, hasHouse, hasWheel, blocks, music, spawn: spawnRef });
+  const eggCbRef = useRef(null);
+  eggCbRef.current = onEgg;   // 이스터에그가 실제로 일어나면 부른다(도감 기록)
+  const { pos, act, duo, exit, pose } = useWander({ ids, W, H: fill ? H : 0, L, active: active && !reduce, frozen: dead, hasHouse, hasWheel, blocks, music, spawn: spawnRef, eggCb: eggCbRef });
 
   // ── 똥 + 청소부 ──
   // 똥 상태는 저장값(poop) + 지금 시각으로 simulatePoop이 계산한다(생성·청소부 처리 모두 시간 규칙). 화면은 20초마다 시각만 갱신.
@@ -1397,7 +1400,7 @@ export default function HamsterVillage({ onFamily = null, family = null, onArcad
     clPause.current[i] = now + (n >= 5 && L.room ? 7000 : 2200);
     if (clsRef.current[i]) setCls((arr) => { const a = [...arr]; if (a[i]) a[i] = { ...a[i], ...at, mode: 'idle', dur: 0 }; return a; });   // 실제 상태도 그 자리로(인사가 끝난 뒤 목적지로 튀지 않게)
     // ↑ 걷던 중이면 지금 보이는 자리에 세운다 — 예전엔 목적지 좌표에 dur 0을 줘서 목적지로 순간이동했다(청소부 순간이동 버그)
-    if (n >= 5 && L.room) { setGreet(null); setStrike({ id: i, k: now, at }); return; }
+    if (n >= 5 && L.room) { setGreet(null); setStrike({ id: i, k: now, at }); eggCbRef.current?.('strike'); return; }
     setGreet({ id: i, k: now, at });
   };
   const [hearts, setHearts] = useState([]);
@@ -1714,7 +1717,7 @@ export default function HamsterVillage({ onFamily = null, family = null, onArcad
           p={pos[e.id]} dead={dead && e.main} egg={stIdx(e) <= 0} reduce={reduce} selected={bubble?.id === e.id}
           bubble={bubble?.id === e.id ? bubble : null} onTap={() => tap(e)} happy={e.main && !!fb} W={W} outfit={outfitFor(e)}
           tag={e.guest ? (guest?.called ? CALL_TAG : GUEST_TAG) : e.pet && isBaby(e.pet) && L.room ? genderOf(e.pet) : null} shade={L.room ? light.shadow : null} hat={event?.kind === 'birthday' && !!L.room} tod={L.room ? tod : null} hungry={e.main && !dead && (main.hunger ?? 100) < 30} shine={!!L.room && SHINY_FLOORS.has(floor)}
-          music={!!music && !!L.room} onLong={L.room && eggable(e) ? () => pose(e.id, 'flop', { ms: 3800, force: true }) : null} />
+          music={!!music && !!L.room} eggCb={eggCbRef} onLong={L.room && eggable(e) ? () => pose(e.id, 'flop', { ms: 3800, force: true }) : null} />
       ))}
 
       {W > 0 && cls.slice(0, shownCleaners).map((cl, i) => cl && (

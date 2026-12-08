@@ -57,6 +57,7 @@ export const OBJ_ACTIONS = {
   candy_jar: { kind: 'act', emoji: '🍬', label: '사탕 꺼내 먹기', hold: [3, 4.5], anim: 'nibble' },
   sakura_pot: { kind: 'act', emoji: '🌸', label: '꽃잎 구경', hold: [3.5, 5], anim: 'sway' },
   jack_lantern: { kind: 'act', emoji: '🎃', label: '호박등 구경', hold: [3, 4.5], anim: 'peek' },
+  dex_trophy: { kind: 'act', emoji: '🏆', label: '트로피 자랑', hold: [3, 4.5], anim: 'hop' },
   songpyeon: { kind: 'act', emoji: '🌕', label: '송편 냠냠', hold: [3, 4.5], anim: 'nibble' },
 };
 export const TAPPABLE = Object.keys(OBJ_ACTIONS);

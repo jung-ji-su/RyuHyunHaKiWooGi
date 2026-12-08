@@ -735,6 +735,25 @@ const gstrip = (u) => { const c = { ...u }; delete c.giftSent; delete c.giftPend
   check('동시 3번 눌러도 1번(아기 1마리)', rr.filter((x) => x.ok).length === 1 && petsOf(m).length === 1 && m.breed.born === 1);
 }
 
+// ── 산책 마을·도감(2026-12-09): 트랜잭션 ──
+{
+  const { recordWalk, WALK } = await import('./src/lib/hamsterWalk.js');
+  const { claimDex, dexList } = await import('./src/lib/dex.js');
+  await reset({ coins: 0, stage: 2 });
+  const ww = await Promise.all([1, 2, 3].map(() => recordWalk(db, ref, U, 'park', '2026-12-09'))); m = await mine();
+  check('산책 동시 3번: 코인은 하루 +3·첫 도장 +5 한 번만, 횟수 3', ww.every((x) => x.ok) && m.coins === WALK.coin + WALK.firstCoin && m.walk.n.park === 3, JSON.stringify(m.walk));
+  const oth = (await getDoc(ref)).data()['현하'];
+  check('산책: 상대 문서 무변화', oth.coins === 7 && !oth.walk);
+  const wear = dexList('wear');
+  await reset({ coins: 0, stage: 2, ownedItems: wear.slice(0, Math.ceil(wear.length / 2)) });
+  const cc = await Promise.all([1, 2, 3].map(() => claimDex(db, ref, U, '현하', 'wear:half'))); m = await mine();
+  check('도감 보상 동시 3번: 1번만(+10코인, 칭호)', cc.filter((x) => x.ok).length === 1 && m.coins === 10 && m.dex.got['wear:half'] === 1 && m.dex.title === '멋쟁이 햄찌', JSON.stringify(m.dex));
+  r = await claimDex(db, ref, U, '현하', 'deco:half'); m = await mine();
+  check('도감: 덜 모은 분야 보상 거부', !r.ok && r.error === 'not_yet' && m.coins === 10);
+  await updateDoc(ref, { [`${U}.dex.eggs`]: arrayUnion('pout') }); await updateDoc(ref, { [`${U}.dex.eggs`]: arrayUnion('pout') }); m = await mine();
+  check('이스터에그 기록: 같은 것 두 번 써도 하나, 받은 보상 유지', m.dex.eggs.length === 1 && m.dex.got['wear:half'] === 1);
+}
+
 console.log(out.join('\n'));
 await env.cleanup();
 process.exit(bad ? 1 : 0);

@@ -559,6 +559,17 @@ const OBJ = {
     s.rect(6, 14, 10, 2, glow).px([[7, 13], [10, 13], [13, 13], [8, 16], [11, 16], [14, 16]], glow).px([[9, 14], [12, 14]], '#e57a1e');
     return s.outline(C.ink);
   },
+  // 황금 햄찌 트로피(도감 보상) — 반짝이가 돈다(3프레임)
+  dex_trophy: (f) => {
+    const s = new S(22, 30), t = f % 3;
+    s.rect(5, 25, 12, 4, '#6b4a2b').rect(6, 22, 10, 3, '#8a6248').rect(9, 18, 4, 4, '#e5b73b');
+    s.ell(11, 10, 8, 8, '#f5c93a').rect(3, 2, 16, 8, '#f5c93a').ell(2, 7, 2.6, 3.2, '#e5b73b').ell(20, 7, 2.6, 3.2, '#e5b73b').ell(2, 7, 1.2, 1.8, null);
+    s.ell(8, 9, 2, 4, '#ffe98a');
+    s.ell(11, 11, 4, 3.4, '#e89a4e').ell(8.2, 8.2, 1.3, 1.3, '#e89a4e').ell(13.8, 8.2, 1.3, 1.3, '#e89a4e').px([[10, 11], [12, 11]], C.k).set(11, 12, C.pink);
+    s.rect(7, 26, 8, 1, '#f5c93a');
+    [[19, 3], [2, 15], [17, 16]].forEach(([x, y], i) => { if (i === t) s.px([[x, y - 1], [x - 1, y], [x, y], [x + 1, y], [x, y + 1]], '#fffbe0'); });
+    return s.outline(C.ink);
+  },
   // 송편 접시
   songpyeon: () => {
     const s = new S(26, 14);
@@ -863,7 +874,7 @@ OBJ.family_frame = (...args) => {   // (frame, busy, p) — 움직임 없음, p.
   s.px([[2, 2], [27, 2], [2, 22], [27, 22]], C.ylw);
   return s.outline(C.ink);
 };
-export const OBJ_ANIM = { fishbowl: { frames: 6, ms: 340 }, bubbles: { frames: 2, ms: 120 }, discoball: { frames: 4, ms: 170 }, trampoline: { frames: 6, ms: 140, busyOnly: true }, table: { frames: 3, ms: 420 }, vanity: { frames: 4, ms: 520 }, bookshelf: { frames: 4, ms: 1300 }, changer: { frames: 2, ms: 750 }, playmat: { frames: 10, ms: 260 }, candles: { frames: 2, ms: 300 }, moodlight: { frames: 2, ms: 1400 }, cradle: { frames: 3, ms: 520 }, stroller: { frames: 3, ms: 600, busyOnly: true }, turntable: { frames: 4, ms: 260, busyOnly: true }, bath: { frames: 6, ms: 380, busyOnly: true }, xmas_tree: { frames: 2, ms: 700 }, snowman: { frames: 2, ms: 650 }, yut: { frames: 2, ms: 900 }, candy_jar: { frames: 2, ms: 800 }, sakura_pot: { frames: 3, ms: 520 }, jack_lantern: { frames: 2, ms: 300 }, house: { frames: 3, ms: 600, busyOnly: true }, wheel: { frames: 4, ms: 80, busyOnly: true }, house_log: { frames: 3, ms: 600 }, house_mushroom: { frames: 3, ms: 600, busyOnly: true }, house_castle: { frames: 3, ms: 420, busyOnly: true }, wheel_wood: { frames: 4, ms: 110, busyOnly: true }, wheel_neon: { frames: 4, ms: 140 }, wheel_gold: { frames: 4, ms: 70, busyOnly: true }, bed_wood: { frames: 3, ms: 560, busyOnly: true }, bed_cloud: { frames: 3, ms: 700, busyOnly: true }, bed_heart: { frames: 3, ms: 480, busyOnly: true }, campfire: { frames: 2, ms: 320 }, arcade: { frames: 2, ms: 500 }, seesaw: { frames: 2, ms: 480, busyOnly: true }, tent: { frames: 3, ms: 600, busyOnly: true }, sofa: { frames: 3, ms: 520, busyOnly: true }, bed: { frames: 3, ms: 560, busyOnly: true }, bench: { frames: 6, ms: 230, busyOnly: true } };
+export const OBJ_ANIM = { fishbowl: { frames: 6, ms: 340 }, bubbles: { frames: 2, ms: 120 }, discoball: { frames: 4, ms: 170 }, trampoline: { frames: 6, ms: 140, busyOnly: true }, table: { frames: 3, ms: 420 }, vanity: { frames: 4, ms: 520 }, bookshelf: { frames: 4, ms: 1300 }, changer: { frames: 2, ms: 750 }, playmat: { frames: 10, ms: 260 }, candles: { frames: 2, ms: 300 }, moodlight: { frames: 2, ms: 1400 }, cradle: { frames: 3, ms: 520 }, stroller: { frames: 3, ms: 600, busyOnly: true }, turntable: { frames: 4, ms: 260, busyOnly: true }, bath: { frames: 6, ms: 380, busyOnly: true }, xmas_tree: { frames: 2, ms: 700 }, snowman: { frames: 2, ms: 650 }, yut: { frames: 2, ms: 900 }, candy_jar: { frames: 2, ms: 800 }, sakura_pot: { frames: 3, ms: 520 }, jack_lantern: { frames: 2, ms: 300 }, dex_trophy: { frames: 3, ms: 420 }, house: { frames: 3, ms: 600, busyOnly: true }, wheel: { frames: 4, ms: 80, busyOnly: true }, house_log: { frames: 3, ms: 600 }, house_mushroom: { frames: 3, ms: 600, busyOnly: true }, house_castle: { frames: 3, ms: 420, busyOnly: true }, wheel_wood: { frames: 4, ms: 110, busyOnly: true }, wheel_neon: { frames: 4, ms: 140 }, wheel_gold: { frames: 4, ms: 70, busyOnly: true }, bed_wood: { frames: 3, ms: 560, busyOnly: true }, bed_cloud: { frames: 3, ms: 700, busyOnly: true }, bed_heart: { frames: 3, ms: 480, busyOnly: true }, campfire: { frames: 2, ms: 320 }, arcade: { frames: 2, ms: 500 }, seesaw: { frames: 2, ms: 480, busyOnly: true }, tent: { frames: 3, ms: 600, busyOnly: true }, sofa: { frames: 3, ms: 520, busyOnly: true }, bed: { frames: 3, ms: 560, busyOnly: true }, bench: { frames: 6, ms: 230, busyOnly: true } };
 // 집·쳇바퀴는 다른 물건보다 크게 그린다(한 점 = 2px × OBJ_MUL). 화면 크기 = OBJ_SIZE × 2 × OBJ_MUL = DIM
 export const OBJ_MUL = { house: 1.45, wheel: 1.45, house_log: 1.45, house_mushroom: 1.45, house_castle: 1.45, wheel_wood: 1.45, wheel_neon: 1.45, wheel_gold: 1.45 };
 export const OBJ_SIZE = Object.fromEntries(Object.keys(OBJ).map((k) => { const s = OBJ[k](0, false, PAL.햄찌); return [k, [s.w, s.h]]; }));

@@ -43,6 +43,7 @@ export const LIGHTS = {
   turntable: { fy: 0.35, R: 36, c: '255,130,210' },
   discoball: { fy: 0.2, R: 84, c: '210,160,255', flick: true },
   fishbowl: { fy: 0.45, R: 34, c: '140,210,255' },
+  dex_trophy: { fy: 0.3, R: 48, c: '255,220,120' },
   jack_lantern: { fy: 0.55, R: 70, c: '255,170,60', flick: true },
 };
 // 별 전구 한 줄의 전구 색(돌아가며)

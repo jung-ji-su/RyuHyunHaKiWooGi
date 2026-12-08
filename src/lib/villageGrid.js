@@ -19,7 +19,8 @@ export const DEFAULT_CELL = {
   fishbowl: 6, bubbles: 8, trampoline: 10, discoball: 19,
   family_frame: 17,
   // 2026-12-09 계절 한정(한 철에 하나씩이라 겹칠 일이 적다, 차 있으면 빈 칸)
-  snowman: 15, yut: 9, choco_box: 13, candy_jar: 13, sakura_pot: 4, jack_lantern: 16, songpyeon: 1,   // 2026-12-08 가족 액자
+  snowman: 15, yut: 9, choco_box: 13, candy_jar: 13, sakura_pot: 4, jack_lantern: 16, songpyeon: 1,
+  dex_trophy: 18,   // 도감 보상 트로피   // 2026-12-08 가족 액자
 };
 export const isGridItem = (id) => id !== 'fence' && id in DEFAULT_CELL;
 // 막힌 칸 — 집·쳇바퀴도 칸에 놓이게 되면서 지금은 없다(예전 저장값 호환용으로 함수만 남김)

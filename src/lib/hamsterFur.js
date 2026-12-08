@@ -61,3 +61,6 @@ export const PATTERN_LABEL = { patch: '얼룩', ears: '귀 무늬', stripe: '줄
 
 // 성장 단계 이름(아기 햄찌, 점수 단계 1~5)
 export const GROW_NAMES = ['', '갓난이', '꼬마', '어린이', '청소년', '어른'];
+
+// 도감(lib/dex.js)에 오르는 아기 털색 — 크림은 알 색이라 아기에게 안 나온다
+export const FUR_DEX = NAMES.map((n) => n[1]).filter((n) => n !== '크림');

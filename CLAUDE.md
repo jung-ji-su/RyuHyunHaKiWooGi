@@ -539,3 +539,9 @@
 - 장면은 캔버스(`drawScene`, 120×90 격자, 15fps, 숨김·움직임 줄이기면 정지). [📸 기념사진 찍기] = 같은 함수로 960×720을 다시 그려 + 장소 이름·날짜 도장 → JPEG → `uploadAlbumPhoto`(내 사진첩, 설명 "🐾 OO 산책 · 날짜").
 - 코인: 하루 첫 산책 +3, 처음 가는 장소 +5(도장 🐾). `recordWalk` 트랜잭션, 저장 `<유저>.walk = {day, paid, n:{장소:횟수}, photos}`(MONEY_KEYS). 사진은 코인 없음(횟수만).
 - 검증: `node walk-test.mjs` ALL PASS(8), 하네스(402폭)에서 지도·걷기(프레임당 튐 없음, 프레임 교체 확인)·카페 장면·사진 만들기(37KB JPEG) 확인, 6장면 그림 확인. **Storage 업로드는 화면으로 못 봤다. 실기기 확인 못 함.**
+
+## 햄찌 도감·업적 (2026-12-09, 1.0.243, `lib/dex.js`·`components/DexDialog.jsx`)
+- 들어가는 곳: 내 홈피 도구줄 📖(받을 보상이 있으면 빨간 점). 분야 5개: 옷장(옷 전부, 시즌 옷 포함) · 가구(물건+집·바퀴·침대 모양, 판매 끝·황금열쇠·트로피·기본 제외) · 아기 털색(두 집 아기(태어난+입양) 털색 이름 9종, 크림은 알 색이라 제외) · 산책 도장(6곳) · 이스터에그(10).
+- "찾음"은 지금 데이터로 계산(ownedItems·pets·walk.n). 이스터에그만 기록: HamsterVillage `onEgg(kind)`(useWander `eggCb`가 egg 몸짓이 실제로 시작될 때 부름 + 고개 까딱 `bob` + 청소부 파업 `strike`) → VillagePage가 처음 한 번만 `updateDoc(<나>.dex.eggs, arrayUnion)` + "🥚 이스터에그 발견!" 안내. 찾기 전엔 칸이 🥚 ???, 찾으면 이름·방법이 보인다.
+- 보상: 분야마다 절반 → 칭호 + 10코인, 전부 → 칭호 + 50코인, 다섯 분야 전부 → '전설의 수집가' + 100코인 + 황금 햄찌 트로피(`dex_trophy`, `dexOnly` — 상점에서 안 팖, 미니룸 물건, 불빛). `claimDex` 트랜잭션이 서버 문서(나+상대)로 진행도를 다시 계산(같은 보상 두 번 불가). 저장 `<유저>.dex = {eggs, got, title}`(MONEY_KEYS). 칭호는 도감에서 골라 프로필(MiniProfile)에 표시(`shownTitle` — 얻은 칭호만).
+- 검증: `node dex-test.mjs` ALL PASS(12), economy-test 301 PASS(산책 동시 3번·도감 보상 동시 3번·이스터에그 중복 기록 포함), village-actions ALL PASS(44종), 하네스에서 도감 화면(옷장·가구·이스터에그 탭)과 햄찌 3번 톡 → onEgg('pout') 확인. **실기기 확인 못 함.**

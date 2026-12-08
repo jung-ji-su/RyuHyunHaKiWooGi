@@ -6,7 +6,7 @@ import PetsIcon from '@mui/icons-material/Pets';
 import CelebrationIcon from '@mui/icons-material/Celebration';
 import { motion, AnimatePresence, useAnimation } from 'framer-motion';
 import { db, storage } from './firebase';
-import { doc, getDoc, getDocs, query, where, setDoc, updateDoc, addDoc, collection, serverTimestamp, increment } from 'firebase/firestore';
+import { doc, getDoc, getDocs, query, where, setDoc, updateDoc, addDoc, collection, serverTimestamp, increment, arrayUnion } from 'firebase/firestore';
 import { alpha, B } from './lib/constants';
 import { DIARY_BONUS_CAP, diaryBonusFor, fetchTodayDiaryCount } from './lib/diaryBonus';
 import { toIso, isoAddDays, daysBetween } from './lib/date';
@@ -27,6 +27,8 @@ import MiniProfile from './components/MiniProfile';
 import { planProfile, cleanStart } from './lib/minihomeAlbum';
 import FamilyTree from './components/FamilyTree';
 import WalkMap from './components/WalkMap';
+import DexDialog from './components/DexDialog';
+import { claimDex, planEgg, claimable, EGGS, titlesOf } from './lib/dex';
 import { recordWalk } from './lib/hamsterWalk';
 import { uploadAlbumPhoto } from './lib/albumUpload';
 import { furOf, parentFurOf } from './lib/hamsterFur';
@@ -50,6 +52,8 @@ const MONEY_KEYS = ['coins', 'ownedItems', 'pets', 'petsRemoved', 'villagePoop',
   'bgm', 'postCoin', 'visits', 'ilchonFor',
   // 산책 마을(lib/hamsterWalk.js): walk(장소 도장·하루 산책 코인, 트랜잭션)
   'walk',
+  // 도감(lib/dex.js): dex(이스터에그 발견·받은 보상·칭호)
+  'dex',
   // 프로필(lib/minihomeAlbum.js, 2026-12-09): 프로필 그림·상태 메시지·오늘의 기분
   'profile',
   // 햄찌 놀러 보내기(lib/hamsterAway.js): away(놀러 간 곳, 내 필드만 부분 쓰기)·playCoin(같이 놀기 하루 첫 코인)
@@ -1683,6 +1687,29 @@ export function VillagePage({ currentUser }) {
   const [famOpen, setFamOpen] = useState(false);
   // 산책 마을(2026-12-09) — 도구줄 🗺️. 기념사진은 내 사진첩으로(uploadAlbumPhoto), 코인·도장은 recordWalk 트랜잭션
   const [walkOpen, setWalkOpen] = useState(false);
+  // 도감(2026-12-09) — 도구줄 📖. 이스터에그가 일어나면 처음 한 번만 dex.eggs에 기록(arrayUnion)
+  const [dexOpen, setDexOpen] = useState(false), [eggToast, setEggToast] = useState(null);
+  const eggSeen = useRef(new Set());
+  const onEgg = (id) => {
+    if (!md || eggSeen.current.has(id)) return;
+    eggSeen.current.add(id);
+    const eggs = planEgg(md, id);
+    if (!eggs) return;
+    updateDoc(care.docRef, { [`${currentUser}.dex.eggs`]: arrayUnion(id) })
+      .then(() => { care.patchMe({ dex: { ...(md.dex ?? {}), eggs } }); const e = EGGS.find((x) => x.id === id); setEggToast(`🥚 이스터에그 발견! ${e?.emoji ?? ''} ${e?.name ?? ''} — 도감에 기록했어요`); setTimeout(() => setEggToast(null), 3200); })
+      .catch((e) => { eggSeen.current.delete(id); console.error('이스터에그 기록 오류:', e); });
+  };
+  const onDexClaim = async (key) => {
+    const r = await claimDex(db, care.docRef, currentUser, otherUser, key);
+    if (r.ok) { care.patchMe({ dex: r.dex, coins: r.coins, ...(r.ownedItems ? { ownedItems: r.ownedItems } : {}) }); care.showCoinGain(r.claim.coin); }
+    return r;
+  };
+  const onDexTitle = async (t) => {
+    if (t && !titlesOf(md).includes(t)) return;
+    await updateDoc(care.docRef, { [`${currentUser}.dex.title`]: t });
+    care.patchMe({ dex: { ...(md.dex ?? {}), title: t } });
+  };
+  const dexReady = !!md && claimable(md, otherData).length > 0;
   const walkStageOf = (d) => STAGES[Math.max(1, Math.min(d?.stage ?? 1, STAGES.length - 1))].name;
   const walkHamsterOf = (d) => (d ? (f) => { const nm = walkStageOf(d), o = outfitOf(d); return f == null ? (dressedSprite(nm, o) || stageSprite(nm)) : (dressedSprite(nm, o, false, f) || walkSprite(nm, false, f)); } : null);
   const walkOther = otherData && !otherData.isDead && (otherData.stage ?? 0) > 0 ? otherData : null;
@@ -1869,6 +1896,10 @@ export function VillagePage({ currentUser }) {
             <Box component="button" type="button" aria-label="햄찌 산책 마을" onClick={() => setWalkOpen(true)}
               sx={{ flexShrink: 0, width: 44, height: 44, p: 0, borderRadius: '50%', border: `1.5px solid ${alpha(B.pants, '55')}`, bgcolor: alpha(B.cream, 'f0'), fontSize: '1.2rem', lineHeight: 1, cursor: 'pointer' }}>🗺️</Box>
           )}
+          <Box component="button" type="button" aria-label={dexReady ? '햄찌 도감 — 받을 보상 있음' : '햄찌 도감'} onClick={() => setDexOpen(true)}
+            sx={{ position: 'relative', flexShrink: 0, width: 44, height: 44, p: 0, borderRadius: '50%', border: `1.5px solid ${alpha(B.pants, '55')}`, bgcolor: alpha(B.cream, 'f0'), fontSize: '1.2rem', lineHeight: 1, cursor: 'pointer' }}>📖
+            {dexReady && <Box component="span" sx={{ position: 'absolute', top: 0, right: 0, width: 11, height: 11, borderRadius: '50%', bgcolor: '#FF5C8A', border: '2px solid #fff' }} />}
+          </Box>
           <Box component="button" type="button" aria-label="우리 햄찌 가계도" onClick={() => setFamOpen(true)}
             sx={{ flexShrink: 0, width: 44, height: 44, p: 0, borderRadius: '50%', border: `1.5px solid ${alpha(B.pants, '55')}`, bgcolor: alpha(B.cream, 'f0'), fontSize: '1.2rem', lineHeight: 1, cursor: 'pointer' }}>🌳</Box>
           <Box sx={{ flex: 1 }} />
@@ -1939,7 +1970,7 @@ export function VillagePage({ currentUser }) {
             owned={ownedOf(cur.data)} pets={petsOf(cur.data)} poop={cur.data.villagePoop} look={villageOf(cur.data)}
             cleaners={cleanersOf(cur.data)} onPoopClean={visiting ? null : care.cleanVillagePoops}
             outfit={outfitOf(cur.data)} babyOutfit={babyOutfitOf(cur.data)} stages={STAGES} care={visiting ? null : careProps} gifts={gifts} onGift={visiting ? null : openBox} onArrange={visiting ? null : care.arrange} onPhoto={visiting ? null : care.setPhoto} onFrameSide={visiting ? null : care.setFrameSide} music={bgm.playing}
-            guest={roomGuest} mainAway={roomMainAway} event={event} onPlay={roomGuest && !roomGuest.called ? onPlay : null} breed={breedProps} onUnlock={visiting ? null : onUnlock} onArcade={visiting ? null : () => setArcade({ start: null })} family={famFurs} onFamily={() => setFamOpen(true)} />
+            guest={roomGuest} mainAway={roomMainAway} event={event} onPlay={roomGuest && !roomGuest.called ? onPlay : null} breed={breedProps} onUnlock={visiting ? null : onUnlock} onArcade={visiting ? null : () => setArcade({ start: null })} onEgg={onEgg} family={famFurs} onFamily={() => setFamOpen(true)} />
         ) : (
           <Box sx={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', p: 3, textAlign: 'center' }}>
             <Box>
@@ -2007,6 +2038,8 @@ export function VillagePage({ currentUser }) {
           <Button onClick={saveBabyName} disabled={nameBusy || !nameInput.trim()} sx={{ flex: 2, minHeight: 44, borderRadius: '12px', fontFamily: "'Jua',sans-serif", color: '#fff', bgcolor: '#FF6B9D', '&:hover': { bgcolor: '#E0558A' }, '&.Mui-disabled': { color: '#fff', opacity: 0.5 } }}>이름 짓기</Button>
         </Box>
       </Dialog>
+      {dexOpen && md && <DexDialog open={dexOpen} onClose={() => setDexOpen(false)} me={md} partner={otherData} stageName={walkStageOf(md)} onClaim={onDexClaim} onTitle={onDexTitle} />}
+      {eggToast && <Box role="status" sx={{ position: 'fixed', left: 0, right: 0, mx: 'auto', width: 'fit-content', maxWidth: 'calc(100% - 32px)', bottom: 'calc(env(safe-area-inset-bottom) + 96px)', px: '16px', py: '10px', borderRadius: '16px', bgcolor: 'rgba(40,30,20,0.9)', color: '#fff', fontFamily: "'Noto Sans KR',sans-serif", fontSize: '0.84rem', fontWeight: 700, zIndex: 1400, textAlign: 'center' }}>{eggToast}</Box>}
       {walkOpen && md && <WalkMap open={walkOpen} onClose={() => setWalkOpen(false)} me={md} otherName={otherUser} myHamster={walkHamsterOf(md)} otherHamster={walkHamsterOf(walkOther)} today={today} onArrive={onWalkArrive} onPhoto={onWalkPhoto} onOpenAlbum={() => { setWalkOpen(false); setTab('album'); }} />}
       {famOpen && curData && <FamilyTree open={famOpen} onClose={() => setFamOpen(false)} a={{ name: who, data: curData }} b={famOther ? { name: visiting ? currentUser : otherUser, data: famOther } : null} stages={STAGES} />}
       {arcade && md && <ArcadeDialog open={!!arcade} start={arcade.start} onClose={() => { setArcade(null); if (new URLSearchParams(location.search).get('arcade')) navigate('/village', { replace: true }); }} me={md} meName={currentUser} otherName={otherUser} other={arcOther} today={today} hamster={arcHamster} onRecord={onRecord} onDuelWin={onDuelWin} />}

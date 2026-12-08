@@ -71,7 +71,7 @@ const ART = { house: HouseArt, wheel: WheelArt, cleaner: BroomArt, ticket: Ticke
 const FREE = { wall: { id: 'worn', cat: 'wall', name: '낡은 벽지 (기본)', desc: '빛바래고 군데군데 벗겨진 벽지.', free: true }, floor: { id: 'worn', cat: 'floor', name: '낡은 마루 (기본)', desc: '긁히고 얼룩진 오래된 마루.', free: true }, door: { id: 'worn', cat: 'door', name: '낡은 문 (기본)', desc: '칠이 벗겨진 오래된 문.', free: true }, bg: { id: 'day', cat: 'bg', name: '기본 하늘', desc: '시간에 따라 아침·낮·저녁·밤 하늘로 바뀌어요.', free: true } };
 
 // 상점 미리보기 그림(box × box 칸) — 물건은 자연 크기를 칸에 맞춰 줄이고, 벽지·바닥·배경은 마을과 같은 그림을 작게, 옷은 "내 햄찌가 입은 모습"으로
-function Thumb({ it, box = 56, stageName = '햄찌' }) {
+export function Thumb({ it, box = 56, stageName = '햄찌' }) {
   if (it.cat === 'wear') { const sn = it.baby ? '아기햄찌' : stageName, src = dressedSprite(sn, { [it.part]: it.id }) || stageSprite(sn); return <Box component="img" src={src} alt="" draggable={false} sx={{ ...PIXEL_IMG, width: box, height: box }} />; }
   if (it.cat === 'floor' || it.cat === 'wall' || it.cat === 'door') return <RoomSwatch kind={it.cat} id={it.id} w={Math.round(box * 0.42)} h={Math.round(box * 0.39)} />;
   if (it.cat === 'bg') return <Box sx={{ position: 'relative', width: box, height: box * 0.93, borderRadius: '12px', overflow: 'hidden' }}><SkyArt id={it.id} /></Box>;

@@ -6,6 +6,7 @@ import { outfitOf, petsOf } from '../lib/hamsterEconomy';
 import { MOODS, PROFILE, profileOf, moodToday, dPlus, fmtDot, cleanStart } from '../lib/minihomeAlbum';
 import { uploadAlbumPhoto } from '../lib/albumUpload';
 import FramePhotoPicker from './FramePhotoPicker';
+import { shownTitle, MASTER } from '../lib/dex';
 
 // 햄찌홈피 프로필(2026-12-09) — 싸이월드 왼쪽 프로필 칸처럼: 오늘의 기분 · 프로필 그림(옷 입은 햄찌, 또는 사진 + 구석에 작은 햄찌) · 상태 메시지 · 사귄 날·D+.
 // 저장: <주인>.profile(필드 경로로 그 값 하나만) · 사귄 날은 couple_config/jisu_hyunha.startDate(둘이 같이). 고치기는 내 홈피에서만.
@@ -37,6 +38,9 @@ export default function MiniProfile({ db, storage, me, owner, partnerName, owner
         <Typography sx={{ fontFamily: CY_FONT, fontWeight: 800, color: 'var(--cy-title)', fontSize: '0.9rem' }}><span className="cy-glitter">프로필</span> <span className="cy-twinkle" aria-hidden="true">✦</span></Typography>
         <Typography sx={{ ml: 'auto', fontFamily: CY_FONT, fontSize: '0.74rem', color: 'var(--cy-sub)', fontWeight: 700 }}>TODAY IS.. {mood ? `${mood.emoji} ${mood.label}` : '❔'}</Typography>
       </Box>
+      {shownTitle(ownerData) && (   // 도감 칭호(lib/dex) — 도감에서 고른 것
+        <Typography sx={{ display: 'inline-block', mb: '6px', px: '8px', py: '2px', borderRadius: '999px', bgcolor: 'rgba(255,200,40,0.18)', border: '1px solid #E0A800', color: '#B07800', fontFamily: CY_FONT, fontSize: '0.74rem', fontWeight: 800 }}>{shownTitle(ownerData) === MASTER.title ? '👑' : '🏅'} {shownTitle(ownerData)}</Typography>
+      )}
       {/* 프로필 그림 */}
       <Box sx={{ position: 'relative', width: '100%', boxSizing: 'border-box', aspectRatio: '4 / 3', border: '1px solid var(--cy-line)', overflow: 'hidden', bgcolor: '#fdf1e6', backgroundImage: prof.mode === 'photo' ? 'none' : 'linear-gradient(#fde3ea 0 62%, #e8d2b8 62% 100%)' }}>
         {prof.mode === 'photo' ? <>

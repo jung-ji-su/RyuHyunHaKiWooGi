@@ -62,6 +62,8 @@ export const SHOP_ITEMS = [
   { id: 'candy_jar', cat: 'object', name: '사탕 병', desc: '🍬 화이트데이 한정. 알록달록 사탕이 가득.', price: 50, unique: true, slot: true, season: 'whiteday' },
   { id: 'sakura_pot', cat: 'object', name: '벚꽃 나무', desc: '🌸 벚꽃 시즌 한정. 꽃잎이 살랑살랑 떨어져요.', price: 70, unique: true, slot: true, season: 'spring' },
   { id: 'jack_lantern', cat: 'object', name: '호박등', desc: '🎃 할로윈 한정. 밤이면 안에서 불빛이 일렁여요.', price: 60, unique: true, slot: true, season: 'halloween' },
+  // 도감 보상(2026-12-09, lib/dex.js) — 상점에서 팔지 않는다(dexOnly). 도감 다섯 분야를 다 채우면 받는다
+  { id: 'dex_trophy', cat: 'object', name: '황금 햄찌 트로피', desc: '🏆 도감을 전부 채운 햄찌만 가질 수 있는 트로피.', price: 0, unique: true, slot: true, dexOnly: true },
   { id: 'songpyeon', cat: 'object', name: '송편 접시', desc: '🌕 추석 한정. 알록달록 송편 한 접시.', price: 50, unique: true, slot: true, season: 'chuseok' },
   // 사진 액자(2026-12-07) — 왼쪽 벽에 걸린다(바닥 칸 아님). 눌러서 우리 사진(오늘의 기록·네컷)을 골라 넣는다. 사진 주소는 village.photo
   { id: 'frame', cat: 'object', name: '사진 액자', desc: '벽에 거는 큰 액자. 눌러서 우리 사진을 골라 넣어요. 꾸미기에서 왼쪽·오른쪽 벽을 고를 수 있어요.', price: 70, unique: true, slot: true },
@@ -215,7 +217,7 @@ export function planWear(u, outfit, baby = false) {
   return { ok: true, outfit: want };
 }
 // 지금 팔고 있나 — retired(상점 정리로 판매 종료, 이미 산 것은 그대로 쓰고 상점에도 '가진 것'으로 보인다) · month(그 달(KST)에만 판매) · season(계절 이벤트 기간에만 판매, lib/seasonEvent.js)
-export const onSale = (it, now = Date.now()) => !!it && !it.retired && (!it.month || kstYmd(now).m === it.month) && (!it.season || inSeason(it.season, now));
+export const onSale = (it, now = Date.now()) => !!it && !it.retired && !it.dexOnly && (!it.month || kstYmd(now).m === it.month) && (!it.season || inSeason(it.season, now));
 // 상점 목록: 파는 것 + 이미 가진 것(판매가 끝났어도 놓기/치우기·적용은 해야 하니까)
 export const SKIN_OF = ['house', 'wheel', 'bed'];   // 모양을 바꿀 수 있는 물건
 const skinCatOf = (i) => (i.cat === 'skin' ? i.of : SKIN_OF.includes(i.id) ? i.id : null);
