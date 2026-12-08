@@ -1568,7 +1568,7 @@ export function VillagePage({ currentUser }) {
       if (myAway === otherUser && !(await callHome())) return;   // 내 햄찌가 와 있으면 데리고 돌아온다
       setView('mine'); return;
     }
-    setVmsg(''); setView('partner'); load(otherUser, setPartner);        // 구경할 때마다 최신 데이터를 읽는다
+    setVmsg(''); setCallIn(false); setView('partner'); load(otherUser, setPartner);        // 구경할 때마다 최신 데이터를 읽는다
   };
   const who = visiting ? otherUser : currentUser;
   // 알림 링크(?tab=guest, ?home=visit)를 이미 홈피를 보는 중에 눌렀을 때도 그 화면으로
@@ -1614,7 +1614,11 @@ export function VillagePage({ currentUser }) {
     const idx = Math.min(u.stage ?? 0, STAGES.length - 1);
     return { name, stage: STAGES[idx], stageIdx: idx, outfit: outfitOf(u), mine: mineFlag };
   };
-  const roomGuest = !visiting ? (awayTo(otherData, otherUser, USERS) === currentUser ? guestOf(otherData, otherUser, false) : null)
+  // 섹수하기로 잠깐 불러온 상대 햄찌(화면에서만 — 상대 데이터는 안 바꾼다). 알·쉬는(건강 0) 햄찌는 못 온다
+  const [callIn, setCallIn] = useState(false);
+  const [autoLove, setAutoLove] = useState(false);
+  const partnerCallable = !!otherData && !otherData.isDead && (otherData.stage ?? 0) > 0 && (Number(otherData.health) || 0) > 0;
+  const roomGuest = !visiting ? (awayTo(otherData, otherUser, USERS) === currentUser ? guestOf(otherData, otherUser, false) : callIn && partnerCallable ? { ...guestOf(otherData, otherUser, false), called: true } : null)
     : (myAway === otherUser ? guestOf(md, currentUser, true) : null);
   const roomMainAway = !visiting ? !!myAway : (partner?.state === 'ready' && awayTo(partner.data, otherUser, USERS) === currentUser);
   const [awayBusy, setAwayBusy] = useState(false);
@@ -1647,15 +1651,22 @@ export function VillagePage({ currentUser }) {
   const [nameInput, setNameInput] = useState('');
   const [nameBusy, setNameBusy] = useState(false), [nameErr, setNameErr] = useState('');
   const pendingBaby = md ? namingPetOf(md) : null;   // 이름을 아직 안 지은 아기(창을 닫아도 다음에 들어오면 다시 묻는다)
-  const breedProps = roomGuest && md ? {
+  const [babyShakes, setBabyShakes] = useState(null);
+  const breedProps = md ? {
     tried: breedTriedToday(md, today), chance: breedChanceOf(md), full: bornOf(md).length >= BREED.maxBorn,
-    onTry: () => tryBreed(db, care.docRef, currentUser, otherUser, today),
+    partnerName: otherUser, canCall: partnerCallable, auto: autoLove && !visiting,
+    onCall: () => setCallIn(true), onEnd: () => setCallIn(false), onAutoDone: () => setAutoLove(false),
+    onGoHome: async () => {   // 상대 홈피에서 누름 → 내 햄찌 데리고 내 홈피로 와서 상대 햄찌를 불러 시작
+      if (myAway === otherUser && !(await callHome())) return;
+      setView('mine'); setCallIn(true); setAutoLove(true);
+    },
+    onTry: (shakes) => tryBreed(db, care.docRef, currentUser, otherUser, today, undefined, undefined, shakes),
     onResult: (r) => {
       care.patchMe({ breed: r.breed, pets: r.pets });
       if (!r.success) return;
+      setBabyShakes(r.shakes ?? 0);
       setNameLater(false); setNameInput(''); setNameErr('');
       if (!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) { setShaking(true); setTimeout(() => setShaking(false), 1000); }
-      if (visiting) setVmsg(`🍼 아기는 ${currentUser}네 집에서 지내요`);
       addDoc(collection(db, 'notifications'), { writer: currentUser, type: 'hamster_baby', content: `🍼 ${currentUser}네 햄찌에게 아기가 태어났어요! (${otherUser} 햄찌와 함께)`, createdAt: serverTimestamp(), isRead: false }).catch((e) => console.error('아기 알림 오류:', e));
     },
   } : null;
@@ -1834,7 +1845,7 @@ export function VillagePage({ currentUser }) {
             owned={ownedOf(cur.data)} pets={petsOf(cur.data)} poop={cur.data.villagePoop} look={villageOf(cur.data)}
             cleaners={cleanersOf(cur.data)} onPoopClean={visiting ? null : care.cleanVillagePoops}
             outfit={outfitOf(cur.data)} babyOutfit={babyOutfitOf(cur.data)} stages={STAGES} care={visiting ? null : careProps} gifts={gifts} onGift={visiting ? null : openBox} onArrange={visiting ? null : care.arrange} onPhoto={visiting ? null : care.setPhoto} onFrameSide={visiting ? null : care.setFrameSide} music={bgm.playing}
-            guest={roomGuest} mainAway={roomMainAway} event={event} onPlay={roomGuest ? onPlay : null} breed={breedProps} />
+            guest={roomGuest} mainAway={roomMainAway} event={event} onPlay={roomGuest && !roomGuest.called ? onPlay : null} breed={breedProps} />
         ) : (
           <Box sx={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', p: 3, textAlign: 'center' }}>
             <Box>
@@ -1885,6 +1896,7 @@ export function VillagePage({ currentUser }) {
       {/* 아기 탄생 → 이름 짓기(닫으면 임시 이름 '아기'로 지내다가 다음에 들어올 때 다시 묻는다) */}
       <Dialog open={!!pendingBaby && !nameLater && !shaking} onClose={() => setNameLater(true)} PaperProps={{ sx: { borderRadius: '18px', p: '18px', width: 'min(340px, 92vw)', bgcolor: B.cream } }}>
         <Typography sx={{ fontFamily: "'Jua',sans-serif", fontSize: '1.2rem', color: '#C2185B', textAlign: 'center', lineHeight: 1.4 }}>🍼 아기가 탄생했어요 !<br />이름을 지어주세요</Typography>
+        {babyShakes != null && <Typography sx={{ mt: '4px', fontSize: '0.82rem', fontWeight: 700, color: '#FF4F86', textAlign: 'center', fontFamily: "'Noto Sans KR',sans-serif" }}>햄찌가 총 {babyShakes}번 박았어요! 💞</Typography>}
         <Typography sx={{ mt: '6px', fontSize: '0.76rem', color: alpha(B.dark, 'aa'), textAlign: 'center', fontFamily: "'Noto Sans KR',sans-serif" }}>
           {pendingBaby?.parents?.length ? `${pendingBaby.parents.join(' 햄찌 💞 ')} 햄찌의 아기 · ` : ''}최대 {PET_NAME_MAX}자
         </Typography>

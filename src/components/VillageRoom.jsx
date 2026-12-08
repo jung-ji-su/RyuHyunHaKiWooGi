@@ -25,7 +25,10 @@ export default function VillageRoom({ W, H, room, bg = 'day', tod = 'day', wall 
     <Box aria-hidden="true" className="hv-room" sx={{ position: 'absolute', inset: 0, pointerEvents: 'none', overflow: 'hidden' }}>
       {/* 창밖 풍경 = 산 배경. 캔버스의 유리 자리가 투명이라 이게 보인다 */}
       <Box sx={{ position: 'absolute', left: wb.left, top: wb.top, width: wb.width, height: wb.height, overflow: 'hidden' }}>
-        <SkyArt id={bg} tod={tod} />{/* 기본(day)도 시간대 하늘 — 아침·낮·저녁·밤 */}
+        {/* 폰을 기울이면 풍경이 살짝 움직인다(--hv-tx/--hv-ty, 장식용 transform — 빠져도 제자리 풍경일 뿐). 움직여도 빈틈이 안 보이게 사방 8px 크게 */}
+        <Box sx={{ position: 'absolute', inset: -8, transform: 'translate(calc(var(--hv-tx, 0) * 1px), calc(var(--hv-ty, 0) * 1px))' }}>
+          <SkyArt id={bg} tod={tod} />{/* 기본(day)도 시간대 하늘 — 아침·낮·저녁·밤 */}
+        </Box>
       </Box>
       <canvas ref={ref} width={g.w} height={g.h} className="hv-room-cv"
         style={{ position: 'absolute', left: 0, top: 0, width: g.w * PX, height: g.h * PX, display: 'block', imageRendering: 'pixelated' }} />

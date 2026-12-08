@@ -172,7 +172,21 @@ function toUrl(key, make, flip = false) {
   return url;
 }
 const STAGE_FN = { 아기햄찌: stage1, 햄찌: stage2, 통통햄찌: stage3, 왕햄찌: stage4, 전설햄찌: stage5 };
-export const stageSprite = (name) => (STAGE_FN[name] ? toUrl(`st:${name}`, STAGE_FN[name]) : null);
+// 표정(2026-12-08): eyes = 'blink'(깜빡 — 눈을 감은 선) · 'sleepy'(졸려서 반쯤 감김). 눈 자리는 DRESS[단계].eye [y, 높이, 왼눈 x, 오른눈 x](눈 하나 2칸 폭).
+// 눈 칸을 바로 위 얼굴색으로 덮고, 감은 눈은 아래 줄에 선, 반쯤 감은 눈은 위 줄만 눈꺼풀 색. ox/oy = 옷 입은 40×40 그림의 여백.
+function eyesOf(s, name, mode, ox = 0, oy = 0) {
+  const st = DRESS[name]; if (!st || !mode) return s;
+  const [ey, eh, lx, rx] = st.eye;
+  for (const ex of [lx, rx]) {
+    const skin = s.get(ex + ox, ey + oy - 1) || s.get(ex + ox - 1, ey + oy);
+    if (!skin) continue;
+    const lid = dk(skin, 0.12);
+    if (mode === 'blink') { for (let j = 0; j < eh; j++) s.rect(ex + ox, ey + oy + j, 2, 1, skin); s.rect(ex + ox, ey + oy + eh - 1, 2, 1, C.k); if (eh === 1) s.set(ex + ox - 1, ey + oy, C.k); }
+    else if (mode === 'sleepy') { s.rect(ex + ox, ey + oy, 2, 1, eh > 1 ? lid : C.k); if (eh > 1) s.rect(ex + ox, ey + oy + eh - 1, 2, 1, C.k); }
+  }
+  return s;
+}
+export const stageSprite = (name, eyes = null) => (STAGE_FN[name] ? toUrl(`st:${name}${eyes ? ':' + eyes : ''}`, () => eyesOf(STAGE_FN[name](), name, eyes)) : null);
 export const eggSprite = (crack = false) => toUrl(`egg:${crack ? 1 : 0}`, () => egg(crack));
 export const houseSprite = () => toUrl('house', () => house());
 export const wheelSprite = (f = 0) => toUrl(`wheel:${f % 4}`, () => wheel(f % 4));
@@ -200,7 +214,7 @@ function stepOf(s, frame) {
   for (let y = footY; y < s.h; y++) for (let x = 0; x < s.w; x++) { const c = s.get(x, y); if (c && (leftUp ? x < half : x >= half)) o.set(x, y - 2, c); }
   return o;
 }
-export const walkSprite = (name, back = false, frame = 0) => (STAGE_FN[name] ? toUrl(`w:${name}:${back ? 1 : 0}:${frame % 4}`, () => stepOf(back ? backOf(name, STAGE_FN[name]()) : STAGE_FN[name](), frame % 4)) : null);
+export const walkSprite = (name, back = false, frame = 0, eyes = null) => (STAGE_FN[name] ? toUrl(`w:${name}:${back ? 1 : 0}:${frame % 4}${eyes && !back ? ':' + eyes : ''}`, () => stepOf(back ? backOf(name, STAGE_FN[name]()) : eyesOf(STAGE_FN[name](), name, eyes), frame % 4)) : null);
 
 // 청소부 햄찌(40×34) — 회색 햄찌 + 파란 앞치마 + 흰 마스크 + 머릿수건, 오른손에 빗자루. mode: walk(걸으며 빗자루를 좌우로) · sweep(제자리에서 빠르게 쓸기 + 먼지)
 function cleaner(frame, mode, back) {
@@ -599,7 +613,7 @@ function eyeWear(out, id, st) {
   out.rect(X(lx + 3), t, Math.max(1, rx - lx - 4), 1, frame);
   out.set(X(lx - 2), t, frame).set(X(rx + 3), t, frame);
 }
-function dressed(name, o, back) {
+function dressed(name, o, back, eyes = null) {
   const st = DRESS[name];
   let base = STAGE_FN[name]({ noStick: !!o.hand });
   if (back) base = backOf(name, base);
@@ -626,6 +640,7 @@ function dressed(name, o, back) {
     else if (st.hair && o.head === 'w_wig_twin') { L.ell(16 + OX - 10.5, 14 + OY, 2.4, 5, WIG.w_wig_twin[0]).ell(16 + OX + 10.5, 14 + OY, 2.4, 5, WIG.w_wig_twin[0]).ell(16 + OX - 9, 9 + OY, 1.2, 1.2, '#ffe066').ell(16 + OX + 9, 9 + OY, 1.2, 1.2, '#ffe066'); }
     out.blit(L.outline(C.ink));
   }
+  if (eyes && !back && !o.eyes) eyesOf(out, name, eyes, OX, OY);   // 안경을 썼으면 눈이 안 보이니 그대로
   if (o.eyes && !back) eyeWear(out, o.eyes, st);
   if (o.face === 'w_pacifier' && !back) {   // 쪽쪽이: 입 자리(눈 아래 가운데)
     const [ey, eh] = st.eye, my = ey + eh + 2 + OY, mx = 16 + OX, L = new S(40, 40);
@@ -638,8 +653,8 @@ function dressed(name, o, back) {
 const okey = (o) => ['head', 'eyes', 'face', 'top', 'bottom', 'suit', 'shoes', 'hand', 'back'].map((p) => o?.[p] ?? '').join(',');
 export const hasOutfit = (o) => !!o && Object.values(o).some(Boolean);
 // 옷 입은 그림(40×40). frame = null이면 서 있는 그림, 0~3이면 걷기 프레임. 옷이 없으면 null(부르는 쪽이 원래 그림을 쓴다).
-export const dressedSprite = (name, outfit, back = false, frame = null) => (STAGE_FN[name] && hasOutfit(outfit)
-  ? toUrl(`dr:${name}:${back ? 1 : 0}:${frame ?? 's'}:${okey(outfit)}`, () => { const s = dressed(name, outfit, back); return frame == null ? s : stepOf(s, frame % 4); }) : null);
+export const dressedSprite = (name, outfit, back = false, frame = null, eyes = null) => (STAGE_FN[name] && hasOutfit(outfit)
+  ? toUrl(`dr:${name}:${back ? 1 : 0}:${frame ?? 's'}:${okey(outfit)}${eyes && !back ? ':' + eyes : ''}`, () => { const s = dressed(name, outfit, back, eyes); return frame == null ? s : stepOf(s, frame % 4); }) : null);
 // 가구 속 작은 햄찌(소파·침대·욕조…)용 요약: 모자 색·가발 여부·안경·옷 색
 const TONE = { w_cap: '#3f6fc6', w_ribbon: '#f26b9a', w_beanie: '#e0553f', w_santa: '#d33b3b', w_flower: '#f7a8c8', w_frog: '#6cc24a', w_wig_blonde: '#f4d06f', w_wig_twin: '#f58cc0', w_wig_afro: '#5a3a26', w_crown: '#f5c518',
   w_tee: '#3d5a9e', w_hoodie: '#a98ad8', w_hawaii: '#2fa7a0', w_xmas_sweater: '#c8463c', w_prison: '#4a4a4a', w_lingerie: '#f6c6d8', w_santa_suit: '#d33b3b', w_police: '#2c3e78', w_fire: '#d9a441', w_tux: '#2a2a32', w_hanbok: '#f7d65a', w_princess: '#f7a8c8',

@@ -14,7 +14,7 @@ import { OBJ_ACTIONS } from './src/lib/villageActions.js';
 const ART = { wall: WALLS, floor: FLOORS, door: DOORS };
 import { awayTo, planSend, sendHamster, bringHome, planPlayCoin, rewardPlay, PLAY, DUO_KEYS } from './src/lib/hamsterAway.js';
 import { roomEventOf } from './src/lib/roomEvent.js';
-import { tryBreed, planBreed, nameBaby, planNameBaby, breedChanceOf } from './src/lib/hamsterEconomy.js';
+import { tryBreed, planBreed, nameBaby, planNameBaby, breedChanceOf, shakeBonusOf, cleanShakes } from './src/lib/hamsterEconomy.js';
 import { BGM, POST_COIN, bgmOf, playlistOf, planBuySong, buySong, planBgmEdit, editBgm, rewardPost, planVisitCount, countVisit, visitsOf, VISIT_GAP_MS, cleanSong, ilchonNameOf } from './src/lib/minihome.js';
 import { collection, addDoc, updateDoc, arrayUnion, getDocs } from 'firebase/firestore';
 import { simulatePoop, dirtyCount, xpPenaltyFor, xpMultOf, scaleXp, userPoop, removePoops, poopCoinFor, cleanersOf, cleanerPrice, CLEANER_PRICES, POOP_COIN_DAY, POOP_V2_EPOCH, DIRTY_MS } from './src/lib/hamsterEconomy.js';
@@ -649,6 +649,15 @@ const gstrip = (u) => { const c = { ...u }; delete c.giftSent; delete c.giftPend
   check('이름은 한 번만', !(await nameBaby(db, ref, U, b.id, '다른')).ok);
   check('빈 이름 거부', planNameBaby({ pets: [{ id: 'x', name: '아기', naming: true }] }, 'x', '   ').error === 'name');
   check('확률 상한 100%', breedChanceOf({ breed: { fails: 500 } }) === 1);
+  // 흔들기 부스트: 20회에서 잘라 비례(20회 = +5%p), 음수·NaN·소수는 0~20 정수로
+  check('흔들기 0회 = 보너스 0', shakeBonusOf(0) === 0 && shakeBonusOf(undefined) === 0 && shakeBonusOf('abc') === 0 && shakeBonusOf(-5) === 0);
+  check('흔들기 10회 = +2.5%p', Math.abs(shakeBonusOf(10) - 0.025) < 1e-12);
+  check('흔들기 20회 이상 = +5%p로 고정', Math.abs(shakeBonusOf(20) - 0.05) < 1e-12 && shakeBonusOf(999) === shakeBonusOf(20) && cleanShakes(7.9) === 7);
+  { const pb = planBreed({ stage: 3, health: 50, breed: { fails: 2 } }, U, '현하', 'x', 1, () => 0.099, 20);
+    check('기본 5%+실패 2%p+흔들기 5%p = 12%, 기록에 흔든 횟수', Math.abs(pb.chance - 0.12) < 1e-12 && pb.success === true && pb.patch.breed.shakes === 20 && pb.shakes === 20);
+    const pc = planBreed({ stage: 3, health: 50 }, U, '현하', 'x', 1, () => 0.06, 0);
+    check('안 흔들면 5% 그대로(0.06은 실패)', pc.chance === 0.05 && pc.success === false && pc.patch.breed.shakes === 0);
+    check('확률 100% 상한 유지', planBreed({ stage: 3, health: 50, breed: { fails: 500 } }, U, '현하', 'x', 1, () => 0.5, 20).chance === 1); }
   const ten = Array.from({ length: 10 }, (_, i) => ({ id: 'b' + i, name: '아기' + i, born: true, baby: true }));
   check('태어난 아기 10마리면 시도 전 거부', planBreed({ stage: 3, health: 50, pets: ten }, U, '현하', D, 1, () => 0).error === 'full');
   check('알·쉬는 햄찌 거부', planBreed({ stage: 0, health: 50 }, U, '현하', D).error === 'egg' && planBreed({ stage: 2, health: 0 }, U, '현하', D).error === 'dead');

@@ -385,23 +385,28 @@ export async function purchaseItem(db, docRef, user, itemId, name, today) {
 // 판정·횟수·아기 생성은 누르는 순간 한 트랜잭션(3초 연출은 결과를 보여 주기만). 아기는 누른 사람의 pets에 생기고(입양 아기와 같은 성장·성별),
 // 이름은 임시 '아기' + naming:true → 이름 짓기 창에서 nameBaby. 태어난 아기는 입양 상한(2)과 따로 최대 BREED.maxBorn.
 // 저장: <나>.breed = { day, fails, tries, born }  (MONEY_KEYS)
-export const BREED = { base: 0.05, step: 0.01, maxBorn: 10, tempName: '아기' };
+// 흔들기 부스트(2026-12-08): 3초 동안 흔든 횟수(폰의 기존 흔들기 감지기, 실측 최대 약 20회)를 20회에서 잘라 비례 가산 — 20회면 +5%p(회당 +0.25%p).
+// 횟수는 폰이 세서 보내는 값이라 서버가 검증할 수 없다(둘만 쓰는 앱·코인 무관) → 0~20으로 자르기만 한다.
+export const BREED = { base: 0.05, step: 0.01, maxBorn: 10, tempName: '아기', shakeMax: 20, shakeBonus: 0.05 };
+export const cleanShakes = (n) => Math.max(0, Math.min(BREED.shakeMax, Math.floor(Number(n) || 0)));
+export const shakeBonusOf = (n) => (cleanShakes(n) / BREED.shakeMax) * BREED.shakeBonus;
 export const bornOf = (u) => petsOf(u).filter((p) => p.born === true);
 const breedFails = (u) => Math.max(0, Math.floor(Number(u?.breed?.fails) || 0));
 export const breedChanceOf = (u) => Math.min(1, BREED.base + BREED.step * breedFails(u));
 export const breedTriedToday = (u, today) => u?.breed?.day === today;
 export const namingPetOf = (u) => petsOf(u).find((p) => p.naming === true) ?? null;
-export function planBreed(u, me, partner, today, now = Date.now(), rand = Math.random) {
+export function planBreed(u, me, partner, today, now = Date.now(), rand = Math.random, shakes = 0) {
   if (!u) return { ok: false, error: 'nodata' };
   if (u.isDead || (Number(u.health) || 0) <= 0) return { ok: false, error: 'dead' };
   if (!(Number(u.stage) > 0)) return { ok: false, error: 'egg' };
   if (!partner || partner === me) return { ok: false, error: 'who' };
   if (breedTriedToday(u, today)) return { ok: false, error: 'done' };
   if (bornOf(u).length >= BREED.maxBorn) return { ok: false, error: 'full' };
-  const chance = breedChanceOf(u), roll = rand();
+  const shk = cleanShakes(shakes);
+  const chance = Math.min(1, breedChanceOf(u) + shakeBonusOf(shk)), roll = rand();
   const success = roll < chance;
   const prev = u.breed ?? {};
-  const breed = { day: today, fails: success ? 0 : breedFails(u) + 1, tries: Math.max(0, Math.floor(Number(prev.tries) || 0)) + 1, born: Math.max(0, Math.floor(Number(prev.born) || 0)) + (success ? 1 : 0) };
+  const breed = { day: today, fails: success ? 0 : breedFails(u) + 1, tries: Math.max(0, Math.floor(Number(prev.tries) || 0)) + 1, born: Math.max(0, Math.floor(Number(prev.born) || 0)) + (success ? 1 : 0), shakes: shk };
   const patch = { breed };
   let baby = null;
   if (success) {
@@ -409,18 +414,18 @@ export function planBreed(u, me, partner, today, now = Date.now(), rand = Math.r
     patch.pets = [...petsOf(u), baby];
     patch.villagePoop = userPoop(u, now);   // 햄찌 수가 바뀌기 전까지의 똥은 옛 수로 확정(입양권과 같은 이유)
   }
-  return { ok: true, success, chance, baby, patch };
+  return { ok: true, success, chance, baby, patch, shakes: shk };
 }
-export async function tryBreed(db, docRef, me, partner, today, now = Date.now(), rand = Math.random) {
+export async function tryBreed(db, docRef, me, partner, today, now = Date.now(), rand = Math.random, shakes = 0) {
   return runTransaction(db, async (tx) => {
     const snap = await tx.get(docRef);
     const u = snap.exists() ? snap.data()?.[me] : null;
-    const p = planBreed(u, me, partner, today, now, rand);
+    const p = planBreed(u, me, partner, today, now, rand, shakes);
     if (!p.ok) return p;
     const upd = {};
     for (const [k, v] of Object.entries(p.patch)) upd[`${me}.${k}`] = v;
     tx.update(docRef, upd);
-    return { ok: true, success: p.success, chance: p.chance, baby: p.baby, breed: p.patch.breed, pets: p.patch.pets ?? petsOf(u), nextChance: breedChanceOf({ breed: p.patch.breed }) };
+    return { ok: true, success: p.success, chance: p.chance, shakes: p.shakes, baby: p.baby, breed: p.patch.breed, pets: p.patch.pets ?? petsOf(u), nextChance: breedChanceOf({ breed: p.patch.breed }) };
   });
 }
 export function planNameBaby(u, petId, name) {

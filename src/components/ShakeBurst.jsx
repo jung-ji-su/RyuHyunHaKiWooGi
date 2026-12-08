@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { startSensor, stopSensor, onShake } from '../lib/shakeSensor';
+import { startSensor, stopSensor, onShake, shakeQuiet } from '../lib/shakeSensor';
 import { IS_LITE_DEVICE } from '../lib/xdPerf';
 import { petalSprite, PETAL_TONES } from '../lib/petalSprite';
 import { buri1, buri2, buri3, buriHeart, buriSmile, buriPig, buriGirl, buriTongue } from '../lib/buriAssets';
@@ -153,6 +153,7 @@ export default function ShakeBurst({ season = 'none' }) {
     const onResize = () => layout();
     layout();
     const offShake = onShake(({ dx, s }) => {
+      if (shakeQuiet()) return;
       const now = performance.now() / 1000; if (now - lastShake < COOLDOWN) return;
       spawn(s, dx || 0);
     });

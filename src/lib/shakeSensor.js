@@ -50,6 +50,12 @@ function bind() {
 function unbind() { if (bound) { window.removeEventListener('devicemotion', onMotion); bound = false; } clearTimeout(watchTimer); }
 
 export const getSensorState = () => state;
+// 섹수하기 흔들기 3초 동안은 화면 전체 흔들기 효과(ShakeBurst 입자·눈 소용돌이)를 쉬게 한다 — 그 화면은 하트·횟수만
+let quiet = false;
+export const setShakeQuiet = (v) => { quiet = !!v; };
+export const shakeQuiet = () => quiet;
+// 버튼 터치 안에서 부르면 센서를 켠다(iOS는 이 터치에서만 허용 창을 띄울 수 있다). 이미 듣는 중이면 아무것도 안 함
+export const primeShake = () => { if (state !== 'listening' && state !== 'unsupported') enableSensor(); };
 // 흔들기 테스트(더보기 설정): 지금부터 센 펄스 수·최대 세기. 감지 판정에는 영향 없음
 export const resetShakeStats = () => detector?.resetStats();
 export const shakeStats = () => ({ pulses: detector?.stat?.pulses ?? 0, peak: detector?.stat?.peak ?? 0, threshold: detector?.o.threshold ?? 0 });
