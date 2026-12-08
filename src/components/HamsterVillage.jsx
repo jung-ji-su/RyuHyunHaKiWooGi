@@ -798,10 +798,10 @@ function Hamster({ ent, st, size: size0, tint, p, L, dead, egg, stage, selected,
     const id = setInterval(() => { const f = Math.min(1, (Date.now() - t0) / D); set(from + (to - from) * f); if (f >= 1) clearInterval(id); }, 120);
     return () => clearInterval(id);
   }, [p.y, p.dur]);
-  // 깊이(멀수록 작게)·쳇바퀴 축소는 transform: scale이 아니라 그림 크기(px)에 직접 곱한다 — iOS WebKit에서 탭 뒤 transform이 빠져 크기·위치가 튀던 전례(1.0.179·1.0.225).
-  // 깊이는 걷는 동안 보간되는 zy 기준이라 출발하자마자 크기가 확 바뀌지 않는다.
-  const depth = depthAt(zy);
-  const dk = onWheel ? 0.62 : depth, size = size0 * dk, kk = k * dk;
+  // 쳇바퀴 축소는 그림 크기(px)에 직접 곱한다(상태가 바뀔 때 한 번). 깊이(멀수록 작게)는 다시 transform: scale + 0.3초 transition —
+  // 1.0.236에 깊이도 px(0.12초마다 바뀌는 zy 기준)로 그렸더니 크기가 계단식으로 바뀌며 걸음이 뚝뚝 끊겨 보였다(사용자 제보) → 되돌림. 빠져도 크기만 ±12%라 튀지는 않는다.
+  const depth = depthAt(p.y);
+  const dk = onWheel ? 0.62 : 1, size = size0 * dk, kk = k * dk;
   // 옷(2026-12-08): 메인 햄찌만, 미니룸 도트 그림에서만. 옷 입은 그림은 40×40(위 8·좌우 4 여백)이라 크기·자리를 그만큼 넓힌다(몸은 그대로 같은 자리).
   const dressPx = L.room && !broom && outfit ? dressedSprite(stage.name, outfit, back, walking ? frame : null, eyes) : null;
   const stagePx = !L.room ? null : dressPx ? dressPx : broom ? cleanerSprite(strike ? 'strike' : sweeping ? 'sweep' : 'walk', walking || sweeping ? frame : 0, back) : walking || back ? walkSprite(stage.name, back, walking ? frame : 0, eyes) : stageSprite(stage.name, eyes);
@@ -826,7 +826,7 @@ function Hamster({ ent, st, size: size0, tint, p, L, dead, egg, stage, selected,
       {/* 큰 터치 영역(44pt 이상) */}
       <Box sx={{ position: 'absolute', left: '50%', top: '50%', width: touch, height: touch, ml: `${-touch / 2}px`, mt: `${-touch / 2}px` }} />
       {!onWheel && <Box aria-hidden="true" sx={{ position: 'absolute', left: '50%', bottom: -2 * k, width: 36 * k * depth * (shade?.sx ?? 1), height: 8 * k, ml: `${-18 * k * depth * (shade?.sx ?? 1) + (shade?.dx ?? 0) * k}px`, borderRadius: '50%', ...(L.room ? { height: 10 * k, background: `radial-gradient(ellipse at center, rgba(0,0,0,${((shade?.o ?? 0.18) * 1.35).toFixed(3)}) 0%, rgba(0,0,0,${((shade?.o ?? 0.18) * 0.75).toFixed(3)}) 42%, rgba(0,0,0,0) 72%)` } : { bgcolor: `rgba(0,0,0,${shade?.o ?? 0.18})` }) }} />}   {/* 미니룸은 가장자리가 번지는 부드러운 그림자 */}
-      <Box style={{ top: onWheel ? -SZ * 0.25 : 0, transform: `scaleX(${p.flip})`, transition: 'transform 0.3s ease' }}   /* 좌우 뒤집기만 transform(빠져도 방향만 바뀜) */
+      <Box style={{ top: onWheel ? -SZ * 0.25 : 0, transform: `scale(${onWheel ? 1 : depth}) scaleX(${p.flip})`, transition: 'transform 0.3s ease' }}
         sx={{ position: 'absolute', left: 0, width: SZ, height: SZ, transformOrigin: '50% 100%' }}>
         <Box sx={{ position: 'absolute', inset: 0, animation: anim, transformOrigin: '50% 100%' }}>
           {dead ? <Tomb k={kk} /> : egg ? (eggPx ? <Box component="img" src={eggPx} alt="" draggable={false} sx={{ ...PIXEL_IMG, position: 'absolute', left: '50%', bottom: 2 * dk, width: 22 * 1.8 * kk, height: 26 * 1.8 * kk, ml: `${-11 * 1.8 * kk}px` }} /> : <Egg k={kk} crack={ent.main ? st.level >= 3 : false} />) : (stage.image && !imgFailed
@@ -875,7 +875,7 @@ function Hamster({ ent, st, size: size0, tint, p, L, dead, egg, stage, selected,
         <Box aria-hidden="true" sx={{ position: 'absolute', left: '50%', top: -2 * k, transform: 'translateX(-50%)', fontSize: `${0.95 * k}rem`, lineHeight: 1, pointerEvents: 'none', zIndex: 5 }}>{OBJ_ACTIONS[p.act].emoji}</Box>
       )}
       {tag && !p.hidden && !duoE && (   // 입양 아기 햄찌: 머리 위 성별 표시(입양할 때 랜덤). 깃발 줄무늬 띠 + 글자
-        <Box aria-hidden="true" sx={{ position: 'absolute', left: '50%', bottom: Math.min(SZ + 2, ph + 4), transform: 'translateX(-50%)', display: 'flex', alignItems: 'center', gap: '3px', pl: '3px', pr: '7px', height: 18, borderRadius: '999px', whiteSpace: 'nowrap', pointerEvents: 'none', zIndex: 6,
+        <Box aria-hidden="true" sx={{ position: 'absolute', left: '50%', bottom: Math.min(SZ + 2, ph * depth + 4), transform: 'translateX(-50%)', display: 'flex', alignItems: 'center', gap: '3px', pl: '3px', pr: '7px', height: 18, borderRadius: '999px', whiteSpace: 'nowrap', pointerEvents: 'none', zIndex: 6,
           bgcolor: '#fffdf8', border: `1.5px solid ${tag.color}`, boxShadow: '0 1px 3px rgba(0,0,0,0.18)' }}>
           {tag.stripes ? <Box sx={{ width: 14, height: 10, borderRadius: '3px', overflow: 'hidden', display: 'flex', flexDirection: 'column', border: '1px solid rgba(0,0,0,0.25)' }}>{tag.stripes.map((c, i) => <Box key={i} sx={{ flex: 1, bgcolor: c }} />)}</Box>
             : <Box component="span" sx={{ fontSize: '0.72rem', lineHeight: 1 }}>{tag.emoji}</Box>}
