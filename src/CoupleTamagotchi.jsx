@@ -1678,7 +1678,7 @@ export function VillagePage({ currentUser }) {
             stage={STAGES[Math.min(cur.data.stage, STAGES.length - 1)]}
             owned={ownedOf(cur.data)} pets={petsOf(cur.data)} poop={cur.data.villagePoop} look={villageOf(cur.data)}
             cleaners={cleanersOf(cur.data)} onPoopClean={visiting ? null : care.cleanVillagePoops}
-            care={visiting ? null : careProps} gifts={gifts} onGift={visiting ? null : openBox} onArrange={visiting ? null : care.arrange} onPhoto={visiting ? null : care.setPhoto} />
+            care={visiting ? null : careProps} gifts={gifts} onGift={visiting ? null : openBox} onArrange={visiting ? null : care.arrange} onPhoto={visiting ? null : care.setPhoto} music={bgm.playing} />
         ) : (
           <Box sx={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', p: 3, textAlign: 'center' }}>
             <Box>

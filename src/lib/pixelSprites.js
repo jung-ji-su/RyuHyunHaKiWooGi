@@ -324,6 +324,62 @@ const OBJ = {
     if (busy) { const pet = new S(40, 31), b = f % 2; pet.ell(17.4, 22, 1.2, 1.2, p.b).ell(22.6, 22, 1.2, 1.2, p.b).ell(20, 25.4 - b * 0.4, 3.8, 3.1, p.b).ell(20, 26.8, 2.4, 1.3, p.l).px([[17, 25], [18, 25], [21, 25], [22, 25]], C.k).set(20, 26, C.pink); s.blit(pet.outline(C.ink).rim(p.b, p.d)); [[27, 10], [30, 6], [33, 2]].forEach(([x, y], i) => { if (f % 3 >= i) Z4(s, x, y, '#5891c6'); }); }
     return s; },
   arcade: (f) => { const s = new S(18, 33); s.rect(2, 2, 14, 30, O.cab).rect(2, 2, 14, 4, O.seat).rect(4, 8, 10, 8, O.scr).rect(1, 18, 16, 3, O.cabL).set(5, 17, O.cap).set(5, 16, C.k).set(10, 19, C.blue).set(13, 19, O.heart); const t = f % 2; s.px(t ? [[6, 10], [7, 10], [10, 13], [11, 12]] : [[8, 11], [9, 11], [6, 13], [12, 10]], '#6cc47a').set(9 + t, 14, O.heart); s.only(O.cab, (x) => x === 3, O.cabL); return s.outline(C.ink); },
+  // 밥상 세트(2026-12-08) — 먹이통·물병을 합친 낮은 밥상
+  table: () => {
+    const s = new S(30, 20);
+    s.rect(4, 13, 2, 6, C.woodD).rect(24, 13, 2, 6, C.woodD).rect(1, 10, 28, 3, C.wood).rect(1, 13, 28, 1, C.woodD).rect(2, 10, 26, 1, C.woodL);
+    s.rect(4, 6, 10, 3, O.bowl).ell(9, 8.6, 5, 1.6, O.bowl).ell(9, 5.6, 5.4, 1.4, O.bowlL).ell(9, 5, 3.8, 1.2, O.seed).px([[7, 5], [10, 4], [11, 5]], O.seedD);
+    s.rect(19, 2, 6, 8, O.glass).rect(19, 5, 6, 5, O.water).rect(20, 0, 4, 2, O.cap);
+    s.only(O.glass, (x) => x === 20, C.w); s.only(O.water, (x) => x === 20, '#9fd3f5');
+    return s.outline(C.ink).rim(C.wood, C.woodD);
+  },
+  // 턴테이블(2026-12-08) — busy(BGM이 나오는 중·누가 춤추는 중)면 레코드가 돌고 음표가 올라간다
+  turntable: (f, busy) => {
+    const s = new S(26, 28);
+    s.rect(1, 15, 24, 12, O.shelf).rect(3, 17, 9, 8, O.shelfD).rect(14, 17, 9, 8, O.shelfD).set(11, 21, O.gold).set(14, 21, O.gold);
+    s.rect(0, 11, 26, 4, '#3b3f46').rect(0, 11, 26, 1, '#575c66');
+    s.ell(11, 11.5, 8, 2.6, C.k).ell(11, 11.5, 2.4, 0.9, O.cap);
+    const a = ((busy ? f : 0) % 4) * Math.PI / 2; s.set(11 + Math.round(Math.cos(a) * 5.5), 11 + Math.round(Math.sin(a) * 1.4), C.grayD);
+    s.line(22, 8, 17, 12, C.steel).set(22, 8, C.steelD).set(23, 8, C.steelD).set(22, 13, '#e05b52').set(23, 13, '#7cc46a');
+    s.outline(C.ink);
+    if (busy) {
+      const n = new S(26, 28), note = (x, y, c) => n.px([[x, y + 3], [x + 1, y + 3], [x, y + 4], [x + 1, y + 4], [x + 2, y], [x + 2, y + 1], [x + 2, y + 2], [x + 2, y + 3], [x + 3, y], [x + 4, y + 1]], c);
+      const t = f % 4; note(4, 4 - (t % 2), '#ff6fa3'); note(17, 2 + (t >> 1) - (t % 2), '#5891c6');
+      s.blit(n.outline(C.w));
+    }
+    return s;
+  },
+  // 욕조(2026-12-08) — busy면 햄찌가 거품 속에서 고개만 내밀고, 거품 방울이 올라간다
+  bath: (f, busy, p) => {
+    const s = new S(40, 30), tub = new S(40, 30), foam = new S(40, 30);
+    tub.rect(32, 3, 2, 9, C.steel).rect(28, 3, 6, 2, C.steel).set(28, 5, C.steelD);
+    tub.rect(3, 13, 34, 9, '#f4f7fb').ell(20, 21, 17, 5, '#f4f7fb').rect(1, 11, 38, 3, '#dfe7ef').rect(3, 26, 3, 3, O.gold).rect(34, 26, 3, 3, O.gold);
+    tub.only('#f4f7fb', (x, y) => y > 22, '#dfe7ef');
+    if (!busy) tub.rect(3, 11, 34, 1, O.water);
+    tub.outline(C.ink);
+    s.blit(tub);
+    if (busy) {
+      const pet = new S(40, 30), b = f % 2;
+      const y = 7 - b; pet.ell(15, y, 4.8, 4, p.b).ell(15, y + 1.6, 3, 1.6, p.l).ell(11.2, y - 3.4, 1.4, 1.4, p.b).ell(18.8, y - 3.4, 1.4, 1.4, p.b).px([[12, y], [13, y], [17, y], [18, y]], C.k).set(15, y + 1, C.pink).px([[11, y + 1], [19, y + 1]], C.pink);
+      s.blit(pet.outline(C.ink).rim(p.b, p.d));
+      [[5, 11.5, 3], [10, 12.5, 2.4], [21, 12, 3], [27, 12.5, 2.6], [32, 11.5, 3]].forEach(([x, y, rr]) => foam.ell(x, y, rr, rr * 0.8, C.w));
+      const up = [[24, 6], [27, 3], [9, 5], [21, 1]];
+      up.forEach(([x, y], i) => { if ((f + i) % 3 !== 0) foam.ell(x, y - (f % 3), 1.2, 1.2, '#e3f3fd'); });
+      s.blit(foam.outline('#9fb3c8'));
+    }
+    return s;
+  },
+  // 크리스마스 트리(2026-12-08, 12월 한정 판매) — 전구가 번갈아 반짝인다(늘 조금 움직임)
+  xmas_tree: (f) => {
+    const s = new S(28, 42), t = f % 2;
+    s.rect(12, 33, 4, 5, C.woodD);
+    [[4, 13, 1, 8], [11, 23, 3, 10.5], [19, 34, 5, 13]].forEach(([y0, y1, w0, w1]) => { for (let y = y0; y < y1; y++) { const half = w0 + ((y - y0) / (y1 - y0)) * (w1 - w0); s.rect(Math.round(14 - half), y, Math.round(half * 2), 1, y % 3 === 0 ? C.grn : '#2f7d43'); } });
+    s.px([[14, 0], [13, 1], [14, 1], [15, 1], [12, 2], [13, 2], [14, 2], [15, 2], [16, 2], [13, 3], [15, 3]], C.ylw);
+    const balls = [[12, 9], [16, 11], [9, 17], [14, 18], [19, 16], [7, 26], [12, 28], [17, 25], [21, 29], [5, 31], [15, 31]], cols = ['#e05b52', '#f5d63a', '#5fb4ea', '#f39bbb'];
+    balls.forEach(([x, y], i) => s.set(x, y, cols[(i + t) % cols.length]).set(x + 1, y, cols[(i + t) % cols.length]));
+    s.rect(2, 35, 9, 6, O.gift).rect(6, 35, 2, 6, O.ribbon).rect(2, 37, 9, 1, O.ribbon).rect(18, 36, 8, 5, '#5fb4ea').rect(21, 36, 2, 5, C.ylw);
+    return s.outline(C.ink);
+  },
   // 사진 액자(상점 미리보기용 — 방에서는 왼쪽 벽에 진짜 사진이 들어간 액자로 그린다)
   frame: () => { const s = new S(24, 20); s.rect(0, 0, 24, 20, O.shelf).rect(2, 2, 20, 16, '#fff6e8').rect(4, 4, 16, 12, '#bfe3fb').ell(17, 7, 2, 2, '#f5d63a').rect(4, 12, 16, 4, '#7dba6e'); heartAt(s, 9, 7, 2.6, O.heart); return s.outline(C.ink).rim(O.shelf, O.shelfD); },
   poop: (f, dirty) => { const s = new S(12, 10), p = dirty ? [O.dpoop0, O.dpoop1, O.dpoop2] : [O.poop0, O.poop1, O.poop2]; s.ell(6, 8, 5.6, 2, p[0]).ell(6, 5.6, 4.2, 1.9, p[1]).ell(6, 3.2, 2.6, 1.6, p[2]).set(7, 1, p[2]); if (!dirty) s.px([[4, 5], [5, 5]], '#b58a5f'); return s.outline('#2a180a'); },
@@ -331,7 +387,7 @@ const OBJ = {
   gift: () => { const s = new S(17, 16); s.rect(1, 7, 15, 9, O.gift).rect(0, 4, 17, 4, O.giftL).rect(7, 4, 3, 12, O.ribbon).ell(5.5, 2.5, 2.6, 2, O.ribbon).ell(11.5, 2.5, 2.6, 2, O.ribbon).set(5, 2, O.gift).set(11, 2, O.gift); return s.outline(C.ink).rim(O.gift, '#c4506e'); },
 };
 // 움직이는 것: frames(프레임 수), ms(간격), busyOnly(쓰는 중일 때만)
-export const OBJ_ANIM = { house: { frames: 3, ms: 600, busyOnly: true }, wheel: { frames: 4, ms: 80, busyOnly: true }, campfire: { frames: 2, ms: 320 }, arcade: { frames: 2, ms: 500 }, seesaw: { frames: 2, ms: 480, busyOnly: true }, tent: { frames: 3, ms: 600, busyOnly: true }, sofa: { frames: 3, ms: 520, busyOnly: true }, bed: { frames: 3, ms: 560, busyOnly: true }, bench: { frames: 6, ms: 230, busyOnly: true } };
+export const OBJ_ANIM = { turntable: { frames: 4, ms: 260, busyOnly: true }, bath: { frames: 6, ms: 380, busyOnly: true }, xmas_tree: { frames: 2, ms: 700 }, house: { frames: 3, ms: 600, busyOnly: true }, wheel: { frames: 4, ms: 80, busyOnly: true }, campfire: { frames: 2, ms: 320 }, arcade: { frames: 2, ms: 500 }, seesaw: { frames: 2, ms: 480, busyOnly: true }, tent: { frames: 3, ms: 600, busyOnly: true }, sofa: { frames: 3, ms: 520, busyOnly: true }, bed: { frames: 3, ms: 560, busyOnly: true }, bench: { frames: 6, ms: 230, busyOnly: true } };
 // 집·쳇바퀴는 다른 물건보다 크게 그린다(한 점 = 2px × OBJ_MUL). 화면 크기 = OBJ_SIZE × 2 × OBJ_MUL = DIM
 export const OBJ_MUL = { house: 1.45, wheel: 1.45 };
 export const OBJ_SIZE = Object.fromEntries(Object.keys(OBJ).map((k) => { const s = OBJ[k](0, false, PAL.햄찌); return [k, [s.w, s.h]]; }));

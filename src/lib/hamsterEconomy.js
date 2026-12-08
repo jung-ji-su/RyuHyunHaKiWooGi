@@ -2,6 +2,7 @@
 // 설계 근거는 CLAUDE.md "햄찌 마을 경제". 숫자를 바꾸면 이미 쌓인 코인의 가치가 달라지니 신중하게.
 import { runTransaction } from 'firebase/firestore';
 import { cleanPos, planArrange, blockedCells, gridItemsOf } from './villageGrid.js';
+import { kstYmd } from './xmas.js';
 
 // 행동별 코인(XP와 별개, 스트릭 배율 없음). 모든 행동이 하루 횟수 제한이라 하루 약 20, 최대 약 30.
 export const COIN = { visit: 8, interact: 3, feed: 2, snack: 1, cleanPoop: 2, cheerReceived: 3 };
@@ -16,19 +17,19 @@ const TICKET_PRICES = [120, 200];
 export const SHOP_ITEMS = [
   { id: 'house', cat: 'object', name: '햄찌집', desc: '아늑한 우리 집. 한 번만 살 수 있어요.', price: 30, unique: true },
   { id: 'wheel', cat: 'object', name: '쳇바퀴', desc: '열심히 굴러가는 쳇바퀴. 한 번만 살 수 있어요.', price: 50, unique: true },
-  { id: 'bowl', cat: 'object', name: '먹이통', desc: '밥그릇에 알곡이 소복해요.', price: 40, unique: true, slot: true },
+  { id: 'bowl', cat: 'object', name: '먹이통', desc: '밥그릇에 알곡이 소복해요.', price: 40, retired: true, unique: true, slot: true },
   { id: 'plant', cat: 'object', name: '화분', desc: '초록 잎이 마을을 싱그럽게 해요.', price: 50, unique: true, slot: true },
-  { id: 'bottle', cat: 'object', name: '물병', desc: '시원한 물이 담긴 물병.', price: 60, unique: true, slot: true },
+  { id: 'bottle', cat: 'object', name: '물병', desc: '시원한 물이 담긴 물병.', price: 60, retired: true, unique: true, slot: true },
   { id: 'ball', cat: 'object', name: '공', desc: '알록달록한 놀이 공.', price: 80, unique: true, slot: true },
-  { id: 'fence', cat: 'object', name: '울타리', desc: '마을 뒤쪽을 두르는 나무 울타리.', price: 100, unique: true, slot: true },
-  { id: 'lamp', cat: 'object', name: '가로등', desc: '밤과 노을엔 더 환하게 켜져요.', price: 120, unique: true, slot: true },
+  { id: 'fence', cat: 'object', name: '울타리', desc: '마을 뒤쪽을 두르는 나무 울타리.', price: 100, retired: true, unique: true, slot: true },
+  { id: 'lamp', cat: 'object', name: '가로등', desc: '밤과 노을엔 더 환하게 켜져요.', price: 120, retired: true, unique: true, slot: true },
   { id: 'tunnel', cat: 'object', name: '터널', desc: '주황색 놀이 터널.', price: 150, unique: true, slot: true },
   { id: 'seesaw', cat: 'object', name: '시소', desc: '끼익끼익 놀이 시소.', price: 200, unique: true, slot: true },
   // 가구(2026-12-07 미니룸) — 공주방·상남자방·캠핑·게임방 느낌을 낱개로. 소파·침대·벤치프레스는 햄찌가 직접 올라가 쉬거나 운동한다.
   { id: 'cushion', cat: 'object', name: '하트 쿠션', desc: '폭신한 분홍 하트 쿠션.', price: 50, unique: true, slot: true },
   { id: 'campfire', cat: 'object', name: '모닥불', desc: '타닥타닥 따뜻한 모닥불.', price: 90, unique: true, slot: true },
   { id: 'bookshelf', cat: 'object', name: '책장', desc: '알록달록 책이 꽂힌 책장.', price: 100, unique: true, slot: true },
-  { id: 'dumbbell', cat: 'object', name: '덤벨 거치대', desc: '쇠질은 기본, 묵직한 덤벨.', price: 110, unique: true, slot: true },
+  { id: 'dumbbell', cat: 'object', name: '덤벨 거치대', desc: '쇠질은 기본, 묵직한 덤벨.', price: 110, retired: true, unique: true, slot: true },
   { id: 'punch', cat: 'object', name: '샌드백', desc: '퍽퍽! 스트레스 풀리는 샌드백.', price: 130, unique: true, slot: true },
   { id: 'vanity', cat: 'object', name: '화장대', desc: '거울 달린 공주님 화장대.', price: 140, unique: true, slot: true },
   { id: 'sofa', cat: 'object', name: '소파', desc: '햄찌가 누워서 쿨쿨 자요.', price: 160, unique: true, slot: true },
@@ -36,6 +37,11 @@ export const SHOP_ITEMS = [
   { id: 'arcade', cat: 'object', name: '오락기', desc: '뿅뿅 레트로 오락기.', price: 180, unique: true, slot: true },
   { id: 'bench', cat: 'object', name: '벤치프레스', desc: '햄찌가 바벨을 들었다 놨다 해요.', price: 200, unique: true, slot: true },
   { id: 'bed', cat: 'object', name: '캐노피 침대', desc: '레이스 커튼이 달린 공주님 침대.', price: 220, unique: true, slot: true },
+  // 2026-12-08 상점 정리: 먹이통·물병은 밥상 세트 하나로 합쳤고(둘 다 같은 오물오물 동작), 새 가구 셋 — 턴테이블(BGM이 나오면 햄찌가 춤), 욕조(거품 목욕), 크리스마스 트리(12월에만 판매).
+  { id: 'table', cat: 'object', name: '밥상 세트', desc: '알곡 그릇과 물병이 놓인 작은 밥상.', price: 70, unique: true, slot: true },
+  { id: 'turntable', cat: 'object', name: '턴테이블', desc: 'BGM이 나오면 레코드가 돌고 햄찌가 춤춰요.', price: 150, unique: true, slot: true },
+  { id: 'bath', cat: 'object', name: '욕조', desc: '보글보글 거품 목욕을 해요.', price: 180, unique: true, slot: true },
+  { id: 'xmas_tree', cat: 'object', name: '크리스마스 트리', desc: '🎄 12월에만 파는 반짝반짝 트리.', price: 120, unique: true, slot: true, month: 12 },
   // 사진 액자(2026-12-07) — 왼쪽 벽에 걸린다(바닥 칸 아님). 눌러서 우리 사진(오늘의 기록·네컷)을 골라 넣는다. 사진 주소는 village.photo
   { id: 'frame', cat: 'object', name: '사진 액자', desc: '벽에 거는 큰 액자. 눌러서 우리 사진을 골라 넣어요.', price: 90, unique: true, slot: true },
   // 벽지·바닥·문(2026-12-07 미니룸) — 하나씩 사서 섞으면 공주방(핑크·장미·레이스·대리석·로열 문), 상남자방(벽돌·콘크리트·고무 매트·철문), 캠핑(통나무·잔디·아치 문) 느낌이 난다. 테마 묶음은 없다(사용자 결정).
@@ -50,7 +56,7 @@ export const SHOP_ITEMS = [
   { id: 'wall_rose', cat: 'wall', name: '장미 벽지', desc: '장미꽃이 가득한 공주님 벽지.', price: 120, unique: true },
   { id: 'wall_navy', cat: 'wall', name: '별밤 벽지', desc: '남색 벽에 노란 별이 반짝.', price: 120, unique: true },
   { id: 'floor_sawdust', cat: 'floor', name: '톱밥', desc: '햄찌가 좋아하는 폭신한 톱밥.', price: 30, unique: true },
-  { id: 'floor_white', cat: 'floor', name: '흰 톱밥', desc: '포슬포슬 밝은 톱밥 바닥.', price: 40, unique: true },
+  { id: 'floor_white', cat: 'floor', name: '흰 톱밥', desc: '포슬포슬 밝은 톱밥 바닥.', price: 40, retired: true, unique: true },
   { id: 'floor_honey', cat: 'floor', name: '꿀색 원목 마루', desc: '반들반들 새 원목 마루.', price: 50, unique: true },
   { id: 'floor_hay', cat: 'floor', name: '건초', desc: '노랗게 바삭한 건초 바닥.', price: 70, unique: true },
   { id: 'floor_checker', cat: 'floor', name: '체크 타일', desc: '흑백 체크무늬 카페 타일.', price: 80, unique: true },
@@ -73,6 +79,10 @@ export const SHOP_ITEMS = [
 ];
 export const SHOP_TABS = [{ id: 'object', label: '물건' }, { id: 'wall', label: '벽지' }, { id: 'floor', label: '바닥' }, { id: 'door', label: '문' }, { id: 'bg', label: '배경' }, { id: 'family', label: '가족' }];
 export const itemOf = (id) => SHOP_ITEMS.find((i) => i.id === id);
+// 지금 팔고 있나 — retired(상점 정리로 판매 종료, 이미 산 것은 그대로 쓰고 상점에도 '가진 것'으로 보인다) · month(그 달(KST)에만 판매)
+export const onSale = (it, now = Date.now()) => !!it && !it.retired && (!it.month || kstYmd(now).m === it.month);
+// 상점 목록: 파는 것 + 이미 가진 것(판매가 끝났어도 놓기/치우기·적용은 해야 하니까)
+export const shopItemsFor = (cat, owned = [], now = Date.now()) => SHOP_ITEMS.filter((i) => i.cat === cat && (onSale(i, now) || owned.includes(i.id)));
 
 // 마을 모양: 벽지·바닥·문·배경은 종류마다 하나만, 물건은 산 것 중 "치워 둔 것"(off)만 빼고 전부 놓인다.
 // 기본(공짜)은 낡은 벽지·마루·문(worn)과 낮 하늘(day). 2026-12-07 전의 기본 바닥 'sawdust'는 이제 산 게 아니라서 낡은 마루로 보인다(톱밥은 floor_sawdust로 판다).
@@ -143,6 +153,7 @@ export function planPurchase(u, itemId, name, today, now = Date.now()) {
   const price = priceOf(itemId, pets.length, cleaners);
   if (u?.isDead) return { ok: false, error: 'dead', price };
   if (item.unique && owned.includes(itemId)) return { ok: false, error: 'owned', price };
+  if (!onSale(item, now)) return { ok: false, error: item.retired ? 'retired' : 'season', price };
   if (itemId === 'ticket') {
     if (pets.length >= MAX_EXTRA_PETS) return { ok: false, error: 'full', price };
     if (!cleanPetName(name)) return { ok: false, error: 'name', price };

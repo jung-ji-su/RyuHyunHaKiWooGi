@@ -14,7 +14,7 @@ const ART = { wall: WALLS, floor: FLOORS, door: DOORS };
 import { BGM, POST_COIN, bgmOf, playlistOf, planBuySong, buySong, planBgmEdit, editBgm, rewardPost, planVisitCount, countVisit, visitsOf, VISIT_GAP_MS, cleanSong, ilchonNameOf } from './src/lib/minihome.js';
 import { collection, addDoc, updateDoc, arrayUnion, getDocs } from 'firebase/firestore';
 import { simulatePoop, dirtyCount, xpPenaltyFor, xpMultOf, scaleXp, userPoop, removePoops, poopCoinFor, cleanersOf, cleanerPrice, CLEANER_PRICES, POOP_COIN_DAY, POOP_V2_EPOCH, DIRTY_MS } from './src/lib/hamsterEconomy.js';
-import { purchaseItem, planPurchase, cleanPetName, COIN, priceOf, ticketPrice, poopCap, poopIntervalMs, planEquip, planArrangeFor, villageOf, placedOf, SHOP_ITEMS, leaveTrace, settleGuest, markGuestSeen, visitSentOf, VISIT } from './src/lib/hamsterEconomy.js';
+import { purchaseItem, planPurchase, cleanPetName, COIN, priceOf, ticketPrice, poopCap, poopIntervalMs, planEquip, planArrangeFor, villageOf, placedOf, SHOP_ITEMS, onSale, shopItemsFor, leaveTrace, settleGuest, markGuestSeen, visitSentOf, VISIT } from './src/lib/hamsterEconomy.js';
 const HOUSE = priceOf('house', 0), WHEEL = priceOf('wheel', 0), CLEANER = priceOf('cleaner', 0), T1 = ticketPrice(0), T2 = ticketPrice(1);
 
 const env = await initializeTestEnvironment({ projectId: 'demo-rules', firestore: { rules: readFileSync('firestore.rules', 'utf8') } });
@@ -101,18 +101,19 @@ await purchaseItem(db, ref, U, 'house', '', T); m = await mine();
 check('물건 구매는 villagePoop 보존', m.villagePoop.n === 3 && m.villagePoop.at === 111, JSON.stringify(m.villagePoop));
 
 
+const NOW_DEC = Date.parse('2026-12-10T12:00:00+09:00'), NOW_JAN = Date.parse('2027-01-01T00:00:00+09:00'), NOW_NOV = Date.parse('2026-11-30T23:59:59+09:00');
 // 꾸미기 아이템(2026-12-01)
-await reset({ coins: 1000, village: { floor: 'worn', bg: 'day', off: ['bowl'] } });
-r = await purchaseItem(db, ref, U, 'bowl', '', T); m = await mine();
-check('먹이통 구매: 코인 차감 + 소유, 마을 모양 그대로', r.ok && m.coins === 1000 - priceOf('bowl', 0) && m.ownedItems.includes('bowl') && m.village.floor === 'worn' && m.village.off[0] === 'bowl', JSON.stringify(m));
+await reset({ coins: 1000, village: { floor: 'worn', bg: 'day', off: ['table'] } });
+r = await purchaseItem(db, ref, U, 'table', '', T); m = await mine();
+check('먹이통 구매: 코인 차감 + 소유, 마을 모양 그대로', r.ok && m.coins === 1000 - priceOf('table', 0) && m.ownedItems.includes('table') && m.village.floor === 'worn' && m.village.off[0] === 'table', JSON.stringify(m));
 r = await purchaseItem(db, ref, U, 'floor_grass', '', T); m = await mine();
-check('바닥재 구매: 사면 바로 적용(같은 트랜잭션), 다른 필드 보존', r.ok && m.village.floor === 'floor_grass' && m.village.bg === 'day' && m.village.off[0] === 'bowl' && m.coins === 1000 - priceOf('bowl', 0) - priceOf('floor_grass', 0), JSON.stringify(m));
+check('바닥재 구매: 사면 바로 적용(같은 트랜잭션), 다른 필드 보존', r.ok && m.village.floor === 'floor_grass' && m.village.bg === 'day' && m.village.off[0] === 'table' && m.coins === 1000 - priceOf('table', 0) - priceOf('floor_grass', 0), JSON.stringify(m));
 r = await purchaseItem(db, ref, U, 'bg_night', '', T); m = await mine();
 check('배경 구매 후 바닥 유지', r.ok && m.village.bg === 'bg_night' && m.village.floor === 'floor_grass', JSON.stringify(m.village));
 r = await purchaseItem(db, ref, U, 'wall_brick', '', T); m = await mine();
-check('벽지 구매: 바로 적용, 바닥·배경·치운 물건 유지', r.ok && m.village.wall === 'wall_brick' && m.village.floor === 'floor_grass' && m.village.bg === 'bg_night' && m.village.off[0] === 'bowl', JSON.stringify(m.village));
+check('벽지 구매: 바로 적용, 바닥·배경·치운 물건 유지', r.ok && m.village.wall === 'wall_brick' && m.village.floor === 'floor_grass' && m.village.bg === 'bg_night' && m.village.off[0] === 'table', JSON.stringify(m.village));
 r = await purchaseItem(db, ref, U, 'door_royal', '', T); m = await mine();
-check('문 구매: 바로 적용, 벽지 유지, 코인 정확히 차감', r.ok && m.village.door === 'door_royal' && m.village.wall === 'wall_brick' && m.coins === 1000 - ['bowl', 'floor_grass', 'bg_night', 'wall_brick', 'door_royal'].reduce((x, id) => x + priceOf(id, 0), 0), JSON.stringify([m.coins, m.village]));
+check('문 구매: 바로 적용, 벽지 유지, 코인 정확히 차감', r.ok && m.village.door === 'door_royal' && m.village.wall === 'wall_brick' && m.coins === 1000 - ['table', 'floor_grass', 'bg_night', 'wall_brick', 'door_royal'].reduce((x, id) => x + priceOf(id, 0), 0), JSON.stringify([m.coins, m.village]));
 const before = m.coins;
 r = await purchaseItem(db, ref, U, 'floor_grass', '', T); m = await mine();
 check('바닥재 재구매 거부, 코인 그대로', !r.ok && r.error === 'owned' && m.coins === before, JSON.stringify([r, m.coins]));
@@ -123,11 +124,11 @@ await reset({ coins: 2000 });
 const rb = await Promise.all([1, 2, 3, 4].map(() => purchaseItem(db, ref, U, 'bg_night', '', T))); m = await mine();
 check('배경 4중 동시 구매 → 1번만, 한 번만 차감', rb.filter((x) => x.ok).length === 1 && m.coins === 2000 - priceOf('bg_night', 0) && m.ownedItems.length === 1, JSON.stringify([rb.map((x) => x.ok), m.coins]));
 await reset({ coins: 3000 });
-const rm = await Promise.all(['bowl', 'plant', 'bottle', 'ball', 'floor_hay', 'bg_sunset'].map((id) => purchaseItem(db, ref, U, id, '', T))); m = await mine();
-const sum = ['bowl', 'plant', 'bottle', 'ball', 'floor_hay', 'bg_sunset'].reduce((a, id) => a + priceOf(id, 0), 0);
+const rm = await Promise.all(['table', 'plant', 'cushion', 'ball', 'floor_hay', 'bg_sunset'].map((id) => purchaseItem(db, ref, U, id, '', T))); m = await mine();
+const sum = ['table', 'plant', 'cushion', 'ball', 'floor_hay', 'bg_sunset'].reduce((a, id) => a + priceOf(id, 0), 0);
 check('서로 다른 6개 동시 구매 → 전부 성공, 합계만 차감, 소유 6개', rm.every((x) => x.ok) && m.coins === 3000 - sum && m.ownedItems.length === 6, JSON.stringify([rm.map((x) => x.ok), m.coins, m.ownedItems]));
 await reset({ coins: 100, isDead: true });
-r = await purchaseItem(db, ref, U, 'bowl', '', T); m = await mine();
+r = await purchaseItem(db, ref, U, 'table', '', T); m = await mine();
 check('죽은 햄찌는 꾸미기도 구매 불가', !r.ok && r.error === 'dead' && m.coins === 100);
 const own = { ownedItems: ['bowl', 'floor_grass', 'bg_night'], village: { floor: 'worn', bg: 'day', off: [] } };
 check('적용: 산 바닥재만(안 산 건 거부, 기본은 공짜)', planEquip(own, 'floor', 'floor_grass').village.floor === 'floor_grass' && !planEquip(own, 'floor', 'floor_hay').ok && planEquip(own, 'floor', 'worn').ok && !planEquip(own, 'floor', 'sawdust').ok && !planEquip(own, 'floor', 'bg_night').ok);
@@ -160,6 +161,16 @@ check('상품: 벽지·바닥·문 모두 그림이 있다', (() => { const ids 
   check('villageOf: 이상한 pos 값은 정리', JSON.stringify(villageOf({ ownedItems: [], village: { pos: { sofa: { c: 99, f: 7 }, zzz: { c: 1 }, bowl: 'x' } } }).pos) === JSON.stringify({ sofa: { c: null, f: 0 } }));
   check('집·쳇바퀴: 그림 크기 = DIM(×OBJ_MUL), 동작 use', ['house', 'wheel'].every((id) => Math.abs(DIM[id][0] - OBJ_SIZE[id][0] * 2 * OBJ_MUL[id]) < 1 && Math.abs(DIM[id][1] - OBJ_SIZE[id][1] * 2 * OBJ_MUL[id]) < 1 && OBJ_ACTIONS[id].kind === 'use'));
   check('가구 11종: 상점에 있고 그림·크기·동작이 있다', ['sofa', 'bed', 'vanity', 'cushion', 'bench', 'dumbbell', 'punch', 'tent', 'campfire', 'arcade', 'bookshelf'].every((id) => SHOP_ITEMS.find((i) => i.id === id)?.slot && OBJ_SIZE[id] && DIM[id] && OBJ_ACTIONS[id] && DIM[id][0] === OBJ_SIZE[id][0] * 2 && DIM[id][1] === OBJ_SIZE[id][1] * 2));
+}
+// 상점 정리(2026-12-08): 판매 끝(retired) · 12월 한정(month) · 새 가구
+{
+  const RET = ['bowl', 'bottle', 'fence', 'lamp', 'dumbbell', 'floor_white'], rich = { coins: 99999, ownedItems: [] };
+  check('판매 끝 6종: 구매 거부(retired), 코인 그대로', RET.every((id) => planPurchase(rich, id, '', T, NOW_DEC).error === 'retired'));
+  check('판매 끝: 안 가진 사람 상점엔 안 보이고, 가진 사람에겐 보인다(놓기/치우기)', !shopItemsFor('object', [], NOW_DEC).some((i) => RET.includes(i.id)) && shopItemsFor('object', ['lamp', 'bowl'], NOW_DEC).filter((i) => RET.includes(i.id)).length === 2 && !shopItemsFor('floor', [], NOW_DEC).some((i) => i.id === 'floor_white'));
+  check('판매 끝 물건도 가진 건 그대로 놓이고 치울 수 있다', placedOf({ ownedItems: ['lamp', 'bowl'], village: {} }).join() === 'lamp,bowl' && planEquip({ ownedItems: ['lamp'], village: {} }, 'object', 'lamp').ok);
+  check('크리스마스 트리: 12월(KST)에만 판매', planPurchase(rich, 'xmas_tree', '', T, NOW_DEC).ok && planPurchase(rich, 'xmas_tree', '', T, NOW_JAN).error === 'season' && planPurchase(rich, 'xmas_tree', '', T, NOW_NOV).error === 'season' && shopItemsFor('object', [], NOW_JAN).every((i) => i.id !== 'xmas_tree') && shopItemsFor('object', ['xmas_tree'], NOW_JAN).some((i) => i.id === 'xmas_tree'));
+  check('새 가구 4종: 그림 크기 = DIM, 동작·기본 칸 있음, 구매 가능', ['table', 'turntable', 'bath', 'xmas_tree'].every((id) => OBJ_SIZE[id] && DIM[id][0] === OBJ_SIZE[id][0] * 2 && DIM[id][1] === OBJ_SIZE[id][1] * 2 && OBJ_ACTIONS[id] && planPurchase(rich, id, '', T, NOW_DEC).ok && placedOf({ ownedItems: [id], village: {} })[0] === id));
+  check('욕조 = use(그림 속 목욕), 턴테이블 = 춤', OBJ_ACTIONS.bath.kind === 'use' && OBJ_ACTIONS.turntable.anim === 'dance');
 }
 check('가격 티어: 작은 물건 ≤ 80, 전부 사면 약 1,900', priceOf('bowl', 0) <= 80 && SHOP_ITEMS.filter((i) => i.price).reduce((a, i) => a + i.price, 0) + T1 + T2 > 1500, String(SHOP_ITEMS.filter((i) => i.price).reduce((a, i) => a + i.price, 0)));
 
@@ -401,12 +412,12 @@ const gstrip = (u) => { const c = { ...u }; delete c.giftSent; delete c.giftPend
 // ── 회귀: 입양권 말고는 햄찌(pets)를 만들지 않는다(1.0.166 else 바인딩 버그) ──
 {
   const u0 = { coins: 99999, ownedItems: [], pets: [] };
-  const bad = SHOP_ITEMS.filter((it) => it.id !== 'ticket').filter((it) => { const p = planPurchase(u0, it.id, '', T); return !p.ok || p.patch.pets !== undefined; }).map((it) => it.id);
+  const bad = SHOP_ITEMS.filter((it) => it.id !== 'ticket' && onSale(it, NOW_DEC)).filter((it) => { const p = planPurchase(u0, it.id, '', T, NOW_DEC); return !p.ok || p.patch.pets !== undefined; }).map((it) => it.id);
   check('입양권 외 모든 상품(물건·바닥·배경·청소부) 구매는 pets를 건드리지 않는다', bad.length === 0, bad.join(','));
   const pt = planPurchase(u0, 'ticket', '콩이', T);
   check('입양권은 이름 있는 햄찌를 정확히 1마리 만든다', pt.ok && pt.patch.pets.length === 1 && pt.patch.pets[0].name === '콩이');
   await reset({ coins: 1000, pets: [] });
-  for (const id of ['house', 'wheel', 'lamp', 'cleaner', 'floor_white', 'bg_night']) await purchaseItem(db, ref, U, id, '', T);
+  for (const id of ['house', 'wheel', 'plant', 'cleaner', 'floor_honey', 'bg_night']) await purchaseItem(db, ref, U, id, '', T);
   m = await mine();
   check('여러 상품 구매 후에도 pets 비어 있음 + 소유 6개', (m.pets ?? []).length === 0 && m.ownedItems.length === 6, JSON.stringify(m.pets));
 }

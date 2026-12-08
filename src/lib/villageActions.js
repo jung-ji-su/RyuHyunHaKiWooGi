@@ -5,7 +5,7 @@
 // 좌표 약속: 햄찌의 x는 스프라이트 "왼쪽", y는 "발 선"(그리기는 y - 크기). 물건은 cx(가운데 x)·base(바닥 y)·hw(반쪽 폭).
 
 // 물건 → 동작. kind: use(가구 위에서 쉬기·운동 — 가구 그림이 바뀜) · enter(들어가 쉬기) · wheel(올라타 돌리기) · tunnel(한쪽으로 들어가 반대쪽으로 나오기) · act(앞에 서서 동작)
-// hold: 동작을 하는 시간(초) [최소, 최대]. emoji: 동작 중 머리 위에 뜨는 표시. anim(act만): 몸짓 — nibble(오물오물) · hop(통통) · jab(빠르게 흔들기) · sway(살랑) · rest(가만히)
+// hold: 동작을 하는 시간(초) [최소, 최대]. emoji: 동작 중 머리 위에 뜨는 표시. anim(act만): 몸짓 — nibble(오물오물) · hop(통통) · jab(빠르게 흔들기) · sway(살랑) · dance(춤) · rest(가만히)
 // act는 물건 "옆"에 서서 물건 쪽을 본다(앞에 서면 작은 물건이 햄찌에 가려진다).
 export const OBJ_ACTIONS = {
   // 집·쳇바퀴도 use(2026-12-07): 집 = 문간에서 얼굴 내밀고 쿨쿨(Zzz), 쳇바퀴 = 바퀴 안에서 달리고 바퀴살이 돈다
@@ -30,6 +30,11 @@ export const OBJ_ACTIONS = {
   punch: { kind: 'act', emoji: '🥊', label: '샌드백 치기', hold: [3, 4.5], anim: 'jab' },
   vanity: { kind: 'act', emoji: '💄', label: '거울 보기', hold: [3, 4.5], anim: 'sway' },
   arcade: { kind: 'act', emoji: '🎮', label: '오락하기', hold: [4, 6], anim: 'jab' },
+  // 2026-12-08
+  table: { kind: 'act', emoji: '🍚', label: '밥상에서 냠냠', hold: [3, 4.5], anim: 'nibble' },
+  turntable: { kind: 'act', emoji: '🎵', label: '음악에 맞춰 춤', hold: [5, 8], anim: 'dance' },
+  bath: { kind: 'use', emoji: '', label: '거품 목욕', hold: [5, 7.5] },
+  xmas_tree: { kind: 'act', emoji: '🎄', label: '트리 구경', hold: [3, 4.5], anim: 'sway' },
 };
 export const TAPPABLE = Object.keys(OBJ_ACTIONS);
 

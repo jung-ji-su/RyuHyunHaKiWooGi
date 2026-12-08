@@ -8,6 +8,8 @@ export const COLS = 4, ROWS = 5, CELLS = COLS * ROWS;
 export const DEFAULT_CELL = {
   house: 0, wheel: 3, bowl: 1, bottle: 2, plant: 4, lamp: 7, ball: 8, seesaw: 11, tunnel: 17,
   sofa: 9, bench: 10, bed: 5, vanity: 6, cushion: 13, dumbbell: 14, punch: 15, tent: 12, campfire: 16, arcade: 19, bookshelf: 18,
+  // 2026-12-08 새 가구 — 판매를 끝낸 물건(먹이통·물병·가로등·덤벨)의 기본 칸을 물려받는다(둘 다 있으면 빈 칸으로)
+  table: 1, xmas_tree: 2, turntable: 7, bath: 14,
 };
 export const isGridItem = (id) => id !== 'fence' && id in DEFAULT_CELL;
 // 막힌 칸 — 집·쳇바퀴도 칸에 놓이게 되면서 지금은 없다(예전 저장값 호환용으로 함수만 남김)

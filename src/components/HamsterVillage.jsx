@@ -62,6 +62,12 @@ const jab = keyframes`
   40% { transform: translateX(4px) rotate(7deg); }
   60% { transform: translateX(4px) rotate(7deg); }
 `;
+const dance = keyframes`
+  0%, 100% { transform: translateY(0) rotate(-10deg); }
+  25% { transform: translateY(-7px) rotate(0deg); }
+  50% { transform: translateY(0) rotate(10deg); }
+  75% { transform: translateY(-7px) rotate(0deg); }
+`;
 const giftHop = keyframes`
   0%, 60%, 100% { transform: translateY(0) rotate(0); }
   70% { transform: translateY(-6px) rotate(-6deg); }
@@ -126,7 +132,7 @@ function useReducedMotion() {
 }
 
 // 목적지 스케줄러: id별로 {x, y, flip, mode, hidden, dur} 상태를 만든다.
-function useWander({ ids, W, H, L, active, frozen, hasHouse, hasWheel, blocks = [] }) {
+function useWander({ ids, W, H, L, active, frozen, hasHouse, hasWheel, blocks = [], music = false }) {
   const [pos, setPos] = useState({});
   const posRef = useRef({});
   useEffect(() => { posRef.current = pos; }, [pos]);   // 이동 계산이 최신 좌표를 읽도록
@@ -135,6 +141,8 @@ function useWander({ ids, W, H, L, active, frozen, hasHouse, hasWheel, blocks = 
   const blocksRef = useRef(blocks);
   const ctrl = useRef(null);              // 오브젝트 탭 명령(현재 effect가 세운다)
   useEffect(() => { blocksRef.current = blocks; });
+  const musicRef = useRef(music);                       // BGM이 나오는 중이면 턴테이블 앞으로 춤추러 가는 일이 잦아진다(effect를 다시 돌리지 않게 ref로)
+  useEffect(() => { musicRef.current = music; }, [music]);
   const blockKey = blocks.map((b) => `${b.id}:${Math.round(b.cx)}:${Math.round(b.base)}:${Math.round(b.hw)}`).join('|');
 
   useEffect(() => {
@@ -194,9 +202,9 @@ function useWander({ ids, W, H, L, active, frozen, hasHouse, hasWheel, blocks = 
       return best ?? { x: rnd(0, maxX), y: rnd(L.yMin, L.yMax) };
     };
     // 혼자 놀 때도 가끔 물건을 쓴다(탭했을 때와 같은 동작): 집에서 자고, 쳇바퀴를 달리고, 소파에 눕고… 다른 햄찌가 쓰는 물건은 고르지 않는다
-    const tryObj = (id) => {
+    const tryObj = (id, only = null) => {
       const objs = Object.fromEntries(blocksRef.current.filter((b) => b.id).map((b) => [b.id, b]));
-      const free = Object.keys(objs).filter((o) => OBJ_ACTIONS[o] && !Object.entries(cmd).some(([k, v]) => k !== id && v === o));
+      const free = Object.keys(objs).filter((o) => OBJ_ACTIONS[o] && (!only || o === only) && !Object.entries(cmd).some(([k, v]) => k !== id && v === o));
       if (!free.length) return false;
       const objId = free[Math.floor(Math.random() * free.length)];
       const plan = planCommand(objId, { W, L, objs, hasHouse, hasWheel, wheelBy: null }, [{ id, ...(posRef.current[id] ?? {}), at: null }]);
@@ -206,7 +214,8 @@ function useWander({ ids, W, H, L, active, frozen, hasHouse, hasWheel, blocks = 
     const step = (id) => {
       cmd[id] = null;
       const r = Math.random();
-      if (L.room) {                            // 미니룸: 3번에 1번쯤은 물건을 쓰러 간다
+      if (L.room) {                            // 미니룸: 3번에 1번쯤은 물건을 쓰러 간다. BGM이 나오면 절반은 턴테이블 앞에서 춤
+        if (musicRef.current && r < 0.5 && tryObj(id, 'turntable')) return;
         if (r < 0.34 && tryObj(id)) return;
         travel(id, spot(id), () => { upd(id, { mode: 'idle', dur: 0 }); laterFor(id, () => step(id), rnd(1200, 3600)); });
         return;
@@ -335,7 +344,7 @@ function Hamster({ ent, st, size, tint, p, L, dead, egg, stage, selected, bubble
   const stagePx = !L.room ? null : broom ? cleanerSprite(sweeping ? 'sweep' : 'walk', walking || sweeping ? frame : 0, back) : walking ? walkSprite(stage.name, back, frame) : stageSprite(stage.name);
   const eggPx = L.room && egg ? eggSprite(ent.main ? st.level >= 3 : false) : null;
   const pw = broom && L.room ? size * 40 / 32 : size, ph = broom && L.room ? size * 34 / 32 : size;   // 청소부 그림은 빗자루까지 40×34
-  const ACT_ANIM = { nibble: `${nibble} 0.45s ease-in-out infinite`, hop: `${hop} 0.5s ease-in-out infinite`, jab: `${jab} 0.32s ease-out infinite`, sway: `${sway} 1.4s ease-in-out infinite`, rest: undefined };
+  const ACT_ANIM = { nibble: `${nibble} 0.45s ease-in-out infinite`, hop: `${hop} 0.5s ease-in-out infinite`, jab: `${jab} 0.32s ease-out infinite`, sway: `${sway} 1.4s ease-in-out infinite`, dance: `${dance} 0.7s ease-in-out infinite`, rest: undefined };
   const anim = reduce ? undefined : happy ? `${hop} 0.4s ease-in-out 2` : p.mode === 'walk' ? (L.room && !egg ? undefined : `${hop} 0.38s ease-in-out infinite`) : onWheel ? `${run} 0.3s ease-in-out infinite` : acting ? (OBJ_ACTIONS[p.act].anim in ACT_ANIM ? ACT_ANIM[OBJ_ACTIONS[p.act].anim] : `${run} 0.55s ease-in-out infinite`) : undefined;
   const touch = Math.max(48, SZ * 0.85);
   const below = (p.y - SZ) < 124;
@@ -425,7 +434,7 @@ function Cloud({ left, top, s }) {
 // fill: 부모(전체 화면 영역)를 가득 채움. readOnly: 구경 모드(조작 없이 말풍선만). visiting: 구경 중 표시(점선 테두리).
 // care: 내 마을에서만 주는 돌봄 정보 {data, canInteract, feedsLeft, snackLeft, cardPoop, onAction(action, opts)}. 보상·한도 계산은 전혀 없고 전부 onAction(공용 handleAction)으로 위임한다. 구경 모드는 null.
 // poop: 저장된 마을 똥(v2 {ts,gen,cln} 또는 옛 {n,at}). cleaners: 청소부 수(처리량). onPoopClean(생성시각[]): 손으로 치우기(내 마을만, 구경 모드는 null).
-export default function HamsterVillage({ userName, main, stage, owned, pets, fill = false, readOnly = false, visiting = false, poop = null, cleaners = 0, onPoopClean = null, care = null, look = null, gifts = [], onGift = null, onArrange = null, onPhoto = null }) {
+export default function HamsterVillage({ userName, main, stage, owned, pets, fill = false, readOnly = false, visiting = false, poop = null, cleaners = 0, onPoopClean = null, care = null, look = null, gifts = [], onGift = null, onArrange = null, onPhoto = null, music = false }) {
   const ref = useRef(null);
   const [editing, setEditing] = useState(false);    // 꾸미기(배치 편집) 모드
   const [sel, setSel] = useState(null);             // 꾸미기에서 고른 물건 id
@@ -461,7 +470,7 @@ export default function HamsterVillage({ userName, main, stage, owned, pets, fil
   const shown = gridItems.filter((id) => (gridOn ? id in cellOf : !!SLOTS[id]) && DIM[id]);
   const whoOf = egg ? '알' : stage.name;   // 가구 그림 속 햄찌 색 = 지금 진화 단계
   const blocks = fill && W ? shown.map((id) => ({ id, ...objAt(id), hw: (DIM[id][0] * unit) / 2 })) : [];
-  const { pos, act } = useWander({ ids, W, H: fill ? H : 0, L, active: active && !reduce, frozen: dead, hasHouse, hasWheel, blocks });
+  const { pos, act } = useWander({ ids, W, H: fill ? H : 0, L, active: active && !reduce, frozen: dead, hasHouse, hasWheel, blocks, music });
 
   // ── 똥 + 청소부 ──
   // 똥 상태는 저장값(poop) + 지금 시각으로 simulatePoop이 계산한다(생성·청소부 처리 모두 시간 규칙). 화면은 20초마다 시각만 갱신.
@@ -653,7 +662,7 @@ export default function HamsterVillage({ userName, main, stage, owned, pets, fil
       })}
       {fill && W > 0 && shown.map((id) => {
         const w = DIM[id][0] * unit, h = DIM[id][1] * unit, { cx, base } = objAt(id);   // 크기는 px로 직접(transform: scale 금지)
-        const busy = ents.some((e) => pos[e.id]?.mode === 'use' && pos[e.id]?.act === id);
+        const busy = ents.some((e) => pos[e.id]?.mode === 'use' && pos[e.id]?.act === id) || (id === 'turntable' && (music || ents.some((e) => pos[e.id]?.mode === 'act' && pos[e.id]?.act === id)));   // 턴테이블: BGM이 나오거나 누가 춤추면 레코드가 돈다
         const on = editing && sel === id;
         return (
           <Box key={id} {...objProps(id)} sx={{ position: 'absolute', left: cx - w / 2, top: base - h, width: w, height: h, zIndex: editing ? 4 + Math.round(base) : Math.round(base), '&::before': canObj || editing ? { content: '""', position: 'absolute', inset: -8 } : undefined,

@@ -379,3 +379,10 @@
 - 하단 탭바 = 떠 있는 유리 캡슐(`.glass-dock`, BottomNav). 메뉴 화면 머리(`components/SubPage.jsx`) = 배경 판 없이 유리 동그라미 ◀(`.glass-btn`) + 왼쪽 큰 제목, 스크롤 40px 넘으면 `.sp-bar.on` 얇은 유리 바 + 가운데 작은 제목. 🔔도 같은 `.glass-btn`(App NotifBell, 홈 밖에선 `.bell-fixed`).
 - 크리스마스 전구 띠(30px)를 피해: `.sp-bar` 높이 98·위 42px, `.bell-fixed` top +42px, `.cy-home` 위 30px.
 - 첫 카드에서 머리 제목과 겹치던 줄은 지웠다(다마고치·쿠폰북·햄찌가왕). 버킷리스트 진행 카드·몰래 편지함 섹션 제목은 내용 라벨이라 남김.
+
+## 상점 정리 + 새 가구 (2026-12-08, 1.0.218)
+- **판매 끝(`retired: true`)**: 먹이통·물병·울타리·가로등·덤벨 거치대·흰 톱밥. 이미 산 사람은 그대로 놓이고 동작하며, 상점에도 '가진 것'으로 보여 놓기/치우기·적용이 된다(`shopItemsFor`). 구매는 `planPurchase`가 `retired`로 거부. 지우지 말고 플래그로 숨긴 이유: 이미 산 소유품·저장된 칸(pos)을 깨지 않으려고.
+- **시즌 한정(`month`)**: 크리스마스 트리(`xmas_tree`, 120)는 12월(KST, `xmas.kstYmd`)에만 판매(`onSale`, 거부 코드 `season`). 산 건 1월 이후에도 그대로.
+- **새 가구**: 밥상 세트(`table` 70, 먹이통+물병 합침, 🍚) · 턴테이블(`turntable` 150, 🎵 춤 `anim: 'dance'`) · 욕조(`bath` 180, use = 거품 속에서 얼굴만) · 트리(🎄 구경). 그림은 `pixelSprites` OBJ, 기본 칸은 판매 끝난 물건의 칸을 물려받음(table 1·xmas_tree 2·turntable 7·bath 14).
+- **BGM 연동**: `HamsterVillage`의 `music` prop(= `useBgm().playing`)이 켜져 있으면 턴테이블 레코드가 돌고(음표), 혼자 노는 햄찌가 절반 확률로 턴테이블 앞에 가서 춤춘다(`musicRef`, effect 재시작 없음). 상대 홈피에선 상대 BGM 기준.
+- 검증: economy-test 183 PASS(판매 끝·시즌 경계 11/30·12/10·1/1 포함), village-actions-test ALL PASS(동작 24종), 하네스에서 물건 24종 전부 탭 → 햄찌가 가서 동작하는 것 확인(실기기 확인 못 함).

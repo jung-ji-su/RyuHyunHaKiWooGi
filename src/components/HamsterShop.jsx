@@ -3,7 +3,7 @@ import { Box, Typography, Button, Dialog } from '@mui/material';
 import { keyframes } from '@mui/material/styles';
 import { motion, AnimatePresence } from 'framer-motion';
 import { alpha, B } from '../lib/constants';
-import { SHOP_ITEMS, SHOP_TABS, MAX_EXTRA_PETS, PET_NAME_MAX, POOP_COIN, POOP_COIN_DAY, coinsOf, ownedOf, petsOf, priceOf, cleanersOf, hamsterCountOf, cleanPetName, purchaseItem, villageOf, LOOK_KINDS } from '../lib/hamsterEconomy';
+import { SHOP_ITEMS, SHOP_TABS, MAX_EXTRA_PETS, PET_NAME_MAX, POOP_COIN, POOP_COIN_DAY, coinsOf, ownedOf, petsOf, priceOf, cleanersOf, hamsterCountOf, cleanPetName, purchaseItem, villageOf, LOOK_KINDS, shopItemsFor, onSale } from '../lib/hamsterEconomy';
 import { SkyArt } from './VillageDecor';
 import { RoomSwatch } from './VillageRoom';
 import { DIM, PHOTO_AR } from './villageDecorData';
@@ -109,7 +109,7 @@ export function CoinPill({ coins, gain, onClick }) {
 
 const ERR = {
   coins: '코인이 모자라요.', owned: '이미 가지고 있어요.', cleanerFull: '청소부는 햄찌 수만큼만 둘 수 있어요.', full: `가족이 가득 찼어요 (추가 ${MAX_EXTRA_PETS}마리까지).`,
-  name: '이름을 지어주세요.', dead: '햄찌가 떠나 있어서 지금은 살 수 없어요.', nodata: '데이터를 아직 못 불러왔어요.', unknown: '없는 상품이에요.',
+  name: '이름을 지어주세요.', dead: '햄찌가 떠나 있어서 지금은 살 수 없어요.', nodata: '데이터를 아직 못 불러왔어요.', unknown: '없는 상품이에요.', retired: '이제 팔지 않는 상품이에요.', season: '지금은 팔지 않는 시즌 상품이에요.',
 };
 
 // ── 상점 모달 ────────────────────────────────────────────────────────
@@ -153,7 +153,7 @@ export function ShopDialog({ open, onClose, db, docRef, userName, me, today, onP
         {/* 카테고리 탭 — 목록이 길어서 나눴다. 괄호는 (가진 수/전체) */}
         <Box role="tablist" sx={{ display: 'flex', gap: '6px', mb: '10px', flexShrink: 0 }}>
           {SHOP_TABS.map((tb) => {
-            const all = SHOP_ITEMS.filter((i) => i.cat === tb.id && i.id !== 'ticket'), have = all.filter((i) => owned.includes(i.id)).length, on = tab === tb.id;
+            const all = shopItemsFor(tb.id, owned).filter((i) => i.id !== 'ticket'), have = all.filter((i) => owned.includes(i.id)).length, on = tab === tb.id;
             return (
               <Box key={tb.id} component="button" type="button" role="tab" aria-selected={on} onClick={() => { if (busy) return; setTab(tb.id); setPick(null); setName(''); setMsg(null); }}
                 sx={{ flex: 1, minHeight: 44, px: '2px', borderRadius: '12px', cursor: 'pointer', font: 'inherit', WebkitTapHighlightColor: 'transparent',
@@ -167,7 +167,7 @@ export function ShopDialog({ open, onClose, db, docRef, userName, me, today, onP
         <Box sx={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
         {dead && <Typography sx={{ fontSize: '0.8rem', color: B.error, mb: '8px', fontFamily: "'Noto Sans KR',sans-serif" }}>햄찌가 떠나 있는 동안은 살 수 없어요. 되살린 뒤에 다시 와주세요.</Typography>}
 
-        {[...(FREE[tab] ? [FREE[tab]] : []), ...SHOP_ITEMS.filter((i) => i.cat === tab)].map((it) => {
+        {[...(FREE[tab] ? [FREE[tab]] : []), ...shopItemsFor(tab, owned)].map((it) => {
           const price = it.free ? 0 : priceOf(it.id, pets.length, cleaners);
           const has = !!it.free || (it.unique && owned.includes(it.id));
           const vlook = villageOf(me);
@@ -176,7 +176,7 @@ export function ShopDialog({ open, onClose, db, docRef, userName, me, today, onP
           const full = (it.id === 'ticket' && pets.length >= MAX_EXTRA_PETS) || (it.id === 'cleaner' && cleaners >= hamsters);
           const short = !has && !full && coins < price;
           const confirming = pick === it.id;
-          const state = has && !equipKind ? '보유 중' : full ? '가득 참' : null;
+          const state = has && !equipKind ? '보유 중' : full ? '가득 참' : !it.free && !onSale(it) ? '판매 끝' : null;
           return (
             <Box key={it.id} sx={{ mb: '10px', p: '12px', borderRadius: '14px', bgcolor: B.surface, border: `1.5px solid ${confirming ? B.pants : alpha(B.dark, '12')}` }}>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
