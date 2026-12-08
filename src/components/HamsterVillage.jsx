@@ -298,16 +298,34 @@ function useWander({ ids, W, H, L, active, frozen, hasHouse, hasWheel, blocks = 
       return plan;
     };
     // ── 같이 놀기(놀러 온 손님 햄찌 'guest' + 이 방 주인 햄찌 'main'): 뽀뽀·춤은 가운데서 마주 보고, 술래잡기는 손님이 도망가고 주인이 3번 쫓아간다 ──
-    duoRef.current = (kind) => {
+    duoRef.current = (kind, opts = {}) => {
       const A = 'main', G = 'guest';
       const pa = posRef.current[A], pg = posRef.current[G];
       if (!alive || !pa || !pg) return { ok: false };
+      const bed = kind === 'love' ? blocksRef.current.find((b) => b.id === 'bed') : null;
+      if (kind === 'love' && !bed) return { ok: false, reason: 'bed' };
       const gens = {};
       [A, G].forEach((id) => { tok[id] = (tok[id] ?? 0) + 1; gens[id] = tok[id]; cmd[id] = 'duo'; if (wheel.by === id) wheel.by = null; });
       const both = (fn, ms) => later(() => { if (tok[A] === gens[A] && tok[G] === gens[G]) fn(); }, ms);   // 둘 중 하나라도 다른 일을 시작하면 무효
       const go = { hidden: false, act: null };
       const gap = L.sz * (kind === 'kiss' ? 0.36 : 0.5);   // 뽀뽀는 바짝 붙어서
       const end = (ms) => both(() => { rest(A); rest(G); }, ms);
+      if (kind === 'love') {                 // 섹수하기: 둘이 방 주인 침대로 가서 이불 속으로(침대 그림이 '쓰는 중') → 3초 → 나온다
+        Object.keys(cmd).forEach((k) => { if (cmd[k] === 'bed' && k !== A && k !== G) { tok[k] = (tok[k] ?? 0) + 1; rest(k); } });   // 침대를 쓰던 다른 햄찌는 비켜 준다
+        cmd[A] = cmd[G] = 'bed';
+        const sp = { x: bed.cx - L.sz / 2, y: bed.base + 6 };
+        const at = new Set();
+        const arrive = (id) => {
+          at.add(id);
+          upd(id, { hidden: true, mode: 'use', act: 'bed', dur: 0 });
+          if (at.size < 2) return;
+          opts.onIn?.();
+          both(() => { rest(A); rest(G); opts.onDone?.(); }, 3000);
+        };
+        travel(A, { x: sp.x - L.sz * 0.3, y: sp.y }, () => arrive(A), 'walk', go);
+        travel(G, { x: sp.x + L.sz * 0.3, y: sp.y }, () => arrive(G), 'walk', go);
+        return { ok: true };
+      }
       if (kind === 'tag') {
         let round = 0;
         const chase = () => {
@@ -362,7 +380,7 @@ function useWander({ ids, W, H, L, active, frozen, hasHouse, hasWheel, blocks = 
   }, [key, W, H, lkey, active, frozen, hasHouse, hasWheel, blockKey]);
 
   const act = (objId) => (ctrl.current ? ctrl.current(objId) : { ok: false, reason: 'off' });
-  const duo = (kind) => (duoRef.current ? duoRef.current(kind) : { ok: false });
+  const duo = (kind, opts) => (duoRef.current ? duoRef.current(kind, opts) : { ok: false });
   return { pos, act, duo };
 }
 
@@ -536,7 +554,7 @@ function Cloud({ left, top, s }) {
 // fill: 부모(전체 화면 영역)를 가득 채움. readOnly: 구경 모드(조작 없이 말풍선만). visiting: 구경 중 표시(점선 테두리).
 // care: 내 마을에서만 주는 돌봄 정보 {data, canInteract, feedsLeft, snackLeft, cardPoop, onAction(action, opts)}. 보상·한도 계산은 전혀 없고 전부 onAction(공용 handleAction)으로 위임한다. 구경 모드는 null.
 // poop: 저장된 마을 똥(v2 {ts,gen,cln} 또는 옛 {n,at}). cleaners: 청소부 수(처리량). onPoopClean(생성시각[]): 손으로 치우기(내 마을만, 구경 모드는 null).
-export default function HamsterVillage({ guest = null, mainAway = false, event = null, onPlay = null, tod: todProp = null, onFrameSide = null, babyOutfit = null, stages = null, userName, main, stage, owned, pets, fill = false, readOnly = false, visiting = false, poop = null, cleaners = 0, onPoopClean = null, care = null, look = null, gifts = [], onGift = null, onArrange = null, onPhoto = null, music = false, outfit = null }) {
+export default function HamsterVillage({ breed = null, guest = null, mainAway = false, event = null, onPlay = null, tod: todProp = null, onFrameSide = null, babyOutfit = null, stages = null, userName, main, stage, owned, pets, fill = false, readOnly = false, visiting = false, poop = null, cleaners = 0, onPoopClean = null, care = null, look = null, gifts = [], onGift = null, onArrange = null, onPhoto = null, music = false, outfit = null }) {
   const ref = useRef(null);
   const [editing, setEditing] = useState(false);    // 꾸미기(배치 편집) 모드
   const [sel, setSel] = useState(null);             // 꾸미기에서 고른 물건 id
@@ -705,7 +723,34 @@ export default function HamsterVillage({ guest = null, mainAway = false, event =
   // 같이 놀기(손님 햄찌 ↔ 이 방 주인 햄찌) — 연출은 useWander, 코인(하루 첫 번)은 부모(onPlay)
   const [duoOpen, setDuoOpen] = useState(false);
   const canDuo = !!guest && !mainAway && !dead && !egg && W > 0 && !!pos.main && !!pos.guest && !reduce;
+  // 섹수하기(2026-12-08): 판정은 누르는 순간 서버 트랜잭션(breed.onTry), 3초 이불 연출이 끝나면 결과 공개(breed.onResult — 부모가 저장값 반영·흔들기·이름 짓기)
+  const [love, setLove] = useState(false);
+  const loveBusy = useRef(false);
+  const bedHere = placed.includes('bed') && !!pos.main;
+  const playLove = () => {
+    setDuoOpen(false);
+    if (!breed || loveBusy.current) return;
+    if (!bedHere) { setBubble({ id: 'guest', text: visiting ? `${userName}네 방에 침대가 있어야 해요 🛏️` : '섹수하기를 하려면 침대를 구입해 주세요 🛏️' }); return; }
+    if (breed.tried) { setBubble({ id: 'guest', text: '오늘은 이미 했어요. 내일 또 해요 💞' }); return; }
+    if (breed.full) { setBubble({ id: 'guest', text: '아기가 가득 찼어요 (최대 10마리)' }); return; }
+    loveBusy.current = true;
+    const tx = breed.onTry().catch((e) => { console.error('섹수하기 오류:', e); return { ok: false, error: 'net' }; });
+    let shown = false;
+    const reveal = async () => {
+      if (shown) return; shown = true; setLove(false);
+      const r = await tx;
+      loveBusy.current = false;
+      if (!r.ok) { setBubble({ id: 'guest', text: r.error === 'done' ? '오늘은 이미 했어요. 내일 또 해요 💞' : r.error === 'full' ? '아기가 가득 찼어요 (최대 10마리)' : '잠시 후 다시 해 주세요' }); return; }
+      breed.onResult(r);
+      if (!r.success) setBubble({ id: 'guest', text: `이번엔 아기가 안 생겼어요… 다음엔 ${Math.round(r.nextChance * 100)}% 💞` });
+    };
+    const r = duo('love', { onIn: () => setLove(true), onDone: reveal });
+    if (!r.ok) { reveal(); return; }
+    setTimeout(reveal, 14000);   // 연출이 끊겨도(다른 물건을 눌러 목표가 바뀜 등) 결과는 꼭 보여 준다
+    setBubble({ id: 'guest', text: '💞 침대로 가요…' });
+  };
   const playDuo = (d) => {
+    if (d.k === 'love') { playLove(); return; }
     setDuoOpen(false);
     const r = duo(d.k);
     if (!r.ok) { setBubble({ id: 'guest', text: '지금은 못 놀아요 😢' }); return; }
@@ -818,6 +863,16 @@ export default function HamsterVillage({ guest = null, mainAway = false, event =
         </Box>
       )}
       {L.room && W > 0 && event?.kind && <RoomEventDecor kind={event.kind} W={W} H={H} room={L.room} yMin={L.yMin} fairy={!!fairy} reduce={reduce} />}
+      {love && W > 0 && placed.includes('bed') && (() => {   // 이불 속 두 햄찌 위로 하트 뿅뿅
+        const q = objAt('bed'), h = DIM.bed[1] * unit;
+        return (
+          <Box aria-hidden="true" sx={{ position: 'absolute', left: q.cx - 40, top: q.base - h - 30, width: 80, height: 50, zIndex: Math.round(q.base) + 1, pointerEvents: 'none' }}>
+            {[0, 1, 2, 3, 4].map((i) => (
+              <Box key={i} component="span" sx={{ position: 'absolute', left: `${12 + i * 15}%`, bottom: 0, fontSize: `${0.85 + (i % 2) * 0.3}rem`, lineHeight: 1, animation: reduce ? undefined : `${floatUp} ${1.1 + (i % 3) * 0.25}s ease-out ${i * 0.22}s infinite` }}>{i % 2 ? '💗' : '💕'}</Box>
+            ))}
+          </Box>
+        );
+      })()}
       {duoOpen && canDuo && (
         <Box role="dialog" aria-label="같이 놀기" onClick={(e) => e.stopPropagation()} sx={{ position: 'absolute', top: 6, left: 6, right: 6, zIndex: 5100, p: '8px 10px', borderRadius: '12px', bgcolor: alpha('#2B1D22', 'e6'), color: '#fff', fontFamily: "'Noto Sans KR',sans-serif" }}>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
@@ -825,9 +880,9 @@ export default function HamsterVillage({ guest = null, mainAway = false, event =
             <Box component="button" type="button" aria-label="닫기" onClick={() => setDuoOpen(false)} sx={{ width: 36, height: 36, borderRadius: '50%', border: 'none', bgcolor: 'rgba(255,255,255,0.15)', color: '#fff', font: 'inherit', cursor: 'pointer' }}>✕</Box>
           </Box>
           <Box sx={{ display: 'flex', gap: '6px', mt: '6px' }}>
-            {DUO.map((d) => (
-              <Box key={d.k} component="button" type="button" onClick={() => playDuo(d)} sx={{ flex: 1, minHeight: 48, borderRadius: '10px', border: 'none', font: 'inherit', fontSize: '0.8rem', fontWeight: 700, cursor: 'pointer', bgcolor: '#FF6B9D', color: '#fff', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '1px', lineHeight: 1.2 }}>
-                <span style={{ fontSize: '1.15rem' }}>{d.emoji}</span>{d.label}
+            {[...DUO, ...(breed ? [{ k: 'love', emoji: '💞', label: '섹수하기', sub: breed.tried ? '오늘 했어요' : `${Math.round(breed.chance * 100)}%` }] : [])].map((d) => (
+              <Box key={d.k} component="button" type="button" onClick={() => playDuo(d)} sx={{ flex: 1, minWidth: 0, minHeight: 48, opacity: d.k === 'love' && (breed?.tried || !bedHere) ? 0.6 : 1, borderRadius: '10px', border: 'none', font: 'inherit', fontSize: '0.8rem', fontWeight: 700, cursor: 'pointer', bgcolor: '#FF6B9D', color: '#fff', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '1px', lineHeight: 1.2 }}>
+                <span style={{ fontSize: '1.15rem' }}>{d.emoji}</span>{d.label}{d.sub && <span style={{ fontSize: '0.62rem', opacity: 0.9 }}>{d.sub}</span>}
               </Box>
             ))}
           </Box>

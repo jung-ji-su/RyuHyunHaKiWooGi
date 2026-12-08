@@ -14,6 +14,7 @@ import { OBJ_ACTIONS } from './src/lib/villageActions.js';
 const ART = { wall: WALLS, floor: FLOORS, door: DOORS };
 import { awayTo, planSend, sendHamster, bringHome, planPlayCoin, rewardPlay, PLAY, DUO_KEYS } from './src/lib/hamsterAway.js';
 import { roomEventOf } from './src/lib/roomEvent.js';
+import { tryBreed, planBreed, nameBaby, planNameBaby, breedChanceOf } from './src/lib/hamsterEconomy.js';
 import { BGM, POST_COIN, bgmOf, playlistOf, planBuySong, buySong, planBgmEdit, editBgm, rewardPost, planVisitCount, countVisit, visitsOf, VISIT_GAP_MS, cleanSong, ilchonNameOf } from './src/lib/minihome.js';
 import { collection, addDoc, updateDoc, arrayUnion, getDocs } from 'firebase/firestore';
 import { simulatePoop, dirtyCount, xpPenaltyFor, xpMultOf, scaleXp, userPoop, removePoops, poopCoinFor, cleanersOf, cleanerPrice, CLEANER_PRICES, POOP_COIN_DAY, POOP_V2_EPOCH, DIRTY_MS } from './src/lib/hamsterEconomy.js';
@@ -625,6 +626,38 @@ const gstrip = (u) => { const c = { ...u }; delete c.giftSent; delete c.giftPend
   check('캘린더: 기념일 > 데이트 > 중요', ev([{ title: 'a', category: '데이트' }, { title: 'b', category: '기념일' }]) === 'anniv' && ev([{ title: 'a', isImportant: true }, { title: 'b', category: '데이트' }]) === 'date' && ev([{ title: '회의', isImportant: true }]) === 'star');
   const two = roomEventOf([{ id: 'x', title: '영화', category: '데이트' }, { id: 'x', title: '영화', category: '데이트' }, { id: 'y', title: '카페', category: '데이트' }]);
   check('캘린더: 두 쿼리에 겹친 일정은 한 번만', two.titles.join() === '영화,카페');
+}
+
+// ── 섹수하기(아기 낳기, 2026-12-08) ──
+{
+  const D = '2026-12-08', D2 = '2026-12-09';
+  await reset({ coins: 5, health: 80, stage: 3 });
+  let r = await tryBreed(db, ref, U, '현하', D, 1000, () => 0.99); let m = await mine();
+  check('실패: 아기 없음·실패 1회·다음 확률 6%', r.ok && !r.success && petsOf(m).length === 0 && m.breed.fails === 1 && m.breed.day === D && Math.abs(r.nextChance - 0.06) < 1e-9);
+  r = await tryBreed(db, ref, U, '현하', D, 1000, () => 0); m = await mine();
+  check('하루 1번(같은 날 두 번째는 거부)', !r.ok && r.error === 'done' && m.breed.tries === 1);
+  r = await tryBreed(db, ref, U, '현하', D2, 2000, () => 0.055); m = await mine();
+  check('실패 누적 확률(6%)로 성공', r.ok && r.success && m.breed.fails === 0 && m.breed.born === 1);
+  const b = petsOf(m)[0];
+  check('아기: 임시 이름·이름 대기·부모·성장 시작', b && b.name === '아기' && b.naming === true && b.born === true && b.baby === true && b.parents.join() === '지수,현하' && b.grow.pts === 0 && !!b.gender);
+  check('아기는 가짜 햄찌 정리에서 안 지워짐', isRealPet(b));
+  check('성공하면 확률 5%로 복귀', breedChanceOf(m) === 0.05);
+  check('누른 사람 문서만(상대 무변화)', (await getDoc(ref)).data()['현하'].pets === undefined && (await getDoc(ref)).data()['현하'].coins === 7);
+  check('코인 무변화', m.coins === 5);
+  r = await nameBaby(db, ref, U, b.id, '  부리부리 주니어야  '); m = await mine();
+  check('이름 짓기(앞뒤 공백 제거·8자로 자름)', r.ok && petsOf(m)[0].name === '부리부리 주니어' && petsOf(m)[0].naming === false);
+  check('이름은 한 번만', !(await nameBaby(db, ref, U, b.id, '다른')).ok);
+  check('빈 이름 거부', planNameBaby({ pets: [{ id: 'x', name: '아기', naming: true }] }, 'x', '   ').error === 'name');
+  check('확률 상한 100%', breedChanceOf({ breed: { fails: 500 } }) === 1);
+  const ten = Array.from({ length: 10 }, (_, i) => ({ id: 'b' + i, name: '아기' + i, born: true, baby: true }));
+  check('태어난 아기 10마리면 시도 전 거부', planBreed({ stage: 3, health: 50, pets: ten }, U, '현하', D, 1, () => 0).error === 'full');
+  check('알·쉬는 햄찌 거부', planBreed({ stage: 0, health: 50 }, U, '현하', D).error === 'egg' && planBreed({ stage: 2, health: 0 }, U, '현하', D).error === 'dead');
+  await reset({ coins: 999, health: 80, stage: 3, pets: ten });
+  r = await purchaseItem(db, ref, U, 'ticket', '입양이', D); m = await mine();
+  check('태어난 아기는 입양 상한(2)에 안 셈', r.ok && petsOf(m).length === 11 && m.coins === 999 - T1);
+  await reset({ coins: 5, health: 80, stage: 3 });
+  const rr = await Promise.all([1, 2, 3].map(() => tryBreed(db, ref, U, '현하', D, 3000, () => 0))); m = await mine();
+  check('동시 3번 눌러도 1번(아기 1마리)', rr.filter((x) => x.ok).length === 1 && petsOf(m).length === 1 && m.breed.born === 1);
 }
 
 console.log(out.join('\n'));

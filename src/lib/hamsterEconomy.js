@@ -337,12 +337,13 @@ export function planPurchase(u, itemId, name, today, now = Date.now(), rand = Ma
   const item = SHOP_ITEMS.find((i) => i.id === itemId);
   if (!item) return { ok: false, error: 'unknown' };
   const coins = coinsOf(u), owned = ownedOf(u), pets = petsOf(u), cleaners = cleanersOf(u);
-  const price = priceOf(itemId, pets.length, cleaners);
+  const adopted = pets.filter((p) => !p.born).length;   // 입양권 가격·상한은 입양한 햄찌만 센다(태어난 아기는 따로 BREED.maxBorn)
+  const price = priceOf(itemId, adopted, cleaners);
   if (u?.isDead) return { ok: false, error: 'dead', price };
   if (item.unique && owned.includes(itemId)) return { ok: false, error: 'owned', price };
   if (!onSale(item, now)) return { ok: false, error: item.retired ? 'retired' : 'season', price };
   if (itemId === 'ticket') {
-    if (pets.length >= MAX_EXTRA_PETS) return { ok: false, error: 'full', price };
+    if (adopted >= MAX_EXTRA_PETS) return { ok: false, error: 'full', price };
     if (!cleanPetName(name)) return { ok: false, error: 'name', price };
   }
   if (itemId === 'cleaner' && cleaners >= hamsterCountOf(u)) return { ok: false, error: 'cleanerFull', price };
@@ -376,6 +377,67 @@ export async function purchaseItem(db, docRef, user, itemId, name, today) {
     for (const [k, v] of Object.entries(plan.patch)) upd[`${user}.${k}`] = v;
     tx.update(docRef, upd);
     return { ok: true, user: { ...cur, ...plan.patch } };
+  });
+}
+
+// ── 아기 낳기(2026-12-08, 손님 햄찌와 같이 놀기의 "섹수하기") ──────────────────
+// 메인 햄찌 둘(방 주인 + 놀러 온 손님)이 그 방 주인의 침대에서. 누른 사람 기준 하루 1번, 확률 5% + 실패할 때마다 1%p(성공하면 5%로 돌아감).
+// 판정·횟수·아기 생성은 누르는 순간 한 트랜잭션(3초 연출은 결과를 보여 주기만). 아기는 누른 사람의 pets에 생기고(입양 아기와 같은 성장·성별),
+// 이름은 임시 '아기' + naming:true → 이름 짓기 창에서 nameBaby. 태어난 아기는 입양 상한(2)과 따로 최대 BREED.maxBorn.
+// 저장: <나>.breed = { day, fails, tries, born }  (MONEY_KEYS)
+export const BREED = { base: 0.05, step: 0.01, maxBorn: 10, tempName: '아기' };
+export const bornOf = (u) => petsOf(u).filter((p) => p.born === true);
+const breedFails = (u) => Math.max(0, Math.floor(Number(u?.breed?.fails) || 0));
+export const breedChanceOf = (u) => Math.min(1, BREED.base + BREED.step * breedFails(u));
+export const breedTriedToday = (u, today) => u?.breed?.day === today;
+export const namingPetOf = (u) => petsOf(u).find((p) => p.naming === true) ?? null;
+export function planBreed(u, me, partner, today, now = Date.now(), rand = Math.random) {
+  if (!u) return { ok: false, error: 'nodata' };
+  if (u.isDead || (Number(u.health) || 0) <= 0) return { ok: false, error: 'dead' };
+  if (!(Number(u.stage) > 0)) return { ok: false, error: 'egg' };
+  if (!partner || partner === me) return { ok: false, error: 'who' };
+  if (breedTriedToday(u, today)) return { ok: false, error: 'done' };
+  if (bornOf(u).length >= BREED.maxBorn) return { ok: false, error: 'full' };
+  const chance = breedChanceOf(u), roll = rand();
+  const success = roll < chance;
+  const prev = u.breed ?? {};
+  const breed = { day: today, fails: success ? 0 : breedFails(u) + 1, tries: Math.max(0, Math.floor(Number(prev.tries) || 0)) + 1, born: Math.max(0, Math.floor(Number(prev.born) || 0)) + (success ? 1 : 0) };
+  const patch = { breed };
+  let baby = null;
+  if (success) {
+    baby = { id: `b${now.toString(36)}${Math.random().toString(36).slice(2, 6)}`, name: BREED.tempName, naming: true, born: true, parents: [me, partner], adoptedAt: today, baby: true, gender: randomGender(rand), grow: { pts: 0, day: today, fed: '' } };
+    patch.pets = [...petsOf(u), baby];
+    patch.villagePoop = userPoop(u, now);   // 햄찌 수가 바뀌기 전까지의 똥은 옛 수로 확정(입양권과 같은 이유)
+  }
+  return { ok: true, success, chance, baby, patch };
+}
+export async function tryBreed(db, docRef, me, partner, today, now = Date.now(), rand = Math.random) {
+  return runTransaction(db, async (tx) => {
+    const snap = await tx.get(docRef);
+    const u = snap.exists() ? snap.data()?.[me] : null;
+    const p = planBreed(u, me, partner, today, now, rand);
+    if (!p.ok) return p;
+    const upd = {};
+    for (const [k, v] of Object.entries(p.patch)) upd[`${me}.${k}`] = v;
+    tx.update(docRef, upd);
+    return { ok: true, success: p.success, chance: p.chance, baby: p.baby, breed: p.patch.breed, pets: p.patch.pets ?? petsOf(u), nextChance: breedChanceOf({ breed: p.patch.breed }) };
+  });
+}
+export function planNameBaby(u, petId, name) {
+  const nm = cleanPetName(name);
+  if (!nm) return { ok: false, error: 'name' };
+  const pets = petsOf(u);
+  if (!pets.some((p) => p.id === petId && p.naming === true)) return { ok: false, error: 'gone' };
+  return { ok: true, pets: pets.map((p) => (p.id === petId ? { ...p, name: nm, naming: false } : p)) };
+}
+export async function nameBaby(db, docRef, me, petId, name) {
+  return runTransaction(db, async (tx) => {
+    const snap = await tx.get(docRef);
+    const u = snap.exists() ? snap.data()?.[me] : null;
+    const p = planNameBaby(u, petId, name);
+    if (!p.ok) return p;
+    tx.update(docRef, { [`${me}.pets`]: p.pets });
+    return p;
   });
 }
 

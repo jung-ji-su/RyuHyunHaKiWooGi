@@ -21,6 +21,8 @@ import { BgmBar, BgmDialog, IlchonStrip, Guestbook } from './components/MiniHome
 import { useBgm } from './hooks/useBgm';
 import { playlistOf, visitsOf, countVisit } from './lib/minihome';
 import { awayTo, sendHamster, bringHome, rewardPlay } from './lib/hamsterAway';
+import { tryBreed, nameBaby, namingPetOf, breedTriedToday, breedChanceOf, bornOf, BREED, PET_NAME_MAX } from './lib/hamsterEconomy';
+import { keyframes } from '@mui/material/styles';
 import { roomEventOf, ROOM_EVENTS } from './lib/roomEvent';
 import { ownedOf, petsOf, purgeNamelessPets, planWear, outfitOf, babyOutfitOf, growBabies, feedBabies, babiesToFeed, isBaby } from './lib/hamsterEconomy';
 
@@ -37,6 +39,8 @@ const MONEY_KEYS = ['coins', 'ownedItems', 'pets', 'petsRemoved', 'villagePoop',
   'bgm', 'postCoin', 'visits', 'ilchonFor',
   // 햄찌 놀러 보내기(lib/hamsterAway.js): away(놀러 간 곳, 내 필드만 부분 쓰기)·playCoin(같이 놀기 하루 첫 코인)
   'away', 'playCoin',
+  // 아기 낳기(섹수하기): 하루 1번·실패 누적·태어난 수
+  'breed',
   // 예전 창밖 풍경 환불 기록(2026-12-08, refundOldBgs)
   'bgRefund',
   // 옷장(2026-12-08): outfit(입은 옷) — 구매 트랜잭션과 드레스룸 저장(wear)에서만 쓴다
@@ -1504,6 +1508,11 @@ export default function CoupleTamagotchi({ currentUser }) {
 // 내 마을 ↔ 상대 마을 구경을 이 화면 안에서 전환한다. 데이터는 getDoc으로 읽기만 하고(evaluateOnLoad는 순수 계산) 어디에도 쓰지 않는다.
 // 마을은 한 번에 하나만 마운트(key)해서 애니메이션이 동시에 돌지 않는다.
 // 미니홈피 글꼴: 굴림·돋움(아이폰엔 없어서 기본 고딕으로 보인다 — 픽셀 웹폰트는 2단계 후보)
+const shakeAll = keyframes`
+  0%, 100% { transform: translate(0, 0); }
+  10%, 50%, 90% { transform: translate(-7px, 2px); }
+  30%, 70% { transform: translate(7px, -2px); }
+`;
 const CY_FONT = '"Gulim","굴림","Dotum","돋움","Noto Sans KR",sans-serif';
 export function VillagePage({ currentUser }) {
   const navigate = useNavigate();
@@ -1632,6 +1641,35 @@ export function VillagePage({ currentUser }) {
     catch (e) { console.error('같이 놀기 코인 오류:', e); }
   };
 
+  // ── 섹수하기(손님 햄찌 ↔ 방 주인 햄찌, 메인 햄찌끼리만): 누른 사람에게 아기. 판정은 트랜잭션, 결과는 3초 이불 연출 뒤에 반영 ──
+  const [shaking, setShaking] = useState(false);
+  const [nameLater, setNameLater] = useState(false);
+  const [nameInput, setNameInput] = useState('');
+  const [nameBusy, setNameBusy] = useState(false), [nameErr, setNameErr] = useState('');
+  const pendingBaby = md ? namingPetOf(md) : null;   // 이름을 아직 안 지은 아기(창을 닫아도 다음에 들어오면 다시 묻는다)
+  const breedProps = roomGuest && md ? {
+    tried: breedTriedToday(md, today), chance: breedChanceOf(md), full: bornOf(md).length >= BREED.maxBorn,
+    onTry: () => tryBreed(db, care.docRef, currentUser, otherUser, today),
+    onResult: (r) => {
+      care.patchMe({ breed: r.breed, pets: r.pets });
+      if (!r.success) return;
+      setNameLater(false); setNameInput(''); setNameErr('');
+      if (!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) { setShaking(true); setTimeout(() => setShaking(false), 1000); }
+      if (visiting) setVmsg(`🍼 아기는 ${currentUser}네 집에서 지내요`);
+      addDoc(collection(db, 'notifications'), { writer: currentUser, type: 'hamster_baby', content: `🍼 ${currentUser}네 햄찌에게 아기가 태어났어요! (${otherUser} 햄찌와 함께)`, createdAt: serverTimestamp(), isRead: false }).catch((e) => console.error('아기 알림 오류:', e));
+    },
+  } : null;
+  const saveBabyName = async () => {
+    if (!pendingBaby || nameBusy) return;
+    setNameBusy(true); setNameErr('');
+    try {
+      const r = await nameBaby(db, care.docRef, currentUser, pendingBaby.id, nameInput);
+      if (r.ok) { care.patchMe({ pets: r.pets }); setNameInput(''); }
+      else setNameErr(r.error === 'name' ? '이름을 적어 주세요' : '이미 이름이 있어요');
+    } catch (e) { console.error('아기 이름 저장 오류:', e); setNameErr('저장하지 못했어요. 잠시 후 다시 해 주세요'); }
+    finally { setNameBusy(false); }
+  };
+
   // ── 캘린더 연동: 오늘 일정(생일·100일·기념일·데이트·중요)으로 방이 저절로 꾸며진다. 저장 없음, 들어올 때 한 번 읽는다 ──
   const [event, setEvent] = useState(null);
   const [eventHide, setEventHide] = useState(false);
@@ -1698,7 +1736,7 @@ export function VillagePage({ currentUser }) {
   return (
     // 미니홈피 프레임(2026-12-07): 도트 배경 위에 제목줄 + 창(흰 테두리·점선 안쪽 테두리) + 그 안에 미니룸(기존 마을 그대로).
     // 테두리는 얇게 — 미니룸이 화면 대부분을 차지해야 한다(예전 "사육장 같다" 피드백). 색은 index.css의 .cy-*(다크 대응).
-    <Box ref={rootRef} className="cy-home" sx={{ height: H || '100dvh', display: 'flex', flexDirection: 'column', px: '6px', pb: '6px', boxSizing: 'border-box' }}>
+    <Box ref={rootRef} className="cy-home" sx={{ animation: shaking ? `${shakeAll} 0.9s ease-in-out` : 'none', height: H || '100dvh', display: 'flex', flexDirection: 'column', px: '6px', pb: '6px', boxSizing: 'border-box' }}>
       {/* 오른쪽 위에 알림 벨(고정, 44px+12px)이 떠 있으므로 그만큼(바깥 여백 6 + pr 58 = 64px) 비워 둔다 */}
       <Box sx={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: '4px', pr: '58px', py: '4px', minHeight: 52, boxSizing: 'border-box' }}>
         <Button aria-label="뒤로가기" onClick={goBack} className="glass-btn" sx={{ minWidth: 44, width: 44, height: 44, p: 0, color: 'var(--cy-title)', borderRadius: '50%', flexShrink: 0 }}><ChevronLeftIcon /></Button>
@@ -1796,7 +1834,7 @@ export function VillagePage({ currentUser }) {
             owned={ownedOf(cur.data)} pets={petsOf(cur.data)} poop={cur.data.villagePoop} look={villageOf(cur.data)}
             cleaners={cleanersOf(cur.data)} onPoopClean={visiting ? null : care.cleanVillagePoops}
             outfit={outfitOf(cur.data)} babyOutfit={babyOutfitOf(cur.data)} stages={STAGES} care={visiting ? null : careProps} gifts={gifts} onGift={visiting ? null : openBox} onArrange={visiting ? null : care.arrange} onPhoto={visiting ? null : care.setPhoto} onFrameSide={visiting ? null : care.setFrameSide} music={bgm.playing}
-            guest={roomGuest} mainAway={roomMainAway} event={event} onPlay={roomGuest ? onPlay : null} />
+            guest={roomGuest} mainAway={roomMainAway} event={event} onPlay={roomGuest ? onPlay : null} breed={breedProps} />
         ) : (
           <Box sx={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', p: 3, textAlign: 'center' }}>
             <Box>
@@ -1844,6 +1882,21 @@ export function VillagePage({ currentUser }) {
         ))}
       </Box>
       </Box>
+      {/* 아기 탄생 → 이름 짓기(닫으면 임시 이름 '아기'로 지내다가 다음에 들어올 때 다시 묻는다) */}
+      <Dialog open={!!pendingBaby && !nameLater && !shaking} onClose={() => setNameLater(true)} PaperProps={{ sx: { borderRadius: '18px', p: '18px', width: 'min(340px, 92vw)', bgcolor: B.cream } }}>
+        <Typography sx={{ fontFamily: "'Jua',sans-serif", fontSize: '1.2rem', color: '#C2185B', textAlign: 'center', lineHeight: 1.4 }}>🍼 아기가 탄생했어요 !<br />이름을 지어주세요</Typography>
+        <Typography sx={{ mt: '6px', fontSize: '0.76rem', color: alpha(B.dark, 'aa'), textAlign: 'center', fontFamily: "'Noto Sans KR',sans-serif" }}>
+          {pendingBaby?.parents?.length ? `${pendingBaby.parents.join(' 햄찌 💞 ')} 햄찌의 아기 · ` : ''}최대 {PET_NAME_MAX}자
+        </Typography>
+        <Box component="input" value={nameInput} maxLength={PET_NAME_MAX} placeholder="아기 이름" aria-label="아기 이름" autoFocus
+          onChange={(e) => { setNameInput(e.target.value); setNameErr(''); }} onKeyDown={(e) => { if (e.key === 'Enter') saveBabyName(); }}
+          sx={{ mt: '12px', width: '100%', boxSizing: 'border-box', height: 46, px: '14px', borderRadius: '12px', border: `1.5px solid ${alpha('#FF6B9D', '88')}`, fontSize: '16px', fontFamily: "'Noto Sans KR',sans-serif", outline: 'none', bgcolor: '#fff', color: B.dark }} />
+        {nameErr && <Typography role="alert" sx={{ mt: '6px', fontSize: '0.76rem', color: '#B3261E', fontFamily: "'Noto Sans KR',sans-serif" }}>{nameErr}</Typography>}
+        <Box sx={{ display: 'flex', gap: '8px', mt: '14px' }}>
+          <Button onClick={() => setNameLater(true)} sx={{ flex: 1, minHeight: 44, borderRadius: '12px', fontFamily: "'Jua',sans-serif", color: alpha(B.dark, 'aa') }}>나중에</Button>
+          <Button onClick={saveBabyName} disabled={nameBusy || !nameInput.trim()} sx={{ flex: 2, minHeight: 44, borderRadius: '12px', fontFamily: "'Jua',sans-serif", color: '#fff', bgcolor: '#FF6B9D', '&:hover': { bgcolor: '#E0558A' }, '&.Mui-disabled': { color: '#fff', opacity: 0.5 } }}>이름 짓기</Button>
+        </Box>
+      </Dialog>
       {bgmOpen && md && <BgmDialog open={bgmOpen} onClose={() => setBgmOpen(false)} db={db} docRef={care.docRef} me={currentUser} myData={md} onPatch={care.patchMe} bgm={bgm} />}
       {giftOpen && <VoiceGiftDialog open={giftOpen} toName={otherUser} onSend={sendVoice} onClose={(sentOk) => { setGiftOpen(false); if (sentOk) setVmsg(`🎁 ${otherUser}의 마을에 선물상자를 두고 왔어요! 알림도 갔어요`); }} />}
       {md && <ShopDialog open={!!shopOpen} initialTab={shopOpen === 'wear' ? 'wear' : 'object'} onClose={() => setShopOpen(false)} db={db} docRef={care.docRef} userName={currentUser} me={md} today={today} stageName={myStage?.name} onPurchased={care.patchMe} onEquip={care.equip} onWear={care.wear} />}

@@ -129,7 +129,7 @@ export function ShopDialog({ open, onClose, db, docRef, userName, me, today, onP
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState(null);         // { ok, text } — 팝업 안 안내
-  const coins = coinsOf(me), owned = ownedOf(me), pets = petsOf(me), cleaners = cleanersOf(me), hamsters = hamsterCountOf(me);
+  const coins = coinsOf(me), owned = ownedOf(me), pets = petsOf(me).filter((p) => !p.born), cleaners = cleanersOf(me), hamsters = hamsterCountOf(me);
   const dead = !!me?.isDead;
   const wearStage = STAGE_OK.includes(stageName) ? stageName : '아기햄찌';   // 알 단계는 아기햄찌 모습으로 미리 본다
   const [wasOpen, setWasOpen] = useState(open);   // 열릴 때마다 처음 탭으로(렌더 중 조정 — effect에서 setState하지 않게)
@@ -139,7 +139,7 @@ export function ShopDialog({ open, onClose, db, docRef, userName, me, today, onP
   const priceFor = (it) => (it.free ? 0 : priceOf(it.id, pets.length, cleaners) ?? 0);
   const vlook = villageOf(me), myOutfit = outfitOf(me), myBaby = babyOutfitOf(me);
   const [wearWho, setWearWho] = useState('me');   // 드레스룸: 내 햄찌 | 아기 햄찌(입양 햄찌들이 같이 입는 아기 옷장)
-  const hasBaby = pets.some(isBaby);
+  const hasBaby = petsOf(me).some(isBaby);
   // 아이템 하나의 상태 — 타일·팝업이 같은 판단을 쓴다
   const infoOf = (it) => {
     const price = priceFor(it), has = !!it.free || (it.unique && owned.includes(it.id));
