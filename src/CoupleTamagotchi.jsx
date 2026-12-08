@@ -20,7 +20,7 @@ import HamsterVillage from './components/HamsterVillage';
 import { BgmBar, BgmDialog, IlchonStrip, Guestbook } from './components/MiniHome';
 import { useBgm } from './hooks/useBgm';
 import { playlistOf, visitsOf, countVisit } from './lib/minihome';
-import { ownedOf, petsOf, purgeNamelessPets, planWear, outfitOf } from './lib/hamsterEconomy';
+import { ownedOf, petsOf, purgeNamelessPets, planWear, outfitOf, babyOutfitOf, growBabies, feedBabies, babiesToFeed, isBaby } from './lib/hamsterEconomy';
 
 const COUPLE_ID = 'jisu_hyunha';
 const USERS = ['지수', '현하'];
@@ -34,7 +34,9 @@ const MONEY_KEYS = ['coins', 'ownedItems', 'pets', 'petsRemoved', 'villagePoop',
   // 햄찌홈피(lib/minihome.js): bgm(산 곡·재생 목록, 구매 트랜잭션)·postCoin(하루 첫 글 코인)·visits(상대가 놀러 온 수)·ilchonFor(일촌명)
   'bgm', 'postCoin', 'visits', 'ilchonFor',
   // 옷장(2026-12-08): outfit(입은 옷) — 구매 트랜잭션과 드레스룸 저장(wear)에서만 쓴다
-  'outfit'];
+  'outfit',
+  // 아기 옷장(2026-12-08): babyOutfit(입양 햄찌들이 입는 아기 옷)
+  'babyOutfit'];
 // 알로 되돌리기·되살리기에서도 그대로 남기는 필드(= MONEY_KEYS 전부)
 const keepMoney = (d) => Object.fromEntries(MONEY_KEYS.map((k) => [k, d?.[k]]));
 const withoutMoney = (d) => { const o = { ...d }; for (const k of MONEY_KEYS) delete o[k]; return o; };
@@ -1063,7 +1065,10 @@ function useHamsterCare(currentUser) {
         syncGuest();   // 저장이 끝난 뒤에 — 상대가 준 밥을 한 번만 반영
         purgeNamelessPets(db, docRef, currentUser).then((r) => {   // 구매 버그(1.0.166~173)로 생긴 이름 없는 가짜 햄찌 정리 — 내 문서의 pets만, 지운 값은 petsRemoved에 기록
           if (r.removed?.length) { console.info('가짜 햄찌 정리:', JSON.stringify(r.removed)); patchMe({ pets: r.pets }); }
-        }).catch((e) => console.error('가짜 햄찌 정리 오류:', e));
+        }).catch((e) => console.error('가짜 햄찌 정리 오류:', e))
+          .then(() => growBabies(db, docRef, currentUser, today))   // 입양 아기 햄찌: 오늘 들어온 점수 +1(하루 1번, 내 문서의 pets만)
+          .then((r) => { if (r?.ok) patchMe({ pets: r.pets }); })
+          .catch((e) => console.error('아기 햄찌 성장 오류:', e));
       } catch (e) {
         if (activeRetryKeyRef.current !== myKey) return;
         console.error('타마고치 로드 오류:', e);
@@ -1242,11 +1247,18 @@ function useHamsterCare(currentUser) {
   };
   // 옷 입기·벗기(드레스룸) — 산 것만(planWear). outfit 맵을 통째로 바꿔야 벗은 부위가 지워지므로 updateDoc(필드 경로)로 쓴다. 돈과 무관.
   // justBought: 방금 산 것(구매 트랜잭션 결과가 화면 상태에 아직 안 들어왔을 수 있어서 소유로 쳐 준다 — 서버 판정은 아니고, 규칙상 outfit은 그냥 표시용 필드)
-  const wear = async (outfit, justBought = []) => {
+  // baby = true면 아기 옷장(<유저>.babyOutfit — 입양 햄찌들이 입는다)
+  const wear = async (outfit, justBought = [], baby = false) => {
     const all = allRef.current; if (!all) return false;
-    const me = all[currentUser]; const plan = planWear({ ...me, ownedItems: [...ownedOf(me), ...justBought] }, outfit); if (!plan.ok) return false;
-    commit({ ...all, [currentUser]: { ...me, outfit: plan.outfit } });
-    try { await updateDoc(docRef, { [`${currentUser}.outfit`]: plan.outfit }); return true; } catch (e) { console.error('옷 저장 오류:', e); return false; }
+    const me = all[currentUser]; const plan = planWear({ ...me, ownedItems: [...ownedOf(me), ...justBought] }, outfit, baby); if (!plan.ok) return false;
+    const key = baby ? 'babyOutfit' : 'outfit';
+    commit({ ...all, [currentUser]: { ...me, [key]: plan.outfit } });
+    try { await updateDoc(docRef, { [`${currentUser}.${key}`]: plan.outfit }); return true; } catch (e) { console.error('옷 저장 오류:', e); return false; }
+  };
+  // 아기 햄찌 분유 주기(젖병이 있으면 하루 1번, 성장 점수 +1) — 트랜잭션(feedBabies)이 서버 값으로 판정
+  const feedBaby = async () => {
+    try { const r = await feedBabies(db, docRef, currentUser, today); if (r.pets) patchMe({ pets: r.pets }); return r; }
+    catch (e) { console.error('분유 주기 오류:', e); return { ok: false, error: 'net' }; }
   };
   // 미니룸 꾸미기: 물건을 다른 칸으로 옮기거나 좌우로 뒤집는다(planArrangeFor). 돈과 무관, village 필드만 쓴다. 결과를 돌려줘 화면이 실패 이유를 보여 준다.
   const arrange = (id, change) => {
@@ -1307,7 +1319,7 @@ function useHamsterCare(currentUser) {
   };
 
   return { allData, loading, loadError, retry, evolved, diaryBonus, coinGain, shakeControls, today, docRef, otherUser,
-    handleAction, handleResetPet, handleRevivePet, handleCheer, cleanVillagePoops, patchMe, equip, wear, arrange, setPhoto, syncGuest, markSeen, visit, claimXmas, showCoinGain };
+    handleAction, handleResetPet, handleRevivePet, handleCheer, cleanVillagePoops, patchMe, equip, wear, feedBaby, arrange, setPhoto, syncGuest, markSeen, visit, claimXmas, showCoinGain };
 }
 
 const CareContext = createContext(null);
@@ -1608,6 +1620,7 @@ export function VillagePage({ currentUser }) {
     data: md, canInteract: !md.isDead && md.todayInteracted !== today,
     feedsLeft: BASE_FEEDS + care.diaryBonus - feedsUsedToday(md, today), snackLeft: BASE_SNACKS + care.diaryBonus - (md.todaySnack ?? 0),
     cardPoop: !md.poopCleaned, onAction: care.handleAction,
+    babyFeedLeft: babiesToFeed(md, today), onFeedBaby: care.feedBaby, babyBtn: ownedOf(md).includes('baby_bottle') && petsOf(md).some(isBaby),
   } : null;
 
   return (
@@ -1690,7 +1703,7 @@ export function VillagePage({ currentUser }) {
             stage={STAGES[Math.min(cur.data.stage, STAGES.length - 1)]}
             owned={ownedOf(cur.data)} pets={petsOf(cur.data)} poop={cur.data.villagePoop} look={villageOf(cur.data)}
             cleaners={cleanersOf(cur.data)} onPoopClean={visiting ? null : care.cleanVillagePoops}
-            outfit={outfitOf(cur.data)} care={visiting ? null : careProps} gifts={gifts} onGift={visiting ? null : openBox} onArrange={visiting ? null : care.arrange} onPhoto={visiting ? null : care.setPhoto} music={bgm.playing} />
+            outfit={outfitOf(cur.data)} babyOutfit={babyOutfitOf(cur.data)} stages={STAGES} care={visiting ? null : careProps} gifts={gifts} onGift={visiting ? null : openBox} onArrange={visiting ? null : care.arrange} onPhoto={visiting ? null : care.setPhoto} music={bgm.playing} />
         ) : (
           <Box sx={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', p: 3, textAlign: 'center' }}>
             <Box>

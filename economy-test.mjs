@@ -8,7 +8,7 @@ import { claimXmasGift, XMAS_GIFT, kstYmd, seasonFor, isGiftDayKST, isSeasonKST 
 import { purgeNamelessPets, petsOf, isRealPet } from './src/lib/hamsterEconomy.js';
 import { WALLS, FLOORS, DOORS } from './src/lib/roomArt.js';
 import { OBJ_SIZE, OBJ_MUL, WEAR_ART_IDS } from './src/lib/pixelSprites.js';
-import { putOn, takeOff, cleanOutfit, outfitOf, planWear, WEAR_PARTS } from './src/lib/hamsterEconomy.js';
+import { putOn, takeOff, cleanOutfit, outfitOf, planWear, WEAR_PARTS, babyOutfitOf, itemOf, GENDERS, randomGender, petStageOf, petScaleOf, planGrow, planFeedBabies, babiesToFeed, nextGrowOf, growBabies, feedBabies } from './src/lib/hamsterEconomy.js';
 import { DIM } from './src/components/villageDecorData.js';
 import { OBJ_ACTIONS } from './src/lib/villageActions.js';
 const ART = { wall: WALLS, floor: FLOORS, door: DOORS };
@@ -147,7 +147,7 @@ check('상품: 벽지·바닥·문 모두 그림이 있다', (() => { const ids 
   check('배치: 빈 칸으로 옮기면 그 칸, 다른 물건 칸도 고정(집 0·쳇바퀴 3 포함)', a.ok && a.village.pos.sofa.c === 6 && a.village.pos.bowl.c === 1 && a.village.pos.bench.c === 10 && a.village.pos.house.c === 0 && a.village.pos.wheel.c === 3, JSON.stringify(a));
   const u2 = { ...u, village: a.village };
   { const sw = planArrangeFor(u2, 'bench', { c: 6 }); check('배치: 물건이 있는 칸으로 옮기면 서로 자리 바꿈(겹침 없음)', sw.ok && sw.village.pos.bench.c === 6 && sw.village.pos.sofa.c === 10 && sw.village.pos.bowl.c === 1 && new Set(Object.values(sw.village.pos).map((p) => p.c)).size === 5, JSON.stringify(sw.village?.pos)); }
-  check('배치: 범위 밖 거부', planArrangeFor(u2, 'bench', { c: 20 }).error === 'cell' && planArrangeFor(u2, 'bench', { c: 2.5 }).error === 'cell' && planArrangeFor(u2, 'bench', { c: -1 }).error === 'cell');
+  check('배치: 범위 밖 거부', planArrangeFor(u2, 'bench', { c: 24 }).error === 'cell' && planArrangeFor(u2, 'bench', { c: 2.5 }).error === 'cell' && planArrangeFor(u2, 'bench', { c: -1 }).error === 'cell');
   { const h = planArrangeFor(u2, 'house', { c: 17 }); check('배치: 집도 옮길 수 있다', h.ok && h.village.pos.house.c === 17 && h.village.pos.sofa.c === 6, JSON.stringify(h.village?.pos)); }
   { const w = planArrangeFor(u2, 'wheel', { c: 0 }); check('배치: 쳇바퀴를 집 칸으로 → 둘이 자리 바꿈', w.ok && w.village.pos.wheel.c === 0 && w.village.pos.house.c === 3, JSON.stringify(w.village?.pos)); }
   { const wf = planArrangeFor(u2, 'wheel', { f: 1 }); check('배치: 쳇바퀴 뒤집기', wf.ok && wf.village.pos.wheel.f === 1 && wf.village.pos.wheel.c === 3); }
@@ -187,6 +187,41 @@ check('상품: 벽지·바닥·문 모두 그림이 있다', (() => { const ids 
   check('옷 구매 트랜잭션: 코인 차감 + 소유 + 입기(모자 유지)', rw.ok && mw.coins === 500 - priceOf('w_tux') && mw.ownedItems.includes('w_tux') && mw.outfit.suit === 'w_tux' && mw.outfit.head === 'w_cap' && rw.user.outfit.suit === 'w_tux', JSON.stringify(mw));
   await updateDoc(ref, { [`${U}.outfit`]: { suit: 'w_tux' } }); mw = await mine();
   check('입기 저장(필드 경로 updateDoc)은 맵을 통째 바꿔 벗은 부위가 지워진다, 코인 무변화', !mw.outfit.head && mw.outfit.suit === 'w_tux' && mw.coins === 500 - priceOf('w_tux'), JSON.stringify(mw));
+}
+// 입양 아기 햄찌 성장 · 성별 · 아기 옷 · 아기 용품 · 프라이드 옷(2026-12-08)
+{
+  const rich = { coins: 99999, ownedItems: [], pets: [] };
+  const adopt = planPurchase(rich, 'ticket', '콩이', T, NOW_DEC, () => 0.99);
+  const np = adopt.patch?.pets?.[0];
+  check('입양 = 아기(baby) + 성별 랜덤 + 점수 0', adopt.ok && np.baby === true && np.gender === 'nonbinary' && np.grow.pts === 0 && np.grow.day === T, JSON.stringify(np));
+  check('성별 6가지가 모두 나올 수 있다', new Set([0, 0.17, 0.34, 0.5, 0.67, 0.84, 0.999].map((r) => randomGender(() => r))).size === 6 && GENDERS.map((g) => g.label).join() === '아들,딸,게이,레즈,트랜스젠더,논바이너리');
+  const bp = (pts, extra = {}) => ({ id: 'p1', name: '콩이', baby: true, gender: 'girl', grow: { pts, day: '', fed: '' }, ...extra });
+  check('단계: 0→1 · 3→2 · 7→3 · 14→4 · 28→5', [0, 2, 3, 6, 7, 13, 14, 27, 28].map((n) => petStageOf(bp(n), 5)).join() === '1,1,2,2,3,3,4,4,5');
+  check('단계: 메인보다 커지지 않음, 메인이 알이면 알, 예전 입양(baby 없음)은 메인 단계', petStageOf(bp(28), 3) === 3 && petStageOf(bp(10), 0) === 0 && petStageOf({ id: 'x', name: 'a' }, 4) === 4);
+  check('크기: 0.65 → 1', petScaleOf(bp(0)) === 0.65 && petScaleOf(bp(28)) === 1 && petScaleOf({ id: 'x', name: 'a' }) === 1);
+  const old = { id: 'p0', name: '옛', adoptedAt: '2026-11-01' };
+  const g1 = planGrow({ pets: [old, bp(2, { grow: { pts: 2, day: '2026-12-01', fed: '' } })] }, '2026-12-02');
+  const g2 = planGrow({ pets: g1.pets }, '2026-12-02');
+  check('방문 점수: 하루 1번만 +1, 예전 햄찌는 그대로', g1.n === 1 && g1.pets[1].grow.pts === 3 && g2.n === 0 && g1.pets[0] === old);
+  check('방문 점수: 다 크면(28) 더 안 오름', planGrow({ pets: [bp(28)] }, '2026-12-02').n === 0);
+  check('분유: 젖병 없으면 불가', planFeedBabies({ ownedItems: [], pets: [bp(1)] }, T).error === 'bottle' && babiesToFeed({ ownedItems: [], pets: [bp(1)] }, T) === 0);
+  const f1 = planFeedBabies({ ownedItems: ['baby_bottle'], pets: [bp(1)] }, T);
+  check('분유: 하루 1번 +1(방문 점수와 별개)', f1.ok && f1.pets[0].grow.pts === 2 && f1.pets[0].grow.fed === T && planFeedBabies({ ownedItems: ['baby_bottle'], pets: f1.pets }, T).error === 'done' && nextGrowOf(f1.pets[0]) === 1);
+  // 트랜잭션(실제 규칙 + 에뮬레이터): 동시에 여러 번 불러도 하루 1번
+  await reset({ coins: 50, ownedItems: ['baby_bottle'], pets: [old, bp(0, { grow: { pts: 0, day: '2026-11-30', fed: '' } })] });
+  const gr = await Promise.all([1, 2, 3].map(() => growBabies(db, ref, U, T)));
+  const fr = await Promise.all([1, 2, 3].map(() => feedBabies(db, ref, U, T)));
+  let mb = await mine();
+  check('성장 트랜잭션: 방문 3중 동시 = +1, 분유 3중 동시 = +1, 코인·예전 햄찌 무변화', gr.filter((x) => x.ok).length === 1 && fr.filter((x) => x.ok).length === 1 && mb.pets[1].grow.pts === 2 && mb.coins === 50 && JSON.stringify(mb.pets[0]) === JSON.stringify(old), JSON.stringify(mb.pets));
+  // 아기 옷: 사면 babyOutfit에(메인 옷장은 그대로), 메인 옷 저장에는 못 섞는다
+  await reset({ coins: 500, ownedItems: ['w_cap'], outfit: { head: 'w_cap' } });
+  const rb = await purchaseItem(db, ref, U, 'w_bib', '', T); mb = await mine();
+  check('아기 옷 구매 = 아기 옷장에 입힘, 메인 옷 그대로', rb.ok && mb.babyOutfit?.top === 'w_bib' && mb.outfit.head === 'w_cap' && mb.coins === 500 - priceOf('w_bib'), JSON.stringify(mb));
+  check('옷장 분리: 메인 옷 저장에 아기 옷 X, 아기 옷장에 메인 옷 X', !planWear({ ownedItems: ['w_bib', 'w_cap'] }, { top: 'w_bib', head: 'w_cap' }).outfit.top && !planWear({ ownedItems: ['w_bib', 'w_cap'] }, { top: 'w_bib', head: 'w_cap' }, true).outfit.head && babyOutfitOf({ ownedItems: ['w_bib'], babyOutfit: { top: 'w_bib' } }).top === 'w_bib' && !outfitOf({ ownedItems: ['w_bib'], outfit: { top: 'w_bib' } }).top);
+  const PRIDE = ['w_drag', 'w_disco', 'w_tutu', 'w_drag_wig', 'w_tiara', 'w_rainbow_glass', 'w_platform', 'w_pride_flag', 'w_discoball', 'w_rainbow_cape'], BABYW = ['w_pacifier', 'w_bib', 'w_babyhat', 'w_onesie', 'w_rattle'];
+  check('프라이드 옷 10종 + 아기 옷 5종: 상점에 있고 그림이 있다', [...PRIDE, ...BABYW].every((id) => SHOP_ITEMS.find((i) => i.id === id)?.cat === 'wear' && WEAR_ART_IDS.has(id)) && BABYW.every((id) => itemOf(id).baby) && PRIDE.every((id) => !itemOf(id).baby));
+  check('아기 용품: 요람·유모차·놀이매트·갈이대 = 그림 크기 = DIM, 동작·기본 칸 있음 / 모빌·젖병 상점', ['cradle', 'stroller', 'playmat', 'changer'].every((id) => DIM[id][0] === OBJ_SIZE[id][0] * 2 && DIM[id][1] === OBJ_SIZE[id][1] * 2 && OBJ_ACTIONS[id] && planPurchase(rich, id, '', T, NOW_DEC).ok && placedOf({ ownedItems: [id], village: {} })[0] === id) && OBJ_SIZE.mobile && planPurchase(rich, 'baby_bottle', '', T, NOW_DEC).ok);
+  check('꾸미기 가격 인하: 가장 비싼 것 160 이하, 150 이상이던 소파 100', Math.max(...SHOP_ITEMS.filter((i) => ['object', 'wall', 'floor', 'door', 'bg'].includes(i.cat) && !i.retired).map((i) => i.price)) <= 160 && priceOf('sofa', 0) === 100);
 }
 check('가격 티어: 작은 물건 ≤ 80, 전부 사면 약 1,900', priceOf('bowl', 0) <= 80 && SHOP_ITEMS.filter((i) => i.price).reduce((a, i) => a + i.price, 0) + T1 + T2 > 1500, String(SHOP_ITEMS.filter((i) => i.price).reduce((a, i) => a + i.price, 0)));
 

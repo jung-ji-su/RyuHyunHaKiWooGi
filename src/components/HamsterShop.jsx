@@ -3,7 +3,7 @@ import { Box, Typography, Button, Dialog } from '@mui/material';
 import { keyframes } from '@mui/material/styles';
 import { motion, AnimatePresence } from 'framer-motion';
 import { alpha, B } from '../lib/constants';
-import { SHOP_TABS, MAX_EXTRA_PETS, PET_NAME_MAX, coinsOf, ownedOf, petsOf, priceOf, cleanersOf, hamsterCountOf, cleanPetName, purchaseItem, villageOf, LOOK_KINDS, shopItemsFor, onSale, WEAR_PARTS, WEAR_PART_LABEL, outfitOf, outfitKey, putOn, takeOff, cleanOutfit } from '../lib/hamsterEconomy';
+import { SHOP_TABS, MAX_EXTRA_PETS, PET_NAME_MAX, coinsOf, ownedOf, petsOf, priceOf, cleanersOf, hamsterCountOf, cleanPetName, purchaseItem, villageOf, LOOK_KINDS, shopItemsFor, onSale, WEAR_PARTS, WEAR_PART_LABEL, outfitOf, babyOutfitOf, outfitKey, putOn, takeOff, cleanOutfit, isBaby } from '../lib/hamsterEconomy';
 import { SkyArt } from './VillageDecor';
 import { RoomSwatch } from './VillageRoom';
 import { DIM, PHOTO_AR } from './villageDecorData';
@@ -71,14 +71,15 @@ const FREE = { wall: { id: 'worn', cat: 'wall', name: '낡은 벽지 (기본)', 
 
 // 상점 미리보기 그림(box × box 칸) — 물건은 자연 크기를 칸에 맞춰 줄이고, 벽지·바닥·배경은 마을과 같은 그림을 작게, 옷은 "내 햄찌가 입은 모습"으로
 function Thumb({ it, box = 56, stageName = '햄찌' }) {
-  if (it.cat === 'wear') { const src = dressedSprite(stageName, { [it.part]: it.id }) || stageSprite(stageName); return <Box component="img" src={src} alt="" draggable={false} sx={{ ...PIXEL_IMG, width: box, height: box }} />; }
+  if (it.cat === 'wear') { const sn = it.baby ? '아기햄찌' : stageName, src = dressedSprite(sn, { [it.part]: it.id }) || stageSprite(sn); return <Box component="img" src={src} alt="" draggable={false} sx={{ ...PIXEL_IMG, width: box, height: box }} />; }
   if (it.cat === 'floor' || it.cat === 'wall' || it.cat === 'door') return <RoomSwatch kind={it.cat} id={it.id} w={Math.round(box * 0.42)} h={Math.round(box * 0.39)} />;
   if (it.cat === 'bg') return <Box sx={{ position: 'relative', width: box, height: box * 0.93, borderRadius: '12px', overflow: 'hidden' }}><SkyArt id={it.id} /></Box>;
-  if (it.slot && OBJ_SIZE[it.id]) {   // 도트 물건·가구 — 칸에 맞춰 줄인다(키울 땐 최대 1.4배)
+  if ((it.slot || it.id === 'baby_bottle') && OBJ_SIZE[it.id]) {   // 도트 물건·가구 — 칸에 맞춰 줄인다(키울 땐 최대 1.4배)
     const [w0, h0] = OBJ_SIZE[it.id], sc = Math.min((box * 0.86) / (w0 * 2), (box * 0.8) / (h0 * 2), 1.4);
     return <PixelObj id={it.id} s={sc} lit={0.4} />;
   }
   const Art = ART[it.id], k = box / 56;
+  if (!Art) return null;   // 그림이 없는 상품이 생겨도 상점 전체가 멈추지 않게
   return it.id === 'house' || it.id === 'wheel' ? <Art s={k} /> : <Box sx={{ width: 46 * k, display: 'flex', justifyContent: 'center' }}><Art /></Box>;
 }
 
@@ -136,12 +137,14 @@ export function ShopDialog({ open, onClose, db, docRef, userName, me, today, onP
 
   const close = () => { if (busy) return; setDetail(null); setName(''); setMsg(null); onClose(); };
   const priceFor = (it) => (it.free ? 0 : priceOf(it.id, pets.length, cleaners) ?? 0);
-  const vlook = villageOf(me), myOutfit = outfitOf(me);
+  const vlook = villageOf(me), myOutfit = outfitOf(me), myBaby = babyOutfitOf(me);
+  const [wearWho, setWearWho] = useState('me');   // 드레스룸: 내 햄찌 | 아기 햄찌(입양 햄찌들이 같이 입는 아기 옷장)
+  const hasBaby = pets.some(isBaby);
   // 아이템 하나의 상태 — 타일·팝업이 같은 판단을 쓴다
   const infoOf = (it) => {
     const price = priceFor(it), has = !!it.free || (it.unique && owned.includes(it.id));
     const equipKind = it.cat === 'wear' ? 'wear' : LOOK_KINDS.includes(it.cat) ? it.cat : it.slot ? 'object' : null;
-    const on = equipKind === 'wear' ? Object.values(myOutfit).includes(it.id) : LOOK_KINDS.includes(equipKind) ? vlook[equipKind] === it.id : equipKind === 'object' ? !vlook.off.includes(it.id) : false;
+    const on = equipKind === 'wear' ? Object.values(it.baby ? myBaby : myOutfit).includes(it.id) : LOOK_KINDS.includes(equipKind) ? vlook[equipKind] === it.id : equipKind === 'object' ? !vlook.off.includes(it.id) : false;
     const full = (it.id === 'ticket' && pets.length >= MAX_EXTRA_PETS) || (it.id === 'cleaner' && cleaners >= hamsters);
     const ended = !it.free && !onSale(it);
     const state = has && !equipKind ? '보유 중' : full ? '가득 참' : ended && !has ? '판매 끝' : null;
@@ -195,8 +198,17 @@ export function ShopDialog({ open, onClose, db, docRef, userName, me, today, onP
       {dead && <Typography sx={{ fontSize: '0.8rem', color: B.error, px: '16px', pb: '8px', fontFamily: font }}>햄찌가 떠나 있는 동안은 살 수 없어요. 되살린 뒤에 다시 와주세요.</Typography>}
       <Box sx={{ flex: 1, minHeight: 0, overflowY: 'auto', px: '12px', pb: '16px', WebkitOverflowScrolling: 'touch' }}>
         {tab === 'wear' ? (
-          <DressingRoom me={me} stageName={wearStage} isEgg={!STAGE_OK.includes(stageName)} owned={owned} coins={coins} myOutfit={myOutfit} dead={dead} busy={busy} setBusy={setBusy}
-            items={listFor('wear')} priceFor={priceFor} buyOne={buyOne} onWear={onWear} />
+          <>
+            <Box role="radiogroup" aria-label="누구 옷장" sx={{ display: 'flex', gap: '6px', mb: '8px' }}>
+              {[['me', '🐹 내 햄찌'], ['baby', '👶 아기 햄찌']].map(([k, t]) => (
+                <Box key={k} component="button" type="button" role="radio" aria-checked={wearWho === k} onClick={() => { if (!busy) setWearWho(k); }}
+                  sx={{ flex: 1, minHeight: 40, borderRadius: '12px', cursor: 'pointer', fontFamily: jua, fontSize: '0.9rem', border: `1.5px solid ${wearWho === k ? B.pants : alpha(B.dark, '1c')}`, bgcolor: wearWho === k ? alpha(B.pants, '18') : B.surface, color: wearWho === k ? B.pants : B.dark }}>{t}</Box>
+              ))}
+            </Box>
+            {wearWho === 'baby' && <Typography sx={{ fontSize: '0.74rem', color: alpha(B.dark, '99'), fontFamily: font, mb: '6px' }}>{hasBaby ? '입양한 아기 햄찌들이 같이 입어요.' : '입양권으로 아기 햄찌를 데려오면 입혀 줄 수 있어요.'}</Typography>}
+            <DressingRoom key={wearWho} me={me} stageName={wearWho === 'baby' ? '아기햄찌' : wearStage} isEgg={wearWho === 'me' && !STAGE_OK.includes(stageName)} owned={owned} coins={coins} myOutfit={wearWho === 'baby' ? myBaby : myOutfit} dead={dead} busy={busy} setBusy={setBusy}
+              items={listFor('wear').filter((i) => !!i.baby === (wearWho === 'baby'))} priceFor={priceFor} buyOne={buyOne} onWear={(o, bought) => onWear?.(o, bought, wearWho === 'baby')} />
+          </>
         ) : (
           <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '8px' }}>
             {listFor(tab).map((it) => {
@@ -241,7 +253,7 @@ export function ShopDialog({ open, onClose, db, docRef, userName, me, today, onP
                 <Button onClick={() => setDetail(null)} disabled={busy} sx={{ ...btnSx(false), flex: 1 }}>닫기</Button>
                 {act ? (
                   <Button disabled={busy || (f.equipKind !== 'object' && f.equipKind !== 'wear' && f.on)} sx={{ ...btnSx(!(f.on && (f.equipKind === 'object' || f.equipKind === 'wear'))), flex: 1.6 }}
-                    onClick={() => { if (f.equipKind === 'wear') onWear?.(f.on ? takeOff(myOutfit, it.id) : putOn(myOutfit, it.id)); else onEquip?.(f.equipKind, it.id); }}>
+                    onClick={() => { if (f.equipKind === 'wear') { const cur = it.baby ? myBaby : myOutfit; onWear?.(f.on ? takeOff(cur, it.id) : putOn(cur, it.id), [], !!it.baby); } else onEquip?.(f.equipKind, it.id); }}>
                     {f.equipKind === 'object' ? (f.on ? '치우기' : '놓기') : f.equipKind === 'wear' ? (f.on ? '벗기' : '입기') : f.on ? '사용 중' : '적용하기'}
                   </Button>
                 ) : (
@@ -250,7 +262,7 @@ export function ShopDialog({ open, onClose, db, docRef, userName, me, today, onP
                   </Button>
                 )}
               </Box>
-              {it.cat === 'wear' && !act && !f.state && <Button onClick={() => { setDetail(null); setTab('wear'); }} sx={{ mt: '6px', minHeight: 44, fontFamily: font, fontSize: '0.82rem', color: B.pants }}>👗 드레스룸에서 입어 보기</Button>}
+              {it.cat === 'wear' && !act && !f.state && <Button onClick={() => { setDetail(null); setWearWho(it.baby ? 'baby' : 'me'); setTab('wear'); }} sx={{ mt: '6px', minHeight: 44, fontFamily: font, fontSize: '0.82rem', color: B.pants }}>👗 드레스룸에서 입어 보기</Button>}
             </Box>
           );
         })()}
@@ -355,7 +367,7 @@ function DressingRoom({ stageName, isEgg, owned, coins, myOutfit, dead, busy, se
       {note && <Typography role="status" sx={{ fontSize: '0.84rem', fontWeight: 700, mb: '8px', color: note.ok ? B.green : B.error, fontFamily: font }}>{note.text}</Typography>}
       {/* 부위 */}
       <Box sx={{ display: 'flex', gap: '5px', overflowX: 'auto', pb: '8px', scrollbarWidth: 'none', '&::-webkit-scrollbar': { display: 'none' } }}>
-        {['all', ...WEAR_PARTS].map((p) => (
+        {['all', ...WEAR_PARTS.filter((p) => items.some((i) => i.part === p))].map((p) => (
           <Box key={p} component="button" type="button" aria-pressed={part === p} onClick={() => setPart(p)}
             sx={{ flexShrink: 0, minHeight: 34, px: '11px', borderRadius: '999px', cursor: 'pointer', fontFamily: font, fontSize: '0.76rem', fontWeight: 700, border: `1.5px solid ${part === p ? B.pants : alpha(B.dark, '1a')}`, bgcolor: part === p ? alpha(B.pants, '18') : 'transparent', color: part === p ? B.pants : B.dark }}>
             {p === 'all' ? '전체' : WEAR_PART_LABEL[p]}

@@ -23,57 +23,57 @@ export const SHOP_ITEMS = [
   { id: 'ball', cat: 'object', name: '공', desc: '알록달록한 놀이 공.', price: 80, unique: true, slot: true },
   { id: 'fence', cat: 'object', name: '울타리', desc: '마을 뒤쪽을 두르는 나무 울타리.', price: 100, retired: true, unique: true, slot: true },
   { id: 'lamp', cat: 'object', name: '가로등', desc: '밤과 노을엔 더 환하게 켜져요.', price: 120, retired: true, unique: true, slot: true },
-  { id: 'tunnel', cat: 'object', name: '터널', desc: '주황색 놀이 터널.', price: 150, unique: true, slot: true },
-  { id: 'seesaw', cat: 'object', name: '시소', desc: '끼익끼익 놀이 시소.', price: 200, unique: true, slot: true },
+  { id: 'tunnel', cat: 'object', name: '터널', desc: '주황색 놀이 터널.', price: 100, unique: true, slot: true },
+  { id: 'seesaw', cat: 'object', name: '시소', desc: '끼익끼익 놀이 시소.', price: 130, unique: true, slot: true },
   // 가구(2026-12-07 미니룸) — 공주방·상남자방·캠핑·게임방 느낌을 낱개로. 소파·침대·벤치프레스는 햄찌가 직접 올라가 쉬거나 운동한다.
   { id: 'cushion', cat: 'object', name: '하트 쿠션', desc: '폭신한 분홍 하트 쿠션.', price: 50, unique: true, slot: true },
-  { id: 'campfire', cat: 'object', name: '모닥불', desc: '타닥타닥 따뜻한 모닥불.', price: 90, unique: true, slot: true },
-  { id: 'bookshelf', cat: 'object', name: '책장', desc: '알록달록 책이 꽂힌 책장.', price: 100, unique: true, slot: true },
+  { id: 'campfire', cat: 'object', name: '모닥불', desc: '타닥타닥 따뜻한 모닥불.', price: 70, unique: true, slot: true },
+  { id: 'bookshelf', cat: 'object', name: '책장', desc: '알록달록 책이 꽂힌 책장.', price: 80, unique: true, slot: true },
   { id: 'dumbbell', cat: 'object', name: '덤벨 거치대', desc: '쇠질은 기본, 묵직한 덤벨.', price: 110, retired: true, unique: true, slot: true },
-  { id: 'punch', cat: 'object', name: '샌드백', desc: '퍽퍽! 스트레스 풀리는 샌드백.', price: 130, unique: true, slot: true },
-  { id: 'vanity', cat: 'object', name: '화장대', desc: '거울 달린 공주님 화장대.', price: 140, unique: true, slot: true },
-  { id: 'sofa', cat: 'object', name: '소파', desc: '햄찌가 누워서 쿨쿨 자요.', price: 160, unique: true, slot: true },
-  { id: 'tent', cat: 'object', name: '텐트', desc: '쏙 들어가 쉬는 캠핑 텐트.', price: 170, unique: true, slot: true },
-  { id: 'arcade', cat: 'object', name: '오락기', desc: '뿅뿅 레트로 오락기.', price: 180, unique: true, slot: true },
-  { id: 'bench', cat: 'object', name: '벤치프레스', desc: '햄찌가 바벨을 들었다 놨다 해요.', price: 200, unique: true, slot: true },
-  { id: 'bed', cat: 'object', name: '캐노피 침대', desc: '레이스 커튼이 달린 공주님 침대.', price: 220, unique: true, slot: true },
+  { id: 'punch', cat: 'object', name: '샌드백', desc: '퍽퍽! 스트레스 풀리는 샌드백.', price: 100, unique: true, slot: true },
+  { id: 'vanity', cat: 'object', name: '화장대', desc: '거울 달린 공주님 화장대.', price: 110, unique: true, slot: true },
+  { id: 'sofa', cat: 'object', name: '소파', desc: '햄찌가 누워서 쿨쿨 자요.', price: 100, unique: true, slot: true },
+  { id: 'tent', cat: 'object', name: '텐트', desc: '쏙 들어가 쉬는 캠핑 텐트.', price: 110, unique: true, slot: true },
+  { id: 'arcade', cat: 'object', name: '오락기', desc: '뿅뿅 레트로 오락기.', price: 120, unique: true, slot: true },
+  { id: 'bench', cat: 'object', name: '벤치프레스', desc: '햄찌가 바벨을 들었다 놨다 해요.', price: 130, unique: true, slot: true },
+  { id: 'bed', cat: 'object', name: '캐노피 침대', desc: '레이스 커튼이 달린 공주님 침대.', price: 140, unique: true, slot: true },
   // 2026-12-08 상점 정리: 먹이통·물병은 밥상 세트 하나로 합쳤고(둘 다 같은 오물오물 동작), 새 가구 셋 — 턴테이블(BGM이 나오면 햄찌가 춤), 욕조(거품 목욕), 크리스마스 트리(12월에만 판매).
   { id: 'table', cat: 'object', name: '밥상 세트', desc: '알곡 그릇과 물병이 놓인 작은 밥상.', price: 70, unique: true, slot: true },
-  { id: 'turntable', cat: 'object', name: '턴테이블', desc: 'BGM이 나오면 레코드가 돌고 햄찌가 춤춰요.', price: 150, unique: true, slot: true },
-  { id: 'bath', cat: 'object', name: '욕조', desc: '보글보글 거품 목욕을 해요.', price: 180, unique: true, slot: true },
-  { id: 'xmas_tree', cat: 'object', name: '크리스마스 트리', desc: '🎄 12월에만 파는 반짝반짝 트리.', price: 120, unique: true, slot: true, month: 12 },
+  { id: 'turntable', cat: 'object', name: '턴테이블', desc: 'BGM이 나오면 레코드가 돌고 햄찌가 춤춰요.', price: 100, unique: true, slot: true },
+  { id: 'bath', cat: 'object', name: '욕조', desc: '보글보글 거품 목욕을 해요.', price: 120, unique: true, slot: true },
+  { id: 'xmas_tree', cat: 'object', name: '크리스마스 트리', desc: '🎄 12월에만 파는 반짝반짝 트리.', price: 100, unique: true, slot: true, month: 12 },
   // 사진 액자(2026-12-07) — 왼쪽 벽에 걸린다(바닥 칸 아님). 눌러서 우리 사진(오늘의 기록·네컷)을 골라 넣는다. 사진 주소는 village.photo
-  { id: 'frame', cat: 'object', name: '사진 액자', desc: '벽에 거는 큰 액자. 눌러서 우리 사진을 골라 넣어요.', price: 90, unique: true, slot: true },
+  { id: 'frame', cat: 'object', name: '사진 액자', desc: '벽에 거는 큰 액자. 눌러서 우리 사진을 골라 넣어요.', price: 70, unique: true, slot: true },
   // 벽지·바닥·문(2026-12-07 미니룸) — 하나씩 사서 섞으면 공주방(핑크·장미·레이스·대리석·로열 문), 상남자방(벽돌·콘크리트·고무 매트·철문), 캠핑(통나무·잔디·아치 문) 느낌이 난다. 테마 묶음은 없다(사용자 결정).
   { id: 'wall_cream', cat: 'wall', name: '크림 줄무늬 벽지', desc: '깔끔한 크림색 세로 줄무늬.', price: 40, unique: true },
   { id: 'wall_mint', cat: 'wall', name: '민트 체크 벽지', desc: '산뜻한 민트 깅엄 체크.', price: 60, unique: true },
   { id: 'wall_pink', cat: 'wall', name: '핑크 하트 벽지', desc: '하트가 콕콕, 핑크핑크한 벽.', price: 70, unique: true },
   { id: 'wall_sky', cat: 'wall', name: '하늘 구름 벽지', desc: '방 안에도 뭉게구름.', price: 70, unique: true },
   { id: 'wall_concrete', cat: 'wall', name: '노출 콘크리트', desc: '거칠고 묵직한 회색 벽.', price: 80, unique: true },
-  { id: 'wall_brick', cat: 'wall', name: '빨간 벽돌', desc: '단단한 붉은 벽돌 벽.', price: 90, unique: true },
-  { id: 'wall_log', cat: 'wall', name: '통나무 벽', desc: '캠핑장 오두막 같은 통나무.', price: 90, unique: true },
-  { id: 'wall_lace', cat: 'wall', name: '라벤더 레이스 벽지', desc: '레이스 무늬가 하늘하늘.', price: 110, unique: true },
-  { id: 'wall_rose', cat: 'wall', name: '장미 벽지', desc: '장미꽃이 가득한 공주님 벽지.', price: 120, unique: true },
-  { id: 'wall_navy', cat: 'wall', name: '별밤 벽지', desc: '남색 벽에 노란 별이 반짝.', price: 120, unique: true },
+  { id: 'wall_brick', cat: 'wall', name: '빨간 벽돌', desc: '단단한 붉은 벽돌 벽.', price: 70, unique: true },
+  { id: 'wall_log', cat: 'wall', name: '통나무 벽', desc: '캠핑장 오두막 같은 통나무.', price: 70, unique: true },
+  { id: 'wall_lace', cat: 'wall', name: '라벤더 레이스 벽지', desc: '레이스 무늬가 하늘하늘.', price: 90, unique: true },
+  { id: 'wall_rose', cat: 'wall', name: '장미 벽지', desc: '장미꽃이 가득한 공주님 벽지.', price: 100, unique: true },
+  { id: 'wall_navy', cat: 'wall', name: '별밤 벽지', desc: '남색 벽에 노란 별이 반짝.', price: 100, unique: true },
   { id: 'floor_sawdust', cat: 'floor', name: '톱밥', desc: '햄찌가 좋아하는 폭신한 톱밥.', price: 30, unique: true },
   { id: 'floor_white', cat: 'floor', name: '흰 톱밥', desc: '포슬포슬 밝은 톱밥 바닥.', price: 40, retired: true, unique: true },
   { id: 'floor_honey', cat: 'floor', name: '꿀색 원목 마루', desc: '반들반들 새 원목 마루.', price: 50, unique: true },
   { id: 'floor_hay', cat: 'floor', name: '건초', desc: '노랗게 바삭한 건초 바닥.', price: 70, unique: true },
   { id: 'floor_checker', cat: 'floor', name: '체크 타일', desc: '흑백 체크무늬 카페 타일.', price: 80, unique: true },
-  { id: 'floor_pink', cat: 'floor', name: '핑크 카펫', desc: '하트가 숨어 있는 폭신한 카펫.', price: 90, unique: true },
-  { id: 'floor_gym', cat: 'floor', name: '고무 매트', desc: '헬스장 바닥 같은 검은 매트.', price: 90, unique: true },
-  { id: 'floor_grass', cat: 'floor', name: '잔디', desc: '푸릇푸릇 잔디 바닥.', price: 110, unique: true },
-  { id: 'floor_marble', cat: 'floor', name: '대리석', desc: '결이 고운 하얀 대리석.', price: 140, unique: true },
-  { id: 'floor_petal', cat: 'floor', name: '꽃잎', desc: '분홍 꽃잎이 깔린 바닥.', price: 160, unique: true },
+  { id: 'floor_pink', cat: 'floor', name: '핑크 카펫', desc: '하트가 숨어 있는 폭신한 카펫.', price: 70, unique: true },
+  { id: 'floor_gym', cat: 'floor', name: '고무 매트', desc: '헬스장 바닥 같은 검은 매트.', price: 70, unique: true },
+  { id: 'floor_grass', cat: 'floor', name: '잔디', desc: '푸릇푸릇 잔디 바닥.', price: 90, unique: true },
+  { id: 'floor_marble', cat: 'floor', name: '대리석', desc: '결이 고운 하얀 대리석.', price: 110, unique: true },
+  { id: 'floor_petal', cat: 'floor', name: '꽃잎', desc: '분홍 꽃잎이 깔린 바닥.', price: 100, unique: true },
   { id: 'door_white', cat: 'door', name: '흰 문', desc: '새로 칠한 하얀 문.', price: 40, unique: true },
   { id: 'door_pink', cat: 'door', name: '핑크 하트 문', desc: '하트가 달린 분홍 문.', price: 70, unique: true },
   { id: 'door_iron', cat: 'door', name: '철문', desc: '리벳이 박힌 튼튼한 철문.', price: 70, unique: true },
-  { id: 'door_arch', cat: 'door', name: '아치 나무 문', desc: '둥근 머리의 오두막 문.', price: 90, unique: true },
-  { id: 'door_royal', cat: 'door', name: '로열 문', desc: '금테에 보석이 박힌 공주님 문.', price: 150, unique: true },
+  { id: 'door_arch', cat: 'door', name: '아치 나무 문', desc: '둥근 머리의 오두막 문.', price: 70, unique: true },
+  { id: 'door_royal', cat: 'door', name: '로열 문', desc: '금테에 보석이 박힌 공주님 문.', price: 100, unique: true },
   { id: 'bg_sunset', cat: 'bg', name: '노을', desc: '주황빛으로 물드는 저녁 하늘.', price: 70, unique: true },
-  { id: 'bg_night', cat: 'bg', name: '밤하늘', desc: '달이 뜬 조용한 밤.', price: 110, unique: true },
-  { id: 'bg_forest', cat: 'bg', name: '숲', desc: '멀리 나무가 늘어선 숲속.', price: 150, unique: true },
-  { id: 'bg_stars', cat: 'bg', name: '별빛', desc: '별이 반짝이는 깊은 밤.', price: 240, unique: true },
+  { id: 'bg_night', cat: 'bg', name: '밤하늘', desc: '달이 뜬 조용한 밤.', price: 90, unique: true },
+  { id: 'bg_forest', cat: 'bg', name: '숲', desc: '멀리 나무가 늘어선 숲속.', price: 100, unique: true },
+  { id: 'bg_stars', cat: 'bg', name: '별빛', desc: '별이 반짝이는 깊은 밤.', price: 160, unique: true },
   // 햄찌 옷장(2026-12-08) — 메인 햄찌가 입는다(입양 햄찌는 안 입음). part마다 하나씩: head(모자·가발) eyes(안경) top(상의) bottom(하의) suit(컨셉복 = 상의+하의 대신) shoes(신발) hand(드는 소품) back(등).
   // 그림은 lib/pixelSprites.js WEAR_ART(같은 id). tone = 가구 그림 속 작은 햄찌에 쓰는 대표 색. 사면 바로 입는다(outfit), 벗기·입기는 드레스룸에서.
   { id: 'w_roundglass', cat: 'wear', part: 'eyes', name: '동그란 안경', desc: '똑똑해 보이는 동그란 뿔테.', price: 20, unique: true, tone: '#6b4a2b' },
@@ -116,14 +116,38 @@ export const SHOP_ITEMS = [
   { id: 'w_wand', cat: 'wear', part: 'hand', name: '요술봉', desc: '별이 달린 반짝 요술봉.', price: 50, unique: true, tone: '#f5c518' },
   { id: 'w_cape', cat: 'wear', part: 'back', name: '히어로 망토', desc: '펄럭이는 빨간 망토.', price: 60, unique: true, tone: '#d33b3b' },
   { id: 'w_wings', cat: 'wear', part: 'back', name: '천사 날개', desc: '보송보송 하얀 날개.', price: 90, unique: true, tone: '#ffffff' },
+  // 프라이드 컬렉션(2026-12-08 사용자 요청) — 무지개·드랙퀸처럼 화려하고 유쾌하게
+  { id: 'w_drag', cat: 'wear', part: 'suit', name: '무지개 드랙 드레스', desc: '깃털 보아까지 두른 무지개 드레스. 오늘의 주인공!', price: 100, unique: true, tone: '#b28dff' },
+  { id: 'w_disco', cat: 'wear', part: 'suit', name: '반짝이 디스코 수트', desc: '조명 받으면 번쩍번쩍 빛나는 스팽글 수트.', price: 90, unique: true, tone: '#c9cfe0' },
+  { id: 'w_tutu', cat: 'wear', part: 'bottom', name: '무지개 튜튜', desc: '빙글 돌면 무지개가 퍼지는 튜튜.', price: 40, unique: true, tone: '#ff8fb8' },
+  { id: 'w_drag_wig', cat: 'wear', part: 'head', name: '핑크 드랙 가발', desc: '천장까지 닿을 듯한 거대한 핑크 머리.', price: 70, unique: true, tone: '#ff6fb5' },
+  { id: 'w_tiara', cat: 'wear', part: 'head', name: '무지개 티아라', desc: '여섯 빛깔 보석이 박힌 티아라.', price: 60, unique: true, tone: '#f5c518' },
+  { id: 'w_rainbow_glass', cat: 'wear', part: 'eyes', name: '무지개 하트 선글라스', desc: '세상이 무지개로 보이는 하트 선글라스.', price: 40, unique: true, tone: '#ff6b6b' },
+  { id: 'w_platform', cat: 'wear', part: 'shoes', name: '무지개 플랫폼 힐', desc: '굽이 무지개로 쌓인 플랫폼 힐.', price: 50, unique: true, tone: '#b28dff' },
+  { id: 'w_pride_flag', cat: 'wear', part: 'hand', name: '프라이드 깃발', desc: '펄럭펄럭 무지개 깃발.', price: 30, unique: true, tone: '#ff6b6b' },
+  { id: 'w_discoball', cat: 'wear', part: 'hand', name: '디스코볼', desc: '손에 든 작은 미러볼. 어디서든 파티.', price: 40, unique: true, tone: '#c9cfe0' },
+  { id: 'w_rainbow_cape', cat: 'wear', part: 'back', name: '무지개 망토', desc: '휘날리는 무지개 망토.', price: 70, unique: true, tone: '#6ec6ff' },
+  // 아기 옷(2026-12-08) — 입양한 햄찌 전용(baby). 메인 햄찌 옷장과 따로 저장된다(<유저>.babyOutfit, 입양 햄찌 모두 같이 입음).
+  { id: 'w_pacifier', cat: 'wear', part: 'face', baby: true, name: '쪽쪽이', desc: '아기 햄찌 전용. 쪽쪽 물고 있는 공갈젖꼭지.', price: 20, unique: true, tone: '#7fc8f8' },
+  { id: 'w_bib', cat: 'wear', part: 'top', baby: true, name: '턱받이', desc: '아기 햄찌 전용. 분유 흘려도 괜찮아요.', price: 20, unique: true, tone: '#ffffff' },
+  { id: 'w_babyhat', cat: 'wear', part: 'head', baby: true, name: '아기 모자', desc: '아기 햄찌 전용. 귀가 쏙 들어가는 보닛.', price: 30, unique: true, tone: '#ffd6e7' },
+  { id: 'w_onesie', cat: 'wear', part: 'suit', baby: true, name: '우주복', desc: '아기 햄찌 전용. 단추 달린 노란 우주복.', price: 40, unique: true, tone: '#ffe58a' },
+  { id: 'w_rattle', cat: 'wear', part: 'hand', baby: true, name: '딸랑이', desc: '아기 햄찌 전용. 흔들면 딸랑딸랑.', price: 20, unique: true, tone: '#ff8fb8' },
+  // 아기 용품(2026-12-08) — 젖병이 있으면 마을에서 하루 1번 분유를 줘서 성장 점수 +1
+  { id: 'baby_bottle', cat: 'family', name: '젖병', desc: '아기 햄찌에게 하루 1번 분유를 줄 수 있어요(성장 점수 +1, 두 배로 빨리 커요).', price: 40, unique: true },
+  { id: 'cradle', cat: 'object', name: '요람', desc: '아기 햄찌가 들어가 새근새근 자요.', price: 80, unique: true, slot: true },
+  { id: 'mobile', cat: 'object', name: '모빌', desc: '요람 위에서 빙글빙글 도는 모빌(요람이 있어야 보여요).', price: 40, unique: true, slot: true },
+  { id: 'stroller', cat: 'object', name: '유모차', desc: '햄찌가 올라타 꾸벅꾸벅 쉬어요.', price: 100, unique: true, slot: true },
+  { id: 'playmat', cat: 'object', name: '놀이매트', desc: '말랑한 매트에서 데굴데굴.', price: 50, unique: true, slot: true },
+  { id: 'changer', cat: 'object', name: '기저귀 갈이대', desc: '기저귀와 파우더가 놓인 갈이대.', price: 60, unique: true, slot: true },
   { id: 'cleaner', cat: 'family', name: '청소부 햄찌', desc: '6시간에 똥 1개씩 쓸어 줘요(햄찌 1마리분). 햄찌 수만큼 둘 수 있어요.', unique: false },
-  { id: 'ticket', cat: 'family', name: '입양권', desc: '새 햄찌를 가족으로 맞아요. 이름도 지어줘요.', unique: false },
+  { id: 'ticket', cat: 'family', name: '입양권', desc: '아기 햄찌를 가족으로 맞아요. 이름을 지어 주면 성별은 랜덤! 매일 들어오면(젖병이 있으면 분유까지) 무럭무럭 자라요.', unique: false },
 ];
 export const SHOP_TABS = [{ id: 'wear', label: '드레스룸' }, { id: 'object', label: '물건' }, { id: 'wall', label: '벽지' }, { id: 'floor', label: '바닥' }, { id: 'door', label: '문' }, { id: 'bg', label: '배경' }, { id: 'family', label: '가족' }];
 export const itemOf = (id) => SHOP_ITEMS.find((i) => i.id === id);
 // ── 햄찌 옷장(2026-12-08) — <유저>.outfit = { head?, eyes?, top?, bottom?, suit?, shoes?, hand?, back? } (부위마다 아이템 id 하나). 컨셉복(suit)은 상의·하의 대신 입는다.
-export const WEAR_PARTS = ['head', 'eyes', 'top', 'bottom', 'suit', 'shoes', 'hand', 'back'];
-export const WEAR_PART_LABEL = { head: '모자·가발', eyes: '안경', top: '상의', bottom: '하의', suit: '컨셉복', shoes: '신발', hand: '소품', back: '등' };
+export const WEAR_PARTS = ['head', 'eyes', 'face', 'top', 'bottom', 'suit', 'shoes', 'hand', 'back'];
+export const WEAR_PART_LABEL = { head: '모자·가발', eyes: '안경', face: '얼굴', top: '상의', bottom: '하의', suit: '컨셉복', shoes: '신발', hand: '소품', back: '등' };
 const wearItem = (id) => { const it = itemOf(id); return it?.cat === 'wear' ? it : null; };
 // 입기(순수, 소유와 무관 — 드레스룸 미리보기에도 쓴다). 같은 부위는 바꿔 입고, 컨셉복 ↔ 상의·하의는 서로 벗긴다.
 export function putOn(outfit, id) {
@@ -135,17 +159,19 @@ export function putOn(outfit, id) {
 }
 export function takeOff(outfit, id) { const o = { ...(outfit ?? {}) }; for (const p of WEAR_PARTS) if (o[p] === id) delete o[p]; return o; }
 // 정리(모르는 id·부위가 안 맞는 것·컨셉복과 겹친 상의/하의 제거). owned를 주면 산 것만 남긴다.
-export function cleanOutfit(outfit, owned = null) {
+// baby = true면 아기 옷만, false면 아기 옷을 뺀 나머지만(메인 햄찌 옷장과 아기 옷장은 따로).
+export function cleanOutfit(outfit, owned = null, baby = false) {
   const src = outfit && typeof outfit === 'object' ? outfit : {}, out = {};
-  for (const p of WEAR_PARTS) { const it = wearItem(src[p]); if (it && it.part === p && (!owned || owned.includes(it.id))) out[p] = it.id; }
+  for (const p of WEAR_PARTS) { const it = wearItem(src[p]); if (it && it.part === p && !!it.baby === baby && (!owned || owned.includes(it.id))) out[p] = it.id; }
   if (out.suit) { delete out.top; delete out.bottom; }
   return out;
 }
 export const outfitOf = (u) => cleanOutfit(u?.outfit, ownedOf(u));
+export const babyOutfitOf = (u) => cleanOutfit(u?.babyOutfit, ownedOf(u), true);
 export const outfitKey = (o) => WEAR_PARTS.map((p) => o?.[p] ?? '').join(',');
 // 저장할 옷 판정(순수): 산 것만 입을 수 있다. → { ok, outfit? }
-export function planWear(u, outfit) {
-  const owned = ownedOf(u), want = cleanOutfit(outfit);
+export function planWear(u, outfit, baby = false) {
+  const owned = ownedOf(u), want = cleanOutfit(outfit, null, baby);
   if (Object.values(want).some((id) => !owned.includes(id))) return { ok: false, error: 'notOwned' };
   return { ok: true, outfit: want };
 }
@@ -199,6 +225,58 @@ export const ownedOf = (u) => (Array.isArray(u?.ownedItems) ? u.ownedItems : [])
 export const isRealPet = (p) => !!p && typeof p.id === 'string' && p.id !== '' && cleanPetName(p.name) !== '';
 export const petsOf = (u) => (Array.isArray(u?.pets) ? u.pets.filter(isRealPet) : []);
 
+// ── 입양 아기 햄찌 성장(2026-12-08) ──────────────────────────────────
+// 입양권으로 온 햄찌는 아기(1단계)로 시작해 "성장 점수"가 쌓이면 자란다. 그 전에 입양한 햄찌(baby 표식 없음)는 예전처럼 메인 단계를 따른다(다 큰 것).
+//  - 점수: 주인이 앱에 들어온 날마다 +1(growBabies, 하루 1번 — 달력 날짜가 아니라 "들어온 날"이라 안 오면 안 자란다), 젖병이 있으면 분유 주기로 하루 +1(feedBabies).
+//  - 단계: 2단계 3점 · 3단계 7점 · 4단계 14점 · 5단계 28점. 메인 햄찌 단계를 넘지 않는다. 같은 단계 안에서도 0.65배 → 1배로 조금씩 커진다.
+//  - 저장: pets[i].grow = { pts, day(마지막으로 방문 점수를 준 날), fed(마지막으로 분유 준 날) } — 주인 기기의 트랜잭션으로만 바뀐다(상대가 앱을 열어도 안 바뀜).
+//  - 성별(gender): 입양할 때 랜덤으로 정해져 머리 위에 표시된다.
+export const GENDERS = [
+  { id: 'boy', label: '아들', emoji: '👦', color: '#4a9fe0' },
+  { id: 'girl', label: '딸', emoji: '👧', color: '#f06aa0' },
+  { id: 'gay', label: '게이', emoji: '🌈', color: '#8a5cf0', stripes: ['#e8384f', '#f59a2c', '#f5d63a', '#4caf50', '#3f8ef0', '#8a5cf0'] },
+  { id: 'lesbian', label: '레즈', emoji: '🧡', color: '#d4508a', stripes: ['#d62e00', '#ff9a56', '#ffffff', '#d462a6', '#a40062'] },
+  { id: 'trans', label: '트랜스젠더', emoji: '🩵', color: '#3aa9d6', stripes: ['#5bcefa', '#f5a9b8', '#ffffff', '#f5a9b8', '#5bcefa'] },
+  { id: 'nonbinary', label: '논바이너리', emoji: '💛', color: '#9c59d1', stripes: ['#fcf434', '#ffffff', '#9c59d1', '#2c2c2c'] },
+];
+export const GROW_AT = [0, 0, 3, 7, 14, 28];   // 단계(인덱스) → 필요한 점수
+export const GROW_FULL = GROW_AT[5];
+export const randomGender = (rand = Math.random) => GENDERS[Math.min(GENDERS.length - 1, Math.max(0, Math.floor(rand() * GENDERS.length)))].id;
+export const genderOf = (p) => GENDERS.find((g) => g.id === p?.gender) ?? null;
+export const isBaby = (p) => p?.baby === true;
+export const growOf = (p) => ({ pts: Math.max(0, Math.floor(Number(p?.grow?.pts) || 0)), day: typeof p?.grow?.day === 'string' ? p.grow.day : '', fed: typeof p?.grow?.fed === 'string' ? p.grow.fed : '' });
+const stageForPts = (pts) => { let st = 1; for (let k = 2; k < GROW_AT.length; k++) if (pts >= GROW_AT[k]) st = k; return st; };
+// 그 햄찌의 단계(0 알 ~ 5 전설). 메인이 알이면 알, 아기 햄찌는 점수 단계와 메인 단계 중 낮은 쪽.
+export const petStageOf = (p, mainStage) => (!isBaby(p) || mainStage <= 0 ? mainStage : Math.min(mainStage, stageForPts(growOf(p).pts)));
+// 그림 크기 배율(0.65 → 1)
+export const petScaleOf = (p) => (isBaby(p) ? Math.round((0.65 + 0.35 * Math.min(1, growOf(p).pts / GROW_FULL)) * 100) / 100 : 1);
+// 다음 단계까지 필요한 점수(다 컸으면 null)
+export const nextGrowOf = (p) => { const pts = growOf(p).pts; const nx = GROW_AT.slice(2).find((v) => v > pts); return nx == null ? null : nx - pts; };
+const mapBabies = (u, fn) => { let n = 0; const pets = (Array.isArray(u?.pets) ? u.pets : []).map((p) => { if (!isRealPet(p) || !isBaby(p)) return p; const q = fn(p, growOf(p)); if (q) n++; return q ?? p; }); return { n, pets }; };
+// 하루 첫 방문 점수(순수) — 오늘 아직 안 받은 아기만 +1
+export const planGrow = (u, today) => mapBabies(u, (p, g) => (g.day === today || g.pts >= GROW_FULL ? null : { ...p, grow: { ...g, pts: g.pts + 1, day: today } }));
+// 분유 주기(순수) — 젖병이 있어야 하고, 오늘 아직 안 먹은·다 크지 않은 아기만 +1
+export const babiesToFeed = (u, today) => (ownedOf(u).includes('baby_bottle') ? petsOf(u).filter((p) => isBaby(p) && growOf(p).fed !== today && growOf(p).pts < GROW_FULL).length : 0);
+export function planFeedBabies(u, today) {
+  if (!ownedOf(u).includes('baby_bottle')) return { ok: false, error: 'bottle' };
+  const r = mapBabies(u, (p, g) => (g.fed === today || g.pts >= GROW_FULL ? null : { ...p, grow: { ...g, pts: g.pts + 1, fed: today } }));
+  return r.n ? { ok: true, n: r.n, pets: r.pets } : { ok: false, error: 'done' };
+}
+// 트랜잭션: 주인 기기에서만 부른다(내 문서의 pets만 다시 쓴다 — 코인·소유품은 안 건드림)
+async function babyTx(db, docRef, user, plan) {
+  return runTransaction(db, async (tx) => {
+    const snap = await tx.get(docRef);
+    const u = snap.exists() ? snap.data()?.[user] : null;
+    if (!u) return { ok: false, error: 'nodata' };
+    const r = plan(u);
+    if (!r.ok) return { ok: false, error: r.error, pets: petsOf(u) };
+    tx.update(docRef, { [`${user}.pets`]: r.pets });
+    return { ok: true, n: r.n, pets: r.pets.filter(isRealPet) };
+  });
+}
+export const growBabies = (db, docRef, user, today) => babyTx(db, docRef, user, (u) => { const r = planGrow(u, today); return r.n ? { ok: true, ...r } : { ok: false, error: 'done' }; });
+export const feedBabies = (db, docRef, user, today) => babyTx(db, docRef, user, (u) => planFeedBabies(u, today));
+
 export const cleanPetName = (s) => Array.from(String(s ?? '').replace(/\s+/g, ' ').trim()).slice(0, PET_NAME_MAX).join('');
 
 // 가짜(이름 없는) 햄찌 정리 — 트랜잭션으로 그 유저의 pets만 다시 쓰고, 지운 값은 <유저>.petsRemoved에 남긴다(되돌릴 수 있게). 코인·소유품·그 밖의 필드는 건드리지 않는다.
@@ -216,7 +294,7 @@ export async function purgeNamelessPets(db, docRef, user) {
 }
 
 // 순수 판정: 이 상태에서 이 구매가 가능한가? → { ok, error?, price, patch? }  (트랜잭션 안에서 서버 값으로 다시 부른다)
-export function planPurchase(u, itemId, name, today, now = Date.now()) {
+export function planPurchase(u, itemId, name, today, now = Date.now(), rand = Math.random) {
   const item = SHOP_ITEMS.find((i) => i.id === itemId);
   if (!item) return { ok: false, error: 'unknown' };
   const coins = coinsOf(u), owned = ownedOf(u), pets = petsOf(u), cleaners = cleanersOf(u);
@@ -238,10 +316,10 @@ export function planPurchase(u, itemId, name, today, now = Date.now()) {
   }
   // 햄찌·청소부 수가 바뀌면 똥 계산 속도도 바뀐다 → 지금까지는 옛 수로 확정해 두고, 새 수는 지금부터만 적용(과거로 거슬러 계산하지 않게)
   if (itemId === 'cleaner' || itemId === 'ticket') patch.villagePoop = userPoop(u, now);
-  if (item.cat === 'wear') patch.outfit = putOn(outfitOf(u), itemId);   // 옷은 사면 바로 입는다
+  if (item.cat === 'wear') { if (item.baby) patch.babyOutfit = putOn(babyOutfitOf(u), itemId); else patch.outfit = putOn(outfitOf(u), itemId); }   // 옷은 사면 바로 입는다(아기 옷은 입양 햄찌들이)
   if (LOOK_KINDS.includes(item.cat)) patch.village = { ...villageOf(u), [item.cat]: itemId };   // 사면 바로 적용(되돌리기는 상점의 [적용])
   // ⚠️ 입양권(ticket)만 햄찌를 만든다. (1.0.166~: 위 if 사이에 줄이 끼면서 else가 floor/bg 쪽에 붙어, 물건·청소부를 사도 이름 없는 햄찌가 하나씩 생겼다)
-  if (itemId === 'ticket') patch.pets = [...pets, { id: `p${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, name: cleanPetName(name), adoptedAt: today }];
+  if (itemId === 'ticket') patch.pets = [...pets, { id: `p${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, name: cleanPetName(name), adoptedAt: today, baby: true, gender: randomGender(rand), grow: { pts: 0, day: today, fed: '' } }];   // 2026-12-08~: 아기로 와서 자란다
   return { ok: true, price, patch };
 }
 
@@ -253,7 +331,7 @@ export async function purchaseItem(db, docRef, user, itemId, name, today) {
     const u = snap.exists() ? snap.data()?.[user] : null;
     if (!u) return { ok: false, error: 'nodata' };
     const plan = planPurchase(u, itemId, name, today);
-    const cur = { coins: coinsOf(u), ownedItems: ownedOf(u), pets: petsOf(u), village: u.village ?? null, outfit: u.outfit ?? null, cleaners: cleanersOf(u), villagePoop: u.villagePoop ?? null };
+    const cur = { coins: coinsOf(u), ownedItems: ownedOf(u), pets: petsOf(u), village: u.village ?? null, outfit: u.outfit ?? null, babyOutfit: u.babyOutfit ?? null, cleaners: cleanersOf(u), villagePoop: u.villagePoop ?? null };
     if (!plan.ok) return { ok: false, error: plan.error, user: cur };
     const upd = {};
     for (const [k, v] of Object.entries(plan.patch)) upd[`${user}.${k}`] = v;

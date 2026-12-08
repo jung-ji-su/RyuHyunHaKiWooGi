@@ -1,15 +1,18 @@
 // 미니룸 배치 칸(2026-12-07) — 물건·가구를 "원하는 칸"에 놓는 격자. 순수 함수(화면 측정 없음).
-// 바닥을 4열 × 5줄 = 20칸으로 나눈다. 한 칸에 물건 하나. 집·쳇바퀴도 칸에 놓인다(기본은 맨 윗줄 양끝 0·3, 2026-12-07부터 옮길 수 있음).
+// 바닥을 4열 × 6줄 = 24칸으로 나눈다(2026-12-08 전엔 5줄). 한 칸에 물건 하나. 집·쳇바퀴도 칸에 놓인다(기본은 맨 윗줄 양끝 0·3, 2026-12-07부터 옮길 수 있음).
 // 울타리는 벽 밑선에 그려져서 격자 밖.
 // 저장: <유저>.village.pos = { [물건 id]: { c: 칸 번호 | 없음, f: 0|1(좌우반전) } }. c가 없거나 못 쓰면 기본 칸 → 빈 칸 순서.
 
-export const COLS = 4, ROWS = 5, CELLS = COLS * ROWS;
+// 2026-12-08: 아기 용품이 늘어 5줄 → 6줄(칸 번호 = 줄×4+열이라 예전 저장 칸은 그대로, 맨 아래 줄 20~23이 새로 생김)
+export const COLS = 4, ROWS = 6, CELLS = COLS * ROWS;
 // 예전 자동 배치 자리와 비슷한 기본 칸(줄×4+열)
 export const DEFAULT_CELL = {
   house: 0, wheel: 3, bowl: 1, bottle: 2, plant: 4, lamp: 7, ball: 8, seesaw: 11, tunnel: 17,
   sofa: 9, bench: 10, bed: 5, vanity: 6, cushion: 13, dumbbell: 14, punch: 15, tent: 12, campfire: 16, arcade: 19, bookshelf: 18,
   // 2026-12-08 새 가구 — 판매를 끝낸 물건(먹이통·물병·가로등·덤벨)의 기본 칸을 물려받는다(둘 다 있으면 빈 칸으로)
   table: 1, xmas_tree: 2, turntable: 7, bath: 14,
+  // 2026-12-08 아기 용품 — 새로 생긴 맨 아래 줄(모빌은 칸 없이 요람 위에 달린다)
+  cradle: 20, stroller: 21, playmat: 22, changer: 23,
 };
 export const isGridItem = (id) => id !== 'fence' && id in DEFAULT_CELL;
 // 막힌 칸 — 집·쳇바퀴도 칸에 놓이게 되면서 지금은 없다(예전 저장값 호환용으로 함수만 남김)

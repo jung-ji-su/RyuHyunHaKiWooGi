@@ -35,6 +35,11 @@ export const OBJ_ACTIONS = {
   turntable: { kind: 'act', emoji: '🎵', label: '음악에 맞춰 춤', hold: [5, 8], anim: 'dance' },
   bath: { kind: 'use', emoji: '', label: '거품 목욕', hold: [5, 7.5] },
   xmas_tree: { kind: 'act', emoji: '🎄', label: '트리 구경', hold: [3, 4.5], anim: 'sway' },
+  // 아기 용품(2026-12-08)
+  cradle: { kind: 'use', emoji: '', label: '요람에서 새근새근', hold: [5, 8] },
+  stroller: { kind: 'use', emoji: '', label: '유모차 타기', hold: [4.5, 7] },
+  playmat: { kind: 'act', emoji: '🧸', label: '매트에서 데굴데굴', hold: [3, 4.5], anim: 'hop' },
+  changer: { kind: 'act', emoji: '👶', label: '기저귀 갈기', hold: [3, 4.5], anim: 'rest' },
 };
 export const TAPPABLE = Object.keys(OBJ_ACTIONS);
 
