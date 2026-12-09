@@ -791,6 +791,18 @@ const gstrip = (u) => { const c = { ...u }; delete c.giftSent; delete c.giftPend
   check('수확 동시 3번: 1번만, 코인 +' + harvestCoinOf('sunflower') + ', 도감 1, 칸 비움', hh.filter((x) => x.ok).length === 1 && m.coins === 6 + harvestCoinOf('sunflower') && m.garden.bloomed.sunflower === 1 && m.garden.plots[5] === null, JSON.stringify(m.garden));
   await updateDoc(ref, { [U + '.garden.plots']: [{ seed: 'monster', k: 'x', at: T, pts: 8, last: T, w: { day: '', by: [] }, clr: '', rain: '', mut: '' }, null, null, null, null, null] });
   const c0 = m.coins, po = await Promise.all([1, 2, 3].map(() => harvestPlot(db, ref, U, 0, { pot: true, today: T, rnd: 0.9 }))); m = await mine();
+  // 정원사(1.0.253): 동시 고용 2번 → 40 + 90, 정산 동시 3번 → 한 번만
+  {
+    const { hireGardener, tendGarden } = await import('./src/lib/garden.js');
+    await updateDoc(ref, { [U + '.coins']: 200, [U + '.garden.hands']: [], [U + '.garden.plots']: [{ seed: 'rainbow', k: 'gz', at: addDays(T, -1), pts: 0, last: addDays(T, -1), w: { day: '', by: [] }, clr: '', rain: '', mut: '' }, null, null, null, null, null, null, null, null] });
+    const gh = await Promise.all([1, 2].map(() => hireGardener(db, ref, U, addDays(T, -1)))); let g = await mine();
+    check('정원사 동시 고용 2번: 40 + 90코인, 2명', gh.filter((x) => x.ok).length === 2 && g.coins === 70 && g.garden.hands.length === 2, JSON.stringify({ c: g.coins, h: g.garden.hands }));
+    const hb = (await getDoc(ref)).data()['현하'];
+    const gt = await Promise.all([1, 2, 3].map(() => tendGarden(db, ref, U, addDays(T, 1)))); g = await mine();
+    check('정원사 정산 동시 3번: 한 번만(3일 × 물 1, 일당 2×3)', gt.filter((x) => x.ok).length === 1 && g.coins === 64 && g.garden.plots[0].pts === 3 && g.garden.hands[0].days === 3, JSON.stringify({ c: g.coins, p: g.garden.plots[0], h: g.garden.hands }));
+    check('정원사 동작은 상대 문서를 안 건드림', JSON.stringify((await getDoc(ref)).data()['현하']) === JSON.stringify(hb));
+    await updateDoc(ref, { [U + '.coins']: m.coins });
+  }
   check('화분 만들기 동시 3번: 1번만, 코인 그대로, 소유품 pot_monster 하나', po.filter((x) => x.ok).length === 1 && m.coins === c0 && m.ownedItems.filter((x) => x === 'pot_monster').length === 1);
 }
 

@@ -127,8 +127,10 @@ export const cropIcon = (id) => pixUrl(`crop:${id}`, () => { const s = new S(16,
 
 // ── 농부 햄찌 40×34 ── lv 1 초록 두건 · 2 밀짚모자 · 3 멜빵바지 · 4 장화 · 5 황금 모자. mode: walk | water | idle
 const eye2 = (s, x, y) => s.px([[x, y], [x + 1, y], [x, y + 1], [x + 1, y + 1]], C.k).set(x, y, C.w);
-function farmer(lv, mode, frame, back) {
+// g = 정원사(1.0.253): 분홍 두건·꽃 단 모자·초록 앞치마
+function farmer(lv, mode, frame, back, g = false) {
   const s = new S(40, 34), b = new S(40, 34), up = mode === 'walk' && frame % 2 ? 1 : 0;
+  const dn = g ? '#6fbf73' : C.denim, dnD = g ? '#4c9550' : C.denimD, band = g ? '#ff7aa8' : C.band, kerchief = g ? '#ff8fb0' : C.bandana;
   b.ell(9.5, 9, 2.8, 2.8, C.fur).ell(22.5, 9, 2.8, 2.8, C.fur).ell(9.5, 9, 1.3, 1.3, C.pink).ell(22.5, 9, 1.3, 1.3, C.pink);
   b.ell(16, 19, 10.5, 10.5, C.fur);
   const feetY = 30 - (mode === 'walk' ? (frame % 4 === 1 ? 1 : 0) : 0), feet2 = 30 - (mode === 'walk' ? (frame % 4 === 3 ? 1 : 0) : 0);
@@ -138,19 +140,20 @@ function farmer(lv, mode, frame, back) {
     eye2(b, 11, 12); eye2(b, 19, 12); b.px([[15, 15], [16, 15]], C.pink).px([[15, 16], [16, 16]], C.ink);
     b.px([[9, 15], [22, 15]], '#f6b7b0');
   }
-  if (lv >= 3) {   // 멜빵바지
-    b.rect(9, 22, 14, 7, C.denim).rect(10, 17, 3, 5, C.denim).rect(19, 17, 3, 5, C.denim);
-    if (!back) b.rect(13, 21, 6, 4, C.denim).px([[11, 18], [20, 18]], C.gold).rect(14, 23, 4, 2, C.denimD);
+  if (lv >= 3) {   // 멜빵바지(정원사는 초록 앞치마)
+    b.rect(9, 22, 14, 7, dn).rect(10, 17, 3, 5, dn).rect(19, 17, 3, 5, dn);
+    if (!back) b.rect(13, 21, 6, 4, dn).px([[11, 18], [20, 18]], C.gold).rect(14, 23, 4, 2, dnD);
   } else b.rect(9, 24, 14, 2, '#c9925a');   // 허리끈
-  b.outline(C.ink).rim(C.fur, C.furD).rim(C.denim, C.denimD);
+  b.outline(C.ink).rim(C.fur, C.furD).rim(dn, dnD);
   // 모자
   const hat = new S(40, 34);
   if (lv >= 2) {
     const hc = lv >= 5 ? C.gold : C.straw, hd = lv >= 5 ? C.goldD : C.strawD;
-    hat.ell(16, 7, 11, 2.2, hc).ell(16, 4.5, 6, 3.5, hc).rect(10, 5, 12, 2, lv >= 5 ? '#e0344b' : C.band);
+    hat.ell(16, 7, 11, 2.2, hc).ell(16, 4.5, 6, 3.5, hc).rect(10, 5, 12, 2, lv >= 5 ? '#e0344b' : band);
+    if (g) hat.px([[21, 3], [23, 3], [22, 2], [22, 4]], '#ff5a8a').set(22, 3, '#ffd23f');
     hat.px([[8, 7], [12, 8], [20, 8], [24, 7]], hd);
     if (lv >= 5) hat.px([[16, 2], [15, 3], [17, 3]], C.w);
-  } else hat.rect(9, 5, 14, 3, C.bandana).px([[23, 6], [24, 5], [24, 7]], C.bandana).px([[12, 6], [18, 6]], C.w);
+  } else hat.rect(9, 5, 14, 3, kerchief).px([[23, 6], [24, 5], [24, 7]], kerchief).px([[12, 6], [18, 6]], C.w);
   hat.outline(C.ink);
   // 물뿌리개 / 빈손
   const tool = new S(40, 34);
@@ -163,7 +166,7 @@ function farmer(lv, mode, frame, back) {
   if (mode === 'water') s.px(frame % 2 ? [[38, 20], [39, 23], [37, 26]] : [[39, 19], [38, 22], [39, 25]], '#5aa9f0');
   return s;
 }
-export const farmerSprite = (lv = 1, mode = 'idle', frame = 0, back = false) => pixUrl(`farmer:${lv}:${mode}:${frame % 4}:${back ? 1 : 0}`, () => farmer(lv, mode, frame % 4, back));
+export const farmerSprite = (lv = 1, mode = 'idle', frame = 0, back = false, g = false) => pixUrl(`farmer:${lv}:${mode}:${frame % 4}:${back ? 1 : 0}:${g ? 1 : 0}`, () => farmer(lv, mode, frame % 4, back, g));
 
 // ── 길 표지판 34×44 — 나무 기둥 + 화살표 판 세 장(그림만, 글자는 화면에서 얹는다) ──
 export const signpostSprite = () => pixUrl('signpost', () => {

@@ -1,6 +1,6 @@
-// 햄찌 정원 순수 판정 테스트 — node garden-test.mjs (2차: 6칸·벌레/잡초·죽음·비·요정·변이·교배·손님·화분·꾸미기)
+// 햄찌 정원 순수 판정 테스트 — node garden-test.mjs (2차: 9칸(3×3)·정원사·벌레/잡초·죽음·비·요정·변이·교배·손님·화분·꾸미기)
 import { SEEDS, HYBRID_IDS, SEED_IDS, GARDEN, MUTS, gardenOf, stageOf, isDry, isDead, pestOf, hpOf, planBuySeed, planBuyDeco, planPlant, planWater, planRain, planCatch, planPull, planHarvest, planGuest,
-  harvestCoinOf, hybridOf, weatherOf, addDays, neighborsOf, visitsSince, rollMut, potId } from './src/lib/garden.js';
+  harvestCoinOf, hybridOf, weatherOf, addDays, neighborsOf, visitsSince, rollMut, potId, GARDENER, planTendGarden, planHireGardener, gCovered } from './src/lib/garden.js';
 import { POT_ITEM_IDS } from './src/lib/potIds.js';
 import { SHOP_ITEMS, onSale } from './src/lib/hamsterEconomy.js';
 import { OBJ_SIZE } from './src/lib/pixelSprites.js';
@@ -20,8 +20,8 @@ const bugK = keyWith((k) => pestOf(plot('sunflower', { k }), T1)?.kind === 'bug'
 const weedK = keyWith((k) => pestOf(plot('sunflower', { k }), T1)?.kind === 'weed');
 
 ck('기본 씨앗 9종 + 교배 품종 4종, 교배 품종은 상점에서 못 삼', SEED_IDS.length === 9 && HYBRID_IDS.length === 4 && SEEDS.length === 13 && HYBRID_IDS.every((id) => planBuySeed({ coins: 999 }, id).error === 'seed'));
-ck('빈 데이터 = 화단 6칸(3×2), 옛 4칸 데이터도 6칸으로', gardenOf(null).plots.length === 6 && GARDEN.cols === 3 && gardenOf({ garden: { plots: [plot('rose'), null, null, null] } }).plots.length === 6);
-ck('이웃 칸: 0→1,3 · 4→3,5,1', neighborsOf(0).sort().join() === '1,3' && neighborsOf(4).sort().join() === '1,3,5');
+ck('빈 데이터 = 화단 9칸(3×3), 옛 4·6칸 데이터도 9칸으로', gardenOf(null).plots.length === 9 && GARDEN.cols === 3 && gardenOf({ garden: { plots: [plot('rose'), null, null, null, null, plot('tulip')] } }).plots.length === 9 && gardenOf({ garden: { plots: [null, null, null, null, null, plot('tulip')] } }).plots[5].seed === 'tulip');
+ck('이웃 칸: 0→1,3 · 4→1,3,5,7 · 8→5,7', neighborsOf(0).sort().join() === '1,3' && neighborsOf(4).sort().join() === '1,3,5,7' && neighborsOf(8).sort().join() === '5,7');
 ck('이상한 값 정리', gardenOf({ garden: { plots: [{ seed: 'x' }], seeds: { rose: -1, tulip: 2.7, zzz: 3 }, deco: ['scarecrow', 'nope'], mut: { gold: 2, x: 1 } } }).plots[0] === null && JSON.stringify(gardenOf({ garden: { seeds: { rose: -1, tulip: 2.7, zzz: 3 } } }).seeds) === '{"tulip":2}' && gardenOf({ garden: { deco: ['scarecrow', 'nope'] } }).deco.join() === 'scarecrow');
 
 let r = planBuySeed({ coins: 40 }, 'sunflower', 2);
@@ -30,7 +30,7 @@ ck('코인 부족·죽은 햄찌·30개 상한', planBuySeed({ coins: 10 }, 'ros
 ck('꾸미기: 허수아비 사기·중복·코인 부족', planBuyDeco({ coins: 40 }, 'scarecrow').ok && planBuyDeco({ coins: 99, garden: { deco: ['scarecrow'] } }, 'scarecrow').error === 'owned' && planBuyDeco({ coins: 5 }, 'sign').error === 'coins');
 
 r = planPlant({ garden: { seeds: { sunflower: 1 } } }, 5, 'sunflower', T, 0.9, clean);
-ck('6번째 칸(5) 심기·씨앗 줄어듦', r.ok && r.garden.plots[5].seed === 'sunflower' && !r.garden.seeds.sunflower && planPlant({ garden: { seeds: { sunflower: 1 } } }, 6, 'sunflower', T).error === 'plot');
+ck('6번째 칸(5) 심기·씨앗 줄어듦', r.ok && r.garden.plots[5].seed === 'sunflower' && !r.garden.seeds.sunflower && planPlant({ garden: { seeds: { sunflower: 1 } } }, 9, 'sunflower', T).error === 'plot');
 const rbDay = (() => { let d = T; for (let i = 0; i < 400; i++) { if (weatherOf(d) === 'rainbow') return d; d = addDays(d, 1); } return null; })();
 const rainDay = (() => { let d = T; for (let i = 0; i < 400; i++) { if (weatherOf(d) === 'rain') return d; d = addDays(d, 1); } return null; })();
 ck('무지개 날 심기: 20% 확률로 무지개꽃 씨앗으로 변신', rbDay && planPlant({ garden: { seeds: { rose: 1 } } }, 0, 'rose', rbDay, 0.1).garden.plots[0].seed === 'rainbow' && planPlant({ garden: { seeds: { rose: 1 } } }, 0, 'rose', rbDay, 0.5).garden.plots[0].seed === 'rose');
@@ -93,5 +93,25 @@ ck('손님 선물 하루 3번', planGuest({ garden: { gst: { day: T, n: 3 } } },
 const pots = SHOP_ITEMS.filter((i) => i.gardenOnly);
 ck('화분 13종: 상점에 안 팔고, 그림 크기 = DIM, 기본 칸·동작 있음', pots.length === 13 && POT_ITEM_IDS.length === 13 && pots.every((i) => !onSale(i) && DIM[i.id] && OBJ_SIZE[i.id] && DIM[i.id][0] === Math.round(OBJ_SIZE[i.id][0] * 1.5) && DEFAULT_CELL[i.id] != null && OBJ_ACTIONS[i.id]));
 ck('변이 종류 2개', Object.keys(MUTS).join() === 'gold,giant');
+// ── 정원사 ──
+{
+  let h = planHireGardener({ coins: 39 }, T); ck('정원사 1번째 40코인 — 모자라면 거부', h.error === 'coins');
+  h = planHireGardener({ coins: 40 }, T); ck('정원사 고용 → hands 1명(from 오늘)', h.ok && h.price === 40 && h.garden.hands.length === 1 && h.garden.hands[0].from === T);
+  const three = { garden: { hands: [{}, {}, {}] }, coins: 999 };
+  ck('정원사 최대 3명(9칸)', planHireGardener(three, T).error === 'max' && GARDENER.hire.join() === '40,90,150' && gCovered(gardenOf(three), 8) && !gCovered(gardenOf({ garden: { hands: [{}] } }), 3));
+  const T2 = addDays(T, 2), d0 = addDays(T, -1);
+  const u = { coins: 100, garden: { hands: [{ days: 0, from: d0 }], plots: [plot('rainbow', { k: clean, at: d0, last: d0 }), plot('rainbow', { k: clean, at: d0, last: d0 }), null, plot('rose', { k: clean, at: d0, last: d0 })] } };
+  let t = planTendGarden(u, T2);
+  ck('정원사 정산: 맡은 줄(0~2)만 날마다 물 — 3일 × 2칸, 3번 칸은 그대로', t.ok && t.plots[0].pts === 4 && t.plots[1].pts === 4 && t.plots[0].gw === T2 && t.plots[3].pts === 0 && t.waters === 8);
+  ck('정원사 일당: 일한 날 하루 2코인 × 4일, 레벨 일수', t.wage === 8 && t.hands[0].days === 4 && t.hands[0].paid === T2);
+  const again = planTendGarden({ ...u, garden: { ...u.garden, plots: t.plots, hands: t.hands } }, T2);
+  ck('같은 날 다시 열면 일 없음(두 번 물·두 번 일당 없음)', again.error === 'idle');
+  const poor = planTendGarden({ ...u, coins: 3 }, T2);
+  ck('코인 모자라면 그날부터 쉼', poor.ok && poor.wage === 2 && poor.broke && poor.plots[0].pts === 1);
+  const bugU = { coins: 50, garden: { hands: [{ from: T }], plots: [plot('rainbow', { k: bugK })] } };
+  t = planTendGarden(bugU, T1);
+  ck('정원사가 벌레를 잡고 물', t.ok && t.bugs === 1 && t.plots[0].clr === T1 && !pestOf(t.plots[0], T1));
+  ck('사람 물주기와 별개(같은 날 주인도 물 가능)', planWater({ garden: { plots: t.plots } }, 0, '지수', T1).ok);
+}
 console.log(`\n${bad ? `${bad} FAIL` : 'ALL PASS'}`);
 process.exit(bad ? 1 : 0);

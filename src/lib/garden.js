@@ -1,4 +1,4 @@
-// 햄찌 정원(2026-12-09) — 상점에서 씨앗을 사서 정원 화단(6칸)에 심고, 물을 주면 며칠에 걸쳐 씨앗 → 싹 → 봉오리 → 꽃으로 자란다.
+// 햄찌 정원(2026-12-09) — 상점에서 씨앗을 사서 정원 화단(9칸, 3×3 — 1.0.253)에 심고, 물을 주면 며칠에 걸쳐 씨앗 → 싹 → 봉오리 → 꽃으로 자란다.
 // 물주기: 한 칸에 하루 한 번씩, 사람마다(지수·현하) 따로. 둘이 같은 날 주면 그날 두 배로 자란다(+1, +1). 상대 정원에도 물을 줄 수 있다.
 // 이틀 넘게 물을 못 받으면 시든다(그림만 — 자란 만큼은 그대로, 물을 주면 다시 살아난다). 다 핀 꽃은 시들지 않는다.
 // 수확(주인만): 씨앗값 × 1.6 코인(네잎클로버는 25% 확률로 두 배) 또는 화분(미니룸 가구) + 꽃 도감 기록(bloomed). 화단은 다시 빈 칸.
@@ -14,6 +14,7 @@
 // - 교배: 이웃한 두 칸이 둘 다 꽃이면, 수확할 때 짝이 맞는 품종 씨앗이 생긴다(장미+튤립 = 하트꽃 등). 짝이 아니어도 가끔 이웃 꽃 씨앗.
 // - 정원 손님(나비·벌·달팽이): 화면 연출, 잡으면 코인·씨앗(하루 3번). 요정: 둘이 같은 날 물을 주면 가끔 나타나 다른 꽃들을 한 번씩 더 키운다(하루 한 번).
 import { runTransaction, increment } from 'firebase/firestore';
+import { handLevel, handRate } from './farm.js';
 
 export const SEEDS = [
   { id: 'sunflower', name: '해바라기', emoji: '🌻', price: 15, need: 4, desc: '햇볕을 좋아하는 키다리 꽃. 해바라기씨는 덤!' },
@@ -34,7 +35,7 @@ export const SEEDS = [
 export const SEED_IDS = SEEDS.filter((s) => !s.hybrid).map((s) => s.id);   // 상점에서 파는 기본 9종(꽃 도감)
 export const HYBRID_IDS = SEEDS.filter((s) => s.hybrid).map((s) => s.id);
 export const ALL_SEED_IDS = SEEDS.map((s) => s.id);
-export const GARDEN = { plots: 6, cols: 3, seedMax: 30, dryDays: 2, harvestMul: 1.6, luck: 0.25, hp: 3, catchCap: 3, guestCap: 3 };
+export const GARDEN = { plots: 9, cols: 3, seedMax: 30, dryDays: 2, harvestMul: 1.6, luck: 0.25, hp: 3, catchCap: 3, guestCap: 3 };
 export const seedOf = (id) => SEEDS.find((s) => s.id === id) ?? null;
 export const MUTS = { gold: { name: '황금', emoji: '✨', mul: 3, p: 0.05 }, giant: { name: '거대', emoji: '🔎', mul: 2, p: 0.08 } };
 export const harvestCoinOf = (id, mut = '') => { const s = seedOf(id); return s ? Math.round(s.price * GARDEN.harvestMul) * (MUTS[mut]?.mul ?? 1) : 0; };
@@ -71,7 +72,7 @@ const cleanPlot = (p) => {
   const vis = p.vis && typeof p.vis.who === 'string' && Number.isFinite(p.vis.at) ? { who: p.vis.who, at: p.vis.at, what: p.vis.what === 'bug' ? 'bug' : 'water' } : null;
   return {
     seed: p.seed, k: typeof p.k === 'string' ? p.k.slice(0, 12) : '', at: DAY.test(p.at) ? p.at : '', pts: nat(p.pts), last: DAY.test(p.last) ? p.last : '',
-    w: { day: DAY.test(p.w?.day) ? p.w.day : '', by }, clr: DAY.test(p.clr) ? p.clr : '', rain: DAY.test(p.rain) ? p.rain : '', mut: MUTS[p.mut] ? p.mut : '', ...(vis ? { vis } : {}),
+    w: { day: DAY.test(p.w?.day) ? p.w.day : '', by }, gw: DAY.test(p.gw) ? p.gw : '', clr: DAY.test(p.clr) ? p.clr : '', rain: DAY.test(p.rain) ? p.rain : '', mut: MUTS[p.mut] ? p.mut : '', ...(vis ? { vis } : {}),
   };
 };
 const counts = (o, ids = ALL_SEED_IDS) => { const out = {}; for (const id of ids) { const n = nat(o?.[id]); if (n > 0) out[id] = n; } return out; };
@@ -87,6 +88,7 @@ export const gardenOf = (u) => {
     deco: Array.isArray(g.deco) ? GDECO.map((d) => d.id).filter((id) => g.deco.includes(id)) : [],
     pc: dayCount(g.pc), gst: dayCount(g.gst),
     fairy: DAY.test(g.fairy) ? g.fairy : '',
+    hands: (Array.isArray(g.hands) ? g.hands : []).slice(0, GARDENER.max).filter((h) => h && typeof h === 'object').map((h) => ({ days: nat(h.days), from: DAY.test(h.from) ? h.from : '', ...(DAY.test(h.paid) ? { paid: h.paid } : {}) })),
   };
 };
 export const scareOf = (g) => g.deco.includes('scarecrow');
@@ -268,6 +270,55 @@ export function planGuest(u, kind, today, rnd = Math.random()) {
 // 상대가 내 정원에 해 준 일(at 이후) — 주인이 정원에 들어올 때 팝업
 export const visitsSince = (g, who, since = 0) => g.plots.filter((p) => p?.vis && p.vis.who === who && p.vis.at > since).map((p) => p.vis);
 
+// ── 정원사(1.0.253) ── 꽃밭 3칸(한 줄)씩 맡아 날마다 물(+1, Lv4부터 +2)을 주고 벌레·잡초를 잡는다. 수확·심기·뽑기는 주인이.
+// 사람이 주는 물(하루 한 번씩)과는 별개라 같은 날 둘 다 받을 수 있다. 앱을 열 때 tendGarden 트랜잭션이 고용한 날 이후·최근 30일을 하루씩 정산.
+// 일당은 일한 날 하루 GARDENER.wage, 코인이 모자라면 그날부터 쉰다. 레벨은 농부와 같은 규칙(일한 날 4일마다).
+export const GARDENER = { hire: [40, 90, 150], max: 3, perHand: 3, wage: 2, maxScan: 30 };
+export const GARDENER_LOOKS = ['', '새내기 정원사', '꽃모자 정원사', '초록 앞치마 정원사', '척척 정원사(하루 두 번 물)', '황금 정원사'];
+export const gardenerOfPlot = (i) => Math.floor(i / GARDENER.perHand);
+export const gCovered = (g, i) => gardenerOfPlot(i) < g.hands.length;
+export function planTendGarden(u, today) {
+  const g = gardenOf(u), scare = scareOf(g);
+  if (!DAY.test(today) || !g.hands.length) return { ok: false, error: 'none' };
+  let coins = Number(u?.coins) || 0, wage = 0, waters = 0, bugs = 0, worked = 0, bloom = 0;
+  const plots = g.plots.map((p) => (p ? { ...p } : null)), hands = g.hands.map((h) => ({ ...h })), broke = new Set();
+  const start = addDays(today, -(GARDENER.maxScan - 1));
+  for (let k = 0; k < GARDENER.maxScan; k++) {
+    const d = addDays(start, k);
+    hands.forEach((h, hi) => {
+      if (broke.has(hi) || (h.from && d < h.from)) return;
+      const mine = [];
+      for (let i = hi * GARDENER.perHand; i < Math.min(GARDEN.plots, (hi + 1) * GARDENER.perHand); i++) {
+        const p = plots[i];
+        if (!p || (p.gw && p.gw >= d) || p.at > d || stageOf(p) >= 3 || isDead(p, d, scare)) continue;
+        mine.push(i);
+      }
+      if (!mine.length) return;
+      const fresh = h.paid !== d;
+      if (fresh && coins < GARDENER.wage) { broke.add(hi); return; }
+      if (fresh) { coins -= GARDENER.wage; wage += GARDENER.wage; h.paid = d; h.days++; }
+      worked++;
+      const rate = handRate(handLevel(h));
+      for (const i of mine) {
+        let p = plots[i];
+        if (pestOf(p, d, scare)) { p = { ...p, clr: d }; bugs++; }
+        for (let r = 0; r < rate && stageOf(p) < 3; r++) { p = grow(p, d, hash01(`gw|${p.k}|${d}|${r}`), { gw: d }); if (stageOf(p) === 3) bloom++; }
+        plots[i] = p; waters++;
+      }
+    });
+  }
+  if (!worked && !broke.size) return { ok: false, error: 'idle' };
+  return { ok: true, plots, hands, wage, waters, bugs, bloom, broke: broke.size > 0, worked };
+}
+export const gardenerPrice = (u) => GARDENER.hire[gardenOf(u).hands.length] ?? null;
+export function planHireGardener(u, today = '') {
+  const g = gardenOf(u), price = GARDENER.hire[g.hands.length];
+  if (!u) return { ok: false, error: 'nodata' };
+  if (price === undefined || g.hands.length >= GARDENER.max) return { ok: false, error: 'max' };
+  if ((Number(u.coins) || 0) < price) return { ok: false, error: 'coins' };
+  return { ok: true, price, garden: { ...g, hands: [...g.hands, { days: 0, from: DAY.test(today) ? today : '' }] } };
+}
+
 // ── 트랜잭션 ──
 const readAll = async (tx, docRef) => { const snap = await tx.get(docRef); return snap.exists() ? snap.data() ?? {} : {}; };
 const readUser = async (tx, docRef, name) => (await readAll(tx, docRef))[name] ?? null;
@@ -332,6 +383,23 @@ export async function harvestPlot(db, docRef, me, i, { pot = false, today = '', 
     if (!p.ok) return p;
     tx.update(docRef, { [`${me}.garden`]: p.garden, ...(p.coin ? { [`${me}.coins`]: increment(p.coin) } : {}), ...(p.ownedItems ? { [`${me}.ownedItems`]: p.ownedItems } : {}) });
     return { ...p, coins: (Number(u.coins) || 0) + p.coin };
+  });
+}
+export async function hireGardener(db, docRef, me, today) {
+  return runTransaction(db, async (tx) => {
+    const u = await readUser(tx, docRef, me), p = planHireGardener(u, today);
+    if (!p.ok) return p;
+    tx.update(docRef, { [`${me}.garden.hands`]: p.garden.hands, [`${me}.coins`]: increment(-p.price) });
+    return { ...p, coins: (Number(u.coins) || 0) - p.price };
+  });
+}
+// 주인이 정원에 들어올 때 — 내 문서의 garden.plots·garden.hands(+일당)만
+export async function tendGarden(db, docRef, me, today) {
+  return runTransaction(db, async (tx) => {
+    const u = await readUser(tx, docRef, me), p = planTendGarden(u, today);
+    if (!p.ok) return p;
+    tx.update(docRef, { [`${me}.garden.plots`]: p.plots, [`${me}.garden.hands`]: p.hands, ...(p.wage ? { [`${me}.coins`]: increment(-p.wage) } : {}) });
+    return { ...p, coins: (Number(u.coins) || 0) - p.wage };
   });
 }
 export async function catchGuest(db, docRef, me, kind, today) {
