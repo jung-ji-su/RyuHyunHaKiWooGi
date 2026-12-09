@@ -4,6 +4,7 @@
 // 진화 단계 그림은 기존 사진(1~5.hamzzi.webp)을 보고 따라 그렸다 — 마을(미니룸)에서만 쓰고 햄찌 탭 카드는 사진 그대로(사용자 결정).
 
 import { furShades, furKey } from './hamsterFur.js';
+import { plantKit } from './plantArt.js';
 
 class S {
   constructor(w, h) { this.w = w; this.h = h; this.p = new Array(w * h).fill(0); }
@@ -38,6 +39,7 @@ const C = {
   egg: '#fbf0d2', eggD: '#e6cf98', eggS: '#d9b25e', blue: '#7fb6e6',
 };
 const RIMSAFE = new Set([C.ink, C.k]);
+const PK = plantKit(S);   // 정원 화분(미니룸 가구) 그림 — 2026-12-09
 // 가구를 쓰는 햄찌(소파·침대·벤치프레스·집·쳇바퀴 그림 속) 색 — 진화 단계 그림과 같은 색으로(b 몸, l 배·얼굴, d 그늘)
 export const PAL = {
   알: { b: C.egg, l: C.w, d: C.eggD },
@@ -1189,8 +1191,11 @@ function viewFn(id, d) {
   return d === 0 ? [pick('front'), false] : d === 1 ? [pick('side'), false] : d === 2 ? [pick('back'), false] : [pick('side'), true];
 }
 export const OBJ_ANIM = { fishbowl: { frames: 6, ms: 340 }, bubbles: { frames: 2, ms: 120 }, discoball: { frames: 4, ms: 170 }, trampoline: { frames: 6, ms: 140, busyOnly: true }, table: { frames: 3, ms: 420 }, vanity: { frames: 4, ms: 520 }, bookshelf: { frames: 4, ms: 1300 }, changer: { frames: 2, ms: 750 }, playmat: { frames: 10, ms: 260 }, candles: { frames: 2, ms: 300 }, moodlight: { frames: 2, ms: 1400 }, cradle: { frames: 3, ms: 520 }, stroller: { frames: 3, ms: 600, busyOnly: true }, turntable: { frames: 4, ms: 260, busyOnly: true }, bath: { frames: 6, ms: 380, busyOnly: true }, xmas_tree: { frames: 2, ms: 700 }, snowman: { frames: 2, ms: 650 }, yut: { frames: 2, ms: 900 }, candy_jar: { frames: 2, ms: 800 }, sakura_pot: { frames: 3, ms: 520 }, jack_lantern: { frames: 2, ms: 300 }, dex_trophy: { frames: 3, ms: 420 }, house: { frames: 3, ms: 600, busyOnly: true }, wheel: { frames: 4, ms: 80, busyOnly: true }, house_log: { frames: 3, ms: 600 }, house_mushroom: { frames: 3, ms: 600, busyOnly: true }, house_castle: { frames: 3, ms: 420, busyOnly: true }, wheel_wood: { frames: 4, ms: 110, busyOnly: true }, wheel_neon: { frames: 4, ms: 140 }, wheel_gold: { frames: 4, ms: 70, busyOnly: true }, bed_wood: { frames: 3, ms: 560, busyOnly: true }, bed_cloud: { frames: 3, ms: 700, busyOnly: true }, bed_heart: { frames: 3, ms: 480, busyOnly: true }, campfire: { frames: 2, ms: 320 }, arcade: { frames: 2, ms: 500 }, seesaw: { frames: 2, ms: 480, busyOnly: true }, tent: { frames: 3, ms: 600, busyOnly: true }, sofa: { frames: 3, ms: 520, busyOnly: true }, bed: { frames: 3, ms: 560, busyOnly: true }, bench: { frames: 6, ms: 230, busyOnly: true } };
+// 정원 화분(2026-12-09) — 꽃마다 하나(pot_<씨앗>). 수확할 때 코인 대신 화분을 고르면 생긴다. 24×40을 0.75배(DIM 36×60)
+for (const id of PK.POT_IDS) OBJ[`pot_${id}`] = (f) => PK.potArt(id, f);
+Object.assign(OBJ_ANIM, { pot_monster: { frames: 8, ms: 260 }, pot_heartbloom: { frames: 2, ms: 600 }, pot_bananamon: { frames: 2, ms: 520 } });
 // 집·쳇바퀴는 다른 물건보다 크게 그린다(한 점 = 2px × OBJ_MUL). 화면 크기 = OBJ_SIZE × 2 × OBJ_MUL = DIM
-export const OBJ_MUL = { house: 1.45, wheel: 1.45, house_log: 1.45, house_mushroom: 1.45, house_castle: 1.45, wheel_wood: 1.45, wheel_neon: 1.45, wheel_gold: 1.45 };
+export const OBJ_MUL = { ...Object.fromEntries(PK.POT_IDS.map((id) => [`pot_${id}`, 0.75])), house: 1.45, wheel: 1.45, house_log: 1.45, house_mushroom: 1.45, house_castle: 1.45, wheel_wood: 1.45, wheel_neon: 1.45, wheel_gold: 1.45 };
 export const OBJ_SIZE = Object.fromEntries(Object.keys(OBJ).map((k) => { const s = OBJ[k](0, false, PAL.햄찌); return [k, [s.w, s.h]]; }));
 // who = 쓰는 햄찌의 진화 단계 이름(그림 속 햄찌 색)
 // fur = 쓰는 아기 햄찌의 털색(가구 속 햄찌도 같은 색) · family = 가족 액자에 들어갈 털색 목록([엄마, 아빠, 아기…])

@@ -14,8 +14,8 @@ import wheelImg from '../assets/village/wheel.webp';
 import { houseSprite, wheelSprite, objSprite, OBJ_SIZE, PIXEL_IMG, dressedSprite, stageSprite, walkSprite } from '../lib/pixelSprites';
 import PixelObj from './PixelObject';
 import { seasonOf, saleLabel } from '../lib/seasonEvent';
-import { SEEDS, GARDEN, gardenOf, buySeed, harvestCoinOf } from '../lib/garden';
-import { plantSprite } from '../lib/plantSprites';
+import { SEEDS, GARDEN, GDECO, gardenOf, buySeed, buyGardenDeco, harvestCoinOf } from '../lib/garden';
+import { plantSprite, scarecrowSprite, signSprite, pinwheelSprite } from '../lib/plantSprites';
 
 // ── CSS로 그린 아이템/코인 (이모지 대신) ─────────────────────────────
 const GOLD = '#F5B731', GOLD_DK = '#C98A12';
@@ -237,7 +237,7 @@ export function ShopDialog({ open, onClose, db, docRef, userName, me, today, onP
               items={listFor('wear').filter((i) => !!i.baby === (wearWho === 'baby'))} priceFor={priceFor} buyOne={buyOne} onWear={(o, bought) => onWear?.(o, bought, wearWho === 'baby')} />
           </>
         ) : tab === 'seed' ? (
-          <SeedShop me={me} coins={coins} dead={dead} busy={busy} setBusy={setBusy} onBuy={(id, n) => buySeed(db, docRef, userName, id, n)} onBought={(r) => onPurchased({ coins: r.coins, garden: r.garden })} />
+          <SeedShop me={me} coins={coins} dead={dead} busy={busy} setBusy={setBusy} onBuy={(id, n) => buySeed(db, docRef, userName, id, n)} onBuyDeco={(id) => buyGardenDeco(db, docRef, userName, id)} onBought={(r) => onPurchased({ coins: r.coins, garden: r.garden })} />
         ) : (
           <>
           {seasonNow && listFor(tab).some((i) => i.season === seasonNow.id && onSale(i)) && (
@@ -309,9 +309,17 @@ const STAGE_OK = ['아기햄찌', '햄찌', '통통햄찌', '왕햄찌', '전설
 // 타일: 그림 + 이름 한 줄 + 가격(또는 상태). 설명은 팝업에서만.
 // 씨앗 가게(2026-12-09) — 정원에 심을 씨앗. 여러 개 살 수 있는 소모품이라 다른 탭(한 번 사면 끝)과 따로 그린다. 구매는 buySeed 트랜잭션.
 const SEED_ERR = { coins: '코인이 모자라요', full: `씨앗은 종류마다 ${GARDEN.seedMax}개까지 가질 수 있어요`, dead: '햄찌가 떠나 있는 동안은 살 수 없어요' };
-function SeedShop({ me, coins, dead, busy, setBusy, onBuy, onBought }) {
+const DECO_IMG = { scarecrow: [() => scarecrowSprite(), 40, 60], sign: [() => signSprite(), 55, 40], pinwheel: [() => pinwheelSprite(), 40, 40] };
+function SeedShop({ me, coins, dead, busy, setBusy, onBuy, onBuyDeco, onBought }) {
   const [sel, setSel] = useState(null), [msg, setMsg] = useState(null);
-  const g = gardenOf(me), s = SEEDS.find((x) => x.id === sel);
+  const g = gardenOf(me), s = SEEDS.find((x) => x.id === sel && !x.hybrid);
+  const buyDeco = async (d) => {
+    if (busy) return;
+    setBusy(true); setMsg(null);
+    try { const r = await onBuyDeco(d.id); if (r.ok) { onBought(r); setMsg({ ok: true, text: `${d.emoji} ${d.name}을(를) 정원에 세웠어요!` }); } else setMsg({ ok: false, text: r.error === 'owned' ? '이미 있어요' : SEED_ERR[r.error] ?? '살 수 없어요' }); }
+    catch (e) { console.error('정원 꾸미기 구매 오류:', e); setMsg({ ok: false, text: '구매하지 못했어요. 잠시 후 다시 해 주세요' }); }
+    setBusy(false);
+  };
   const buy = async (n) => {
     if (busy || !s) return;
     setBusy(true); setMsg(null);
@@ -323,7 +331,7 @@ function SeedShop({ me, coins, dead, busy, setBusy, onBuy, onBought }) {
     <>
       <Typography sx={{ fontSize: '0.78rem', color: alpha(B.dark, 'aa'), fontFamily: font, mb: '8px', px: '2px' }}>홈피 도구줄의 🌱 정원에 심고 매일 물을 주면 꽃이 피어요. 수확하면 씨앗값보다 코인을 더 받아요!</Typography>
       <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '8px' }}>
-        {SEEDS.map((x) => (
+        {SEEDS.filter((x) => !x.hybrid).map((x) => (
           <Box key={x.id} component="button" type="button" onClick={() => { setSel(x.id); setMsg(null); }} aria-pressed={sel === x.id}
             sx={{ position: 'relative', minHeight: 128, p: '8px 4px', borderRadius: '14px', cursor: 'pointer', border: `2px solid ${sel === x.id ? B.pants : alpha(B.dark, '14')}`, bgcolor: B.surface, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '3px' }}>
             <Box component="img" src={plantSprite(x.id, 3)} alt="" sx={{ ...PIXEL_IMG, width: 45, height: 60 }} />
@@ -353,6 +361,19 @@ function SeedShop({ me, coins, dead, busy, setBusy, onBuy, onBought }) {
           {msg && <Typography sx={{ mt: '8px', fontSize: '0.8rem', fontWeight: 700, color: msg.ok ? '#2e7d32' : B.error, fontFamily: font }}>{msg.text}</Typography>}
         </Box>
       )}
+      <Typography sx={{ mt: '16px', mb: '6px', fontFamily: jua, fontSize: '0.95rem', color: B.dark }}>🧑‍🌾 정원 꾸미기</Typography>
+      <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '8px' }}>
+        {GDECO.map((d) => { const have = g.deco.includes(d.id), [img, w, h] = DECO_IMG[d.id]; return (
+          <Box key={d.id} sx={{ p: '8px 4px', borderRadius: '14px', border: `2px solid ${alpha(B.dark, '14')}`, bgcolor: B.surface, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '3px' }}>
+            <Box sx={{ height: 60, display: 'flex', alignItems: 'flex-end' }}><Box component="img" src={img()} alt="" sx={{ ...PIXEL_IMG, width: w, height: h }} /></Box>
+            <Typography sx={{ fontFamily: jua, fontSize: '0.84rem', color: B.dark, lineHeight: 1.2 }}>{d.name}</Typography>
+            <Typography sx={{ fontSize: '0.66rem', color: alpha(B.dark, 'aa'), fontFamily: font, textAlign: 'center', lineHeight: 1.3, minHeight: 34 }}>{d.desc}</Typography>
+            <Button fullWidth onClick={() => buyDeco(d)} disabled={have || busy || dead || coins < d.price} sx={{ ...btnSx(false), minHeight: 40, fontSize: '0.78rem' }}>{have ? '세워 뒀어요' : <>사기 · <CoinIcon size={12} />&nbsp;{d.price}</>}</Button>
+          </Box>
+        ); })}
+      </Box>
+      {msg && !s && <Typography role="status" sx={{ mt: '8px', fontSize: '0.8rem', fontWeight: 700, color: msg.ok ? '#2e7d32' : B.error, fontFamily: font }}>{msg.text}</Typography>}
+      <Typography sx={{ mt: '10px', fontSize: '0.72rem', color: alpha(B.dark, '88'), fontFamily: font }}>💡 하트꽃·햇살선인장·행운딸기·바나몬은 팔지 않아요. 정원에서 짝이 맞는 두 꽃을 나란히 피워 보세요!</Typography>
     </>
   );
 }

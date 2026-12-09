@@ -7,7 +7,7 @@ import { runTransaction, increment } from 'firebase/firestore';
 import { SHOP_ITEMS } from './hamsterEconomy.js';
 import { furOf, furName, FUR_DEX } from './hamsterFur.js';
 import { PLACES } from './hamsterWalk.js';
-import { SEED_IDS } from './garden.js';
+import { SEED_IDS, HYBRID_IDS } from './garden.js';
 
 export const EGGS = [
   { id: 'pout', emoji: '💢', name: '삐짐', how: '내 햄찌를 빠르게 세 번 톡톡톡' },
@@ -31,6 +31,7 @@ export const DEX_CATS = [
   { id: 'fur', name: '아기 털색', emoji: '🎨', titles: ['털색 탐험가', '무지개 육아왕'] },
   { id: 'walk', name: '산책 도장', emoji: '🐾', titles: ['동네 산책러', '마을 여행가'] },
   { id: 'flower', name: '꽃', emoji: '🌷', titles: ['새싹 정원사', '꽃박사 햄찌'] },   // 2026-12-09 정원: 피워서 수확한 꽃(garden.bloomed)
+  { id: 'rare', name: '특별한 꽃', emoji: '✨', titles: ['신기한 꽃 발견', '전설의 원예가'] },   // 2026-12-09 정원 2차: 교배 품종 4 + 황금꽃 + 거대꽃
   { id: 'egg', name: '이스터에그', emoji: '🥚', titles: ['호기심 햄찌', '비밀 탐정'] },
 ];
 export const DEX_TIERS = [{ key: 'half', at: 0.5, coin: 10 }, { key: 'full', at: 1, coin: 50 }];
@@ -39,10 +40,11 @@ export const MASTER = { title: '전설의 수집가', item: 'dex_trophy', coin: 
 // 분야별 전체 목록(id) — 판매 끝(retired)·특별 물건은 뺀다. 시즌 한정은 넣는다(철이 오면 살 수 있으니)
 export const dexList = (cat) => {
   if (cat === 'wear') return SHOP_ITEMS.filter((i) => i.cat === 'wear' && !i.retired && !i.dexOnly).map((i) => i.id);
-  if (cat === 'deco') return SHOP_ITEMS.filter((i) => DECO_CATS.includes(i.cat) && !i.retired && !i.free && !i.dexOnly && !DECO_SKIP.includes(i.id)).map((i) => i.id);
+  if (cat === 'deco') return SHOP_ITEMS.filter((i) => DECO_CATS.includes(i.cat) && !i.retired && !i.free && !i.dexOnly && !i.gardenOnly && !DECO_SKIP.includes(i.id)).map((i) => i.id);
   if (cat === 'fur') return [...FUR_DEX];
   if (cat === 'walk') return PLACES.map((p) => p.id);
   if (cat === 'flower') return [...SEED_IDS];
+  if (cat === 'rare') return [...HYBRID_IDS, 'mut:gold', 'mut:giant'];
   if (cat === 'egg') return [...EGG_IDS];
   return [];
 };
@@ -70,6 +72,7 @@ export function dexFound(cat, u, pu = null) {
   if (cat === 'fur') return furFound(u, pu);
   if (cat === 'walk') return list.filter((id) => Number(u?.walk?.n?.[id]) > 0);
   if (cat === 'flower') return list.filter((id) => Number(u?.garden?.bloomed?.[id]) > 0);
+  if (cat === 'rare') return list.filter((id) => (id.startsWith('mut:') ? Number(u?.garden?.mut?.[id.slice(4)]) : Number(u?.garden?.bloomed?.[id])) > 0);
   if (cat === 'egg') return dexOf(u).eggs;
   return [];
 }

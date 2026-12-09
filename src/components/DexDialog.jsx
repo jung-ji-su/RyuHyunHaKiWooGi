@@ -42,6 +42,10 @@ export default function DexDialog({ open, onClose, me, partner, stageName = '햄
     if (cat === 'wear' || cat === 'deco') { const it = itemOf(id); return <Cell key={id} found={f} label={it?.name ?? id}>{it && <Thumb it={it} box={cat === 'wear' ? 52 : 44} stageName={stageName} />}</Cell>; }
     if (cat === 'fur') return <Cell key={id} found={f} label={id}><Box sx={{ width: 34, height: 34, borderRadius: '50%', bgcolor: FUR_SWATCH[id] ?? '#ccc', border: '2px solid rgba(0,0,0,0.25)' }} /></Cell>;
     if (cat === 'flower') { const s = seedOf(id); return <Cell key={id} found={f} label={s?.name}><Box component="img" src={plantSprite(id, 3)} alt="" sx={{ width: 33, height: 44, imageRendering: 'pixelated' }} /></Cell>; }
+    if (cat === 'rare') {
+      if (id.startsWith('mut:')) { const k = id.slice(4); return <Cell key={id} found={f} label={k === 'gold' ? '황금꽃' : '거대꽃'}><Box component="img" src={plantSprite('sunflower', 3, { gold: k === 'gold' })} alt="" sx={{ width: k === 'gold' ? 33 : 40, height: k === 'gold' ? 44 : 53, imageRendering: 'pixelated' }} /></Cell>; }
+      const s = seedOf(id); return <Cell key={id} found={f} label={f ? s?.name : '???'}><Box component="img" src={plantSprite(id, 3)} alt="" sx={{ width: 33, height: 44, imageRendering: 'pixelated' }} /></Cell>;
+    }
     if (cat === 'walk') { const p = PLACES.find((x) => x.id === id); return <Cell key={id} found={f} label={p?.name}><Box sx={{ fontSize: '1.9rem' }}>{p?.emoji}</Box></Cell>; }
     const e = EGGS.find((x) => x.id === id);
     return f ? <Cell key={id} found label={e.name}><Box sx={{ fontSize: '1.9rem' }}>{e.emoji}</Box></Cell>
@@ -108,6 +112,7 @@ export default function DexDialog({ open, onClose, me, partner, stageName = '햄
           </Box>
           {cat === 'egg' && <Typography sx={{ fontSize: '0.76rem', color: 'var(--cy-muted)', fontFamily: font, mb: '8px' }}>홈피 어딘가에 숨어 있어요. 찾으면 여기에 기록돼요.</Typography>}
           {cat === 'flower' && <Typography sx={{ fontSize: '0.76rem', color: 'var(--cy-muted)', fontFamily: font, mb: '8px' }}>🌱 정원에서 피워서 수확한 꽃이에요.</Typography>}
+          {cat === 'rare' && <Typography sx={{ fontSize: '0.76rem', color: 'var(--cy-muted)', fontFamily: font, mb: '8px' }}>✨ 이웃한 두 꽃을 같이 피우면 새 품종 씨앗이 생겨요. 황금꽃·거대꽃은 피는 순간 가끔 나와요(무지개 뜬 날 두 배).</Typography>}
           {cat === 'fur' && <Typography sx={{ fontSize: '0.76rem', color: 'var(--cy-muted)', fontFamily: font, mb: '8px' }}>우리 두 집 아기 햄찌들의 털색이에요.</Typography>}
           <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: '6px' }}>
             {list.map(cell)}
@@ -117,7 +122,7 @@ export default function DexDialog({ open, onClose, me, partner, stageName = '햄
               {EGGS.filter((e) => found.has(e.id)).map((e) => <Typography key={e.id} sx={{ fontSize: '0.76rem', color: 'var(--cy-text)', fontFamily: font, lineHeight: 1.7 }}>{e.emoji} {e.name} — {e.how}</Typography>)}
             </Box>
           )}
-          <Typography sx={{ mt: '12px', fontSize: '0.74rem', color: 'var(--cy-muted)', fontFamily: font, textAlign: 'center' }}>다섯 분야를 모두 채우면 👑 전설의 수집가 + 황금 햄찌 트로피(+{MASTER.coin}코인)</Typography>
+          <Typography sx={{ mt: '12px', fontSize: '0.74rem', color: 'var(--cy-muted)', fontFamily: font, textAlign: 'center' }}>모든 분야(7개)를 채우면 👑 전설의 수집가 + 황금 햄찌 트로피(+{MASTER.coin}코인)</Typography>
         </Box>
       </Box>
     </Dialog>

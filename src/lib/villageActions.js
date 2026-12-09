@@ -7,7 +7,11 @@
 // 물건 → 동작. kind: use(가구 위에서 쉬기·운동 — 가구 그림이 바뀜) · enter(들어가 쉬기) · wheel(올라타 돌리기) · tunnel(한쪽으로 들어가 반대쪽으로 나오기) · act(앞에 서서 동작)
 // hold: 동작을 하는 시간(초) [최소, 최대]. emoji: 동작 중 머리 위에 뜨는 표시. anim(act만): 몸짓 — nibble(오물오물) · hop(통통) · jab(빠르게 흔들기) · sway(살랑) · dance(춤) · rest(가만히)
 // act는 물건 "옆"에 서서 물건 쪽을 본다(앞에 서면 작은 물건이 햄찌에 가려진다).
+import { POT_ITEM_IDS } from './potIds.js';
+
 export const OBJ_ACTIONS = {
+  // 정원 화분(2026-12-09): 꽃 향기 킁킁(식인괴물꽃·바나몬 화분은 깜짝)
+  ...Object.fromEntries(POT_ITEM_IDS.map((id) => [id, id === 'pot_monster' || id === 'pot_bananamon' ? { kind: 'act', emoji: '😱', label: '깜짝!', hold: [2.5, 3.5], anim: 'hop' } : { kind: 'act', emoji: '🌸', label: '꽃 향기 킁킁', hold: [2.5, 4], anim: 'sway' }])),
   // 집·쳇바퀴도 use(2026-12-07): 집 = 문간에서 얼굴 내밀고 쿨쿨(Zzz), 쳇바퀴 = 바퀴 안에서 달리고 바퀴살이 돈다
   house: { kind: 'use', emoji: '', label: '집에서 쿨쿨', hold: [5, 8] },
   wheel: { kind: 'use', emoji: '', label: '쳇바퀴 달리기', hold: [5, 7.5] },

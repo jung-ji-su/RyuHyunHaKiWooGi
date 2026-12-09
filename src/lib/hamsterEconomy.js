@@ -5,6 +5,8 @@ import { cleanPos, planArrangeRooms, gridItemsOf } from './villageGrid.js';
 import { kstYmd } from './xmas.js';
 import { inSeason } from './seasonEvent.js';
 import { mixFur, parentFurOf, randomFur } from './hamsterFur.js';
+import { POT_SEEDS } from './potIds.js';
+import { seedOf } from './garden.js';
 
 // 행동별 코인(XP와 별개, 스트릭 배율 없음). 모든 행동이 하루 횟수 제한이라 하루 약 20, 최대 약 30.
 export const COIN = { visit: 8, interact: 3, feed: 2, snack: 1, cleanPoop: 2, cheerReceived: 3 };
@@ -192,6 +194,8 @@ export const SHOP_ITEMS = [
   { id: 'changer', cat: 'object', name: '기저귀 갈이대', desc: '기저귀와 파우더가 놓인 갈이대.', price: 60, unique: true, slot: true },
   { id: 'cleaner', cat: 'family', name: '청소부 햄찌', desc: '6시간에 똥 1개씩 쓸어 줘요(햄찌 1마리분). 햄찌 수만큼 둘 수 있어요.', unique: false },
   { id: 'ticket', cat: 'family', name: '입양권', desc: '아기 햄찌를 가족으로 맞아요. 이름을 지어 주면 성별은 랜덤! 매일 들어오면(젖병이 있으면 분유까지) 무럭무럭 자라요.', unique: false },
+  // 정원 화분(2026-12-09) — 상점에서 안 판다(gardenOnly). 정원에서 꽃을 수확할 때 코인 대신 화분을 고르면 생긴다. 꽃마다 하나
+  ...POT_SEEDS.map((s) => ({ id: `pot_${s}`, cat: 'object', name: `${seedOf(s)?.name ?? s} 화분`, desc: `${seedOf(s)?.emoji ?? '🌸'} 정원에서 직접 키운 ${seedOf(s)?.name ?? '꽃'}. 햄찌가 가끔 꽃 향기를 맡으러 와요.`, price: 0, unique: true, slot: true, gardenOnly: true })),
 ];
 export const SHOP_TABS = [{ id: 'wear', label: '드레스룸' }, { id: 'seed', label: '씨앗' }, { id: 'home', label: '집·바퀴·침대' }, { id: 'object', label: '물건' }, { id: 'wall', label: '벽지' }, { id: 'floor', label: '바닥' }, { id: 'door', label: '문' }, { id: 'bg', label: '배경' }, { id: 'hp', label: '홈피 스킨' }, { id: 'family', label: '가족' }];
 export const itemOf = (id) => SHOP_ITEMS.find((i) => i.id === id);
@@ -226,7 +230,7 @@ export function planWear(u, outfit, baby = false) {
   return { ok: true, outfit: want };
 }
 // 지금 팔고 있나 — retired(상점 정리로 판매 종료, 이미 산 것은 그대로 쓰고 상점에도 '가진 것'으로 보인다) · month(그 달(KST)에만 판매) · season(계절 이벤트 기간에만 판매, lib/seasonEvent.js)
-export const onSale = (it, now = Date.now()) => !!it && !it.retired && !it.dexOnly && (!it.month || kstYmd(now).m === it.month) && (!it.season || inSeason(it.season, now));
+export const onSale = (it, now = Date.now()) => !!it && !it.retired && !it.dexOnly && !it.gardenOnly && (!it.month || kstYmd(now).m === it.month) && (!it.season || inSeason(it.season, now));
 // 상점 목록: 파는 것 + 이미 가진 것(판매가 끝났어도 놓기/치우기·적용은 해야 하니까)
 export const SKIN_OF = ['house', 'wheel', 'bed'];   // 모양을 바꿀 수 있는 물건
 const skinCatOf = (i) => (i.cat === 'skin' ? i.of : SKIN_OF.includes(i.id) ? i.id : null);

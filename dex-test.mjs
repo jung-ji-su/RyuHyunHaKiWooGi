@@ -22,9 +22,9 @@ const u2 = { ...u, dex: p1.dex };
 ck('같은 보상 두 번 불가', planClaim(u2, pu, 'wear:half').error === 'done' && planClaim(u2, pu, 'wear:full').error === 'not_yet');
 ck('칭호 목록·표시 칭호(얻지 않은 칭호는 표시 안 함)', titlesOf(u2).join() === '멋쟁이 햄찌' && shownTitle(u2) === '멋쟁이 햄찌' && shownTitle({ ...u2, dex: { ...p1.dex, title: '비밀 탐정' } }) === '');
 // 전부 채우기
-const full = { stage: 3, ownedItems: [...wear, ...deco], garden: { bloomed: Object.fromEntries(dexList('flower').map((k) => [k, 1])) }, walk: { n: Object.fromEntries(dexList('walk').map((k) => [k, 1])) }, dex: { eggs: [...EGG_IDS], got: {} },
+const full = { stage: 3, ownedItems: [...wear, ...deco], garden: { bloomed: Object.fromEntries([...dexList('flower'), ...dexList('rare').filter((k) => !k.startsWith('mut:'))].map((k) => [k, 1])), mut: { gold: 1, giant: 2 } }, walk: { n: Object.fromEntries(dexList('walk').map((k) => [k, 1])) }, dex: { eggs: [...EGG_IDS], got: {} },
   pets: ['#a9a29b', '#e89a4e', '#f3c88c', '#8a6248', '#9a6ac4', '#f2f0ea', '#6f6a66', '#c9b8a6', '#d9a06a'].map((c, i) => ({ id: 'p' + i, name: 'x', fur: { c } })) };
-ck('다 채우면 분야마다 절반·전부 + 마스터 = 13개(꽃 포함)', DEX_CATS.every((c) => dexProgress(c.id, full).ratio === 1) && claimable(full).length === 13 && dexList('flower').length === 9);
+ck('다 채우면 분야마다 절반·전부 + 마스터 = 15개(꽃·특별한 꽃 포함)', DEX_CATS.every((c) => dexProgress(c.id, full).ratio === 1) && claimable(full).length === 15 && dexList('rare').length === 6 && dexList('flower').length === 9);
 const pm = planClaim(full, null, 'master');
 ck('마스터: 트로피가 소유품에 + 100코인', pm.ok && pm.ownedItems.includes(MASTER.item) && pm.claim.coin === 100);
 ck('트로피는 상점에서 못 산다, 그림 크기 = DIM', !onSale(SHOP_ITEMS.find((i) => i.id === 'dex_trophy')) && !planPurchase({ coins: 999, ownedItems: [] }, 'dex_trophy', '', '2026-12-09').ok && DIM.dex_trophy[0] === OBJ_SIZE.dex_trophy[0] * 2 && DIM.dex_trophy[1] === OBJ_SIZE.dex_trophy[1] * 2);

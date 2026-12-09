@@ -755,27 +755,43 @@ const gstrip = (u) => { const c = { ...u }; delete c.giftSent; delete c.giftPend
 }
 
 
-// ── 정원(2026-12-09): 씨앗 구매·심기·물주기(상대 포함)·수확 트랜잭션 ──
+// ── 정원(2026-12-09, 2차 1.0.249): 씨앗·심기·물주기(상대 포함)·벌레 잡기·손님·수확/화분 트랜잭션 ──
 {
-  const { buySeed, plantSeed, waterPlot, harvestPlot, harvestCoinOf } = await import('./src/lib/garden.js');
-  const T = '2026-12-09';
+  const { buySeed, plantSeed, waterPlot, harvestPlot, harvestCoinOf, catchPest, catchGuest, pestOf, weatherOf, addDays } = await import('./src/lib/garden.js');
+  let T = '2026-12-09'; while (weatherOf(T) !== 'sun') T = addDays(T, 1);
   await reset({ coins: 30, stage: 2 });
   const bb = await Promise.all([1, 2, 3].map(() => buySeed(db, ref, U, 'sunflower', 1))); m = await mine();
   check('씨앗 동시 3번(코인 30, 15씩): 2개만, 코인 0', bb.filter((x) => x.ok).length === 2 && m.coins === 0 && m.garden.seeds.sunflower === 2, JSON.stringify(m.garden));
-  const pp = await Promise.all([1, 2, 3].map(() => plantSeed(db, ref, U, 0, 'sunflower', T))); m = await mine();
-  check('같은 칸 동시 심기 3번: 1번만, 씨앗 1 남음', pp.filter((x) => x.ok).length === 1 && m.garden.seeds.sunflower === 1 && m.garden.plots[0].seed === 'sunflower');
-  const ww = await Promise.all([1, 2, 3].map(() => waterPlot(db, ref, U, U, 0, T))); m = await mine();
-  check('물주기 동시 3번: 하루 1번(+1)', ww.filter((x) => x.ok).length === 1 && m.garden.plots[0].pts === 1);
+  const pp = await Promise.all([1, 2, 3].map(() => plantSeed(db, ref, U, 5, 'sunflower', T))); m = await mine();
+  check('6번째 칸 동시 심기 3번: 1번만, 씨앗 1 남음', pp.filter((x) => x.ok).length === 1 && m.garden.seeds.sunflower === 1 && m.garden.plots[5].seed === 'sunflower');
+  const ww = await Promise.all([1, 2, 3].map(() => waterPlot(db, ref, U, U, 5, T, { rnd: [0.9, 0.9] }))); m = await mine();
+  check('물주기 동시 3번: 하루 1번(+1)', ww.filter((x) => x.ok).length === 1 && m.garden.plots[5].pts === 1);
   const before = (await getDoc(ref)).data()['현하'];
-  r = await waterPlot(db, ref, U, '현하', 0, T); m = await mine();
+  r = await waterPlot(db, ref, U, '현하', 5, T, { rnd: [0.9, 0.9] }); m = await mine();
   const after = (await getDoc(ref)).data()['현하'];
-  check('상대가 내 정원에 물주기: 둘이 같이 +1, 씨앗·코인 그대로', r.ok && r.both && m.garden.plots[0].pts === 2 && m.garden.seeds.sunflower === 1 && m.coins === 0);
+  check('상대가 내 정원에 물주기: 둘이 같이 +1, 방문 기록, 씨앗·코인 그대로', r.ok && r.both && m.garden.plots[5].pts === 2 && m.garden.plots[5].vis?.who === '현하' && m.garden.seeds.sunflower === 1 && m.coins === 0);
   check('물 준 사람(상대) 문서 무변화', JSON.stringify(before) === JSON.stringify(after));
-  r = await harvestPlot(db, ref, U, 0, 0.9);
+  r = await harvestPlot(db, ref, U, 5, { today: T });
   check('덜 자란 꽃은 수확 불가', !r.ok && r.error === 'not_yet');
-  await updateDoc(ref, { [U + '.garden.plots']: [{ ...m.garden.plots[0], pts: 4 }, null, null, null] });
-  const hh = await Promise.all([1, 2, 3].map(() => harvestPlot(db, ref, U, 0, 0.9))); m = await mine();
-  check('수확 동시 3번: 1번만, 코인 +' + harvestCoinOf('sunflower') + ', 도감 1, 칸 비움', hh.filter((x) => x.ok).length === 1 && m.coins === harvestCoinOf('sunflower') && m.garden.bloomed.sunflower === 1 && m.garden.plots[0] === null, JSON.stringify(m.garden));
+  // 벌레: 다음 날 벌레가 붙는 키로 심어 두고 상대가 동시에 3번 잡기
+  let bk = ''; for (let i = 0; i < 5000 && !bk; i++) { const k = 'q' + i; if (pestOf({ seed: 'rose', k, at: T, pts: 0 }, addDays(T, 1))) bk = k; }
+  const T1 = addDays(T, 1);
+  await updateDoc(ref, { [U + '.garden.plots']: [{ seed: 'rose', k: bk, at: T, pts: 1, last: T, w: { day: '', by: [] }, clr: '', rain: '', mut: '' }, null, null, null, null, m.garden.plots[5]] });
+  const meBefore = JSON.stringify({ ...(await mine()), garden: null });
+  const cc = await Promise.all([1, 2, 3].map(() => catchPest(db, ref, U, '현하', 0, T1)));
+  const h = (await getDoc(ref)).data()['현하']; m = await mine();
+  check('벌레 동시 3번 잡기: 1번만, 잡은 사람 +1코인', cc.filter((x) => x.ok).length === 1 && h.coins === (before.coins ?? 0) + 1 && h.garden.pc.n === 1 && m.garden.plots[0].clr === T1);
+  check('남의 벌레 잡기: 주인 문서는 garden.plots만 바뀜', JSON.stringify({ ...m, garden: null }) === meBefore && m.garden.seeds.sunflower === 1);
+  // 손님 하루 3번(동시 5번)
+  const gg = await Promise.all([1, 2, 3, 4, 5].map(() => catchGuest(db, ref, U, 'butterfly', T))); m = await mine();
+  check('손님 동시 5번: 3번만, 나비 +2씩', gg.filter((x) => x.ok).length === 3 && m.coins === 6 && m.garden.gst.n === 3);
+  // 수확: 코인 / 화분
+  await updateDoc(ref, { [U + '.garden.plots']: [null, null, null, null, null, { ...m.garden.plots[5], pts: 4 }] });
+  const hh = await Promise.all([1, 2, 3].map(() => harvestPlot(db, ref, U, 5, { today: T, rnd: 0.9 }))); m = await mine();
+  check('수확 동시 3번: 1번만, 코인 +' + harvestCoinOf('sunflower') + ', 도감 1, 칸 비움', hh.filter((x) => x.ok).length === 1 && m.coins === 6 + harvestCoinOf('sunflower') && m.garden.bloomed.sunflower === 1 && m.garden.plots[5] === null, JSON.stringify(m.garden));
+  await updateDoc(ref, { [U + '.garden.plots']: [{ seed: 'monster', k: 'x', at: T, pts: 8, last: T, w: { day: '', by: [] }, clr: '', rain: '', mut: '' }, null, null, null, null, null] });
+  const c0 = m.coins, po = await Promise.all([1, 2, 3].map(() => harvestPlot(db, ref, U, 0, { pot: true, today: T, rnd: 0.9 }))); m = await mine();
+  check('화분 만들기 동시 3번: 1번만, 코인 그대로, 소유품 pot_monster 하나', po.filter((x) => x.ok).length === 1 && m.coins === c0 && m.ownedItems.filter((x) => x === 'pot_monster').length === 1);
 }
 
 console.log(out.join('\n'));

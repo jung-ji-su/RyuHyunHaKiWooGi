@@ -4,6 +4,7 @@
 // 저장: <유저>.village.pos = { [물건 id]: { c: 칸 번호 | 없음, f: 0|1(좌우반전) } }. c가 없거나 못 쓰면 기본 칸 → 빈 칸 순서.
 
 // 2026-12-08: 아기 용품이 늘어 5줄 → 6줄(칸 번호 = 줄×4+열이라 예전 저장 칸은 그대로, 맨 아래 줄 20~23이 새로 생김)
+import { POT_ITEM_IDS } from './potIds.js';
 export const COLS = 4, ROWS = 6, CELLS = COLS * ROWS;
 // 예전 자동 배치 자리와 비슷한 기본 칸(줄×4+열)
 export const DEFAULT_CELL = {
@@ -20,6 +21,7 @@ export const DEFAULT_CELL = {
   family_frame: 17,
   // 2026-12-09 계절 한정(한 철에 하나씩이라 겹칠 일이 적다, 차 있으면 빈 칸)
   snowman: 15, yut: 9, choco_box: 13, candy_jar: 13, sakura_pot: 4, jack_lantern: 16, songpyeon: 1,
+  ...Object.fromEntries(POT_ITEM_IDS.map((id) => [id, 12])),   // 2026-12-09 정원 화분(차 있으면 빈 칸)
   dex_trophy: 18,   // 도감 보상 트로피   // 2026-12-08 가족 액자
 };
 export const isGridItem = (id) => id !== 'fence' && id in DEFAULT_CELL;
