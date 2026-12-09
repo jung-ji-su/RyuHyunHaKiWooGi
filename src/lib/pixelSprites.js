@@ -774,10 +774,35 @@ function wheelGold(f = 0, busy = false, p = PAL.햄찌) {
   return s;
 }
 
-function bedNap(s, p) {   // 베개에 머리를 대고 자는 햄찌(이불은 위층이 덮는다)
+// 베개 위에서 자는 햄찌(2026-12-09 개편): 머리를 베개 크기에 맞게 키우고(예전 반지름 3.6 → 5.2) 감은 눈·볼터치.
+// 몸은 이불 속 — 이불 위층(bedBlanket)이 목까지 덮고 숨 쉬듯 오르내린다.
+function bedNap(s, p) {
   const pet = new S(42, 34);
-  pet.ell(12, 16, 3.6, 3.2, p.b).ell(11, 13, 1.3, 1.3, p.b).ell(14.5, 13.5, 1.3, 1.3, p.b).px([[10, 16], [11, 16]], C.k).set(13, 17, C.pink); acc(pet, p, 12.5, 12, [[10, 16], [11, 16]]);
-  s.blit(pet.outline(C.ink).rim(p.b, p.d));
+  pet.ell(8.4, 11.6, 1.9, 1.9, p.b).ell(15.8, 11.2, 1.9, 1.9, p.b).ell(12, 15.6, 5.2, 4.6, p.b).rim(p.b, p.d);   // 그늘은 눈·코 그리기 전에(눈 둘레에 얼룩이 안 생기게)
+  pet.px([[8, 11], [16, 11]], C.pink).ell(12.2, 18, 2.6, 1.6, p.l)
+    .px([[8, 15], [9, 16], [10, 16], [13, 16], [14, 16], [15, 15]], C.k)   // 감은 눈(아래로 휜 선)
+    .px([[7, 17], [16, 17]], '#ff9fb4').set(12, 17, C.pink);
+  acc(pet, p, 12, 11, [[8, 15], [9, 15], [10, 15], [13, 15], [14, 15], [15, 15]]);
+  s.blit(pet.outline(C.ink));
+}
+// 자는 동안의 이불: 턱 밑까지 끌어올리고(왼쪽 x 13까지) 몸 자리가 볼록, 프레임마다 숨쉬기(0 → 1 → 0)
+function bedBlanket(f, c, light, ink = C.ink, pattern = null) {   // 따로 그려 테두리까지 친 이불 조각(위층에 blit)
+  const br = [0, 0.8, 0.3][f % 3], t = new S(42, 34);
+  t.rect(13, 19, 5, 7, c).ell(25, 20, 10.5, 2.8 + br, c).rect(16, 20, 20, 6, c);
+  pattern?.(t);
+  t.rect(13, 19, 5, 1, light);
+  for (let x = 18; x < 33; x++) { for (let y = 0; y < 34; y++) if (t.get(x, y)) { t.set(x, y, light); break; } }   // 이불 윗선 하이라이트
+  return t.outline(ink);
+}
+// 크게 떠오르는 z(4·5·6칸, 흰 테두리로 어디서든 보이게)
+function zzzBig(s, f, pts, c) {
+  pts.forEach(([x, y], i) => {
+    if (f % 3 < i) return;
+    const n = 4 + i, z = new S(s.w, s.h);
+    z.rect(x, y, n, 1, c).rect(x, y + n - 1, n, 1, c);
+    for (let k = 1; k < n - 1; k++) z.set(x + n - 1 - k, y + k, c);
+    s.blit(z.outline(C.w));
+  });
 }
 function bedBase(f = 0, busy = false, p = PAL.햄찌) {   // 캐노피 침대(공주님): 레이스 커튼 주름 + 하트 이불 무늬 + 폭신한 베개
   const s = new S(42, 34), b = new S(42, 34), top = new S(42, 34);
@@ -792,9 +817,9 @@ function bedBase(f = 0, busy = false, p = PAL.햄찌) {   // 캐노피 침대(�
   top.only(O.heart, (x, y) => y > 18 && y === 25, O.heartD);
   top.outline(C.ink);
   s.blit(b);
-  if (busy) bedNap(s, p);
+  if (busy) { bedNap(s, p); top.blit(bedBlanket(f, O.heart, '#ffd0e0')); }
   s.blit(top);
-  if (busy) zzz(s, f, [[16, 8], [20, 6], [24, 4]], O.blanketD);
+  if (busy) zzzBig(s, f, [[19, 7], [24, 3], [30, 0]], '#6d5bd0');
   return s;
 }
 function bedWood(f = 0, busy = false, p = PAL.햄찌) {   // 원목 침대: 높은 머리판·발판 + 파란 체크 이불
@@ -808,9 +833,9 @@ function bedWood(f = 0, busy = false, p = PAL.햄찌) {   // 원목 침대: 높�
   top.rect(16, 19, 20, 1, C.w);
   top.outline(C.ink);
   s.blit(b);
-  if (busy) bedNap(s, p);
+  if (busy) { bedNap(s, p); top.blit(bedBlanket(f, H.check, C.w, C.ink, (t) => t.only(H.check, (x, y) => (Math.floor((x - 16) / 2) + Math.floor((y - 19) / 2)) % 2 === 0, H.checkL))); }
   s.blit(top);
-  if (busy) zzz(s, f, [[16, 8], [20, 6], [24, 4]], '#5b8fd6');
+  if (busy) zzzBig(s, f, [[19, 7], [24, 3], [30, 0]], '#3f6fc0');
   return s;
 }
 function bedCloud(f = 0, busy = false, p = PAL.햄찌) {   // 구름 침대: 몽실 구름 위 베개·이불. 자는 동안 위아래로 둥실(한 칸)
@@ -824,10 +849,10 @@ function bedCloud(f = 0, busy = false, p = PAL.햄찌) {   // 구름 침대: 몽
   top.outline('#b06a8a');
   s.ell(21, 32.5, 13, 1.3, '#dfe8f5');   // 바닥에 비친 옅은 그림자
   s.blit(b);
-  if (busy) { const pet = new S(42, 34); bedNap(pet, p); s.blit(pet, 0, oy); }
+  if (busy) { const pet = new S(42, 34); bedNap(pet, p); s.blit(pet, 0, oy); top.blit(bedBlanket(f, H.pastel, '#ffe6f0', '#b06a8a'), 0, oy); }
   s.blit(top);
   for (const [x, y] of [[4, 9], [38, 12], [33, 4]]) s.px([[x, y - 1], [x - 1, y], [x + 1, y], [x, y + 1]], '#ffe57a').set(x, y, C.w);
-  if (busy) zzz(s, f, [[16, 8], [20, 6], [24, 4]], '#8aa6cf');
+  if (busy) zzzBig(s, f, [[19, 7], [24, 3], [30, 0]], '#6d86c0');
   return s;
 }
 function bedHeart(f = 0, busy = false, p = PAL.햄찌) {   // 하트 침대: 빨간 하트 머리판 + 하트 무늬 이불. 자는 동안 작은 하트가 퐁퐁
@@ -840,9 +865,10 @@ function bedHeart(f = 0, busy = false, p = PAL.햄찌) {   // 하트 침대: 빨
   for (const [x, y] of [[19, 21], [25, 23], [31, 21]]) top.px([[x, y], [x + 2, y], [x, y + 1], [x + 1, y + 1], [x + 2, y + 1], [x + 1, y + 2]], '#ffd0d8');
   top.outline(C.ink);
   s.blit(b);
-  if (busy) bedNap(s, p);
+  if (busy) { bedNap(s, p); top.blit(bedBlanket(f, H.hred, H.hredL)); }
   s.blit(top);
-  if (busy) { const t = f % 3; [[18, 9], [23, 6], [28, 3]].forEach(([x, y], i) => { if (t >= i) { const h = new S(42, 34); heartAt(h, x, y - 2, 2.2, H.hredL); s.blit(h.outline('#a02040')); } }); }
+  if (busy) zzzBig(s, f, [[19, 7], [24, 3], [30, 0]], '#c0305a');
+  if (busy) { const t = f % 3; [[34, 12], [38, 8], [35, 4]].forEach(([x, y], i) => { if (t >= i) { const h = new S(42, 34); heartAt(h, x, y - 2, 2.2, H.hredL); s.blit(h.outline('#a02040')); } }); }
   return s;
 }
 const HOME_SKINS = { house: houseBase, wheel: wheelBase, bed: bedBase, house_log: houseLog, house_mushroom: houseMushroom, house_castle: houseCastle, wheel_wood: wheelWood, wheel_neon: wheelNeon, wheel_gold: wheelGold, bed_wood: bedWood, bed_cloud: bedCloud, bed_heart: bedHeart };
