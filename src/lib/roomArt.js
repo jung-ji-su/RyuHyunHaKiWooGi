@@ -253,9 +253,11 @@ export function roomGeometry(W, H, room, frameRight = false) {
   // 문: 왼쪽 벽, 집(왼쪽 끝)에 안 가리게 집과 모서리 사이. 창: 오른쪽 벽 대부분(산 배경이 잘 보이게).
   const door = { x0: Math.round(w * 0.39), x1: Math.round(w * 0.49),   // 2026-12-08: 커진 액자 자리를 비키려고 모서리 쪽으로
     h: Math.round(Math.min(cy * 0.8, 40)) };
-  const win = { u0: Math.round(w * (frameRight ? 0.29 : 0.06)), u1: Math.round(w * 0.45), h0: Math.round(cy * 0.2), h1: Math.round(Math.max(cy * 0.2 + 14, cy - 3)) };
+  // 농장 문(2026-12-09): 오른쪽 벽, 가운데 모서리 바로 옆(맨 끝은 쳇바퀴에 가려서) — 창은 그 너머부터. 액자를 오른쪽 벽에 걸면 액자는 문과 창 사이
+  const farm = { u0: Math.round(w * 0.025), u1: Math.round(w * 0.125), h: Math.round(Math.min(cy * 0.8, 40)) };
+  const win = { u0: Math.round(w * (frameRight ? 0.32 : 0.155)), u1: Math.round(w * (frameRight ? 0.47 : 0.45)), h0: Math.round(cy * 0.2), h1: Math.round(Math.max(cy * 0.2 + 14, cy - 3)) };
   const pic = { x0: Math.round(w * 0.08), x1: Math.round(w * 0.2), h0: Math.round(cy * 0.62), h1: Math.round(cy * 0.88) };
-  return { w, h, M, cy, s, door, win, pic };
+  return { w, h, M, cy, s, door, win, pic, farm };
 }
 // 창문 유리 영역의 화면 박스(px) — 이 뒤에 하늘(SkyArt)을 깐다
 export function windowBox(g) {
@@ -267,11 +269,23 @@ export function windowBox(g) {
 const PIC = pal('#8A5A33', '#BFE3FB', '#7DBA6E', '#F2C94C', '#5E9E4E');
 const WIN = pal('#F4EFE6', '#CFC6B6', '#B8AE9C');
 const BASE = pal('#7D5F43', '#97775A', '#5E4631');
+// 농장 문 — 초록 칠 나무문, 위쪽 반달 창, 새싹 그림, 놋쇠 손잡이
+const FD = pal('#5e9e4e', '#4a8040', '#a6e08a', '#3b2a1c', '#e7c35a', '#cfeafb');
+function farmDoorAt(x, y, w, h) {
+  if (x === 0 || x === w - 1 || y === 0) return FD[3];
+  const cx = (w - 1) / 2, top = Math.floor(h * 0.24), mx = Math.round(cx);
+  if (y <= top && Math.hypot(x - cx, y - top) < w * 0.34) return y === top || Math.abs(x - cx) < 0.6 ? FD[3] : FD[5];
+  if (y === Math.floor(h * 0.56) && x === 2) return FD[4];
+  const sy = Math.floor(h * 0.38);
+  if ((x === mx && y >= sy && y <= sy + 4) || (y === sy + 1 && (x === mx - 1 || x === mx - 2)) || (y === sy && x === mx + 1) || (y === sy - 1 && x === mx + 2)) return FD[2];
+  if (y === Math.floor(h * 0.5) || y === Math.floor(h * 0.8)) return FD[1];
+  return (x + Math.floor(y / 7)) % 4 === 0 ? FD[1] : FD[0];
+}
 const FENCE = pal('#E9D6B0', '#CDB48A', '#D8C096');
 
 // 방 전체를 ImageData에 칠한다. look = { wall, floor, door }, fence = 울타리를 샀나
 export function paintRoom(img, g, look, fence = false) {
-  const { w, h, M, cy, s, door, win, pic } = g, d = img.data;
+  const { w, h, M, cy, s, door, win, pic, farm } = g, d = img.data;
   const wallF = pick(WALLS, look.wall), floorF = pick(FLOORS, look.floor), doorF = pick(DOORS, look.door);
   const dw = door.x1 - door.x0;
   for (let y = 0; y < h; y++) {
@@ -288,6 +302,7 @@ export function paintRoom(img, g, look, fence = false) {
           else if (px === pw - 3 && py === 2) c = PIC[3];
           else c = py > ph * 0.6 + (px % 5 < 2 ? -1 : 0) ? (py > ph * 0.75 ? PIC[4] : PIC[2]) : PIC[1];
         }
+        if (!c && !left && farm && u >= farm.u0 && u < farm.u1 && lev < farm.h) c = farmDoorAt(u - farm.u0, farm.h - 1 - lev, farm.u1 - farm.u0, farm.h);
         if (!c && !left && u >= win.u0 && u < win.u1 && lev >= win.h0 - 2 && lev < win.h1) {
           const fu = u - win.u0, fl = lev - win.h0, mu = Math.floor((win.u0 + win.u1) / 2) - win.u0, ml = Math.floor((win.h1 - win.h0) / 2);
           if (fl < 0) c = WIN[2];                                                 // 창턱
@@ -295,7 +310,7 @@ export function paintRoom(img, g, look, fence = false) {
           else if (fu === mu || fl === ml) c = WIN[0];                             // 창살
           else { c = [255, 255, 255]; alpha = mod(fu + fl, 13) < 2 ? 60 : 0; }     // 유리(뒤의 하늘이 보인다) + 반사광
         }
-        if (!c && fence && lev < 8 && !(left && x >= door.x0 - 1 && x <= door.x1)) {
+        if (!c && fence && lev < 8 && !(left && x >= door.x0 - 1 && x <= door.x1) && !(!left && farm && u >= farm.u0 - 1 && u <= farm.u1)) {
           const m = mod(u, 5);
           if (lev === 3) c = FENCE[2];
           else if (m < 2 && (lev < 7 || m === 0)) c = m === 1 ? FENCE[1] : FENCE[0];

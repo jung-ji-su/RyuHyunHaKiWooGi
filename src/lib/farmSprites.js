@@ -1,0 +1,152 @@
+// 햄찌 농장 도트 그림(2026-12-09) — 채소 8종(24×32, 씨앗·싹·자라는 중·다 익음 + 시듦·죽음), 창고 아이콘(16×16), 농부 햄찌(40×34), 표지판.
+// 엔진은 pixelSprites의 S(PixCanvas), 시듦·죽음 색 바꾸기는 정원 그림(plantKit)의 dryOf/deadOf를 그대로 쓴다.
+import { PixCanvas as S, pixUrl } from './pixelSprites.js';
+import { plantKit } from './plantArt.js';
+
+const K = plantKit(S);
+export const VEG_W = 24, VEG_H = 32;
+const W = 24, H = 32, CX = 12, GY = 31;
+const C = {
+  ink: '#3a2618', w: '#ffffff', soil: '#8a5a3b', soilD: '#6b4429',
+  g: '#5cb85c', gD: '#3e8e41', gL: '#86d06a', stem: '#4fa04a',
+  car: '#f28a2e', carD: '#c9631a', oni: '#e9c27a', oniD: '#c79a4e', oniL: '#f7e3b5',
+  pot: '#c9a066', potD: '#9c7442', rice: '#e9c84a', riceD: '#c4a12a', riceG: '#9bc85a',
+  tom: '#e0344b', tomD: '#a81f33', tomL: '#ff8a97', stake: '#b08a5a',
+  sp: '#9b4f8f', spD: '#6e3266', corn: '#ffd23f', cornD: '#e0a81c', husk: '#9fcf6a', silk: '#c7843c',
+  cab: '#a6e08a', cabD: '#6fb85a', cabL: '#d8f5c4', fl: '#fff6c8',
+  fur: '#e89a4e', furD: '#c77a33', furL: '#fbe8cc', pink: '#f29aa8', k: '#1b1412',
+  denim: '#4f7fc0', denimD: '#3a5f96', straw: '#f0cf6a', strawD: '#c9a23a', band: '#d8574a', gold: '#ffd23f', goldD: '#c9961a',
+  bandana: '#5cb85c', can: '#7fb6e6', canD: '#4f86b8', wood: '#c9925a', woodD: '#9c6a3c', woodL: '#e2b37c',
+};
+const mound = (s, col = '#e9d3a2') => { s.ell(CX, GY + 0.5, 5, 2.2, C.soil).ell(CX, GY - 0.6, 3.2, 1.2, C.soilD); s.px([[CX - 1, GY - 2], [CX, GY - 2], [CX, GY - 3]], col); return s; };
+const dirt = (s, rx = 6) => s.ell(CX, GY + 0.5, rx, 2, C.soil).ell(CX, GY - 0.3, rx - 2, 1, C.soilD);
+const leaf = (s, x, y, rx, ry, c = C.g) => s.ell(x, y, rx, ry, c);
+const blade = (s, x0, y0, x1, y1, c = C.g) => s.line(x0, y0, x1, y1, c);
+const SEED_COL = { carrot: '#e9b06a', onion: '#2f2a26', potato: '#c9a066', rice: '#e9c84a', tomato: '#f2d48a', sweet_potato: '#9b4f8f', corn: '#ffd23f', cabbage: '#3a3530' };
+
+function sprout(id) {
+  const s = new S(W, H);
+  dirt(s, 5);
+  if (id === 'rice' || id === 'onion' || id === 'corn') { blade(s, CX, GY - 1, CX - 2, GY - 7); blade(s, CX + 1, GY - 1, CX + 2, GY - 8, C.gL); blade(s, CX, GY - 1, CX, GY - 6); return s.outline(C.ink); }
+  s.line(CX, GY - 1, CX, GY - 5, C.stem); leaf(s, CX - 2.5, GY - 5, 2.4, 1.3); leaf(s, CX + 2.5, GY - 6, 2.4, 1.3, C.gL);
+  return s.outline(C.ink).rim(C.g, C.gD);
+}
+function grow(id) {
+  const s = new S(W, H);
+  dirt(s);
+  switch (id) {
+    case 'carrot': for (const [x, y] of [[-4, -10], [-1, -13], [2, -12], [5, -9]]) { blade(s, CX, GY - 1, CX + x, GY + y); leaf(s, CX + x, GY + y, 1.6, 1.4, x % 2 ? C.gL : C.g); } break;
+    case 'onion': for (const [x, y] of [[-3, -13], [0, -16], [3, -12]]) { blade(s, CX, GY - 1, CX + x, GY + y, C.g); blade(s, CX + 1, GY - 1, CX + x + 1, GY + y, C.gL); } s.ell(CX, GY - 1, 2.2, 1.5, C.oniL); break;
+    case 'potato': leaf(s, CX - 4, GY - 6, 3.6, 2.6); leaf(s, CX + 4, GY - 7, 3.6, 2.6, C.gL); leaf(s, CX, GY - 10, 3.8, 3); break;
+    case 'rice': for (let k = -4; k <= 4; k += 2) { blade(s, CX + k * 0.3, GY - 1, CX + k, GY - 15 + Math.abs(k), k % 4 ? C.gL : C.g); } break;
+    case 'tomato': s.rect(CX + 3, GY - 18, 1, 18, C.stake); s.line(CX, GY - 1, CX, GY - 14, C.stem); leaf(s, CX - 3, GY - 8, 2.8, 1.6); leaf(s, CX + 1, GY - 12, 2.6, 1.5, C.gL); s.ell(CX - 2, GY - 11, 1.4, 1.4, '#9bd36a'); break;
+    case 'sweet_potato': for (const [x, y] of [[-6, -4], [-2, -7], [3, -5], [6, -3]]) { s.ell(CX + x, GY + y, 2.2, 1.9, x > 0 ? C.gL : C.g); } s.line(CX - 7, GY - 2, CX + 7, GY - 2, C.spD); break;
+    case 'corn': s.rect(CX - 1, GY - 17, 2, 17, C.stem); for (const [x, y, r] of [[-1, -6, -5], [1, -10, 5], [-1, -14, -4]]) blade(s, CX + x, GY + y, CX + r, GY + y - 3, C.g); break;
+    case 'cabbage': leaf(s, CX - 4, GY - 4, 3.5, 2.6, C.cabD); leaf(s, CX + 4, GY - 4, 3.5, 2.6, C.cabD); s.ell(CX, GY - 6, 3.8, 3.4, C.cab); break;
+    default: leaf(s, CX, GY - 6, 4, 3);
+  }
+  return s.outline(C.ink).rim(C.g, C.gD).rim(C.gL, C.g);
+}
+function ripe(id) {
+  const s = new S(W, H);
+  switch (id) {
+    case 'carrot':
+      for (const [x, y] of [[-5, -13], [-2, -17], [1, -16], [4, -14], [6, -10]]) { blade(s, CX, GY - 6, CX + x, GY + y); leaf(s, CX + x, GY + y, 1.8, 1.5, x % 2 ? C.gL : C.g); }
+      dirt(s, 7); s.ell(CX, GY - 3, 3.2, 4, C.car).px([[CX - 1, GY - 4], [CX + 1, GY - 2]], C.carD).set(CX - 2, GY - 5, '#ffb070'); break;
+    case 'onion':
+      for (const [x, y] of [[-4, -16], [0, -19], [4, -15]]) { blade(s, CX, GY - 6, CX + x, GY + y); blade(s, CX + 1, GY - 6, CX + x + 1, GY + y, C.gL); }
+      dirt(s, 7); s.ell(CX, GY - 3, 4.2, 3.8, C.oni).px([[CX - 2, GY - 4], [CX + 2, GY - 3], [CX, GY - 1]], C.oniD).set(CX - 1, GY - 5, C.oniL).px([[CX, GY - 7], [CX, GY - 8]], C.oniD); break;
+    case 'potato':
+      leaf(s, CX - 5, GY - 9, 4, 3); leaf(s, CX + 5, GY - 10, 4, 3, C.gL); leaf(s, CX, GY - 14, 4.4, 3.4);
+      for (const [x, y] of [[-4, -15], [2, -17], [6, -12]]) s.px([[CX + x, GY + y - 1], [CX + x - 1, GY + y], [CX + x + 1, GY + y], [CX + x, GY + y + 1]], C.fl).set(CX + x, GY + y, C.corn);
+      dirt(s, 8); for (const [x, y] of [[-4, -2], [0, -1], [4, -2]]) s.ell(CX + x, GY + y, 2.4, 2, C.pot).set(CX + x - 1, GY + y - 1, C.potD); break;
+    case 'rice':
+      dirt(s, 7);
+      for (let k = -4; k <= 4; k += 2) { const tx = CX + k * 1.3, ty = GY - 18 + Math.abs(k) * 0.6; blade(s, CX + k * 0.3, GY - 1, tx, ty, C.riceG); for (let j = 0; j < 4; j++) s.ell(tx + (k >= 0 ? j * 0.7 : -j * 0.7), ty + j * 1.5, 1.1, 0.9, j % 2 ? C.riceD : C.rice); }
+      break;
+    case 'tomato':
+      s.rect(CX + 4, GY - 22, 1, 22, C.stake); s.line(CX, GY - 1, CX, GY - 19, C.stem);
+      leaf(s, CX - 4, GY - 10, 3, 1.7); leaf(s, CX + 1, GY - 16, 2.8, 1.6, C.gL); leaf(s, CX - 3, GY - 19, 2.4, 1.4);
+      for (const [x, y] of [[-3, -14], [2, -11], [-1, -7], [3, -18]]) s.ell(CX + x, GY + y, 2, 2, C.tom).set(CX + x - 1, GY + y - 1, C.tomL).set(CX + x, GY + y - 2, C.g);
+      dirt(s, 6); break;
+    case 'sweet_potato':
+      for (const [x, y] of [[-7, -7], [-3, -10], [2, -9], [7, -6]]) s.ell(CX + x, GY + y, 2.6, 2.2, x > 0 ? C.gL : C.g);
+      dirt(s, 8); s.ell(CX - 3, GY - 2, 3.4, 2.2, C.sp).ell(CX + 3, GY - 2, 3, 2, C.sp).px([[CX - 4, GY - 3], [CX + 3, GY - 3]], '#c27ab8').px([[CX - 1, GY - 1], [CX + 5, GY - 1]], C.spD); break;
+    case 'corn':
+      s.rect(CX - 1, GY - 25, 2, 25, C.stem); for (const [x, y, r] of [[-1, -6, -6], [1, -12, 6], [-1, -18, -5]]) blade(s, CX + x, GY + y, CX + r, GY + y - 3);
+      s.ell(CX + 3, GY - 15, 2.3, 4.6, C.corn); for (let j = 0; j < 4; j++) s.set(CX + 3, GY - 18 + j * 2, C.cornD);
+      s.line(CX + 1, GY - 11, CX + 1, GY - 18, C.husk).line(CX + 5, GY - 11, CX + 5, GY - 17, C.husk).px([[CX + 3, GY - 20], [CX + 4, GY - 21], [CX + 2, GY - 21]], C.silk);
+      s.px([[CX - 1, GY - 26], [CX - 2, GY - 27], [CX + 1, GY - 27]], C.riceD); dirt(s, 5); break;
+    case 'cabbage':
+      dirt(s, 9); leaf(s, CX - 6, GY - 4, 4, 3, C.cabD); leaf(s, CX + 6, GY - 4, 4, 3, C.cabD); s.ell(CX, GY - 7, 6.5, 6, C.cab).ell(CX, GY - 8, 4.5, 4.2, C.cabL);
+      s.line(CX, GY - 12, CX, GY - 3, C.cabD).px([[CX - 3, GY - 9], [CX + 3, GY - 9], [CX - 2, GY - 5], [CX + 2, GY - 5]], C.cabD); break;
+    default: s.ell(CX, GY - 6, 5, 5, C.g);
+  }
+  return s.outline(C.ink).rim(C.g, C.gD).rim(C.gL, C.g);
+}
+const make = (id, st) => (st <= 0 ? mound(new S(W, H), SEED_COL[id]).outline(C.ink) : st === 1 ? sprout(id) : st === 2 ? grow(id) : ripe(id));
+export const vegSprite = (id, stage, { dry = false, dead = false } = {}) => pixUrl(`veg:${id}:${stage}:${dead ? 'x' : dry ? 'd' : ''}`, () => { const s = make(id, stage); return dead ? K.deadOf(s) : dry && stage < 3 ? K.dryOf(s) : s; });
+export const vegSizes = () => Object.keys(SEED_COL).flatMap((id) => [0, 1, 2, 3].map((st) => { const s = make(id, st); return { id, st, ok: s.w === W && s.h === H, filled: s.p.some(Boolean) }; }));
+
+// ── 창고 아이콘 16×16 ──
+const ICON = {
+  carrot: (s) => { s.line(4, 12, 10, 5, C.car).ell(9, 7, 2.6, 2.6, C.car).ell(6, 10, 2, 2, C.car).px([[7, 8], [5, 11]], C.carD); s.line(10, 5, 13, 2, C.g).line(11, 5, 14, 4, C.gL).line(10, 4, 11, 1, C.g); },
+  onion: (s) => { s.ell(8, 10, 5, 4.6, C.oni).px([[6, 9], [10, 11], [8, 13]], C.oniD).set(6, 8, C.oniL); s.line(8, 6, 8, 2, C.g).line(9, 6, 10, 2, C.gL); },
+  potato: (s) => { s.ell(8, 9, 6, 4.5, C.pot).px([[5, 8], [10, 10], [8, 7], [11, 8]], C.potD).set(5, 7, '#e2c08a'); },
+  rice: (s) => { s.ell(8, 11, 6, 3.5, '#f7f2e6').ell(8, 10, 4, 1.5, C.w); s.rect(2, 11, 12, 3, '#d8574a').rect(2, 11, 12, 1, '#ee8270'); },
+  tomato: (s) => { s.ell(8, 9, 5.5, 5, C.tom).ell(6, 7, 1.5, 1.2, C.tomL).px([[7, 4], [8, 4], [9, 4], [8, 3], [6, 5], [10, 5]], C.g); },
+  sweet_potato: (s) => { s.ell(8, 9, 6.5, 3.6, C.sp).px([[5, 8], [10, 10], [12, 8]], C.spD).set(5, 7, '#c27ab8').line(14, 9, 15, 10, C.spD); },
+  corn: (s) => { s.ell(8, 8, 3.2, 6.5, C.corn); for (let j = 0; j < 5; j++) s.set(8, 4 + j * 2, C.cornD).set(7, 5 + j * 2, C.cornD); s.line(4, 14, 7, 6, C.husk).line(12, 14, 9, 6, C.husk); },
+  cabbage: (s) => { s.ell(8, 9, 6.5, 6, C.cab).ell(8, 8, 4.4, 4, C.cabL).line(8, 4, 8, 13, C.cabD).px([[5, 7], [11, 7], [6, 11], [10, 11]], C.cabD); },
+};
+export const cropIcon = (id) => pixUrl(`crop:${id}`, () => { const s = new S(16, 16); (ICON[id] ?? ICON.potato)(s); return s.outline(C.ink); });
+
+// ── 농부 햄찌 40×34 ── lv 1 초록 두건 · 2 밀짚모자 · 3 멜빵바지 · 4 장화 · 5 황금 모자. mode: walk | water | idle
+const eye2 = (s, x, y) => s.px([[x, y], [x + 1, y], [x, y + 1], [x + 1, y + 1]], C.k).set(x, y, C.w);
+function farmer(lv, mode, frame, back) {
+  const s = new S(40, 34), b = new S(40, 34), up = mode === 'walk' && frame % 2 ? 1 : 0;
+  b.ell(9.5, 9, 2.8, 2.8, C.fur).ell(22.5, 9, 2.8, 2.8, C.fur).ell(9.5, 9, 1.3, 1.3, C.pink).ell(22.5, 9, 1.3, 1.3, C.pink);
+  b.ell(16, 19, 10.5, 10.5, C.fur);
+  const feetY = 30 - (mode === 'walk' ? (frame % 4 === 1 ? 1 : 0) : 0), feet2 = 30 - (mode === 'walk' ? (frame % 4 === 3 ? 1 : 0) : 0);
+  b.ell(12, feetY, 2.6, 1.3, lv >= 4 ? '#e8b84a' : C.pink).ell(20, feet2, 2.6, 1.3, lv >= 4 ? '#e8b84a' : C.pink);
+  if (!back) {
+    b.ell(16, 22.5, 7, 6.5, C.furL);
+    eye2(b, 11, 12); eye2(b, 19, 12); b.px([[15, 15], [16, 15]], C.pink).px([[15, 16], [16, 16]], C.ink);
+    b.px([[9, 15], [22, 15]], '#f6b7b0');
+  }
+  if (lv >= 3) {   // 멜빵바지
+    b.rect(9, 22, 14, 7, C.denim).rect(10, 17, 3, 5, C.denim).rect(19, 17, 3, 5, C.denim);
+    if (!back) b.rect(13, 21, 6, 4, C.denim).px([[11, 18], [20, 18]], C.gold).rect(14, 23, 4, 2, C.denimD);
+  } else b.rect(9, 24, 14, 2, '#c9925a');   // 허리끈
+  b.outline(C.ink).rim(C.fur, C.furD).rim(C.denim, C.denimD);
+  // 모자
+  const hat = new S(40, 34);
+  if (lv >= 2) {
+    const hc = lv >= 5 ? C.gold : C.straw, hd = lv >= 5 ? C.goldD : C.strawD;
+    hat.ell(16, 7, 11, 2.2, hc).ell(16, 4.5, 6, 3.5, hc).rect(10, 5, 12, 2, lv >= 5 ? '#e0344b' : C.band);
+    hat.px([[8, 7], [12, 8], [20, 8], [24, 7]], hd);
+    if (lv >= 5) hat.px([[16, 2], [15, 3], [17, 3]], C.w);
+  } else hat.rect(9, 5, 14, 3, C.bandana).px([[23, 6], [24, 5], [24, 7]], C.bandana).px([[12, 6], [18, 6]], C.w);
+  hat.outline(C.ink);
+  // 물뿌리개 / 빈손
+  const tool = new S(40, 34);
+  if (mode === 'water') {
+    tool.rect(27, 18, 7, 6, C.can).rect(27, 18, 7, 1, '#cfe6fb').line(34, 20, 38, 16, C.canD).line(34, 21, 38, 17, C.can).line(28, 17, 31, 15, C.canD).line(31, 15, 33, 17, C.canD);
+    tool.ell(25, 20, 2, 2, C.fur);
+  } else if (!back) tool.ell(25.5, 20, 2, 2, C.fur);
+  tool.outline(C.ink);
+  s.blit(b, 0, -up).blit(hat, 0, -up).blit(tool, 0, -up);
+  if (mode === 'water') s.px(frame % 2 ? [[38, 20], [39, 23], [37, 26]] : [[39, 19], [38, 22], [39, 25]], '#5aa9f0');
+  return s;
+}
+export const farmerSprite = (lv = 1, mode = 'idle', frame = 0, back = false) => pixUrl(`farmer:${lv}:${mode}:${frame % 4}:${back ? 1 : 0}`, () => farmer(lv, mode, frame % 4, back));
+
+// ── 길 표지판 34×44 — 나무 기둥 + 화살표 판 세 장(그림만, 글자는 화면에서 얹는다) ──
+export const signpostSprite = () => pixUrl('signpost', () => {
+  const s = new S(34, 44);
+  s.rect(15, 8, 4, 36, C.wood).rect(15, 8, 1, 36, C.woodL).rect(18, 8, 1, 36, C.woodD);
+  const board = (y, left) => { const x0 = left ? 3 : 9; s.rect(x0, y, 22, 6, C.woodL).rect(x0, y + 5, 22, 1, C.woodD); if (left) s.px([[2, y + 2], [2, y + 3], [1, y + 3]], C.woodL); else s.px([[31, y + 2], [31, y + 3], [32, y + 3]], C.woodL); };
+  board(6, true); board(16, false); board(26, false);
+  s.ell(17, 43, 7, 1.5, C.soil);
+  return s.outline(C.ink);
+});

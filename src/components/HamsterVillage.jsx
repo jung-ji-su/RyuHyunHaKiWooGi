@@ -986,7 +986,7 @@ function Cloud({ left, top, s }) {
 // fill: 부모(전체 화면 영역)를 가득 채움. readOnly: 구경 모드(조작 없이 말풍선만). visiting: 구경 중 표시(점선 테두리).
 // care: 내 마을에서만 주는 돌봄 정보 {data, canInteract, feedsLeft, snackLeft, cardPoop, onAction(action, opts)}. 보상·한도 계산은 전혀 없고 전부 onAction(공용 handleAction)으로 위임한다. 구경 모드는 null.
 // poop: 저장된 마을 똥(v2 {ts,gen,cln} 또는 옛 {n,at}). cleaners: 청소부 수(처리량). onPoopClean(생성시각[]): 손으로 치우기(내 마을만, 구경 모드는 null).
-export default function HamsterVillage({ onEgg = null, onFamily = null, family = null, onArcade = null, onUnlock = null, editTick = 0, editOutside = false, breed = null, guest = null, mainAway = false, event = null, season: seasonProp, onPlay = null, tod: todProp = null, onFrameSide = null, babyOutfit = null, stages = null, userName, main, stage, owned, pets, fill = false, readOnly = false, visiting = false, poop = null, cleaners = 0, onPoopClean = null, care = null, look = null, gifts = [], onGift = null, onArrange = null, onPhoto = null, music = false, outfit = null }) {
+export default function HamsterVillage({ onFarm = null, onEgg = null, onFamily = null, family = null, onArcade = null, onUnlock = null, editTick = 0, editOutside = false, breed = null, guest = null, mainAway = false, event = null, season: seasonProp, onPlay = null, tod: todProp = null, onFrameSide = null, babyOutfit = null, stages = null, userName, main, stage, owned, pets, fill = false, readOnly = false, visiting = false, poop = null, cleaners = 0, onPoopClean = null, care = null, look = null, gifts = [], onGift = null, onArrange = null, onPhoto = null, music = false, outfit = null }) {
   const ref = useRef(null);
   const [editing, setEditing] = useState(false);    // 꾸미기(배치 편집) 모드
   // 꾸미기 버튼이 미니룸 밖(VillagePage 도구줄)에 있을 때: 누를 때마다 editTick이 올라온다
@@ -1270,6 +1270,20 @@ export default function HamsterVillage({ onEgg = null, onFamily = null, family =
   // ── 두 번째 방: 문(2026-12-08) ── 잠겨 있으면 자물쇠가 덜컹, ???(황금열쇠)가 있으면 철컥 열고(1회 소모) 들어간다. 열린 뒤엔 문으로 두 방을 오간다.
   const doorBox = geo ? (() => { const { door: d, cy, M: mid, s } = geo, base = (x) => (cy + (mid - x) * s) * PX; return { left: d.x0 * PX, right: d.x1 * PX, top: base(d.x1) - d.h * PX, bottom: base(d.x0), cx: ((d.x0 + d.x1) / 2) * PX }; })() : null;
   const doorSpot = doorBox ? { x: doorBox.cx - L.sz / 2, y: L.yMin } : null;
+  // 농장 문(2026-12-09): 오른쪽 벽 맨 끝. 첫 방에만
+  const farmBox = geo?.farm && view === 0 ? (() => { const { farm: f, cy, M: mid, s } = geo; return { left: (mid + f.u0) * PX, right: (mid + f.u1) * PX, top: (cy + f.u0 * s - f.h) * PX, bottom: (cy + f.u1 * s) * PX, cx: (mid + (f.u0 + f.u1) / 2) * PX }; })() : null;
+  const farmTap = () => {
+    if (editing || doorBusy.current || !farmBox) return;
+    if (visiting || readOnly || !onFarm) { setNotice('🌾 농장은 내 홈피에서만 갈 수 있어요'); return; }
+    doorBusy.current = true;
+    const spot = { x: farmBox.cx - L.sz / 2, y: L.yMin };
+    const walker = ['main', ...ids].find((id) => pos[id] && !pos[id].hidden && (id !== 'main' || (!dead && !egg)) && (hroom[id] ?? 0) === view);
+    let done = false;
+    const go = () => { if (done) return; done = true; doorBusy.current = false; onFarm(); };
+    setNotice('🌱 농장으로 가요!');
+    if (walker && !reduce && exit(walker, spot, go)) setTimeout(go, 4500);   // 걷다가 끊겨도 4.5초 안에는 열린다
+    else setTimeout(go, 250);
+  };
   const [doorFx, setDoorFx] = useState(null);       // { k: 'lock' | 'key', n }
   useEffect(() => { if (!doorFx) return undefined; const t = setTimeout(() => setDoorFx(null), 1500); return () => clearTimeout(t); }, [doorFx]);
   const [slide, setSlide] = useState(null);          // { ph: 'out' | 'in', dir }
@@ -1504,7 +1518,7 @@ export default function HamsterVillage({ onEgg = null, onFamily = null, family =
       {L.room && W > 0 && framed && (() => {
         const { cy, s } = L.room, right = frameRight;
         // 2026-12-08 크게(사용자 요청 "3배"): 왼쪽 벽은 벽 끝(0.02W)부터 문 앞(0.37W)까지, 위로는 비스듬한 윗변이 벽 꼭대기 4px 아래까지, 아래는 걸레받이 바로 위
-        const x0 = right ? W * 0.52 : W * 0.02, x1 = right ? W * 0.76 : W * 0.37, fw = x1 - x0;
+        const x0 = right ? W * 0.62 : W * 0.02, x1 = right ? W * 0.81 : W * 0.37, fw = x1 - x0;
         const yb = cy + Math.abs(x0 - W / 2) * s, h0 = cy * 0.1;
         const h1 = right ? Math.min(cy * 1.05, yb - 4) : Math.max(h0 + 40, yb - fw * s - 4);
         const mine = !!onPhoto && !readOnly && !visiting, photo = look?.photo, on = editing && sel === 'frame';
@@ -1522,6 +1536,12 @@ export default function HamsterVillage({ onEgg = null, onFamily = null, family =
       {L.room && W > 0 && doorBox && !editing && (
         <Box role="button" aria-label={room2 ? (view === 0 ? '옆방으로 가는 문' : '첫 방으로 돌아가는 문') : '잠긴 문'} data-door="1" onClick={(e) => { e.stopPropagation(); doorTap(); }}
           sx={{ position: 'absolute', left: doorBox.left - 14, top: doorBox.top - 8, width: doorBox.right - doorBox.left + 28, height: Math.max(60, doorBox.bottom - doorBox.top + 14), zIndex: 3, cursor: 'pointer', WebkitTapHighlightColor: 'transparent' }} />
+      )}
+      {L.room && W > 0 && farmBox && !editing && (
+        <Box role="button" aria-label="농장으로 가는 문" data-farmdoor="1" onClick={(e) => { e.stopPropagation(); farmTap(); }}
+          sx={{ position: 'absolute', left: farmBox.left - 14, top: farmBox.top - 8, width: farmBox.right - farmBox.left + 26, height: Math.max(60, farmBox.bottom - farmBox.top + 14), zIndex: 3, cursor: 'pointer', WebkitTapHighlightColor: 'transparent' }}>
+          <Box component="span" aria-hidden="true" sx={{ position: 'absolute', left: '50%', top: -2, translate: '-50% 0', whiteSpace: 'nowrap', px: '5px', borderRadius: '7px', bgcolor: 'rgba(255,253,244,0.92)', border: '1.5px solid #4a8040', fontFamily: "'Noto Sans KR',sans-serif", fontSize: '0.58rem', fontWeight: 700, color: '#3e7a34', lineHeight: 1.5, pointerEvents: 'none' }}>🌱 농장</Box>
+        </Box>
       )}
       {L.room && W > 0 && winBox && !editing && (   // 창문 누르기(이스터에그): 가까운 햄찌가 창가로 달려가 밖을 구경
         <Box aria-hidden="true" data-window="1" onClick={(e) => { e.stopPropagation(); windowTap(); }}

@@ -794,6 +794,39 @@ const gstrip = (u) => { const c = { ...u }; delete c.giftSent; delete c.giftPend
   check('화분 만들기 동시 3번: 1번만, 코인 그대로, 소유품 pot_monster 하나', po.filter((x) => x.ok).length === 1 && m.coins === c0 && m.ownedItems.filter((x) => x === 'pot_monster').length === 1);
 }
 
+// ── 농장 1단계(2026-12-09): 텃밭 씨앗·심기·수확·팔기·농부 정산 — 내 문서의 farm·coins만, 동시 실행에도 한 번씩 ──
+{
+  const F = await import('./src/lib/farm.js');
+  const D = '2026-12-10';
+  await reset({ coins: 100 });
+  const before = (await getDoc(ref)).data()['현하'];
+  const bb = await Promise.all([1, 2, 3, 4].map(() => F.buyVegSeed(db, ref, U, 'carrot', 10)));
+  let m = await mine();
+  check('씨앗 동시 4번(80코인씩, 가진 돈 100): 1번만', bb.filter((x) => x.ok).length === 1 && m.farm.seeds.carrot === 10 && m.coins === 20, JSON.stringify({ c: m.coins, s: m.farm.seeds }));
+  await reset({ coins: 1000 });
+  await Promise.all([1, 2, 3, 4].map(() => F.buyVegSeed(db, ref, U, 'carrot', 10)));
+  m = await mine();
+  check('씨앗 동시 4번(10개씩): 30개 상한·240코인', m.farm.seeds.carrot === 30 && m.coins === 1000 - 240);
+  const pp = await Promise.all([1, 2, 3].map(() => F.plantVeg(db, ref, U, 0, 'carrot', D))); m = await mine();
+  check('같은 칸 동시 심기 3번: 1번만, 씨앗 1개 줄어듦', pp.filter((x) => x.ok).length === 1 && m.farm.seeds.carrot === 29 && m.farm.plots[0].veg === 'carrot');
+  const ww = await Promise.all([1, 2, 3].map(() => F.waterVeg(db, ref, U, 0, D))); m = await mine();
+  check('동시 물주기 3번: 하루 1번', ww.filter((x) => x.ok).length === 1 && m.farm.plots[0].pts === 1);
+  const hh0 = await Promise.all([1, 2].map(() => F.hireHand(db, ref, U, D))); m = await mine();
+  check('농부 동시 고용 2번: 무료 1명 + 50코인 1명', hh0.filter((x) => x.ok).length === 2 && m.farm.hands.length === 2 && m.coins === 1000 - 240 - 50, JSON.stringify({ c: m.coins, h: m.farm.hands }));
+  const c1 = m.coins, D3 = F.addDays(D, 2);
+  const tt = await Promise.all([1, 2, 3].map(() => F.tendFarm(db, ref, U, D3))); m = await mine();
+  check('농부 정산 동시 3번: 한 번만(익기 전 이틀치 일당 6)', tt.filter((x) => x.ok).length === 1 && m.coins === c1 - 6 && m.farm.plots[0].pts === 3 && m.farm.hands[0].days === 2, JSON.stringify({ c: m.coins, c1, p: m.farm.plots[0], h: m.farm.hands }));
+  const hv = await Promise.all([1, 2, 3].map(() => F.harvestVeg(db, ref, U, 0))); m = await mine();
+  check('수확 동시 3번: 1번만, 당근 2개 창고', hv.filter((x) => x.ok).length === 1 && m.farm.inv.carrot === 2 && m.farm.plots[0] === null);
+  await updateDoc(ref, { [U + '.farm.inv']: { cabbage: 60 } });
+  const c2 = (await mine()).coins;
+  await Promise.all([1, 2, 3, 4].map(() => F.sellCrop(db, ref, U, 'cabbage', 20, D))); m = await mine();
+  const got = m.coins - c2;
+  check('동시 팔기 4번: 하루 상한 80코인을 넘지 않음', got <= F.FARM.sellCap && got > 0 && m.farm.sold.n === got && m.farm.inv.cabbage === 60 - got / F.sellOf('cabbage'), JSON.stringify({ got, s: m.farm.sold, inv: m.farm.inv }));
+  const after = (await getDoc(ref)).data()['현하'];
+  check('농장 동작은 상대 문서를 안 건드림', JSON.stringify(after) === JSON.stringify(before));
+}
+
 console.log(out.join('\n'));
 await env.cleanup();
 process.exit(bad ? 1 : 0);

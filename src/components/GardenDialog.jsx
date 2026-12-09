@@ -42,7 +42,7 @@ const FALL = { christmas: '❄', spring: '🌸', valentine: '💗', whiteday: '�
 const RAINBOW = ['#ff5a5a', '#ff9f3a', '#ffd23f', '#5cc85c', '#4fa3ff', '#a06cff'];
 const pick1 = (a) => a[Math.floor(Math.random() * a.length)];
 
-export default function GardenDialog({ open, onClose, db, docRef, me, otherName, myData, loadOther, today, hamster, onPatch, onCoin, onOpenShop }) {
+export default function GardenDialog({ open, onClose, db, docRef, me, otherName, myData, loadOther, today, hamster, onPatch, onCoin, onOpenShop, onPath = null }) {
   const reduce = reduceMotion();
   const [view, setView] = useState('mine');
   const [mine, setMine] = useState(() => gardenOf(myData));
@@ -298,6 +298,17 @@ export default function GardenDialog({ open, onClose, db, docRef, me, otherName,
     }).catch((e) => { console.error('손님 오류:', e); say('놓쳤어요'); });
   };
 
+  // 농장 길(2026-12-09): 오른쪽 길을 따라 갈림길로 — 햄찌가 화면 밖으로 걸어 나간 뒤 넘어간다
+  const goPath = () => {
+    if (busyRef.current || !onPath) return;
+    start();
+    const to = { x: W + 24, y: H * 0.47 };
+    const done = () => { busyRef.current = false; setBusy(false); onPath(); };
+    if (!hamster || !ham || reduce) { done(); return; }
+    const d = Math.min(1400, Math.round(Math.hypot(to.x - ham.x, to.y - ham.y) * 3.6) + 100);
+    setHamFlip(false); setHamDur(d); setHam(to); setWalking(true);
+    later(() => { setWalking(false); done(); }, d);
+  };
   const onPlot = (i) => {
     if (busyRef.current) return undefined;
     const p = garden.plots[i], st = stageOf(p), pest = pestOf(p, today, scare), dead = isDead(p, today, scare), mineV = view === 'mine';
@@ -349,6 +360,7 @@ export default function GardenDialog({ open, onClose, db, docRef, me, otherName,
                 <ellipse cx={W * 0.2} cy={H * 0.06} rx={W * 0.09} ry={W * 0.03} fill={weather === 'rain' ? '#7d8a99' : '#fff'} opacity=".9" />
                 {weather === 'rain' && <ellipse cx={W * 0.62} cy={H * 0.05} rx={W * 0.14} ry={W * 0.035} fill="#7d8a99" opacity=".9" />}
                 <rect y={H * 0.22} width={W} height={H * 0.78} fill={weather === 'rain' ? '#84c06c' : '#94d07a'} />
+                {onPath && view === 'mine' && <path d={`M ${W * 0.6} ${H * 0.47} Q ${W * 0.8} ${H * 0.44} ${W + 10} ${H * 0.47}`} fill="none" stroke="#d9b98a" strokeWidth={W * 0.06} strokeLinecap="round" />}
                 {Array.from({ length: 14 }, (_, i) => <rect key={i} x={i * (W / 13) - 4} y={H * 0.14} width={W / 20} height={H * 0.1} rx="2" fill="#f3e1c2" stroke="#b08a5a" strokeWidth="1.2" />)}
                 <rect y={H * 0.165} width={W} height={H * 0.018} fill="#e7cfa4" /><rect y={H * 0.215} width={W} height={H * 0.018} fill="#e7cfa4" />
                 {[[0.06, 0.3], [0.42, 0.27], [0.93, 0.47], [0.06, 0.74], [0.5, 0.75], [0.95, 0.72], [0.3, 0.98], [0.7, 0.98]].map(([x, y], i) => <g key={i} fill="#6fb85a"><rect x={x * W} y={y * H} width="2" height="5" /><rect x={x * W + 4} y={y * H + 1} width="2" height="4" /><rect x={x * W - 4} y={y * H + 2} width="2" height="3" /></g>)}
@@ -356,6 +368,10 @@ export default function GardenDialog({ open, onClose, db, docRef, me, otherName,
               </svg>
               <Box sx={{ position: 'absolute', left: 8, top: 6, px: '8px', py: '2px', borderRadius: '8px', bgcolor: '#fffdf4', border: '2px solid #b08a5a', fontFamily: jua, fontSize: '0.78rem', color: '#6b4429', zIndex: 2 }}>🌱 {owner}의 정원</Box>
 
+              {onPath && view === 'mine' && (
+                <Box component="button" type="button" data-path="sign" onClick={goPath} disabled={busy}
+                  sx={{ position: 'absolute', right: 6, top: H * 0.47 - 46, minHeight: 34, px: '8px', borderRadius: '10px', border: '1.5px solid #b08a5a', bgcolor: 'rgba(255,253,244,0.95)', fontFamily: font, fontSize: '0.7rem', fontWeight: 700, color: '#5a3a20', cursor: 'pointer', zIndex: 1100 }}>🪧 갈림길 →</Box>
+              )}
               {/* 정원 꾸미기 */}
               {garden.deco.includes('sign') && (
                 <Box sx={{ position: 'absolute', left: W * 0.13 - 33, top: decoY - 48, width: 66, height: 48, zIndex: Math.round(decoY), pointerEvents: 'none' }}>
