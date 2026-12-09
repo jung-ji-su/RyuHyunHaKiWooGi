@@ -12,6 +12,7 @@ import {
 } from '../lib/garden';
 import { handLevel, nextLevelIn } from '../lib/farm';
 import { soilBed, pathGround, farmerSprite, BED_W, BED_H, BED_TOP } from '../lib/farmSprites';
+import useActFrame from '../hooks/useActFrame';
 import { FIELD, makeField } from '../lib/fieldPaths';
 import useFieldHelpers from '../hooks/useFieldHelpers';
 import { plantSprite, canSprite, pestSprite, guestSprite, fairySprite, scarecrowSprite, signSprite, pinwheelSprite, PLANT_W, PLANT_H } from '../lib/plantSprites';
@@ -54,7 +55,7 @@ export default function GardenDialog({ open, onClose, db, docRef, me, otherName,
   const [owned, setOwned] = useState(() => (Array.isArray(myData?.ownedItems) ? myData.ownedItems : []));
   const [other, setOther] = useState(null);
   const [W, setW] = useState(0), [boxEl, setBoxEl] = useState(null);
-  const [ham, setHam] = useState(null), [hamDur, setHamDur] = useState(0), [hamFlip, setHamFlip] = useState(false), [frame, setFrame] = useState(0), [walking, setWalking] = useState(false);
+  const [ham, setHam] = useState(null), [hamDur, setHamDur] = useState(0), [hamFlip, setHamFlip] = useState(false), [walking, setWalking] = useState(false);
   const [hamFx, setHamFx] = useState(null), [bubble, setBubble] = useState(null), [can, setCan] = useState(false);
   const [action, setAction] = useState(null), [chomp, setChomp] = useState({}), [poof, setPoof] = useState(null);
   const [busy, setBusy] = useState(false), [toast, setToast] = useState(null), [picker, setPicker] = useState(null), [popup, setPopup] = useState(null);
@@ -74,7 +75,6 @@ export default function GardenDialog({ open, onClose, db, docRef, me, otherName,
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
   useEffect(() => { const el = boxEl; if (!el) return undefined; const set = () => setW(Math.round(el.clientWidth)); set(); const ro = new ResizeObserver(set); ro.observe(el); return () => ro.disconnect(); }, [boxEl]);
   useEffect(() => { if (W && !busyRef.current) { setHamDur(0); setHam(home); } }, [W, home]);   // eslint-disable-line react-hooks/set-state-in-effect -- 크기를 안 뒤에 햄찌 자리를 잡는다
-  useEffect(() => { if (!walking) return undefined; const id = setInterval(() => setFrame((f) => (f + 1) % 4), 140); return () => clearInterval(id); }, [walking]);
   // 날개 퍼덕·하트꽃 반짝·바나몬 꿈틀·벌레 꿈틀 공용 박자
   useEffect(() => { if (reduce) return undefined; const id = setInterval(() => { if (!document.hidden) setTick((t) => t + 1); }, 220); return () => clearInterval(id); }, [reduce]);
 
@@ -113,7 +113,7 @@ export default function GardenDialog({ open, onClose, db, docRef, me, otherName,
         if (!document.hidden) {
           const i = list[Math.floor(Math.random() * list.length)];
           [1, 2, 1, 2, 0].forEach((f, k) => later(() => setChomp((c) => ({ ...c, [i]: f })), k * 160));
-          if (!busyRef.current && Math.random() < 0.55) { later(() => { setHamFx('hop'); setBubble(pick1(['깜짝!! 😱', '히익!', '무, 물지 마…'])); }, 200); later(() => { setHamFx(null); setBubble(null); }, 1500); }
+          if (!busyRef.current && Math.random() < 0.55) { later(() => { setHamFx('scare'); setBubble(pick1(['깜짝!! 😱', '히익!', '무, 물지 마…'])); }, 200); later(() => { setHamFx(null); setBubble(null); }, 1500); }
         }
         loop();
       }, 4500 + Math.random() * 4500);
@@ -210,7 +210,7 @@ export default function GardenDialog({ open, onClose, db, docRef, me, otherName,
       setCan(true); setHamFx('bob'); setAction({ i, kind: 'water' });
       if (scary) {
         if (stageOf(p) === 3) [1, 2, 1, 2, 1, 0].forEach((f, k) => later(() => setChomp((c) => ({ ...c, [i]: f })), 300 + k * 150));
-        later(() => { setCan(false); setHamFx('hop'); setBubble('으악! 깨물었어 😵'); }, 700);
+        later(() => { setCan(false); setHamFx('scare'); setBubble('으악! 깨물었어 😵'); }, 700);
       }
       const t0 = Date.now();
       waterPlot(db, docRef, owner, me, i, today).then((r) => {
@@ -352,7 +352,10 @@ export default function GardenDialog({ open, onClose, db, docRef, me, otherName,
     return doWater(i);
   };
 
-  const hamUrl = hamster ? hamster(walking ? frame : null) : null;
+  // 일하는 몸짓(2026-12-09): 심기 = 괭이질 · 물 = 붓기 · 벌레·잡초 = 덮치기 · 뽑기 = 잡아당기기 · 수확 = 번쩍 들기 · 식인꽃 = 깜짝
+  const pose = walking ? null : hamFx === 'scare' ? 'surprise' : action?.kind === 'catch' ? 'pounce' : action?.kind === 'pull' ? 'tug' : can || action?.kind === 'water' ? 'pour' : hamFx === 'hop' ? 'hold' : hamFx === 'bob' ? 'hoe' : null;
+  const frame = useActFrame(walking, pose, reduce);
+  const hamUrl = hamster ? hamster(walking ? frame % 4 : pose ? frame : null, pose) : null;
   const seedsHave = SEEDS.filter((s) => mine.seeds[s.id] > 0);
   const hp = picker?.type === 'harvest' ? garden.plots[picker.i] : null, hs2 = hp && seedOf(hp.seed);
   const pair = hp ? neighborsOf(picker.i).some((j) => hybridOf(hp.seed, garden.plots[j]?.seed) && stageOf(garden.plots[j]) === 3) : false;
@@ -513,7 +516,7 @@ export default function GardenDialog({ open, onClose, db, docRef, me, otherName,
               {/* 햄찌 */}
               {hamUrl && ham && (
                 <Box data-garden-ham sx={{ position: 'absolute', left: ham.x - hs / 2, top: ham.y - hs, width: hs, height: hs, transition: `left ${hamDur}ms linear, top ${hamDur}ms linear`, zIndex: Math.round(ham.y) + 1, pointerEvents: 'none' }}>
-                  <Box sx={{ width: '100%', height: '100%', animation: hamFx === 'hop' && !reduce ? 'gdHop .45s ease-out 2' : hamFx === 'bob' && !reduce ? 'gdBob .3s ease-in-out infinite' : 'none' }}>
+                  <Box sx={{ width: '100%', height: '100%', animation: (hamFx === 'hop' || hamFx === 'scare') && !reduce ? 'gdHop .45s ease-out 2' : hamFx === 'bob' && !reduce ? 'gdBob .3s ease-in-out infinite' : 'none' }}>
                     <Box component="img" src={hamUrl} alt="" sx={{ ...PIX, width: '100%', height: '100%', transform: hamFlip ? 'scaleX(-1)' : 'none' }} />
                   </Box>
                   {can && (

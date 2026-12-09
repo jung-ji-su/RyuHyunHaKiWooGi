@@ -39,7 +39,7 @@ import { recordWalk } from './lib/hamsterWalk';
 import { uploadAlbumPhoto } from './lib/albumUpload';
 import { furOf, parentFurOf } from './lib/hamsterFur';
 import { recordGame, claimDuelWin, duelOf } from './lib/arcade';
-import { walkSprite, dressedSprite, stageSprite } from './lib/pixelSprites';
+import { walkSprite, dressedSprite, poseSprite, stageSprite } from './lib/pixelSprites';
 import { tryBreed, nameBaby, namingPetOf, breedTriedToday, breedChanceOf, bornOf, BREED, PET_NAME_MAX } from './lib/hamsterEconomy';
 import { keyframes } from '@mui/material/styles';
 import { roomEventOf, ROOM_EVENTS } from './lib/roomEvent';
@@ -1595,7 +1595,8 @@ export function VillagePage({ currentUser }) {
   };
   const dexReady = !!md && claimable(md, otherData).length > 0;
   const walkStageOf = (d) => STAGES[Math.max(1, Math.min(d?.stage ?? 1, STAGES.length - 1))].name;
-  const walkHamsterOf = (d) => (d ? (f) => { const nm = walkStageOf(d), o = outfitOf(d); return f == null ? (dressedSprite(nm, o) || stageSprite(nm)) : (dressedSprite(nm, o, false, f) || walkSprite(nm, false, f)); } : null);
+  // pose(2026-12-09): 장소별 몸짓(climb·hoe·pour·pounce·tug·hold·stir·milk 등) — 주면 그 그림, 없으면 예전처럼 서기/걷기
+  const walkHamsterOf = (d) => (d ? (f, pose = null) => { const nm = walkStageOf(d), o = outfitOf(d); if (pose) { const u = poseSprite(nm, pose, f ?? 0, { outfit: o, fur: null }); if (u) return u; } return f == null ? (dressedSprite(nm, o) || stageSprite(nm)) : (dressedSprite(nm, o, false, f) || walkSprite(nm, false, f)); } : null);
   const walkOther = otherData && !otherData.isDead && (otherData.stage ?? 0) > 0 ? otherData : null;
   const onWalkArrive = async (placeId) => {
     const r = await recordWalk(db, care.docRef, currentUser, placeId, today);

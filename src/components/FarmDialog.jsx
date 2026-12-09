@@ -10,6 +10,7 @@ import {
   buyVegSeed, plantVeg, waterVeg, catchVegPest, pullVeg, harvestVeg, sellCrop, hireHand, tendFarm,
 } from '../lib/farm';
 import { vegSprite, cropIcon, farmerSprite, signpostSprite, soilBed, pathGround, waterTubSprite, VEG_W, VEG_H, BED_W, BED_H, BED_TOP } from '../lib/farmSprites';
+import useActFrame from '../hooks/useActFrame';
 import { canSprite, pestSprite } from '../lib/plantSprites';
 import { FIELD, makeField } from '../lib/fieldPaths';
 import useFieldHelpers from '../hooks/useFieldHelpers';
@@ -46,7 +47,7 @@ export default function FarmDialog({ open, onClose, db, docRef, me, myData, toda
   const [farm, setFarm] = useState(() => farmOf(myData));
   const [coins, setCoins] = useState(() => Number(myData?.coins) || 0);
   const [W, setW] = useState(0), [boxEl, setBoxEl] = useState(null);
-  const [ham, setHam] = useState(null), [hamDur, setHamDur] = useState(0), [hamFlip, setHamFlip] = useState(false), [frame, setFrame] = useState(0), [walking, setWalking] = useState(false);
+  const [ham, setHam] = useState(null), [hamDur, setHamDur] = useState(0), [hamFlip, setHamFlip] = useState(false), [walking, setWalking] = useState(false);
   const [hamFx, setHamFx] = useState(null), [bubble, setBubble] = useState(null), [can, setCan] = useState(false), [action, setAction] = useState(null), [poof, setPoof] = useState(null);
   const [busy, setBusy] = useState(false), [toast, setToast] = useState(null), [picker, setPicker] = useState(null), [tab, setTab] = useState('inv');
   const [tick, setTick] = useState(0), [handTip, setHandTip] = useState(null);
@@ -62,7 +63,6 @@ export default function FarmDialog({ open, onClose, db, docRef, me, myData, toda
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
   useEffect(() => { const el = boxEl; if (!el) return undefined; const set = () => setW(Math.round(el.clientWidth)); set(); const ro = new ResizeObserver(set); ro.observe(el); return () => ro.disconnect(); }, [boxEl]);
   useEffect(() => { if (W && !busyRef.current) { setHamDur(0); setHam(home); } }, [W, home]);   // 크기·장소를 안 뒤에 햄찌 자리를 잡는다
-  useEffect(() => { if (!walking) return undefined; const id = setInterval(() => setFrame((f) => (f + 1) % 4), 140); return () => clearInterval(id); }, [walking]);
   useEffect(() => { if (reduce) return undefined; const id = setInterval(() => { if (!document.hidden) setTick((t) => t + 1); }, 260); return () => clearInterval(id); }, [reduce]);
 
   const say = (t, ms = 3000) => { setToast(t); later(() => setToast(null), ms); };
@@ -250,7 +250,10 @@ export default function FarmDialog({ open, onClose, db, docRef, me, myData, toda
     say(`👩‍🌾 ${n}번 농부를 고용했어요! ${(n - 1) * FARM.perHand + 1}~${Math.min(FARM.plots, n * FARM.perHand)}번 칸에 매일 물을 주고 벌레를 잡아요`, 3800);
   });
 
-  const hamUrl = hamster ? hamster(walking ? frame : null) : null;
+  // 일하는 몸짓(2026-12-09): 심기 = 괭이질 · 물 = 붓기 · 벌레 = 덮치기 · 뽑기 = 잡아당기기 · 수확 = 번쩍 들기
+  const pose = walking ? null : action?.kind === 'catch' ? 'pounce' : action?.kind === 'pull' ? 'tug' : can === 'pour' || action?.kind === 'water' ? 'pour' : hamFx === 'hop' ? 'hold' : hamFx === 'bob' || action?.kind === 'plant' ? 'hoe' : null;
+  const frame = useActFrame(walking, pose, reduce);
+  const hamUrl = hamster ? hamster(walking ? frame % 4 : pose ? frame : null, pose) : null;
   const seedsHave = VEGGIES.filter((v) => farm.seeds[v.id] > 0);
   const soldToday = farm.sold.day === today ? farm.sold.n : 0;
   const hirePrice = HIRE[farm.hands.length];

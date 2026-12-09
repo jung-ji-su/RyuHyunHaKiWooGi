@@ -11,6 +11,7 @@ import {
 } from '../lib/kitchen';
 import { farmOf, handLevel, nextLevelIn } from '../lib/farm';
 import { cropIcon, farmerSprite } from '../lib/farmSprites';
+import useActFrame from '../hooks/useActFrame';
 
 const font = "'Noto Sans KR',sans-serif", jua = "'Jua',sans-serif";
 const PIX = { display: 'block', imageRendering: 'pixelated', userSelect: 'none', pointerEvents: 'none' };
@@ -37,7 +38,7 @@ export default function KitchenDialog({ open, onClose, db, docRef, me, other, my
   const [inv, setInv] = useState(() => farmOf(myData).inv);
   const [coins, setCoins] = useState(() => Number(myData?.coins) || 0);
   const [tab, setTab] = useState('recipe'), [sel, setSel] = useState(null), [toast, setToast] = useState(null), [busy, setBusy] = useState(false);
-  const [ham, setHam] = useState(null), [hamDur, setHamDur] = useState(0), [hamFlip, setHamFlip] = useState(false), [walking, setWalking] = useState(false), [frame, setFrame] = useState(0);
+  const [ham, setHam] = useState(null), [hamDur, setHamDur] = useState(0), [hamFlip, setHamFlip] = useState(false), [walking, setWalking] = useState(false);
   const [hamFx, setHamFx] = useState(null), [bubble, setBubble] = useState(null), [held, setHeld] = useState(null), [onLadder, setOnLadder] = useState(false);
   const [cooking, setCooking] = useState(false), [table, setTable] = useState(null), [fly, setFly] = useState(null), [hearts, setHearts] = useState(false);
   const [chefs, setChefs] = useState([]), [tick, setTick] = useState(0);
@@ -52,7 +53,6 @@ export default function KitchenDialog({ open, onClose, db, docRef, me, other, my
   useEffect(() => { const el = boxEl; if (!el) return undefined; const set = () => setW(Math.round(el.clientWidth)); set(); const ro = new ResizeObserver(set); ro.observe(el); return () => ro.disconnect(); }, [boxEl]);
   const later = (fn, ms) => { const id = setTimeout(fn, ms); timers.current.push(id); return id; };
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
-  useEffect(() => { if (!walking) return undefined; const id = setInterval(() => setFrame((f) => (f + 1) % 4), 140); return () => clearInterval(id); }, [walking]);
   useEffect(() => { if (reduce) return undefined; const id = setInterval(() => { if (!document.hidden) setTick((t) => t + 1); }, 300); return () => clearInterval(id); }, [reduce]);
   const say = (t, ms = 3000) => { setToast(t); later(() => setToast(null), ms); };
   const start = () => { busyRef.current = true; setBusy(true); };
@@ -191,7 +191,10 @@ export default function KitchenDialog({ open, onClose, db, docRef, me, other, my
     say(`👨‍🍳 ${r.hands.length}번 요리사를 고용했어요! 날마다 창고 재료로 한 접시씩 만들어 둬요 (일당 ${KITCHEN.wage}코인)`, 3800);
   });
 
-  const hamUrl = hamster ? hamster(walking || onLadder ? frame : null) : null;
+  // 몸짓(2026-12-09): 사다리 = 뒷모습으로 오르내리기 · 요리 = 국자 젓기
+  const pose = onLadder ? 'climb' : walking ? null : hamFx === 'bob' ? 'stir' : null;
+  const frame = useActFrame(walking, pose, reduce);
+  const hamUrl = hamster ? hamster(walking ? frame % 4 : pose ? frame : null, pose) : null;
   const dishIds = RECIPES.map((r) => r.id).filter((id) => kit.dishes[id] > 0);
   const btn = (bg, extra = {}) => ({ minHeight: 44, borderRadius: '12px', border: 'none', bgcolor: bg, color: '#fff', fontFamily: jua, fontSize: '0.88rem', cursor: 'pointer', '&:disabled': { opacity: 0.45, cursor: 'default' }, ...extra });
   const sr = sel && recipeOf(sel), needs = sel ? needsOf(sel, inv) : [];

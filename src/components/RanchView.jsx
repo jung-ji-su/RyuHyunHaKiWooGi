@@ -11,6 +11,7 @@ import {
 } from '../lib/ranch';
 import { VEGGIES, handLevel, nextLevelIn, goodOf } from '../lib/farm';
 import { animalSprite, tombSprite, farmerSprite, cropIcon, pathGround, ANI_W, ANI_H } from '../lib/farmSprites';
+import useActFrame from '../hooks/useActFrame';
 import useFieldHelpers from '../hooks/useFieldHelpers';
 
 const font = "'Noto Sans KR',sans-serif", jua = "'Jua',sans-serif";
@@ -40,8 +41,8 @@ export default function RanchView({ W, db, docRef, me, myData, farm, today, hams
   const [coins, setCoins] = useState(() => Number(myData?.coins) || 0);
   const [sel, setSel] = useState(null), [tab, setTab] = useState('shop'), [confirm, setConfirm] = useState(false);
   const [toast, setToast] = useState(null), [busy, setBusy] = useState(false), [tick, setTick] = useState(0);
-  const [ham, setHam] = useState(null), [hamDur, setHamDur] = useState(0), [hamFlip, setHamFlip] = useState(false), [walking, setWalking] = useState(false), [frame, setFrame] = useState(0);
-  const [hamFx, setHamFx] = useState(null), [bubble, setBubble] = useState(null), [pail, setPail] = useState(false);
+  const [ham, setHam] = useState(null), [hamDur, setHamDur] = useState(0), [hamFlip, setHamFlip] = useState(false), [walking, setWalking] = useState(false);
+  const [hamFx, setHamFx] = useState(null), [bubble, setBubble] = useState(null), [pail, setPail] = useState(false), [milkNow, setMilkNow] = useState(false);
   const [pos, setPos] = useState({}), [eating, setEating] = useState({}), [souls, setSouls] = useState([]), [poof, setPoof] = useState(null), [tip, setTip] = useState(null);
   const timers = useRef([]), busyRef = useRef(false), hamRef = useRef(null), tended = useRef(false), soulId = useRef(0);
   const hs = Math.round(W * 0.15), as = Math.round(W * 0.15), fs = Math.round(W * 0.14);
@@ -62,7 +63,6 @@ export default function RanchView({ W, db, docRef, me, myData, farm, today, hams
   const later = (fn, ms) => { const id = setTimeout(fn, ms); timers.current.push(id); return id; };
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
   useEffect(() => { if (W && !busyRef.current) { setHamDur(0); setHam(home); } }, [W, home]);    
-  useEffect(() => { if (!walking) return undefined; const id = setInterval(() => setFrame((f) => (f + 1) % 4), 140); return () => clearInterval(id); }, [walking]);
   useEffect(() => { if (reduce) return undefined; const id = setInterval(() => { if (!document.hidden) setTick((t) => t + 1); }, 260); return () => clearInterval(id); }, [reduce]);
   const say = (t, ms = 3000) => { setToast(t); later(() => setToast(null), ms); };
   const apply = (r, invN, c) => {
@@ -129,6 +129,7 @@ export default function RanchView({ W, db, docRef, me, myData, farm, today, hams
     const a = ranch.pens[i];
     start(); setPail(true);
     walkPath(routeTo(hamRef.current, standOf(i)), () => {
+      setMilkNow(isAdult(a) && (a.id === 'cow' || a.id === 'goat'));   // 다 큰 소·염소는 밥 주며 젖 짜기
       setHamFlip(false); setHamFx('bob'); setBubble(food === 'feed' ? '냠냠 먹어~ 🌾' : `${VEGGIES.find((v) => v.id === food)?.emoji ?? ''} 먹어 봐!`);
       setEating((e) => ({ ...e, [a.k]: true }));
       feedAnimal(db, docRef, me, i, food, today).then((r) => {
@@ -204,7 +205,10 @@ export default function RanchView({ W, db, docRef, me, myData, farm, today, hams
     say(`🤠 ${n}번 목동을 고용했어요! ${n === 1 ? '위' : '아래'} 줄 우리 동물들에게 매일 밥을 줘요(사료 먼저, 없으면 창고 채소)`, 3800);
   });
 
-  const hamUrl = hamster ? hamster(walking ? frame : null) : null;
+  // 일하는 몸짓(2026-12-09): 밥 주기 = 붓기(소·염소는 젖 짜기) · 도축·묻기 = 고개 숙여 인사
+  const pose = walking ? null : hamFx === 'bob' ? (/고마웠어|잘 가/.test(bubble ?? '') ? 'bow' : milkNow ? 'milk' : 'pour') : null;
+  const frame = useActFrame(walking, pose, reduce);
+  const hamUrl = hamster ? hamster(walking ? frame % 4 : pose ? frame : null, pose) : null;
   const vegHave = VEGGIES.filter((v) => inv[v.id] > 0);
   const sa = sel != null ? ranch.pens[sel] : null;
   const btn = (bg, extra = {}) => ({ minHeight: 44, borderRadius: '12px', border: 'none', bgcolor: bg, color: '#fff', fontFamily: jua, fontSize: '0.9rem', cursor: 'pointer', ...extra });

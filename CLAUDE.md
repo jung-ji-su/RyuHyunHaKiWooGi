@@ -641,3 +641,8 @@
 - 고르기(`hamsterMood.js`, 순수): 졸림(저녁·밤·건강<40) 하품·자기·눕기·기지개 / 배고픔(포만<40) 볼에 씨앗·물 / 배부름 응가·눕기 / 행복(애정≥70) 점프·손 흔들기·구르기 / 심심(애정<45 또는 6시간 방치) 기어가기·구르기·귀 긁기 / 비 오는 창(`bg_rain`) 몸 털기. 기지개 뒤 졸리면 60%로 그대로 잠듦, 구른 뒤 50% 몸 털기.
 - 연결: `useWander`의 `doPose`(mode `'pose'`, 지금 보이는 자리 hereOf에 서서) / `moveStyled`(구르기·기어가기는 이동 방식, `p.roll`/`p.crawl`). 미니룸에서 30% 물건 → 12% 구르기/기어가기 → 걸어간 뒤 55% 몸짓. 알·죽음·손님은 몸짓 없음(`posableRef`). 움직임 줄이기면 프레임 정지. 위치는 여전히 left/top, 점프 높이·숨쉬기만 그림 안쪽 transform.
 - 검증: 하네스에서 5단계×19종×옷 그림, 방에서 밤+배고픔+비 / 낮+행복 조합의 몸짓 순서와 위치 튐 없음(프레임당 30px 넘는 이동 0) 확인. **실기기 확인 못 함.** 2차(사다리 오르기·농장 일)는 아직.
+
+## 햄찌 몸짓 2차 — 장소별 (2026-12-10, 1.0.258, `pixelSprites.js` POSES·`hooks/useActFrame.js`)
+- 새 몸짓 8종: climb(뒷모습으로 팔 번갈아 머리 위·발 들기) · hoe(괭이 들었다 내리찍고 흙 튐) · pour(앞으로 기울여 붓기) · pounce(낮췄다가 앞으로 쭉) · tug(뒤로 젖히며 당기기) · hold(두 팔 번쩍) · stir(국자 원 그리기) · milk(앉아서 양동이에 젖 짜기).
+- 연결: `walkHamsterOf(d)`가 `(frame, pose)`를 받는다(pose가 있으면 `poseSprite`). 각 장소 다이얼로그가 지금 하는 일에서 pose를 고른다 — 텃밭·꽃밭: 심기 hoe · 물 pour · 벌레/잡초 pounce · 뽑기 tug · 수확 hold · (꽃밭) 식인꽃 깜짝 surprise(`hamFx 'scare'`) / 목장: 밥 pour · 다 큰 소·염소 밥 = milk(`milkNow`) · 도축·묻기 bow / 주방: 사다리 climb(오르내릴 때 모두) · 요리 stir. 프레임 시계는 공용 `useActFrame(walking, pose, reduce)`(걷기 140ms, 몸짓은 POSES[pose].ms).
+- 검증: 5단계×옷 그림 하네스 확인, 빌드·eslint 18·village-actions. 다이얼로그 안 실제 연출은 화면으로 못 봤다(로그인 필요한 VillagePage 안). **실기기 확인 못 함.**

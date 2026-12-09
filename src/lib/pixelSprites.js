@@ -1447,6 +1447,8 @@ export const POSES = {
   sit: { n: 2, ms: 700 }, lie: { n: 2, ms: 900 }, sleep: { n: 2, ms: 1100 }, crawl: { n: 4, ms: 130 }, stretch: { n: 6, ms: 260 }, bow: { n: 4, ms: 260 },
   jump: { n: 4, ms: 170 }, roll: { n: 4, ms: 110 }, drink: { n: 4, ms: 300 }, poop: { n: 8, ms: 300 }, yawn: { n: 5, ms: 280 }, scratch: { n: 4, ms: 140 },
   groom: { n: 4, ms: 190 }, cheek: { n: 6, ms: 330 }, surprise: { n: 3, ms: 160 }, wave: { n: 4, ms: 200 }, shake: { n: 4, ms: 70 }, diag: { n: 4, ms: 150 }, side: { n: 4, ms: 150 },
+  // 2차(장소별): 사다리 오르기 · 괭이질 · 물 붓기 · 덮치기(벌레) · 잡아당기기 · 번쩍 들기(수확) · 젓기(요리) · 젖 짜기
+  climb: { n: 4, ms: 160 }, hoe: { n: 4, ms: 200 }, pour: { n: 2, ms: 400 }, pounce: { n: 4, ms: 140 }, tug: { n: 4, ms: 160 }, hold: { n: 3, ms: 260 }, stir: { n: 4, ms: 180 }, milk: { n: 4, ms: 220 },
 };
 const OUTLN = new Set([C.ink, '#2b1d22']);
 function bboxOf(s) { let x0 = s.w, y0 = s.h, x1 = -1, y1 = -1; for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) if (s.get(x, y)) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } return { x0, y0, x1, y1 }; }
@@ -1527,6 +1529,44 @@ function poseOf(name, base, pose, f, ox, oy) {
       for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) o.set(P.lx + i, P.ey + j, sk);
       return stepOf(scaleS(rowShift(o, (y) => (y < P.neck ? 2 : y < P.neck + 5 ? 1 : 0)), 0.86, 1), f);
     }
+    case 'climb': {   // 뒷모습으로 팔 하나씩 머리 위 가로대로, 반대쪽 발 들기
+      const o = stepOf(base, f % 2 ? 1 : 3), b = bboxOf(o), up = f % 2 ? -1 : 1;
+      return stamp(o, (L) => {
+        for (const [x, hi] of [[b.x0 + 3, up < 0], [b.x1 - 3, up > 0]]) { const y = hi ? b.y0 - 3 : b.y0 + 3; L.line(x, y + 1, x, b.y0 + 9, P.fur).line(x + (x < P.cx ? 1 : -1), y + 1, x + (x < P.cx ? 1 : -1), b.y0 + 9, P.fur); paw(L, x + (x < P.cx ? 0.5 : -0.5), y); }
+      });
+    }
+    case 'hoe': {   // 괭이를 들었다 내리찍기: 0 들기 1 머리 위 2 내리찍기 3 흙 튐
+      const o = headShift(base, P.neck, f >= 2 ? 1 : 0, f === 2 ? 2 : f === 3 ? 1 : 0), b = bboxOf(o);
+      return stamp(o, (L) => {
+        const hx = b.x1 - 1, hy = P.neck;
+        const [tx, ty] = f === 0 ? [hx + 4, b.y0 + 3] : f === 1 ? [hx + 1, b.y0 - 2] : [hx + 6, b.y1 - 1];
+        L.line(hx, hy, tx, ty, '#a0703c'); L.rect(tx - 1, ty - (f >= 2 ? 0 : 1), 3, 2, '#9aa3ad'); paw(L, hx, hy);
+        if (f === 3) L.px([[tx - 2, ty - 3], [tx + 2, ty - 4], [tx + 3, ty - 2]], '#8a5a32');
+      });
+    }
+    case 'pour': return headShift(rowShift(base, (y) => (y < P.neck ? 2 : y < P.neck + 4 ? 1 : 0)), P.neck, 0, f ? 1 : 0);
+    case 'pounce': {   // 몸을 낮췄다가 앞으로 쭉
+      if (f < 2) return scaleS(rowShift(base, () => (f ? 1 : 0)), 1.1, f ? 0.78 : 0.84);
+      const o = rowShift(scaleS(base, 1.22, 0.7), (y) => (y < P.neck ? 3 : 2)), b = bboxOf(o);
+      return stamp(o, (L) => { paw(L, b.x1 + 1, b.y1 - 2); paw(L, b.x1, b.y1 - 5); });
+    }
+    case 'tug': {   // 뒤로 젖히며 앞쪽 줄기를 당긴다
+      const k = f % 2, o = rowShift(base, (y) => (y < P.neck ? -1 - k : y < P.neck + 5 ? -k : 0)), b = bboxOf(o);
+      return stamp(o, (L) => { const y = P.neck + 2; L.line(b.x1 - 4, y, b.x1 + 1, y + 1, P.fur); paw(L, b.x1 + 1, y + 1); });
+    }
+    case 'hold': {   // 두 팔 번쩍
+      const o = f === 0 ? scaleS(base, 1.04, 0.92) : scaleS(base, 0.97, f === 1 ? 1.06 : 1.03), b = bboxOf(o);
+      if (!f) return o;
+      return stamp(o, (L) => { for (const x of [P.cx - 6, P.cx + 5]) { L.line(x, b.y0 + 1, x, b.y0 + 7, P.fur); paw(L, x, b.y0); } });
+    }
+    case 'stir': {   // 국자를 원 그리며 젓기
+      const b = bboxOf(base), a = (f / 4) * Math.PI * 2, x = b.x1 + 1 + Math.round(Math.cos(a) * 2), y = P.neck + 3 + Math.round(Math.sin(a));
+      return stamp(base, (L) => { L.line(x, y, x + 3, y + 5, '#9aa3ad').ell(x + 3, y + 6, 1.3, 1, '#9aa3ad'); paw(L, x, y); });
+    }
+    case 'milk': {   // 앉아서 양동이에 젖 짜기
+      const o = scaleS(base, 1.06, 0.86), b = bboxOf(o), bx = Math.min(o.w - 7, b.x1 + 1), by = b.y1 - 5;
+      return stamp(o, (L) => { L.rect(bx, by, 6, 5, '#b8c2cc').rect(bx, by, 6, 1, '#e6ecf1').rect(bx + 1, by + 1, 4, 1, C.w); paw(L, bx - 1, by - 2 + (f % 2)); paw(L, bx + 2, by - 2 + ((f + 1) % 2)); if (f % 2) L.px([[bx + 2, by - 1]], C.w); });
+    }
     default: return base;
   }
 }
@@ -1535,7 +1575,7 @@ export const poseSprite = (name, pose, frame = 0, { outfit = null, fur = null, e
   if (!STAGE_FN[name] || !POSES[pose]) return null;
   const n = POSES[pose].n, f = ((frame % n) + n) % n, dr = hasOutfit(outfit);
   const ey = pose === 'sleep' || pose === 'groom' || pose === 'scratch' ? 'blink' : pose === 'lie' || pose === 'yawn' ? (pose === 'yawn' && f === 0 ? eyes : 'blink') : pose === 'poop' && f >= 1 && f <= 3 ? 'blink' : pose === 'surprise' ? null : eyes;
-  const bk = back && (pose === 'diag' || pose === 'crawl');
+  const bk = pose === 'climb' || (back && (pose === 'diag' || pose === 'crawl'));
   return toUrl(`pose:${name}:${pose}:${f}:${bk ? 1 : 0}:${dr ? okey(outfit) : ''}${ey ? ':' + ey : ''}${fk(fur)}`, () => {
     const base = dr ? furize(dressed(name, outfit, bk, bk ? null : ey), name, fur, OX, OY) : furize(bk ? backOf(name, STAGE_FN[name]()) : eyesOf(STAGE_FN[name](), name, ey), name, fur);
     return poseOf(name, base, pose, f, dr ? OX : 0, dr ? OY : 0);
