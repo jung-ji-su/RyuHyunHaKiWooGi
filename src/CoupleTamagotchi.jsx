@@ -28,6 +28,7 @@ import MiniAlbum from './components/MiniAlbum';
 import MiniProfile from './components/MiniProfile';
 import { planProfile, cleanStart } from './lib/minihomeAlbum';
 import FamilyTree from './components/FamilyTree';
+import PetAura from './components/PetAura';
 import WalkMap from './components/WalkMap';
 import DexDialog from './components/DexDialog';
 import { claimDex, planEgg, claimable, EGGS, titlesOf } from './lib/dex';
@@ -560,141 +561,7 @@ function EvolutionCelebration({ stageColor, isLegendary }) {
   );
 }
 
-// ── [신규] 단계별 상시 오라 효과 — 진화할수록 점점 화려해짐 ────────────────
-// ── [신규] 단계별 상시 오라 효과 — 진화할수록 효과 개수/종류가 늘어남 ────────
-function PetAura({ stageIndex, color, level, nextColor }) {
-  if (stageIndex < 1) return null; // 알 단계는 EggWithCracks의 자체 크랙/Lv10 글로우로 처리됨
-
-  const tier        = Math.min(stageIndex, 5); // 1(아기)~5(전설)
-  const isLegendary  = stageIndex === 5;
-  const hasRays      = stageIndex >= 4;          // 왕햄찌 이상: 회전 광선
-  const hasRing      = tier >= 2;                // [신규] 햄찌 이상: 회전 테두리 링
-  const hasBurst     = tier >= 3;                // [신규] 통통햄찌 이상: 주기적 버스트 파티클
-
-  // [수정] 저단계(아기~햄찌)가 너무 안 보이던 문제 → 기본치 전체 상향
-  const ringOpacity  = [0, 0.55, 0.65, 0.72, 0.85, 0.98][tier];
-  const ringScale    = [0, 1.25, 1.32, 1.4, 1.5, 1.68][tier];
-  const sparkleCount = [0, 3, 4, 5, 6, 8][tier];
-  const orbitRadius  = [0, 34, 40, 46, 54, 62][tier];
-  const auraInset    = [0, -16, -20, -24, -30, -38][tier];
-  const burstCount   = [0, 0, 0, 3, 4, 6][tier];
-
-  const sparkleEmojis = isLegendary
-    ? ['✨','🌟','💫','⭐']
-    : hasRays ? ['✨','👑']
-    : tier >= 2 ? ['✨','💫','⭐']
-    : ['✨','💫'];
-
-  // [F] 다음 진화가 임박(Lv9~10)하면 다음 단계 색을 살짝 섞어 예고
-  const nearEvolution = !isLegendary && level >= 9 && !!nextColor;
-
-  const ringBg = isLegendary
-    ? 'conic-gradient(from 0deg, #FF6B6B, #FFD93D, #6BCB77, #4D96FF, #9B59B6, #FF6BAF, #FF6B6B)'
-    : nearEvolution
-      ? `radial-gradient(circle, ${alpha(nextColor, 'ee')} 0%, ${alpha(color, '99')} 55%, transparent 75%)`
-      : `radial-gradient(circle, ${color}${hasRays ? 'ee' : 'dd'} 0%, ${alpha(color, '66')} 45%, transparent 70%)`;
-
-  return (
-    <Box sx={{ position: 'absolute', inset: auraInset, zIndex: 0, pointerEvents: 'none' }}>
-      {/* 은은하게 숨쉬듯 커졌다 작아지는 배경 글로우 (모든 단계 공통, 단계별로 강도만 다름) */}
-      <motion.div
-        animate={{ scale: [1, ringScale, 1], opacity: [ringOpacity * 0.65, ringOpacity, ringOpacity * 0.65] }}
-        transition={{ duration: isLegendary ? 2.1 : 2.8, repeat: Infinity, ease: 'easeInOut' }}
-        style={{ position: 'absolute', inset: 0, borderRadius: '50%', background: ringBg, filter: 'blur(8px)' }}
-      />
-
-      {/* [F] 진화 임박 시 다음 단계 색으로 은은하게 맥동하는 프리뷰 글로우 */}
-      {nearEvolution && (
-        <motion.div
-          animate={{ opacity: [0.15, 0.4, 0.15] }}
-          transition={{ duration: 1.6, repeat: Infinity, ease: 'easeInOut' }}
-          style={{
-            position: 'absolute', inset: 0, borderRadius: '50%',
-            background: `radial-gradient(circle, ${alpha(nextColor, '88')} 0%, transparent 65%)`,
-            filter: 'blur(6px)',
-          }}
-        />
-      )}
-
-      {/* [신규] 햄찌 이상: 반대 방향으로 천천히 도는 테두리 링 */}
-      {hasRing && (
-        <motion.div
-          animate={{ rotate: -360 }}
-          transition={{ duration: isLegendary ? 7 : 12, repeat: Infinity, ease: 'linear' }}
-          style={{
-            position: 'absolute', inset: isLegendary ? 6 : 10, borderRadius: '50%',
-            border: `${isLegendary ? 2 : 1.5}px dashed ${isLegendary ? '#FFD700aa' : alpha(color, '88')}`,
-            opacity: ringOpacity,
-          }}
-        />
-      )}
-
-      {/* 왕햄찌 이상: 천천히 회전하는 광선 */}
-      {hasRays && (
-        <motion.div
-          animate={{ rotate: 360 }}
-          transition={{ duration: isLegendary ? 6 : 10, repeat: Infinity, ease: 'linear' }}
-          style={{
-            position: 'absolute', inset: 0, borderRadius: '50%', opacity: 0.7,
-            background: isLegendary
-              ? 'repeating-conic-gradient(from 0deg, #FFD70055 0deg 8deg, transparent 8deg 24deg)'
-              : `repeating-conic-gradient(from 0deg, ${alpha(color, '44')} 0deg 10deg, transparent 10deg 30deg)`,
-          }}
-        />
-      )}
-
-      {/* [신규] 통통햄찌 이상: 주기적으로 터지는 작은 버스트 파티클 */}
-      {hasBurst && Array.from({ length: burstCount }).map((_, i) => {
-        const angle = (360 / burstCount) * i;
-        const rad   = (angle * Math.PI) / 180;
-        const bx = 50 + Math.cos(rad) * orbitRadius * 0.7;
-        const by = 50 + Math.sin(rad) * orbitRadius * 0.7;
-        return (
-          <motion.div key={`burst-${i}`}
-            initial={{ scale: 0, opacity: 0 }}
-            animate={{ scale: [0, 1.3, 0], opacity: [0, 0.9, 0] }}
-            transition={{ duration: 1.8, repeat: Infinity, repeatDelay: 1.4, delay: i * 0.35, ease: 'easeOut' }}
-            style={{
-              position: 'absolute', left: `${bx}%`, top: `${by}%`, transform: 'translate(-50%,-50%)',
-              width: isLegendary ? 10 : 7, height: isLegendary ? 10 : 7, borderRadius: '50%',
-              background: isLegendary ? '#FFD700' : color,
-              boxShadow: `0 0 6px 2px ${isLegendary ? '#FFD700' : color}`,
-            }}
-          />
-        );
-      })}
-
-      {/* 궤도를 도는 반짝이 파티클 — 단계가 높을수록 개수 많고 빠르게 회전 */}
-      {sparkleCount > 0 && (
-        <motion.div
-          animate={{ rotate: 360 }}
-          transition={{ duration: isLegendary ? 5 : 8, repeat: Infinity, ease: 'linear' }}
-          style={{ position: 'absolute', inset: 0 }}
-        >
-          {Array.from({ length: sparkleCount }).map((_, i) => {
-            const angle = (360 / sparkleCount) * i;
-            const rad   = (angle * Math.PI) / 180;
-            const x = 50 + Math.cos(rad) * orbitRadius;
-            const y = 50 + Math.sin(rad) * orbitRadius;
-            return (
-              <motion.span
-                key={i}
-                animate={{ scale: [0.7, 1.3, 0.7], opacity: [0.5, 1, 0.5] }}
-                transition={{ duration: 1.1 + (i % 3) * 0.3, repeat: Infinity, ease: 'easeInOut', delay: i * 0.15 }}
-                style={{
-                  position: 'absolute', left: `${x}%`, top: `${y}%`, transform: 'translate(-50%,-50%)',
-                  fontSize: isLegendary ? '13px' : '10px', lineHeight: 1,
-                }}
-              >
-                {sparkleEmojis[i % sparkleEmojis.length]}
-              </motion.span>
-            );
-          })}
-        </motion.div>
-      )}
-    </Box>
-  );
-}
+// 단계별 상시 오라 효과 → components/PetAura.jsx(2026-12-09 개편: 궤도 입자·빛 번짐·발밑 그림자)
 // ── PetCard ───────────────────────────────────────────────────────────
 function PetCard({ user, data, isMe, today, onGoVillage, onVisitVillage, canCheer, onCheer, onReviveUser, diaryBonus = 0 }) {
   const stage = STAGES[Math.min(data.stage, STAGES.length-1)];
@@ -757,17 +624,10 @@ function PetCard({ user, data, isMe, today, onGoVillage, onVisitVillage, canChee
 
       {/* 펫 이모지 */}
       <Box sx={{ position: 'relative', display: 'inline-block', mb: '4px' }}>
-          {/* [신규] 이펙트 대비를 위한 국소 다크 스포트라이트 — 펫 아이콘 뒤에만 */}
-          {!isDead && data.stage >= 1 && (
-            <Box sx={{
-              position: 'absolute', inset: -34, zIndex: -1, borderRadius: '50%',
-              background: 'radial-gradient(circle, rgba(10,8,20,0.55) 0%, rgba(10,8,20,0.25) 55%, transparent 75%)',
-              pointerEvents: 'none',
-            }} />
-          )}
           {!isDead && (
             <PetAura
               stageIndex={data.stage}
+              user={user}
               color={stage.color}
               level={data.level}
               nextColor={STAGES[data.stage + 1]?.color}
