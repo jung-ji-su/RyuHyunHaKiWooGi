@@ -61,9 +61,9 @@ if (found) {
 // 농부
 u = mk(0); r = F.planHire(u, D); ok(r.ok && r.price === 0, '첫 농부 무료'); u = apply(u, r);
 r = F.planHire(u, D); ok(!r.ok && r.error === 'coins' && F.hirePrice(u) === 50, '두 번째 50코인');
-u = { ...u, coins: 1000 }; for (const want of [50, 120, 200]) { r = F.planHire(u, D); ok(r.ok && r.price === want, `고용비 ${want}`); u = apply(u, r); }
-ok(F.planHire(u, D).error === 'max', '농부 최대 4명');
-ok(F.covered(F.farmOf(u), 5) && F.handOfPlot(5) === 1, '5번 칸 = 2번 농부');
+u = { ...u, coins: 1000 }; for (const want of [50, 120]) { r = F.planHire(u, D); ok(r.ok && r.price === want, `고용비 ${want}`); u = apply(u, r); }
+ok(F.planHire(u, D).error === 'max', '농부 최대 3명(9칸)');
+ok(F.covered(F.farmOf(u), 5) && F.handOfPlot(5) === 1 && F.covered(F.farmOf(u), 8) && F.handOfPlot(8) === 2, '5번 칸 = 2번 농부, 8번 칸 = 3번 농부');
 
 // 정산: 맡은 칸에 날마다 물 + 일당, 고용 전 날짜는 안 함
 let fu = { coins: 100, farm: { hands: [{ days: 0, from: D }], plots: [{ veg: 'cabbage', k: 'c1', at: '2026-12-09', pts: 0, last: '2026-12-09' }, { veg: 'carrot', k: 'c2', at: D, pts: 0, last: D }] } };
@@ -89,7 +89,7 @@ const old = { coins: 1000, farm: { hands: [{ days: 0, from: '2026-01-01' }], plo
 r = F.planTend(old, D); ok(r.ok && r.worked <= F.FARM.maxScan, '최대 30일만 거슬러 정산');
 // 이상한 저장값
 const bad = F.farmOf({ farm: { plots: [{ veg: 'nope' }, 'x', { veg: 'corn', pts: -5 }], seeds: { carrot: -1, corn: 999 }, inv: { x: 3 }, hands: [{ days: 'a' }, {}, {}, {}, {}, {}] } });
-ok(bad.plots.length === 6 && bad.plots[0] === null && bad.plots[2].pts === 0 && !bad.seeds.carrot && bad.seeds.corn === 30 && !bad.inv.x && bad.hands.length === 4, '깨진 저장값 정리');
+ok(bad.plots.length === 9 && bad.plots[0] === null && bad.plots[2].pts === 0 && !bad.seeds.carrot && bad.seeds.corn === 30 && !bad.inv.x && bad.hands.length === 3, '깨진 저장값 정리');
 
 // 같은 날 새 칸을 심고 다시 열면: 새 칸은 돌보지만 일당은 하루 한 번
 { let x = { coins: 100, farm: { hands: [{ days: 0, from: D }], plots: [{ veg: 'carrot', k: 's1', at: D, pts: 0, last: D }] } };

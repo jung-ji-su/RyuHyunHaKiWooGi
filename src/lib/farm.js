@@ -30,8 +30,8 @@ export const vegOf = (id) => VEGGIES.find((v) => v.id === id) ?? null;
 // 재료 값(요리 3단계에도 쓴다) = (씨앗값 + 물 횟수 × 3) ÷ 수확 개수. 팔 때는 그 80%
 export const valueOf = (id) => { const v = vegOf(id); return v ? Math.max(1, Math.round((v.price + v.need * 3) / v.yield)) : 0; };
 export const sellOf = (id) => Math.max(1, Math.round(valueOf(id) * 0.8));
-export const FARM = { plots: 6, cols: 3, seedMax: 30, invMax: 99, dryDays: 2, deadDays: 4, pestDead: 3, perHand: 4, maxHands: 4, wage: 3, sellCap: 80, maxScan: 30 };
-export const HIRE = [0, 50, 120, 200];   // n번째 농부 고용비
+export const FARM = { plots: 9, cols: 3, seedMax: 30, invMax: 99, dryDays: 2, deadDays: 4, pestDead: 3, perHand: 4, maxHands: 3, wage: 3, sellCap: 80, maxScan: 30 };
+export const HIRE = [0, 50, 120];   // n번째 농부 고용비
 export const PEST_P = 0.12;
 export const VSTAGES = ['씨앗', '싹', '자라는 중', '다 익음'];
 

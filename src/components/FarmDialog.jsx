@@ -9,13 +9,15 @@ import {
   VEGGIES, FARM, HIRE, VSTAGES, vegOf, farmOf, vStageOf, isRipe, vPestOf, isVDry, isVDead, lifeOf, covered, handLevel, handRate, nextLevelIn, HAND_LOOKS, sellOf, valueOf,
   buyVegSeed, plantVeg, waterVeg, catchVegPest, pullVeg, harvestVeg, sellCrop, hireHand, tendFarm,
 } from '../lib/farm';
-import { vegSprite, cropIcon, farmerSprite, signpostSprite, VEG_W, VEG_H } from '../lib/farmSprites';
+import { vegSprite, cropIcon, farmerSprite, signpostSprite, soilBed, pathGround, waterTubSprite, VEG_W, VEG_H, BED_W, BED_H, BED_TOP } from '../lib/farmSprites';
 import { canSprite, pestSprite } from '../lib/plantSprites';
 
 const font = "'Noto Sans KR',sans-serif", jua = "'Jua',sans-serif";
 const reduceMotion = () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 const PIX = { display: 'block', imageRendering: 'pixelated', userSelect: 'none', pointerEvents: 'none' };
-const COLS = [0.19, 0.5, 0.81], ROWS = [0.55, 0.88], HR = 1.0, SR = 1.02;
+// 텃밭(3×3) 배치 — 전부 장면 폭 W에 대한 비율. 두둑 사이 세로 길 AX(가운데 두 줄)와 맨 위 가로 길 TOPY로만 다닌다.
+const COLS = [0.195, 0.5, 0.805], ROWS = [0.57, 0.91, 1.25], AX = [0.3475, 0.6525], TOPY = 0.3, HR = 1.42, SR = 1.02;
+const BEDW = 0.26, PLW = 0.19;
 const KF = {
   '@keyframes fmWiggle': { '0%,100%': { transform: 'rotate(0)' }, '25%': { transform: 'rotate(-7deg)' }, '75%': { transform: 'rotate(7deg)' } },
   '@keyframes fmPop': { '0%': { transform: 'scale(.4)' }, '60%': { transform: 'scale(1.15)' }, '100%': { transform: 'scale(1)' } },
@@ -27,6 +29,10 @@ const KF = {
   '@keyframes fmAlert': { '0%,100%': { transform: 'translateY(0) scale(1)' }, '50%': { transform: 'translateY(-4px) scale(1.15)' } },
   '@keyframes fmSway': { '0%,100%': { transform: 'rotate(-2deg)' }, '50%': { transform: 'rotate(2deg)' } },
   '@keyframes fmCrawl': { '0%,100%': { transform: 'translateX(-4px)' }, '49%': { transform: 'translateX(4px)' }, '50%': { transform: 'translateX(4px) scaleX(-1)' }, '99%': { transform: 'translateX(-4px) scaleX(-1)' } },
+  '@keyframes fmSwing': { '0%,100%': { transform: 'rotate(-6deg)' }, '50%': { transform: 'rotate(6deg)' } },
+  '@keyframes fmPut': { '0%': { transform: 'translateY(0)', opacity: 1 }, '100%': { transform: 'translateY(6px)', opacity: 0 } },
+  '@keyframes fmRipple': { '0%': { transform: 'scale(.3)', opacity: 0.9 }, '100%': { transform: 'scale(1.4)', opacity: 0 } },
+  '@keyframes fmDirt': { '0%': { transform: 'translate(0,0)', opacity: 1 }, '100%': { transform: 'translate(var(--dx),-18px)', opacity: 0 } },
   '@keyframes fmFly': { '0%': { transform: 'translate(0,0) scale(1)', opacity: 1 }, '100%': { transform: 'translate(0,-60px) scale(.6)', opacity: 0 } },
 };
 const jo = (w, a, b) => { const c = w.charCodeAt(w.length - 1) - 0xac00; return w + (c >= 0 && c <= 11171 && c % 28 ? a : b); };   // 받침 따라 을/를·이/가
@@ -44,9 +50,21 @@ export default function FarmDialog({ open, onClose, db, docRef, me, myData, toda
   const [hands, setHands] = useState([]), [tick, setTick] = useState(0), [handTip, setHandTip] = useState(null);
   const timers = useRef([]), busyRef = useRef(false), hamRef = useRef(null), farmRef = useRef(farm), tended = useRef(false);
   const H = Math.round(W * (view === 'veg' ? HR : SR));
-  const pw = Math.round(W * 0.21), ph = Math.round((pw * VEG_H) / VEG_W), hs = Math.round(W * 0.16), bedW = Math.round(W * 0.27), bedH = Math.round(W * 0.08), fs = Math.round(W * 0.15);
-  const home = useMemo(() => (view === 'veg' ? { x: W * 0.12, y: H * 0.33 } : { x: W * 0.12, y: H * 0.66 }), [W, H, view]);
-  const spot = (i) => ({ cx: COLS[i % 3] * W, cy: ROWS[Math.floor(i / 3)] * H });
+  const pw = Math.round(W * PLW), ph = Math.round((pw * VEG_H) / VEG_W), hs = Math.round(W * 0.15), bedW = Math.round(W * BEDW), bedImgH = Math.round((bedW * BED_H) / BED_W), bedTopH = Math.round((bedW * BED_TOP) / BED_W), fs = Math.round(W * 0.14);
+  const home = useMemo(() => (view === 'veg' ? { x: W * 0.09, y: W * TOPY } : { x: W * 0.12, y: H * 0.66 }), [W, H, view]);
+  const tub = { x: W * 0.25, y: W * TOPY };   // 물통 앞(물뿌리개를 들고 내려놓는 자리)
+  const spot = (i) => ({ cx: COLS[i % 3] * W, cy: ROWS[Math.floor(i / 3)] * W });
+  // 칸 i에 물 줄 때 서는 자리: 왼쪽·가운데 칸은 오른쪽 길에서 왼쪽을 보고, 오른쪽 칸은 가운데 오른쪽 길에서 오른쪽을 본다
+  const standOf = (i) => { const c = i % 3, { cy } = spot(i); return { x: W * (c === 0 ? AX[0] : AX[1]), y: cy + bedTopH * 0.55, left: c !== 2 }; };
+  // 길로만 걷는 경로: 지금 있는 세로 길이 다르면 맨 위 가로 길로 올라가 옮겨 간 뒤 내려간다
+  const routeTo = (from, to) => {
+    const ty = W * TOPY, pts = [];
+    if (!from || Math.abs(from.x - to.x) < 2) return [to];
+    if (from.y > ty + 2) pts.push({ x: from.x, y: ty });
+    pts.push({ x: to.x, y: ty });
+    if (Math.abs(to.y - ty) > 2) pts.push(to);
+    return pts;
+  };
   useEffect(() => { hamRef.current = ham; farmRef.current = farm; });
 
   const later = (fn, ms) => { const id = setTimeout(fn, ms); timers.current.push(id); return id; };
@@ -78,27 +96,36 @@ export default function FarmDialog({ open, onClose, db, docRef, me, myData, toda
   useEffect(() => {
     if (view !== 'veg' || !W) return undefined;
     const n = farm.hands.length;
-    const base = Array.from({ length: n }, (_, h) => ({ x: W * (0.62 + h * 0.09), y: H * 0.3 + (h % 2) * 10, mode: 'idle', flip: false, dur: 0 }));
-    setHands(base);
+    const ty = W * TOPY;
+    const pos = Array.from({ length: n }, (_, h) => ({ x: W * (0.5 + h * 0.15), y: ty }));
+    setHands(pos.map((p) => ({ ...p, mode: 'idle', flip: false, dur: 0 })));
     if (reduce) return undefined;
     let alive = true;
     const loops = [];
+    const put = (h, v) => setHands((hs0) => hs0.map((x, k) => (k === h ? { ...x, ...v } : x)));
+    const walk = (h, pts, done) => {   // 길을 따라 한 구간씩
+      let t = 0;
+      pts.forEach((p) => {
+        const from = pos[h], d = Math.round(Math.hypot(p.x - from.x, p.y - from.y) * 5.5) + 60;
+        loops.push(setTimeout(() => { if (alive) put(h, { x: p.x, y: p.y, mode: 'walk', dur: d, ...(Math.abs(p.x - from.x) > 1 ? { flip: p.x < from.x } : {}) }); }, t));
+        pos[h] = p; t += d;
+      });
+      loops.push(setTimeout(() => { if (alive) done(); }, t));
+    };
     const loop = (h) => {
       const t = setTimeout(() => {
         if (!alive) return;
         const f = farmRef.current, mine = f.plots.map((p, i) => (p && covered(f, i) && Math.floor(i / FARM.perHand) === h && !isRipe(p) && !isVDead(p, today) ? i : -1)).filter((i) => i >= 0);
         if (!mine.length || document.hidden) {
-          setHands((hs0) => hs0.map((x, k) => (k === h ? { ...x, x: W * (0.55 + Math.random() * 0.38), y: H * (0.27 + Math.random() * 0.07), mode: 'walk', dur: 1400, flip: Math.random() < 0.5 } : x)));
-          loops.push(setTimeout(() => setHands((hs0) => hs0.map((x, k) => (k === h ? { ...x, mode: 'idle' } : x))), 1400));
-          loop(h); return;
+          walk(h, routeTo(pos[h], { x: W * (0.42 + Math.random() * 0.5), y: ty }), () => { put(h, { mode: 'idle' }); loop(h); });
+          return;
         }
-        const i = pick1(mine), { cx, cy } = { cx: COLS[i % 3] * W, cy: ROWS[Math.floor(i / 3)] * H }, left = i % 3 === 2;
-        const to = { x: cx + (left ? -pw * 0.8 : pw * 0.8), y: cy + W * 0.02 };
-        setHands((hs0) => hs0.map((x, k) => (k === h ? { ...x, x: to.x, y: to.y, mode: 'walk', dur: 1500, flip: to.x < x.x } : x)));
-        loops.push(setTimeout(() => { if (alive) setHands((hs0) => hs0.map((x, k) => (k === h ? { ...x, mode: 'water', flip: !left, at: i } : x))); }, 1500));
-        loops.push(setTimeout(() => { if (alive) setHands((hs0) => hs0.map((x, k) => (k === h ? { ...x, mode: 'idle', at: null } : x))); }, 3300));
-        loop(h);
-      }, 3600 + Math.random() * 2600 + h * 700);
+        const i = pick1(mine), st = standOf(i);
+        walk(h, routeTo(pos[h], st), () => {
+          put(h, { mode: 'water', flip: st.left, at: i });
+          loops.push(setTimeout(() => { if (!alive) return; put(h, { mode: 'idle', at: null }); walk(h, routeTo(pos[h], { x: W * (0.42 + Math.random() * 0.5), y: ty }), () => { put(h, { mode: 'idle' }); loop(h); }); }, 1900));
+        });
+      }, 2600 + Math.random() * 2600 + h * 700);
       loops.push(t);
     };
     for (let h = 0; h < n; h++) loop(h);
@@ -111,21 +138,25 @@ export default function FarmDialog({ open, onClose, db, docRef, me, myData, toda
     setWalking(true);
     pts.forEach((p) => {
       const d = Math.round(Math.hypot(p.x - prev.x, p.y - prev.y) * speed) + 60, from = prev;
-      later(() => { setHamFlip(p.x < from.x); setHamDur(d); setHam(p); }, t);
+      later(() => { if (Math.abs(p.x - from.x) > 1) setHamFlip(p.x < from.x); setHamDur(d); setHam(p); }, t);
       t += d; prev = p;
     });
     later(() => { setWalking(false); cb(); }, t);
   };
   const walkTo = (i, cb) => {
-    const { cx, cy } = spot(i), right = i % 3 !== 2;
-    walkPath([{ x: cx + (right ? pw * 0.78 : -pw * 0.78), y: cy + W * 0.03 }], () => { setHamFlip(right); cb(); }, 5);
+    const st = standOf(i);
+    walkPath(routeTo(hamRef.current, st), () => { setHamFlip(st.left); cb(); }, 4.6);
   };
-  const goHome = (ms = 900) => later(() => {
+  const goHome = (ms = 900, viaTub = false) => later(() => {
     const done = () => { busyRef.current = false; setBusy(false); };
-    walkPath([home], () => { setHamFlip(false); done(); }, 5);
+    const toHome = () => walkPath(routeTo(hamRef.current, home), () => { setHamFlip(false); done(); }, 4.6);
+    if (!viaTub) { toHome(); return; }
+    walkPath(routeTo(hamRef.current, tub), () => {   // 물뿌리개를 물통에 걸어 두고
+      setHamFlip(true); setCan('put'); later(() => { setCan(null); toHome(); }, 420);
+    }, 4.6);
   }, ms);
   const start = () => { busyRef.current = true; setBusy(true); setPicker(null); };
-  const fail = (t) => { say(t); setCan(false); setAction(null); setHamFx(null); setBubble(null); goHome(300); };
+  const fail = (t, viaTub = false) => { say(t); setCan(viaTub ? 'carry' : null); setAction(null); setHamFx(null); setBubble(null); goHome(300, viaTub); };
 
   // ── 이동(갈림길 ↔ 텃밭 ↔ 꽃밭) ──
   const travel = (to) => {
@@ -134,7 +165,7 @@ export default function FarmDialog({ open, onClose, db, docRef, me, myData, toda
     const sign = view === 'sign';
     const route = sign
       ? (to === 'flower' ? [{ x: -W * 0.06, y: H * 0.66 }] : to === 'veg' ? [{ x: W * 0.5, y: H * 0.66 }, { x: W * 1.06, y: H * 0.3 }] : [])
-      : [{ x: -W * 0.06, y: H * 0.33 }];
+      : [...routeTo(hamRef.current, home), { x: -W * 0.06, y: W * TOPY }];
     walkPath(route, () => {
       busyRef.current = false; setBusy(false);
       if (to === 'flower') { onFlower?.(); return; }
@@ -161,21 +192,28 @@ export default function FarmDialog({ open, onClose, db, docRef, me, myData, toda
   const doWater = (i) => {
     const p = farm.plots[i], v = vegOf(p.veg);
     start();
-    walkTo(i, () => {
-      setCan(true); setHamFx('bob'); setAction({ i, kind: 'water' });
+    // 물통으로 가서 물뿌리개를 들고 → 두둑 사이 길로 칸 옆까지 → 기울여 붓기 → 물통에 걸어 두고 집으로
+    walkPath(routeTo(hamRef.current, tub), () => {
+      setHamFlip(true); setCan('fill'); setBubble('물 담는 중…');
+      later(() => {
+        setBubble(null); setCan('carry');
+        walkTo(i, () => {
+      setCan('pour'); setHamFx('bob'); setAction({ i, kind: 'water' });
       const t0 = Date.now();
       waterVeg(db, docRef, me, i, today).then((r) => {
         later(() => {
-          setCan(false); setHamFx(null); setAction(null);
-          if (!r.ok) { fail(r.error === 'done' ? '오늘은 이미 물을 줬어요' : r.error === 'pest' ? '벌레부터 잡아 주세요!' : r.error === 'ripe' ? '벌써 다 익었어요. 수확하세요!' : '물을 주지 못했어요'); return; }
+          setCan('carry'); setHamFx(null); setAction(null);
+          if (!r.ok) { fail(r.error === 'done' ? '오늘은 이미 물을 줬어요' : r.error === 'pest' ? '벌레부터 잡아 주세요!' : r.error === 'ripe' ? '벌써 다 익었어요. 수확하세요!' : '물을 주지 못했어요', true); return; }
           apply({ ...farmRef.current, plots: r.plots });
           setBubble(r.ripe ? '다 익었다! 🎉' : r.grew ? '쑥쑥!' : '💧 +1');
           say(r.ripe ? `${v.emoji} ${jo(v.name, '이', '가')} 다 익었어요! 눌러서 수확하세요` : r.revived ? '시들던 채소가 다시 기운을 차렸어요!' : `물을 줬어요 (${r.plot.pts}/${v.need})${covered(farmRef.current, i) ? '' : ' · 농부를 고용하면 매일 대신 줘요'}`);
           later(() => setBubble(null), 1100);
-          goHome(800);
-        }, Math.max(0, 1300 - (Date.now() - t0)));
-      }).catch((e) => { console.error('물주기 오류:', e); fail('물을 주지 못했어요. 잠시 후 다시 해 주세요'); });
-    });
+          goHome(800, true);
+        }, Math.max(0, 1700 - (Date.now() - t0)));
+      }).catch((e) => { console.error('물주기 오류:', e); fail('물을 주지 못했어요. 잠시 후 다시 해 주세요', true); });
+        });
+      }, 650);
+    }, 4.6);
   };
   const doCatch = (i) => {
     start();
@@ -271,10 +309,11 @@ export default function FarmDialog({ open, onClose, db, docRef, me, myData, toda
       <Box sx={{ width: '100%', height: '100%', animation: hamFx === 'hop' && !reduce ? 'fmHop .45s ease-out 2' : hamFx === 'bob' && !reduce ? 'fmBob .3s ease-in-out infinite' : 'none' }}>
         <Box component="img" src={hamUrl} alt="" sx={{ ...PIX, width: '100%', height: '100%', transform: hamFlip ? 'scaleX(-1)' : 'none' }} />
       </Box>
-      {can && (
-        <Box sx={{ position: 'absolute', top: hs * 0.32, [hamFlip ? 'right' : 'left']: hs * 0.62, width: hs * 0.6, height: hs * 0.4, scale: hamFlip ? '-1 1' : 'none' }}>
-          <Box sx={{ width: '100%', height: '100%', transformOrigin: '20% 70%', animation: reduce ? 'none' : 'fmTilt .9s ease-in-out infinite' }}><Box component="img" src={canSprite()} alt="" sx={{ ...PIX, width: '100%', height: '100%' }} /></Box>
-          {!reduce && [0, 1, 2, 3].map((k) => <Box key={k} sx={{ position: 'absolute', top: hs * 0.1, right: -hs * 0.06 - k * 3, width: 4, height: 6, borderRadius: '50%', bgcolor: '#5aa9f0', animation: `fmDrop .5s linear ${k * 0.12}s infinite` }} />)}
+      {can && (   // 물뿌리개: fill 물통에서 채우기 · carry 들고 걷기 · pour 기울여 붓기 · put 내려놓기
+        <Box sx={{ position: 'absolute', top: hs * (can === 'pour' ? 0.32 : 0.46), [hamFlip ? 'right' : 'left']: hs * (can === 'pour' ? 0.62 : 0.5), width: hs * 0.6, height: hs * 0.4, scale: hamFlip ? '-1 1' : 'none', zIndex: 2 }}>
+          <Box sx={{ width: '100%', height: '100%', transformOrigin: '20% 70%', animation: reduce ? 'none' : can === 'pour' ? 'fmTilt .9s ease-in-out infinite' : can === 'carry' && walking ? 'fmSwing .32s ease-in-out infinite' : can === 'put' ? 'fmPut .42s ease-in forwards' : 'none' }}><Box component="img" src={canSprite()} alt="" sx={{ ...PIX, width: '100%', height: '100%' }} /></Box>
+          {can === 'pour' && !reduce && [0, 1, 2, 3, 4].map((k) => <Box key={k} sx={{ position: 'absolute', top: hs * 0.12, right: -hs * 0.08 - k * 3, width: 4, height: 7, borderRadius: '50%', bgcolor: '#5aa9f0', animation: `fmDrop .5s linear ${k * 0.1}s infinite` }} />)}
+          {can === 'fill' && !reduce && [0, 1, 2].map((k) => <Box key={k} sx={{ position: 'absolute', top: -hs * 0.3, left: '45%', width: 3, height: 7, borderRadius: '50%', bgcolor: '#7fb6e6', animation: `fmDrop .4s linear ${k * 0.13}s infinite` }} />)}
         </Box>
       )}
       {bubble && <Box sx={{ position: 'absolute', left: '50%', bottom: hs + 2, translate: '-50% 0', whiteSpace: 'nowrap', px: '8px', py: '2px', borderRadius: '10px', bgcolor: '#fff', border: '2px solid #3a2618', fontFamily: jua, fontSize: '0.8rem', color: '#3a2618' }}>{bubble}</Box>}
@@ -326,27 +365,35 @@ export default function FarmDialog({ open, onClose, db, docRef, me, myData, toda
           )}
           {W > 0 && view === 'veg' && (
             <Box data-farm-scene="veg" sx={{ position: 'relative', width: W, height: H, borderRadius: '16px', overflow: 'hidden', border: '3px solid var(--cy-line)', boxSizing: 'border-box' }}>
-              <svg width={W} height={H} aria-hidden="true" style={{ position: 'absolute', left: 0, top: 0 }}>
-                <rect width={W} height={H * 0.2} fill="#bfe6ff" /><circle cx={W * 0.86} cy={H * 0.07} r={W * 0.045} fill="#ffe27a" />
-                <rect y={H * 0.18} width={W} height={H * 0.82} fill="#a5cf6e" />
-                <path d={`M ${-10} ${H * 0.33} L ${W * 0.3} ${H * 0.33}`} stroke="#d9b98a" strokeWidth={W * 0.08} strokeLinecap="round" />
-                {Array.from({ length: 14 }, (_, i) => <rect key={i} x={i * (W / 13) - 4} y={H * 0.13} width={W / 20} height={H * 0.08} rx="2" fill="#f3e1c2" stroke="#b08a5a" strokeWidth="1.2" />)}
-                <rect y={H * 0.155} width={W} height={H * 0.016} fill="#e7cfa4" />
-                {ROWS.flatMap((cy) => COLS.map((cx) => (
-                  <g key={`${cx}-${cy}`}>
-                    <rect x={cx * W - bedW / 2} y={cy * H - bedH / 2} width={bedW} height={bedH} rx="4" fill="#7a4a2b" stroke="#5d3a22" strokeWidth="2.5" />
-                    {[0.25, 0.5, 0.75].map((f) => <line key={f} x1={cx * W - bedW / 2 + 4} x2={cx * W + bedW / 2 - 4} y1={cy * H - bedH / 2 + bedH * f} y2={cy * H - bedH / 2 + bedH * f} stroke="#5d3a22" strokeWidth="1.2" opacity=".6" />)}
-                  </g>
-                )))}
+              {/* 하늘·울타리 + 밟아 다진 흙길 바닥 + 두둑 9개(진짜 흙 질감: 이랑·얼룩·돌 / 물 먹으면 진하게 / 마르면 갈라짐) */}
+              <svg width={W} height={W * 0.22} aria-hidden="true" style={{ position: 'absolute', left: 0, top: 0 }}>
+                <rect width={W} height={W * 0.22} fill="#bfe6ff" /><circle cx={W * 0.86} cy={W * 0.07} r={W * 0.045} fill="#ffe27a" />
+                <ellipse cx={W * 0.55} cy={W * 0.06} rx={W * 0.09} ry={W * 0.025} fill="#fff" opacity=".85" />
+                <rect y={W * 0.15} width={W} height={W * 0.07} fill="#8fc463" />
+                {Array.from({ length: 14 }, (_, i) => <rect key={i} x={i * (W / 13) - 4} y={W * 0.1} width={W / 20} height={W * 0.1} rx="2" fill="#f3e1c2" stroke="#b08a5a" strokeWidth="1.2" />)}
+                <rect y={W * 0.13} width={W} height={W * 0.018} fill="#e7cfa4" />
               </svg>
-              <Box sx={{ position: 'absolute', left: 8, top: 6, px: '8px', py: '2px', borderRadius: '8px', bgcolor: '#fffdf4', border: '2px solid #b08a5a', fontFamily: jua, fontSize: '0.78rem', color: '#6b4429', zIndex: 2 }}>🥕 {me}의 텃밭</Box>
+              <Box component="img" src={pathGround(Math.ceil(W / 3), Math.ceil((H - W * 0.2) / 3))} alt="" sx={{ ...PIX, position: 'absolute', left: 0, top: W * 0.2, width: Math.ceil(W / 3) * 3, height: Math.ceil((H - W * 0.2) / 3) * 3 }} />
+              <svg width={W} height={H} aria-hidden="true" style={{ position: 'absolute', left: 0, top: 0, pointerEvents: 'none' }}>
+                {/* 울타리 밑 풀·길가 풀 */}
+                {Array.from({ length: 22 }, (_, k) => { const x = (k * 0.047 + ((k * 37) % 7) * 0.004) * W, y = W * 0.205 + (k % 3) * 2; return <g key={k} fill={k % 2 ? '#6fb85a' : '#5ea84a'}><rect x={x} y={y} width="2" height="5" /><rect x={x + 3} y={y + 1} width="2" height="4" /></g>; })}
+                {/* 두둑 그림자 */}
+                {ROWS.flatMap((ry) => COLS.map((cx) => <ellipse key={`${cx}${ry}`} cx={cx * W + 3} cy={ry * W - bedImgH * 9 / 22 + bedImgH + 1} rx={bedW * 0.5} ry={W * 0.012} fill="#6b4f33" opacity=".28" />))}
+              </svg>
+              <Box sx={{ position: 'absolute', left: tub.x - W * 0.055, top: tub.y - W * 0.135, width: W * 0.11, height: W * 0.132, zIndex: Math.round(tub.y) - 1, pointerEvents: 'none' }}>
+                <Box component="img" src={waterTubSprite()} alt="" sx={{ ...PIX, width: '100%', height: '100%' }} />
+                {!can && <Box component="img" src={canSprite()} alt="" sx={{ ...PIX, position: 'absolute', left: '-34%', top: '48%', width: '58%', height: '40%' }} />}
+              </Box>
               <Box component="button" type="button" data-back="sign" onClick={() => travel('sign')} disabled={busy}
-                sx={{ position: 'absolute', left: W * 0.31, top: H * 0.33 - 17, minHeight: 34, px: '8px', borderRadius: '10px', border: '1.5px solid #b08a5a', bgcolor: 'rgba(255,253,244,0.95)', fontFamily: font, fontSize: '0.7rem', fontWeight: 700, color: '#5a3a20', cursor: 'pointer', zIndex: 1100 }}>← 🪧 갈림길</Box>
+                sx={{ position: 'absolute', left: 6, top: 6, minHeight: 34, px: '8px', borderRadius: '10px', border: '1.5px solid #b08a5a', bgcolor: 'rgba(255,253,244,0.95)', fontFamily: font, fontSize: '0.7rem', fontWeight: 700, color: '#5a3a20', cursor: 'pointer', zIndex: 3000 }}>← 🪧 갈림길</Box>
+              <Box sx={{ position: 'absolute', right: 8, top: 8, px: '8px', py: '2px', borderRadius: '8px', bgcolor: '#fffdf4', border: '2px solid #b08a5a', fontFamily: jua, fontSize: '0.78rem', color: '#6b4429', zIndex: 3000 }}>🥕 {me}의 텃밭</Box>
 
               {farm.plots.map((p, i) => {
                 const { cx, cy } = spot(i), st = vStageOf(p), pest = vPestOf(p, today), dead = isVDead(p, today), dry = !dead && (isVDry(p, today) || (!!pest && pest.age >= 1)), life = lifeOf(p, today);
                 const act = action?.i === i ? action.kind : null, v = p && vegOf(p.veg), hasHand = covered(farm, i);
-                const anim = reduce ? 'none' : act === 'water' ? 'fmWiggle .5s 2' : act === 'plant' ? 'fmPop .45s ease-out' : act === 'catch' ? 'fmWiggle .25s 3' : act === 'pull' ? 'fmWiggle .2s 5' : st === 3 ? `fmSway ${2.2 + i * 0.3}s ease-in-out infinite` : 'none';
+                const anim = reduce ? 'none' : act === 'water' ? 'fmWiggle .5s 3' : act === 'plant' ? 'fmPop .45s ease-out' : act === 'catch' ? 'fmWiggle .25s 3' : act === 'pull' ? 'fmWiggle .2s 5' : st === 3 ? `fmSway ${2.2 + i * 0.3}s ease-in-out infinite` : 'none';
+                const wet = !!p && !dead && (p.w === today || p.fw === today), parched = dead || (!!p && dry);
+                const by = cy - (bedImgH * 9) / 22, bot = by + bedImgH;
                 const label = !p ? '＋ 심기'
                   : dead ? '💀 말라 버렸어요 · 뽑기'
                   : pest ? `🐛 잡아 줘! ${'♥'.repeat(life)}${'♡'.repeat(3 - life)}`
@@ -354,9 +401,15 @@ export default function FarmDialog({ open, onClose, db, docRef, me, myData, toda
                   : `${v.emoji} ${Math.min(p.pts, v.need)}/${v.need}${dry ? ' 🥀' : ''}${p.w === today ? ' 💧' : ''}`;
                 return (
                   <Box key={i}>
-                    {hasHand && <Box aria-hidden="true" sx={{ position: 'absolute', left: cx + bedW / 2 - 16, top: cy + bedH / 2 - 14, fontSize: '0.7rem', zIndex: Math.round(cy) + 3, pointerEvents: 'none' }}>👩‍🌾</Box>}
+                    <Box sx={{ position: 'absolute', left: cx - bedW / 2, top: by, width: bedW, height: bedImgH, zIndex: 2, pointerEvents: 'none' }}>
+                      <Box component="img" src={soilBed(parched ? 'dry' : 'plain', i)} alt="" sx={{ ...PIX, position: 'absolute', inset: 0, width: '100%', height: '100%' }} />
+                      <Box component="img" src={soilBed('wet', i)} alt="" sx={{ ...PIX, position: 'absolute', inset: 0, width: '100%', height: '100%', opacity: wet || act === 'water' ? 1 : 0, transition: 'opacity 1.4s ease-in' }} />
+                      {act === 'water' && !reduce && [0, 1].map((k) => <Box key={k} sx={{ position: 'absolute', left: '22%', top: '10%', width: '56%', height: '55%', borderRadius: '50%', border: '2px solid rgba(190,225,250,0.9)', animation: `fmRipple .9s ease-out ${k * 0.45}s infinite` }} />)}
+                      {act === 'plant' && !reduce && [-16, -7, 6, 15].map((dx, k) => <Box key={k} sx={{ position: 'absolute', left: '48%', top: '25%', width: 4, height: 4, bgcolor: k % 2 ? '#7a4c2e' : '#a37045', '--dx': `${dx}px`, animation: `fmDirt .6s ease-out ${k * 0.05}s forwards` }} />)}
+                    </Box>
+                    {hasHand && <Box aria-hidden="true" sx={{ position: 'absolute', left: cx + bedW / 2 - 15, top: bot - 15, fontSize: '0.66rem', zIndex: 3, pointerEvents: 'none' }}>👩‍🌾</Box>}
                     {p && (
-                      <Box sx={{ position: 'absolute', left: cx - pw / 2, top: cy - ph + bedH * 0.2, width: pw, height: ph, zIndex: Math.round(cy), pointerEvents: 'none' }}>
+                      <Box sx={{ position: 'absolute', left: cx - pw / 2, top: cy + bedTopH * 0.18 - ph, width: pw, height: ph, zIndex: Math.round(cy), pointerEvents: 'none' }}>
                         <Box sx={{ width: '100%', height: '100%', transformOrigin: '50% 100%', animation: anim }}>
                           <Box component="img" src={vegSprite(p.veg, st, { dry, dead })} alt="" sx={{ ...PIX, width: '100%', height: '100%' }} />
                         </Box>
@@ -364,16 +417,16 @@ export default function FarmDialog({ open, onClose, db, docRef, me, myData, toda
                     )}
                     {p && pest && !dead && (
                       <>
-                        <Box sx={{ position: 'absolute', left: cx - 13, top: cy - ph * (st >= 2 ? 0.5 : 0.28), width: 26, height: 15, zIndex: Math.round(cy) + 2, pointerEvents: 'none' }}>
+                        <Box sx={{ position: 'absolute', left: cx - 13, top: cy - ph * (st >= 2 ? 0.45 : 0.22), width: 26, height: 15, zIndex: Math.round(cy) + 2, pointerEvents: 'none' }}>
                           <Box sx={{ width: '100%', height: '100%', animation: reduce ? 'none' : 'fmCrawl 2.4s linear infinite' }}><Box component="img" src={pestSprite('bug', Math.floor(tick / 2))} alt="" sx={{ ...PIX, width: '100%', height: '100%' }} /></Box>
                         </Box>
-                        <Box aria-hidden="true" sx={{ position: 'absolute', left: cx + pw * 0.25, top: cy - ph * (st >= 2 ? 0.95 : 0.55) - 4, zIndex: 950, fontFamily: jua, fontSize: '1.1rem', color: '#e0344b', textShadow: '0 0 3px #fff, 0 0 3px #fff', animation: reduce ? 'none' : 'fmAlert .8s ease-in-out infinite', pointerEvents: 'none' }}>!</Box>
+                        <Box aria-hidden="true" sx={{ position: 'absolute', left: cx + pw * 0.25, top: cy - ph * (st >= 2 ? 0.85 : 0.5) - 4, zIndex: 2500, fontFamily: jua, fontSize: '1.1rem', color: '#e0344b', textShadow: '0 0 3px #fff, 0 0 3px #fff', animation: reduce ? 'none' : 'fmAlert .8s ease-in-out infinite', pointerEvents: 'none' }}>!</Box>
                       </>
                     )}
-                    {st === 3 && !reduce && <Box aria-hidden="true" sx={{ position: 'absolute', left: cx + pw * 0.3, top: cy - ph * 0.9, fontSize: '0.8rem', animation: 'fmFloat 2.4s ease-out infinite', animationDelay: `${i * 0.6}s`, zIndex: 900, pointerEvents: 'none' }}>✨</Box>}
+                    {st === 3 && !reduce && <Box aria-hidden="true" sx={{ position: 'absolute', left: cx + pw * 0.3, top: cy - ph * 0.85, fontSize: '0.8rem', animation: 'fmFloat 2.4s ease-out infinite', animationDelay: `${i * 0.6}s`, zIndex: 2400, pointerEvents: 'none' }}>✨</Box>}
                     <Box component="button" type="button" data-plot={i} onClick={() => onPlot(i)} aria-label={p ? `${v.name} ${dead ? '죽음' : VSTAGES[Math.max(0, st)]}${pest ? ' 벌레 있음' : ''}${dry ? ' (시듦)' : ''}` : '빈 밭'}
-                      sx={{ position: 'absolute', left: cx - bedW / 2, top: cy - ph * 0.95, width: bedW, height: ph * 0.95 + bedH / 2 + 20, p: 0, border: 'none', bgcolor: 'transparent', cursor: 'pointer', zIndex: 1000, WebkitTapHighlightColor: 'transparent' }}>
-                      <Box component="span" sx={{ position: 'absolute', left: '50%', bottom: 0, translate: '-50% 0', whiteSpace: 'nowrap', px: '6px', py: '1px', borderRadius: '9px', bgcolor: pest || dead ? 'rgba(255,236,236,0.96)' : 'rgba(255,253,244,0.94)', border: `1.5px solid ${pest || dead ? '#e0344b' : dry ? '#c98b2a' : '#b08a5a'}`, fontFamily: font, fontSize: '0.62rem', fontWeight: 700, color: pest || dead ? '#b0182c' : '#5a3a20', lineHeight: 1.6 }}>{label}</Box>
+                      sx={{ position: 'absolute', left: cx - bedW / 2, top: cy - ph * 0.8, width: bedW, height: bot + 9 - (cy - ph * 0.8), p: 0, border: 'none', bgcolor: 'transparent', cursor: 'pointer', zIndex: 2600, WebkitTapHighlightColor: 'transparent' }}>
+                      <Box component="span" sx={{ position: 'absolute', left: '50%', bottom: 0, translate: '-50% 0', whiteSpace: 'nowrap', px: '6px', py: '1px', borderRadius: '9px', bgcolor: pest || dead ? 'rgba(255,236,236,0.96)' : 'rgba(255,253,244,0.94)', border: `1.5px solid ${pest || dead ? '#e0344b' : dry ? '#c98b2a' : '#b08a5a'}`, fontFamily: font, fontSize: '0.6rem', fontWeight: 700, color: pest || dead ? '#b0182c' : '#5a3a20', lineHeight: 1.5 }}>{label}</Box>
                     </Box>
                   </Box>
                 );

@@ -150,3 +150,46 @@ export const signpostSprite = () => pixUrl('signpost', () => {
   s.ell(17, 43, 7, 1.5, C.soil);
   return s.outline(C.ink);
 });
+
+// ── 텃밭 흙(2026-12-09) — 두둑 이랑이 있는 흙더미(위 면 + 앞 면). 상태: 'plain' 갓 간 흙 · 'wet' 물 먹은 흙(진하고 반짝) · 'dry' 마른 흙(옅고 갈라짐)
+// 같은 칸은 늘 같은 얼룩(seed). 크기 BED_W×BED_H, 그중 위 면 BED_TOP줄.
+export const BED_W = 34, BED_H = 22, BED_TOP = 17;
+const SOIL = {
+  plain: { base: '#7a4c2e', ridge: '#946039', hi: '#ab7448', furrow: '#5c3820', front: '#5a361f', frontD: '#45291a', speck: ['#a37045', '#6a4127', '#b58457'] },
+  wet: { base: '#553220', ridge: '#68402a', hi: '#7e5136', furrow: '#3c2216', front: '#3f2517', frontD: '#2e1b11', speck: ['#78503a', '#4a2b1b', '#9fb8c8'] },
+  dry: { base: '#a98059', ridge: '#bf9670', hi: '#d2ad86', furrow: '#8a6443', front: '#8a6443', frontD: '#6f4f34', speck: ['#c9a47c', '#94704d', '#e0c39d'] },
+};
+const rng = (seed) => { let h = 2166136261; for (const ch of String(seed)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return () => { h = Math.imul(h ^ (h >>> 15), 2246822507); h = Math.imul(h ^ (h >>> 13), 3266489909); h ^= h >>> 16; return (h >>> 0) / 4294967296; }; };
+export const soilBed = (state = 'plain', seed = 0) => pixUrl(`soil2:${state}:${seed}`, () => {
+  const P = SOIL[state] ?? SOIL.plain, r = rng(`${state}${seed}`), s = new S(BED_W, BED_H);
+  // 흙더미 모양: 모서리를 둥글게 깎고, 윗가장자리는 울퉁불퉁(칸마다 0~1줄)
+  const topOf = Array.from({ length: BED_W }, (_, x) => { const e = Math.min(x, BED_W - 1 - x); return e < 1 ? 99 : e < 2 ? 3 : e < 4 ? 2 : 1 + (r() < 0.3 ? 1 : 0); });
+  const botOf = (x) => { const e = Math.min(x, BED_W - 1 - x); return e < 1 ? -1 : e < 2 ? BED_H - 3 : BED_H - 2; };
+  const wob = Array.from({ length: BED_W }, (_, x) => Math.round(Math.sin(x * 0.55 + seed * 1.7) * 0.7 + (r() - 0.5) * 0.9));   // 이랑이 자로 그은 듯 곧지 않게
+  for (let x = 0; x < BED_W; x++) for (let y = topOf[x]; y <= botOf(x); y++) {
+    if (y > BED_TOP) { s.set(x, y, y === botOf(x) || r() < 0.3 ? P.frontD : P.front); continue; }
+    const k = (((y - 2 + wob[x]) % 5) + 5) % 5, n = r();   // 이랑 = 5줄: 꼭대기 → 비탈 → 고랑
+    s.set(x, y, k === 0 ? (n < 0.7 ? P.hi : P.ridge) : k === 1 ? (n < 0.8 ? P.ridge : P.base) : k === 4 ? (n < 0.75 ? P.furrow : P.base) : (n < 0.12 ? P.ridge : P.base));
+  }
+  for (let n = 0; n < 60; n++) { const x = 2 + Math.floor(r() * (BED_W - 4)), y = 2 + Math.floor(r() * (BED_TOP - 2)); if (s.get(x, y)) s.set(x, y, P.speck[Math.floor(r() * 2)]); }   // 흙덩이·부스러기
+  for (let n = 0; n < 6; n++) { const x = 2 + Math.floor(r() * (BED_W - 5)), y = 2 + Math.floor(r() * (BED_TOP - 3)); if (s.get(x, y)) { s.set(x, y, P.speck[2]); if (state !== 'wet' && s.get(x + 1, y + 1)) s.set(x + 1, y + 1, P.furrow); } }   // 작은 돌(+그림자)·물 반짝
+  if (state === 'dry') for (let n = 0; n < 4; n++) { let x = 4 + Math.floor(r() * (BED_W - 9)), y = 3 + Math.floor(r() * 6); for (let k = 0; k < 7 && y < BED_TOP; k++) { if (s.get(x, y)) s.set(x, y, P.frontD); x += r() < 0.5 ? 1 : -1; y += 1; } }   // 갈라진 금
+  if (state === 'wet') for (let n = 0; n < 4; n++) { const x = 3 + Math.floor(r() * (BED_W - 8)), y = 3 + Math.floor(r() * (BED_TOP - 4)); if (s.get(x, y) && s.get(x + 2, y)) s.rect(x, y, 3, 1, '#465f6c').set(x + 1, y, '#9fc4d8'); }   // 고인 물 자국
+  return s.outline('#3a2418');
+});
+// 텃밭 바닥 길(밟아 다진 흙길) — 장면 크기(도트 단위)마다 한 장, 자갈·발자국 얼룩
+export const pathGround = (w, h) => pixUrl(`fpath:${w}:${h}`, () => {
+  const s = new S(w, h), r = rng(`p${w}x${h}`), cols = ['#d6b787', '#cfae7c', '#dcc092'];
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) s.set(x, y, cols[r() < 0.82 ? 0 : r() < 0.6 ? 1 : 2]);
+  for (let n = 0; n < (w * h) / 90; n++) { const x = Math.floor(r() * w), y = Math.floor(r() * h), c = r() < 0.5 ? '#a8896a' : '#ece0c4'; s.set(x, y, c); if (r() < 0.4) s.set(x + 1, y, c); if (r() < 0.3) s.set(x, y + 1, '#8f7354'); }
+  for (let n = 0; n < (w * h) / 700; n++) { const x = Math.floor(r() * w), y = Math.floor(r() * h); s.rect(x, y, 2, 1, '#bf9f70').set(x + 3, y + 1, '#bf9f70').rect(x + 2, y + 2, 2, 1, '#bf9f70'); }
+  return s;
+});
+// 물통(펌프 달린 나무 통) 20×24 — 햄찌가 여기서 물뿌리개를 들고 간다
+export const waterTubSprite = () => pixUrl('watertub', () => {
+  const s = new S(20, 24);
+  s.rect(3, 11, 14, 11, C.wood).rect(3, 11, 14, 1, C.woodL).rect(3, 15, 14, 1, C.woodD).rect(3, 19, 14, 1, C.woodD);
+  s.ell(10, 11, 7, 2, '#4f86b8').ell(10, 10.6, 5, 1.2, '#7fb6e6').set(8, 10, '#d8ecfa');
+  s.rect(15, 2, 2, 10, '#7a8a96').rect(13, 2, 4, 2, '#7a8a96').rect(12, 3, 1, 3, '#5f6d78').rect(17, 4, 2, 1, '#5f6d78');   // 펌프
+  return s.outline(C.ink);
+});

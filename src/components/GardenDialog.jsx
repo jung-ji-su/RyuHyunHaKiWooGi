@@ -535,16 +535,8 @@ export default function GardenDialog({ open, onClose, db, docRef, me, otherName,
                   );
                 })}
               </Box>
-              <Box component="ul" sx={{ mt: '10px', mb: 0, pl: '18px', fontSize: '0.72rem', color: 'var(--cy-muted)', fontFamily: font, lineHeight: 1.6 }}>
-                <li>수확하면 씨앗값보다 코인을 더 받아요(약 1.6배). 화분으로 만들면 미니룸 가구가 돼요.</li>
-                <li>🐛 벌레·🌿 잡초가 생기면 눌러서 잡아요(하루 3번 +1코인). 그대로 두면 하루마다 ♥가 줄어 사흘 뒤 죽어요.</li>
-                <li>🌧️ 비 오는 날엔 저절로 물을 마셔요. 🌈 무지개 날엔 황금꽃·거대꽃이 두 배로 잘 나와요.</li>
-                <li>💞 짝꿍 꽃(장미+튤립, 해바라기+선인장, 네잎클로버+딸기, 바나나+식인괴물꽃)을 옆 칸에 같이 피우면 새 품종 씨앗!</li>
-                <li>🧚 둘이 같은 날 물을 주면 가끔 요정이 와요. 🦋 나비·🐝 꿀벌·🐌 달팽이를 누르면 선물(하루 3번).</li>
-              </Box>
             </Box>
           )}
-          {view === 'other' && <Typography sx={{ mt: '10px', fontSize: '0.74rem', color: 'var(--cy-muted)', fontFamily: font }}>꽃 하나에 하루 한 번 물을 줄 수 있어요. 벌레를 잡아 주면 내가 코인을 받아요. 수확은 {otherName}만 해요.</Typography>}
         </Box>
         {popup && (
           <Box role="status" sx={{ position: 'fixed', left: 12, right: 12, mx: 'auto', width: 'fit-content', maxWidth: 'calc(100% - 24px)', top: 'calc(env(safe-area-inset-top) + 64px)', px: '18px', py: '12px', borderRadius: '18px', bgcolor: '#fffdf4', border: '2.5px solid #5aa9f0', boxShadow: '0 6px 18px rgba(0,0,0,0.18)', color: '#3a2618', fontFamily: jua, fontSize: '0.95rem', zIndex: 6, textAlign: 'center', whiteSpace: 'pre-line', animation: reduce ? 'none' : 'gdPopup 3.8s ease-out forwards' }}>{popup}</Box>
