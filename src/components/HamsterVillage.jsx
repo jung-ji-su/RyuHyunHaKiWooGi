@@ -13,8 +13,8 @@ import { roomGeometry, windowQuad, PX } from '../lib/roomArt';
 import { OBJECT_ART } from './villageObjectArt';
 import PixelObj from './PixelObject';
 import { furOf } from '../lib/hamsterFur';
-import { splitRooms, cellXY, flipOf, CELLS, gridItemsOf } from '../lib/villageGrid';
-import { stageSprite, eggSprite, objSprite, walkSprite, cleanerSprite, broomSprite, dressedSprite, PIXEL_IMG } from '../lib/pixelSprites';
+import { splitRooms, cellXY, flipOf, dirOf, CELLS, gridItemsOf } from '../lib/villageGrid';
+import { stageSprite, eggSprite, objSprite, walkSprite, cleanerSprite, broomSprite, dressedSprite, PIXEL_IMG, hasDir, baseDir, DIR_NAMES } from '../lib/pixelSprites';
 import SpeechBubbleBody from './SpeechBubble';
 import FramePhotoPicker from './FramePhotoPicker';
 import { OBJ_ACTIONS, planCommand, groundBounds, clampSpot, houseDoorOf, wheelSpotOf } from '../lib/villageActions';
@@ -1349,9 +1349,13 @@ export default function HamsterVillage({ onEgg = null, onFamily = null, family =
     const res = onArrange(sel, { c });
     setEditMsg(res?.ok ? null : '거기엔 놓을 수 없어요');
   };
+  // 방향이 티 나는 가구(집·쳇바퀴·침대·소파·욕조…)는 4방향으로 돌리고, 어느 쪽에서 봐도 같은 물건은 예전처럼 좌우 뒤집기
+  const selDir = sel && sel !== 'frame' && hasDir(skinOf(look, sel)) ? (dirOf(look?.pos, sel) ?? baseDir(skinOf(look, sel), !!flipOf(look?.pos, sel))) : null;
   const flipSel = () => {
     if (sel === 'frame') { onFrameSide?.(look?.frameSide === 'r' ? 'l' : 'r'); return; }   // 액자는 뒤집기 대신 거는 벽 바꾸기
-    if (sel) onArrange(sel, { f: flipOf(look?.pos, sel) ? 0 : 1 });
+    if (!sel) return;
+    if (selDir !== null) { const d = (selDir + 1) % 4; const res = onArrange(sel, { d, f: 0 }); setEditMsg(res?.ok === false ? '돌릴 수 없어요' : `${itemOf(sel)?.name ?? ''} — ${DIR_NAMES[d]}`); return; }
+    onArrange(sel, { f: flipOf(look?.pos, sel) ? 0 : 1 });
   };
   const objProps = (objId) => (editing ? { 'aria-label': `${itemOf(objId)?.name ?? objId} 고르기`, role: 'button', 'data-obj': objId, onClick: (e) => { e.stopPropagation(); editTap(objId); }, style: { cursor: 'pointer', WebkitTapHighlightColor: 'transparent' } } : canObj ? { 'aria-hidden': 'true', 'data-obj': objId, onClick: () => objTap(objId), style: { cursor: 'pointer', WebkitTapHighlightColor: 'transparent', userSelect: 'none', WebkitUserSelect: 'none', WebkitTouchCallout: 'none' } } : { 'aria-hidden': 'true' });
   const doCare = (a) => {
@@ -1638,7 +1642,7 @@ export default function HamsterVillage({ onEgg = null, onFamily = null, family =
           <Box key={id} {...objProps(id)} sx={{ position: 'absolute', left: cx - w / 2, top: base - h, width: w, height: h, zIndex: editing ? 4 + Math.round(base) : Math.round(base), '&::before': canObj || editing ? { content: '""', position: 'absolute', inset: -8 } : undefined,
             outline: on ? '3px solid #FF6B9D' : 'none', outlineOffset: 3, borderRadius: '6px' }}>
             <Box sx={{ position: 'absolute', left: w * (0.5 - 0.42 * light.shadow.sx) + light.shadow.dx * unit * 1.6, width: w * 0.84 * light.shadow.sx, bottom: -3 * unit, height: 8 * unit, borderRadius: '50%', background: `radial-gradient(ellipse at center, rgba(0,0,0,${(light.shadow.o * 1.1).toFixed(3)}) 0%, rgba(0,0,0,${(light.shadow.o * 0.6).toFixed(3)}) 45%, rgba(0,0,0,0) 72%)`, zIndex: -1 }} />
-            {OBJECT_ART[id] && !gridOn ? (() => { const Art = OBJECT_ART[id]; return <Art lit={lit} s={unit} />; })() : <PixelObj id={skinOf(look, id)} s={unit} flip={!!flipOf(look?.pos, id)} busy={busy} lit={lit} who={(() => { const u = userOf(id); return !u || u.main ? whoOf : stIdx(u) <= 0 ? '알' : stageFor(u).name; })()} outfit={(() => { const u = userOf(id); return !u ? null : outfitFor(u); })()} fur={(() => { const u = userOf(id); return u?.pet ? furOf(u.pet) : null; })()} family={id === 'family_frame' ? family : null} mobile={id === 'cradle' && placed.includes('mobile')} react={react} using={using} shine={SHINY_FLOORS.has(floor)} />}
+            {OBJECT_ART[id] && !gridOn ? (() => { const Art = OBJECT_ART[id]; return <Art lit={lit} s={unit} />; })() : <PixelObj id={skinOf(look, id)} s={unit} flip={!!flipOf(look?.pos, id)} dir={dirOf(look?.pos, id)} busy={busy} lit={lit} who={(() => { const u = userOf(id); return !u || u.main ? whoOf : stIdx(u) <= 0 ? '알' : stageFor(u).name; })()} outfit={(() => { const u = userOf(id); return !u ? null : outfitFor(u); })()} fur={(() => { const u = userOf(id); return u?.pet ? furOf(u.pet) : null; })()} family={id === 'family_frame' ? family : null} mobile={id === 'cradle' && placed.includes('mobile')} react={react} using={using} shine={SHINY_FLOORS.has(floor)} />}
           </Box>
         );
       })}
@@ -1652,7 +1656,7 @@ export default function HamsterVillage({ onEgg = null, onFamily = null, family =
         <Box onClick={(e) => e.stopPropagation()} sx={{ position: 'absolute', top: 6, left: 6, right: 6, zIndex: 5100, p: '8px 10px', borderRadius: '12px', bgcolor: alpha('#2B1D22', 'e6'), color: '#fff', fontFamily: "'Noto Sans KR',sans-serif" }}>
           <Typography sx={{ fontSize: '0.78rem', fontWeight: 700, lineHeight: 1.4, color: '#FFE0B2', fontFamily: 'inherit' }}>{editMsg ?? (sel === 'frame' ? '사진 액자 — 아래 버튼으로 거는 벽을 바꿔요' : sel ? `${itemOf(sel)?.name ?? ''} — 옮길 칸을 누르세요(물건이 있으면 자리 바꾸기)` : '옮길 물건을 누르세요')}</Typography>
           <Box sx={{ display: 'flex', gap: '6px', mt: '6px' }}>
-            <Box component="button" type="button" disabled={!sel} onClick={flipSel} sx={{ flex: 1, minHeight: 40, borderRadius: '10px', border: 'none', font: 'inherit', fontSize: '0.85rem', fontWeight: 700, cursor: sel ? 'pointer' : 'default', bgcolor: sel ? '#FF9A3C' : 'rgba(255,255,255,0.15)', color: '#fff' }}>{sel === 'frame' ? (frameRight ? '← 왼쪽 벽으로' : '오른쪽 벽으로 →') : '↔ 좌우 뒤집기'}</Box>
+            <Box component="button" type="button" disabled={!sel} onClick={flipSel} sx={{ flex: 1, minHeight: 40, borderRadius: '10px', border: 'none', font: 'inherit', fontSize: '0.85rem', fontWeight: 700, cursor: sel ? 'pointer' : 'default', bgcolor: sel ? '#FF9A3C' : 'rgba(255,255,255,0.15)', color: '#fff' }}>{sel === 'frame' ? (frameRight ? '← 왼쪽 벽으로' : '오른쪽 벽으로 →') : selDir !== null ? `🔄 돌리기 · ${DIR_NAMES[selDir]}` : '↔ 좌우 뒤집기'}</Box>
             {sel === 'frame' && onPhoto && !readOnly && !visiting && (
               <Box component="button" type="button" onClick={() => setPicking(true)} sx={{ flex: 1, minHeight: 40, borderRadius: '10px', border: 'none', font: 'inherit', fontSize: '0.85rem', fontWeight: 700, cursor: 'pointer', bgcolor: '#5C9CE6', color: '#fff' }}>📷 사진</Box>
             )}

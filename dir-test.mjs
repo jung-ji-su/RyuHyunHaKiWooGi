@@ -1,0 +1,22 @@
+// 꾸미기 4방향 회전(2026-12-09) — 저장 규칙(villageGrid)과 그림 크기 확인. 실행: node dir-test.mjs
+import { planArrangeFor, villageOf } from './src/lib/hamsterEconomy.js';
+import { dirOf, cleanPos } from './src/lib/villageGrid.js';
+import { DIR_IDS, baseDir, hasDir, dirViewSizes } from './src/lib/pixelSprites.js';
+let fail = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fail++; };
+const u = { ownedItems: ['house', 'wheel', 'sofa', 'bed', 'plant'], village: { pos: {} } };
+let r = planArrangeFor(u, 'sofa', { d: 2, f: 0 });
+ok(r.ok && r.village.pos.sofa.d === 2, '소파를 뒷면(2)으로 저장');
+const u2 = { ...u, village: r.village };
+r = planArrangeFor(u2, 'plant', { f: 1 });
+ok(r.ok && r.village.pos.sofa.d === 2 && r.village.pos.plant.f === 1, '다른 물건을 뒤집어도 소파 방향 유지');
+r = planArrangeFor({ ...u, village: r.village }, 'sofa', { c: 20 });
+ok(r.ok && r.village.pos.sofa.d === 2 && r.village.pos.sofa.c === 20, '옮겨도 방향 유지');
+ok(!planArrangeFor(u, 'sofa', { d: 4 }).ok && !planArrangeFor(u, 'sofa', { d: 1.5 }).ok, '잘못된 방향 거부');
+ok(villageOf({ ...u, village: r.village }).pos.sofa.d === 2, 'villageOf가 방향을 남김');
+ok(cleanPos({ sofa: { c: 1, d: 9 } }).sofa.d === undefined && dirOf({ sofa: { d: 3 } }, 'sofa') === 3 && dirOf({}, 'sofa') === null, 'cleanPos·dirOf');
+ok(baseDir('sofa') === 0 && baseDir('bed') === 1 && baseDir('bed', true) === 3, '돌린 적 없을 때 지금 방향(예전 뒤집기와 이어짐)');
+ok(['house', 'house_log', 'house_mushroom', 'house_castle', 'wheel', 'wheel_wood', 'wheel_neon', 'wheel_gold', 'bed', 'bed_wood', 'bed_cloud', 'bed_heart', 'sofa', 'bath'].every(hasDir) && !hasDir('plant') && !hasDir('ball'), '방향 있는 물건 목록');
+const sz = dirViewSizes();
+ok(sz.every((x) => x.ok), `그림 크기 그대로(${DIR_IDS.length}종 × 4방향 × 2)` + (sz.filter((x) => !x.ok).map((x) => ` ${x.id}:${x.d}`).join('')));
+console.log(fail ? `${fail} FAIL` : 'ALL PASS');
+process.exit(fail ? 1 : 0);

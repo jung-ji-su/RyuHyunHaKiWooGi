@@ -30,6 +30,10 @@ export const gridItemsOf = (owned, placed) => [...['house', 'wheel'].filter((id)
 
 const okCell = (c) => Number.isInteger(c) && c >= 0 && c < CELLS;
 export const flipOf = (pos, id) => (pos?.[id]?.f === 1 ? 1 : 0);
+// 4방향 회전(2026-12-09): pos[id].d = 0 정면 · 1 오른쪽 · 2 뒷면 · 3 왼쪽. 돌린 적 없으면 null(예전처럼 그림 + 좌우 뒤집기)
+const okDir = (d) => Number.isInteger(d) && d >= 0 && d < 4;
+export const dirOf = (pos, id) => (okDir(pos?.[id]?.d) ? pos[id].d : null);
+const entry = (pos, k, id, flip, d) => { const dd = k === id && d !== undefined ? d : dirOf(pos, k); return { f: k === id ? flip : flipOf(pos, k), ...(okDir(dd) ? { d: dd } : {}) }; };
 
 // 놓인 물건들 → 칸 배정 { id: 칸 }. 저장된 칸 → 기본 칸 → 빈 칸 순. 겹치지 않는다(먼저 온 것이 이긴다: 저장된 칸 먼저).
 export function assignCells(placed, pos, blocked = []) {
@@ -52,7 +56,8 @@ export function cellXY(c, W, L) {
 }
 
 // 옮기기·뒤집기 판정(순수). → { ok, error?, pos? }  error: 'item' | 'cell' | 'blocked'. 다른 물건이 있는 칸으로 옮기면 둘이 자리를 바꾼다.
-export function planArrange(placed, pos, blocked, id, { c, f } = {}) {
+export function planArrange(placed, pos, blocked, id, { c, f, d } = {}) {
+  if (d !== undefined && !okDir(d)) return { ok: false, error: 'dir' };
   if (!isGridItem(id) || !placed.includes(id)) return { ok: false, error: 'item' };
   const cur = assignCells(placed, pos, blocked), cells = { ...cur };
   if (c !== undefined) {
@@ -65,7 +70,7 @@ export function planArrange(placed, pos, blocked, id, { c, f } = {}) {
   const flip = f === undefined ? flipOf(pos, id) : f ? 1 : 0;
   // 모든 놓인 물건의 칸을 고정해 저장(나중에 물건이 늘어 자동 배정이 바뀌어도 자리가 안 움직이게)
   const next = { ...(pos ?? {}) };
-  for (const k of Object.keys(cells)) next[k] = { c: cells[k], f: k === id ? flip : flipOf(pos, k) };
+  for (const k of Object.keys(cells)) next[k] = { c: cells[k], ...entry(pos, k, id, flip, d) };
   return { ok: true, pos: next };
 }
 
@@ -82,7 +87,8 @@ export function splitRooms(items, pos, open) {
 }
 // 옮기기·뒤집기·방 바꾸기(순수). change = { c?, f?, r? } — r을 주면 그 방의 빈 칸(기본 칸이 비어 있으면 거기)으로 간다.
 // 같은 방 안에서 물건이 있는 칸으로 옮기면 자리를 바꾼다. 결과 pos에는 두 방에 보이는 물건의 칸·방을 모두 고정해 저장한다.
-export function planArrangeRooms(items, pos, open, id, { c, f, r } = {}) {
+export function planArrangeRooms(items, pos, open, id, { c, f, r, d } = {}) {
+  if (d !== undefined && !okDir(d)) return { ok: false, error: 'dir' };
   if (!isGridItem(id) || !items.includes(id)) return { ok: false, error: 'item' };
   const sp = splitRooms(items, pos, open);
   const cur = id in sp[1] ? 1 : 0;
@@ -110,7 +116,7 @@ export function planArrangeRooms(items, pos, open, id, { c, f, r } = {}) {
   rooms[to][id] = target;
   const flip = f === undefined ? flipOf(pos, id) : f ? 1 : 0;
   const next = { ...(pos ?? {}) };
-  rooms.forEach((cells, ri) => { for (const k of Object.keys(cells)) next[k] = { c: cells[k], f: k === id ? flip : flipOf(pos, k), r: ri }; });   // r은 0도 꼭 적는다(merge 저장이라 안 적으면 예전 r: 1이 남는다)
+  rooms.forEach((cells, ri) => { for (const k of Object.keys(cells)) next[k] = { c: cells[k], ...entry(pos, k, id, flip, d), r: ri }; });   // r은 0도 꼭 적는다(merge 저장이라 안 적으면 예전 r: 1이 남는다)
   return { ok: true, pos: next };
 }
 
@@ -120,7 +126,7 @@ export function cleanPos(pos) {
   if (!pos || typeof pos !== 'object') return out;
   for (const [id, v] of Object.entries(pos)) {
     if (!isGridItem(id) || !v || typeof v !== 'object') continue;
-    out[id] = { c: okCell(v.c) ? v.c : null, f: v.f === 1 ? 1 : 0, ...(v.r === 1 ? { r: 1 } : {}) };
+    out[id] = { c: okCell(v.c) ? v.c : null, f: v.f === 1 ? 1 : 0, ...(v.r === 1 ? { r: 1 } : {}), ...(okDir(v.d) ? { d: v.d } : {}) };
   }
   return out;
 }
