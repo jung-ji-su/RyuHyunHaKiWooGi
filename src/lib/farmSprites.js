@@ -16,13 +16,14 @@ const C = {
   cab: '#a6e08a', cabD: '#6fb85a', cabL: '#d8f5c4', fl: '#fff6c8',
   fur: '#e89a4e', furD: '#c77a33', furL: '#fbe8cc', pink: '#f29aa8', k: '#1b1412',
   denim: '#4f7fc0', denimD: '#3a5f96', straw: '#f0cf6a', strawD: '#c9a23a', band: '#d8574a', gold: '#ffd23f', goldD: '#c9961a',
+  pump: '#f08a24', pumpD: '#c0611a', pumpL: '#ffb45a', egg: '#6b3a8f', eggD: '#4a2566', eggL: '#9a6abf', pep: '#e0344b', pepD: '#a81f33',
   bandana: '#5cb85c', can: '#7fb6e6', canD: '#4f86b8', wood: '#c9925a', woodD: '#9c6a3c', woodL: '#e2b37c',
 };
 const mound = (s, col = '#e9d3a2') => { s.ell(CX, GY + 0.5, 5, 2.2, C.soil).ell(CX, GY - 0.6, 3.2, 1.2, C.soilD); s.px([[CX - 1, GY - 2], [CX, GY - 2], [CX, GY - 3]], col); return s; };
 const dirt = (s, rx = 6) => s.ell(CX, GY + 0.5, rx, 2, C.soil).ell(CX, GY - 0.3, rx - 2, 1, C.soilD);
 const leaf = (s, x, y, rx, ry, c = C.g) => s.ell(x, y, rx, ry, c);
 const blade = (s, x0, y0, x1, y1, c = C.g) => s.line(x0, y0, x1, y1, c);
-const SEED_COL = { carrot: '#e9b06a', onion: '#2f2a26', potato: '#c9a066', rice: '#e9c84a', tomato: '#f2d48a', sweet_potato: '#9b4f8f', corn: '#ffd23f', cabbage: '#3a3530' };
+const SEED_COL = { carrot: '#e9b06a', onion: '#2f2a26', potato: '#c9a066', rice: '#e9c84a', tomato: '#f2d48a', sweet_potato: '#9b4f8f', corn: '#ffd23f', cabbage: '#3a3530', pepper: '#f2d48a', broccoli: '#7aa85a', eggplant: '#c9a066', pumpkin: '#f2e2b0' };
 
 function sprout(id) {
   const s = new S(W, H);
@@ -43,6 +44,10 @@ function grow(id) {
     case 'sweet_potato': for (const [x, y] of [[-6, -4], [-2, -7], [3, -5], [6, -3]]) { s.ell(CX + x, GY + y, 2.2, 1.9, x > 0 ? C.gL : C.g); } s.line(CX - 7, GY - 2, CX + 7, GY - 2, C.spD); break;
     case 'corn': s.rect(CX - 1, GY - 17, 2, 17, C.stem); for (const [x, y, r] of [[-1, -6, -5], [1, -10, 5], [-1, -14, -4]]) blade(s, CX + x, GY + y, CX + r, GY + y - 3, C.g); break;
     case 'cabbage': leaf(s, CX - 4, GY - 4, 3.5, 2.6, C.cabD); leaf(s, CX + 4, GY - 4, 3.5, 2.6, C.cabD); s.ell(CX, GY - 6, 3.8, 3.4, C.cab); break;
+    case 'pepper': s.line(CX, GY - 1, CX, GY - 11, C.stem); for (const [x, y] of [[-3, -5], [3, -7], [-2, -10], [2, -12]]) leaf(s, CX + x, GY + y, 2.4, 1.4, x > 0 ? C.gL : C.g); s.px([[CX + 1, GY - 9]], C.w); break;
+    case 'broccoli': leaf(s, CX - 4, GY - 5, 3.2, 2.2, C.cabD); leaf(s, CX + 4, GY - 6, 3.2, 2.2, C.cabD); s.line(CX, GY - 1, CX, GY - 9, C.stem).ell(CX, GY - 10, 2.6, 2, C.gD); break;
+    case 'eggplant': s.line(CX, GY - 1, CX, GY - 13, C.stem); leaf(s, CX - 4, GY - 7, 3.4, 2, C.g); leaf(s, CX + 4, GY - 10, 3.4, 2, C.gL); s.px([[CX - 1, GY - 14], [CX + 1, GY - 14], [CX, GY - 15]], C.eggL); break;
+    case 'pumpkin': s.line(CX - 8, GY - 2, CX + 8, GY - 2, C.stem); for (const [x, y] of [[-6, -5], [0, -7], [6, -5]]) leaf(s, CX + x, GY + y, 3.2, 2.6, x ? C.g : C.gL); s.px([[CX + 3, GY - 3], [CX + 4, GY - 3]], C.corn); break;
     default: leaf(s, CX, GY - 6, 4, 3);
   }
   return s.outline(C.ink).rim(C.g, C.gD).rim(C.gL, C.g);
@@ -80,6 +85,21 @@ function ripe(id) {
     case 'cabbage':
       dirt(s, 9); leaf(s, CX - 6, GY - 4, 4, 3, C.cabD); leaf(s, CX + 6, GY - 4, 4, 3, C.cabD); s.ell(CX, GY - 7, 6.5, 6, C.cab).ell(CX, GY - 8, 4.5, 4.2, C.cabL);
       s.line(CX, GY - 12, CX, GY - 3, C.cabD).px([[CX - 3, GY - 9], [CX + 3, GY - 9], [CX - 2, GY - 5], [CX + 2, GY - 5]], C.cabD); break;
+    case 'pepper':
+      s.line(CX, GY - 1, CX, GY - 16, C.stem); for (const [x, y] of [[-4, -7], [4, -9], [-3, -13], [3, -15], [0, -18]]) leaf(s, CX + x, GY + y, 2.8, 1.7, x > 0 ? C.gL : C.g);
+      for (const [x, y] of [[-4, -10], [3, -12], [-1, -6], [5, -5]]) { s.line(CX + x, GY + y, CX + x, GY + y + 4, C.pep).set(CX + x + 1, GY + y + 1, C.pep).set(CX + x, GY + y - 1, C.g).set(CX + x + 1, GY + y + 2, C.pepD); }
+      dirt(s, 6); break;
+    case 'broccoli':
+      leaf(s, CX - 7, GY - 6, 3.6, 2.4, C.cabD); leaf(s, CX + 7, GY - 7, 3.6, 2.4, C.cabD); dirt(s, 7); s.rect(CX - 1, GY - 9, 3, 8, '#9bc85a');
+      for (const [x, y, r] of [[-4, -12, 3.2], [4, -12, 3.2], [0, -15, 3.6], [-2, -11, 3], [2, -10, 3]]) s.ell(CX + x, GY + y, r, r * 0.9, '#3f8a3a');
+      s.px([[CX - 4, GY - 14], [CX + 1, GY - 17], [CX + 4, GY - 14], [CX - 1, GY - 12]], '#6fbf5a'); break;
+    case 'eggplant':
+      s.line(CX, GY - 1, CX, GY - 19, C.stem); leaf(s, CX - 5, GY - 15, 3.8, 2.2); leaf(s, CX + 5, GY - 18, 3.8, 2.2, C.gL); leaf(s, CX + 1, GY - 20, 2.6, 1.6);
+      for (const [x, y] of [[-3, -10], [4, -12]]) { s.ell(CX + x, GY + y + 3, 2.2, 3.8, C.egg).set(CX + x - 1, GY + y + 1, C.eggL).set(CX + x + 1, GY + y + 5, C.eggD).px([[CX + x - 1, GY + y - 1], [CX + x, GY + y - 1], [CX + x + 1, GY + y - 1]], C.g); }
+      dirt(s, 6); break;
+    case 'pumpkin':
+      s.line(CX - 10, GY - 3, CX + 10, GY - 5, C.stem); leaf(s, CX - 8, GY - 9, 3.4, 2.8); leaf(s, CX + 8, GY - 11, 3.4, 2.8, C.gL);
+      dirt(s, 9); s.ell(CX, GY - 5, 7.5, 5.2, C.pump).line(CX, GY - 10, CX, GY - 1, C.pumpD).line(CX - 4, GY - 9, CX - 4, GY - 1, C.pumpD).line(CX + 4, GY - 9, CX + 4, GY - 1, C.pumpD).px([[CX - 2, GY - 8], [CX - 6, GY - 6]], C.pumpL).rect(CX - 1, GY - 13, 2, 3, C.stem); break;
     default: s.ell(CX, GY - 6, 5, 5, C.g);
   }
   return s.outline(C.ink).rim(C.g, C.gD).rim(C.gL, C.g);
@@ -98,6 +118,10 @@ const ICON = {
   sweet_potato: (s) => { s.ell(8, 9, 6.5, 3.6, C.sp).px([[5, 8], [10, 10], [12, 8]], C.spD).set(5, 7, '#c27ab8').line(14, 9, 15, 10, C.spD); },
   corn: (s) => { s.ell(8, 8, 3.2, 6.5, C.corn); for (let j = 0; j < 5; j++) s.set(8, 4 + j * 2, C.cornD).set(7, 5 + j * 2, C.cornD); s.line(4, 14, 7, 6, C.husk).line(12, 14, 9, 6, C.husk); },
   cabbage: (s) => { s.ell(8, 9, 6.5, 6, C.cab).ell(8, 8, 4.4, 4, C.cabL).line(8, 4, 8, 13, C.cabD).px([[5, 7], [11, 7], [6, 11], [10, 11]], C.cabD); },
+  pepper: (s) => { s.line(5, 4, 11, 13, C.pep).line(6, 4, 12, 12, C.pep).line(5, 5, 10, 13, C.pep).px([[7, 6], [9, 9]], '#ff8a97').px([[11, 13], [12, 13]], C.pepD); s.line(5, 4, 4, 2, C.g).set(6, 3, C.g); },
+  broccoli: (s) => { s.rect(7, 9, 3, 6, '#9bc85a'); s.ell(5, 7, 3.4, 3, '#3f8a3a').ell(11, 7, 3.4, 3, '#3f8a3a').ell(8, 5, 3.6, 3.2, '#3f8a3a').px([[5, 6], [8, 4], [11, 6]], '#6fbf5a'); },
+  eggplant: (s) => { s.ell(9, 10, 4.5, 5, C.egg).ell(6, 6, 3, 3, C.egg).px([[6, 5], [8, 8]], C.eggL).px([[11, 13], [12, 11]], C.eggD); s.px([[4, 3], [5, 3], [6, 3], [5, 2], [3, 4], [7, 4]], C.g); },
+  pumpkin: (s) => { s.ell(8, 10, 7, 5, C.pump).line(8, 6, 8, 14, C.pumpD).line(5, 6, 5, 14, C.pumpD).line(11, 6, 11, 14, C.pumpD).px([[6, 7], [3, 9]], C.pumpL).rect(7, 3, 2, 3, C.stem).set(9, 3, C.g); },
 };
 export const cropIcon = (id) => pixUrl(`crop:${id}`, () => { const s = new S(16, 16); (ICON[id] ?? ICON.potato)(s); return s.outline(C.ink); });
 

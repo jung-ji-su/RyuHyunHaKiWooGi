@@ -6,18 +6,19 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Box, Typography, Dialog } from '@mui/material';
 import {
-  VEGGIES, FARM, HIRE, VSTAGES, vegOf, farmOf, vStageOf, isRipe, vPestOf, isVDry, isVDead, lifeOf, covered, handLevel, handRate, nextLevelIn, HAND_LOOKS, sellOf, valueOf,
+  VEGGIES, FARM, HIRE, VSTAGES, vegOf, farmOf, vStageOf, isRipe, vPestOf, isVDry, isVDead, lifeOf, covered, handLevel, handRate, nextLevelIn, HAND_LOOKS, sellOf,
   buyVegSeed, plantVeg, waterVeg, catchVegPest, pullVeg, harvestVeg, sellCrop, hireHand, tendFarm,
 } from '../lib/farm';
 import { vegSprite, cropIcon, farmerSprite, signpostSprite, soilBed, pathGround, waterTubSprite, VEG_W, VEG_H, BED_W, BED_H, BED_TOP } from '../lib/farmSprites';
 import { canSprite, pestSprite } from '../lib/plantSprites';
+import { FIELD, makeField } from '../lib/fieldPaths';
+import useFieldHelpers from '../hooks/useFieldHelpers';
 
 const font = "'Noto Sans KR',sans-serif", jua = "'Jua',sans-serif";
 const reduceMotion = () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 const PIX = { display: 'block', imageRendering: 'pixelated', userSelect: 'none', pointerEvents: 'none' };
-// 텃밭(3×3) 배치 — 전부 장면 폭 W에 대한 비율. 두둑 사이 세로 길 AX(가운데 두 줄)와 맨 위 가로 길 TOPY로만 다닌다.
-const COLS = [0.195, 0.5, 0.805], ROWS = [0.57, 0.91, 1.25], AX = [0.3475, 0.6525], TOPY = 0.3, HR = 1.42, SR = 1.02;
-const BEDW = 0.26, PLW = 0.19;
+// 텃밭(3×3) 배치와 길 경로는 lib/fieldPaths.js(꽃밭과 공용).
+const { COLS, ROWS, TOPY, HR, BEDW } = FIELD, SR = 1.02, PLW = 0.19;
 const KF = {
   '@keyframes fmWiggle': { '0%,100%': { transform: 'rotate(0)' }, '25%': { transform: 'rotate(-7deg)' }, '75%': { transform: 'rotate(7deg)' } },
   '@keyframes fmPop': { '0%': { transform: 'scale(.4)' }, '60%': { transform: 'scale(1.15)' }, '100%': { transform: 'scale(1)' } },
@@ -36,7 +37,6 @@ const KF = {
   '@keyframes fmFly': { '0%': { transform: 'translate(0,0) scale(1)', opacity: 1 }, '100%': { transform: 'translate(0,-60px) scale(.6)', opacity: 0 } },
 };
 const jo = (w, a, b) => { const c = w.charCodeAt(w.length - 1) - 0xac00; return w + (c >= 0 && c <= 11171 && c % 28 ? a : b); };   // 받침 따라 을/를·이/가
-const pick1 = (a) => a[Math.floor(Math.random() * a.length)];
 
 export default function FarmDialog({ open, onClose, db, docRef, me, myData, today, hamster, onPatch, onCoin, view: view0 = 'sign', onFlower }) {
   const reduce = reduceMotion();
@@ -47,24 +47,13 @@ export default function FarmDialog({ open, onClose, db, docRef, me, myData, toda
   const [ham, setHam] = useState(null), [hamDur, setHamDur] = useState(0), [hamFlip, setHamFlip] = useState(false), [frame, setFrame] = useState(0), [walking, setWalking] = useState(false);
   const [hamFx, setHamFx] = useState(null), [bubble, setBubble] = useState(null), [can, setCan] = useState(false), [action, setAction] = useState(null), [poof, setPoof] = useState(null);
   const [busy, setBusy] = useState(false), [toast, setToast] = useState(null), [picker, setPicker] = useState(null), [tab, setTab] = useState('inv');
-  const [hands, setHands] = useState([]), [tick, setTick] = useState(0), [handTip, setHandTip] = useState(null);
+  const [tick, setTick] = useState(0), [handTip, setHandTip] = useState(null);
   const timers = useRef([]), busyRef = useRef(false), hamRef = useRef(null), farmRef = useRef(farm), tended = useRef(false);
   const H = Math.round(W * (view === 'veg' ? HR : SR));
   const pw = Math.round(W * PLW), ph = Math.round((pw * VEG_H) / VEG_W), hs = Math.round(W * 0.15), bedW = Math.round(W * BEDW), bedImgH = Math.round((bedW * BED_H) / BED_W), bedTopH = Math.round((bedW * BED_TOP) / BED_W), fs = Math.round(W * 0.14);
   const home = useMemo(() => (view === 'veg' ? { x: W * 0.09, y: W * TOPY } : { x: W * 0.12, y: H * 0.66 }), [W, H, view]);
   const tub = { x: W * 0.25, y: W * TOPY };   // 물통 앞(물뿌리개를 들고 내려놓는 자리)
-  const spot = (i) => ({ cx: COLS[i % 3] * W, cy: ROWS[Math.floor(i / 3)] * W });
-  // 칸 i에 물 줄 때 서는 자리: 왼쪽·가운데 칸은 오른쪽 길에서 왼쪽을 보고, 오른쪽 칸은 가운데 오른쪽 길에서 오른쪽을 본다
-  const standOf = (i) => { const c = i % 3, { cy } = spot(i); return { x: W * (c === 0 ? AX[0] : AX[1]), y: cy + bedTopH * 0.55, left: c !== 2 }; };
-  // 길로만 걷는 경로: 지금 있는 세로 길이 다르면 맨 위 가로 길로 올라가 옮겨 간 뒤 내려간다
-  const routeTo = (from, to) => {
-    const ty = W * TOPY, pts = [];
-    if (!from || Math.abs(from.x - to.x) < 2) return [to];
-    if (from.y > ty + 2) pts.push({ x: from.x, y: ty });
-    pts.push({ x: to.x, y: ty });
-    if (Math.abs(to.y - ty) > 2) pts.push(to);
-    return pts;
-  };
+  const field = makeField(W, bedTopH), { spot, standOf, routeTo } = field;
   useEffect(() => { hamRef.current = ham; farmRef.current = farm; });
 
   const later = (fn, ms) => { const id = setTimeout(fn, ms); timers.current.push(id); return id; };
@@ -91,46 +80,9 @@ export default function FarmDialog({ open, onClose, db, docRef, me, myData, toda
     }).catch((e) => console.error('농부 정산 오류:', e));
   }, []);   // eslint-disable-line react-hooks/exhaustive-deps -- 처음 열 때 한 번
 
-  // 농부 연출: 맡은 칸을 돌아다니며 물 주기(그림만 — 실제 물은 정산에서)
-  const handKey = `${view}:${W}:${farm.hands.length}`;
-  useEffect(() => {
-    if (view !== 'veg' || !W) return undefined;
-    const n = farm.hands.length;
-    const ty = W * TOPY;
-    const pos = Array.from({ length: n }, (_, h) => ({ x: W * (0.5 + h * 0.15), y: ty }));
-    setHands(pos.map((p) => ({ ...p, mode: 'idle', flip: false, dur: 0 })));
-    if (reduce) return undefined;
-    let alive = true;
-    const loops = [];
-    const put = (h, v) => setHands((hs0) => hs0.map((x, k) => (k === h ? { ...x, ...v } : x)));
-    const walk = (h, pts, done) => {   // 길을 따라 한 구간씩
-      let t = 0;
-      pts.forEach((p) => {
-        const from = pos[h], d = Math.round(Math.hypot(p.x - from.x, p.y - from.y) * 5.5) + 60;
-        loops.push(setTimeout(() => { if (alive) put(h, { x: p.x, y: p.y, mode: 'walk', dur: d, ...(Math.abs(p.x - from.x) > 1 ? { flip: p.x < from.x } : {}) }); }, t));
-        pos[h] = p; t += d;
-      });
-      loops.push(setTimeout(() => { if (alive) done(); }, t));
-    };
-    const loop = (h) => {
-      const t = setTimeout(() => {
-        if (!alive) return;
-        const f = farmRef.current, mine = f.plots.map((p, i) => (p && covered(f, i) && Math.floor(i / FARM.perHand) === h && !isRipe(p) && !isVDead(p, today) ? i : -1)).filter((i) => i >= 0);
-        if (!mine.length || document.hidden) {
-          walk(h, routeTo(pos[h], { x: W * (0.42 + Math.random() * 0.5), y: ty }), () => { put(h, { mode: 'idle' }); loop(h); });
-          return;
-        }
-        const i = pick1(mine), st = standOf(i);
-        walk(h, routeTo(pos[h], st), () => {
-          put(h, { mode: 'water', flip: st.left, at: i });
-          loops.push(setTimeout(() => { if (!alive) return; put(h, { mode: 'idle', at: null }); walk(h, routeTo(pos[h], { x: W * (0.42 + Math.random() * 0.5), y: ty }), () => { put(h, { mode: 'idle' }); loop(h); }); }, 1900));
-        });
-      }, 2600 + Math.random() * 2600 + h * 700);
-      loops.push(t);
-    };
-    for (let h = 0; h < n; h++) loop(h);
-    return () => { alive = false; loops.forEach(clearTimeout); };
-  }, [handKey, reduce]);   // eslint-disable-line react-hooks/exhaustive-deps -- 장소·크기·농부 수가 바뀔 때만 다시
+  // 농부 연출: 길 따라 텃밭 구석구석 돌아다니다 맡은 칸에 물 주기(그림만 — 실제 물은 정산에서)
+  const hands = useFieldHelpers({ active: view === 'veg', W, n: farm.hands.length, field, reduce,
+    jobsOf: (h) => farm.plots.map((p, i) => (p && covered(farm, i) && Math.floor(i / FARM.perHand) === h && !isRipe(p) && !isVDead(p, today) ? i : -1)).filter((i) => i >= 0) });
 
   const walkPath = (pts, cb, speed = 4.2) => {   // 여러 점을 차례로 걷는다
     if (!hamster || reduce || !hamRef.current) { if (pts.length) { setHamDur(0); setHam(pts[pts.length - 1]); } cb(); return; }
@@ -508,21 +460,15 @@ export default function FarmDialog({ open, onClose, db, docRef, me, myData, toda
                   ) : <Typography sx={{ fontSize: '0.82rem', color: 'var(--cy-text)', fontFamily: font }}>아직 비어 있어요. 다 익은 채소를 눌러 수확하세요!</Typography>}
                 </Box>
               )}
-              {tab === 'seed' && (
-                <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '8px' }}>
+              {tab === 'seed' && (   // 씨앗 가게: 3열 카드, 누르면 1개 사기(가격만 표시)
+                <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '8px' }}>
                   {VEGGIES.map((v) => (
-                    <Box key={v.id} sx={{ p: '8px', borderRadius: '12px', border: '1.5px solid var(--cy-line)', bgcolor: 'var(--cy-bar)', display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                      <Box sx={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
-                        <Box component="img" src={vegSprite(v.id, 3)} alt="" sx={{ ...PIX, width: 30, height: 40 }} />
-                        <Box sx={{ minWidth: 0 }}>
-                          <Typography sx={{ fontFamily: jua, fontSize: '0.9rem', color: 'var(--cy-title)' }}>{v.emoji} {v.name}{farm.seeds[v.id] ? ` ×${farm.seeds[v.id]}` : ''}</Typography>
-                          <Typography sx={{ fontFamily: font, fontSize: '0.64rem', color: 'var(--cy-muted)', lineHeight: 1.35 }}>물 {v.need}번 · 수확 {v.yield}개 · 재료값 {valueOf(v.id)}</Typography>
-                        </Box>
-                      </Box>
-                      <Box sx={{ display: 'flex', gap: '6px' }}>
-                        <Box component="button" type="button" data-buy={v.id} disabled={sending} onClick={() => buy(v.id, 1)} sx={btn('#5cb85c', { flex: 1, minHeight: 38, fontSize: '0.8rem' })}>1개 {v.price}</Box>
-                        <Box component="button" type="button" disabled={sending} onClick={() => buy(v.id, 3)} sx={btn('#3e8e41', { flex: 1, minHeight: 38, fontSize: '0.8rem' })}>3개 {v.price * 3}</Box>
-                      </Box>
+                    <Box key={v.id} component="button" type="button" data-buy={v.id} disabled={sending} onClick={() => buy(v.id, 1)} aria-label={`${v.name} 씨앗 ${v.price}코인`}
+                      sx={{ position: 'relative', minHeight: 108, p: '6px 4px', borderRadius: '12px', border: '1.5px solid var(--cy-line)', bgcolor: 'var(--cy-bar)', cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '2px', WebkitTapHighlightColor: 'transparent', '&:active': { transform: 'scale(.96)' } }}>
+                      {farm.seeds[v.id] > 0 && <Box component="span" sx={{ position: 'absolute', top: 4, right: 4, px: '5px', borderRadius: '8px', bgcolor: '#5cb85c', color: '#fff', fontFamily: font, fontSize: '0.6rem', fontWeight: 700, lineHeight: 1.6 }}>×{farm.seeds[v.id]}</Box>}
+                      <Box component="img" src={vegSprite(v.id, 3)} alt="" sx={{ ...PIX, width: 33, height: 44 }} />
+                      <Typography component="span" sx={{ fontFamily: jua, fontSize: '0.85rem', color: 'var(--cy-title)', lineHeight: 1.2 }}>{v.name}</Typography>
+                      <Typography component="span" sx={{ fontFamily: font, fontSize: '0.72rem', fontWeight: 700, color: '#b07a12' }}>🪙 {v.price}</Typography>
                     </Box>
                   ))}
                 </Box>

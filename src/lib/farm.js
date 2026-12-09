@@ -24,6 +24,10 @@ export const VEGGIES = [
   { id: 'sweet_potato', name: '고구마', emoji: '🍠', price: 12, need: 5, yield: 3, desc: '달달한 자색 고구마. 군고구마 생각나요.' },
   { id: 'corn', name: '옥수수', emoji: '🌽', price: 14, need: 5, yield: 2, desc: '키다리 옥수수. 수염이 나면 다 익은 거예요.' },
   { id: 'cabbage', name: '배추', emoji: '🥬', price: 16, need: 6, yield: 1, desc: '커다란 통배추 한 포기. 김치의 시작!' },
+  { id: 'pepper', name: '고추', emoji: '🌶️', price: 10, need: 4, yield: 3, desc: '빨갛게 익는 매콤 고추. 한 번에 세 개!' },
+  { id: 'broccoli', name: '브로콜리', emoji: '🥦', price: 12, need: 4, yield: 2, desc: '몽글몽글 초록 나무 같은 브로콜리.' },
+  { id: 'eggplant', name: '가지', emoji: '🍆', price: 14, need: 5, yield: 2, desc: '반들반들 보라색 가지 두 개.' },
+  { id: 'pumpkin', name: '호박', emoji: '🎃', price: 18, need: 7, yield: 1, desc: '오래 걸리지만 커다란 늙은 호박 한 덩이.' },
 ];
 export const VEG_IDS = VEGGIES.map((v) => v.id);
 export const vegOf = (id) => VEGGIES.find((v) => v.id === id) ?? null;

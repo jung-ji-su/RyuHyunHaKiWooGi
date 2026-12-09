@@ -9,8 +9,8 @@ const mk = (coins = 500, farm = {}) => ({ coins, farm });
 const apply = (u, r) => ({ ...u, coins: (u.coins ?? 0) - (r.price ?? 0) + (r.coin ?? 0) - (r.wage ?? 0), farm: r.farm ?? { ...F.farmOf(u), ...(r.plots ? { plots: r.plots } : {}), ...(r.hands ? { hands: r.hands } : {}) } });
 
 // 그림
-ok(vegSizes().every((x) => x.ok && x.filled), '채소 8종 × 4단계 그림 크기 24×32·비어 있지 않음');
-ok(F.VEGGIES.length === 8 && new Set(F.VEG_IDS).size === 8, '채소 8종');
+ok(vegSizes().every((x) => x.ok && x.filled), '채소 12종 × 4단계 그림 크기 24×32·비어 있지 않음');
+ok(F.VEGGIES.length === 12 && new Set(F.VEG_IDS).size === 12, '채소 12종');
 ok(F.VEG_IDS.every((id) => F.valueOf(id) > 0 && F.sellOf(id) <= F.valueOf(id)), '재료값·판매가');
 
 // 씨앗 사기
