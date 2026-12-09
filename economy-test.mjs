@@ -807,6 +807,31 @@ const gstrip = (u) => { const c = { ...u }; delete c.giftSent; delete c.giftPend
 }
 
 
+// ── 지하 주방(1.0.255): 요리·먹기·선물·요리사 — 동시 실행에도 한 번씩, 선물은 상대의 kitchen.gifts만 ──
+{
+  const Kt = await import('./src/lib/kitchen.js');
+  const D = '2026-12-10';
+  await reset({ coins: 10, farm: { inv: { egg: 2 } } });
+  const ck3 = await Promise.all([1, 2, 3].map(() => Kt.cookDish(db, ref, U, 'fried_egg'))); m = await mine();
+  check('달걀 프라이 동시 3번(달걀 2): 2접시만', ck3.filter((x) => x.ok).length === 2 && m.kitchen.dishes.fried_egg === 2 && !m.farm.inv.egg);
+  const e3 = await Promise.all([1, 2, 3].map(() => Kt.eatDish(db, ref, U, 'fried_egg', D))); m = await mine();
+  check('먹기 동시 3번(2접시): 2번만, 코인 +20', e3.filter((x) => x.ok).length === 2 && m.coins === 30 && m.kitchen.eat.n === 20);
+  await updateDoc(ref, { [U + '.kitchen.dishes']: { curry: 5 } });
+  const before = (await getDoc(ref)).data()['현하'];
+  const g5 = await Promise.all([1, 2, 3, 4, 5].map(() => Kt.giftDish(db, ref, U, '현하', 'curry', D))); m = await mine();
+  const o = (await getDoc(ref)).data()['현하'];
+  check('선물 동시 5번: 하루 3번만, 접시 -3, 상대 gifts 3', g5.filter((x) => x.ok).length === 3 && m.kitchen.dishes.curry === 2 && o.kitchen.gifts.length === 3, JSON.stringify(o));
+  const { kitchen: _k, ...oRest } = o;
+  check('선물은 상대의 kitchen.gifts 말고 안 건드림', JSON.stringify(oRest) === JSON.stringify(before) && Object.keys(o.kitchen).join() === 'gifts');
+  const key = o.kitchen.gifts[0].k;
+  const eg = await Promise.all([1, 2, 3].map(() => Kt.eatGift(db, ref, '현하', key, D)));
+  const o2 = (await getDoc(ref)).data()['현하'];
+  check('받은 선물 동시 3번 먹기: 1번만, 보너스 코인', eg.filter((x) => x.ok).length === 1 && o2.coins === 7 + Math.min(Kt.giftValue('curry'), Kt.KITCHEN.giftCap) && o2.kitchen.gifts.length === 2);
+  await updateDoc(ref, { [U + '.coins']: 100, [U + '.farm.inv']: { egg: 5 }, [U + '.kitchen.hands']: [{ days: 0, from: D }] });
+  const t3 = await Promise.all([1, 2, 3].map(() => Kt.tendKitchen(db, ref, U, D))); m = await mine();
+  check('요리사 정산 동시 3번: 한 번만(1접시, 일당 4)', t3.filter((x) => x.ok).length === 1 && m.coins === 96 && m.farm.inv.egg === 4);
+}
+
 // ── 목장(1.0.254): 동물 사기·먹이·도축·목동 — 내 문서의 ranch·farm.inv·coins만, 동시 실행에도 한 번씩 ──
 {
   const Rn = await import('./src/lib/ranch.js');

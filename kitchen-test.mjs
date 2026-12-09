@@ -1,0 +1,40 @@
+// 햄찌 지하 주방 순수 판정 테스트 — node kitchen-test.mjs (1.0.255)
+import { RECIPES, KITCHEN, recipeOf, dishValue, giftValue, sourceOf, kitchenOf, needsOf, canCook, planCook, planEat, planEatGift, planGift, planHireChef, planTendKitchen, chefPick } from './src/lib/kitchen.js';
+import { INV_IDS, itemOf, addDays } from './src/lib/farm.js';
+let bad = 0; const ck = (n, ok, info = '') => { console.log(`${ok ? 'PASS' : 'FAIL'} ${n}${ok ? '' : ' ' + info}`); if (!ok) bad++; };
+const T = '2026-12-10';
+ck('레시피 20종, 재료가 전부 창고 물건', RECIPES.length === 20 && RECIPES.every((r) => Object.keys(r.ing).every((k) => INV_IDS.includes(k))) && new Set(RECIPES.map((r) => r.id)).size === 20);
+ck('양털은 요리 재료 아님', !RECIPES.some((r) => r.ing.wool));
+ck('요리 값 = 재료 값×1.3 + 수고×3 (달걀 프라이 5×1.3+3=10)', dishValue('fried_egg') === 10 && giftValue('fried_egg') === 15);
+ck('비싼 요리일수록 값이 큼(잔치상 > 군고구마)', dishValue('feast') > dishValue('bulgogi') && dishValue('bulgogi') > dishValue('baked_sp'));
+ck('구하는 곳', sourceOf('carrot').includes('텃밭') && sourceOf('egg').includes('닭') && sourceOf('beef').includes('도축'));
+const inv = { rice: 2, carrot: 1, egg: 1 };
+const n = needsOf('bibimbap', inv); ck('재료 확인: 브로콜리만 모자람', n.length === 4 && n.filter((x) => x.short).map((x) => x.id).join() === 'broccoli' && !canCook('bibimbap', inv));
+ck('모자라면 요리 불가', planCook({ farm: { inv } }, 'bibimbap').error === 'short');
+let r = planCook({ farm: { inv: { egg: 3 } } }, 'fried_egg'); ck('요리: 재료 빠지고 접시 +1', r.ok && r.inv.egg === 2 && r.dishes.fried_egg === 1 && r.cooked.fried_egg === 1);
+ck('접시 30개면 더 못 만듦', planCook({ farm: { inv: { egg: 3 } }, kitchen: { dishes: { fried_egg: 30 } } }, 'fried_egg').error === 'full');
+r = planEat({ kitchen: { dishes: { fried_egg: 2 } } }, 'fried_egg', T); ck('먹기: 코인 = 요리 값, 접시 -1', r.ok && r.coin === 10 && r.dishes.fried_egg === 1);
+r = planEat({ kitchen: { dishes: { feast: 1 }, eat: { day: T, n: 55 } } }, 'feast', T); ck('하루 상한 60: 남은 5만', r.ok && r.coin === 5 && r.full && r.eat.n === 60);
+r = planEat({ kitchen: { dishes: { feast: 1 }, eat: { day: addDays(T, -1), n: 60 } } }, 'feast', T); ck('다음 날엔 상한 초기화', r.coin === Math.min(60, dishValue('feast')));
+ck('접시 없으면 못 먹음', planEat({}, 'feast', T).error === 'none');
+// 선물
+const me = { kitchen: { dishes: { curry: 2 } } };
+r = planGift(me, null, '지수', 'curry', T, 'g1'); ck('선물: 내 접시 -1, 상대 gifts +1', r.ok && r.dishes.curry === 1 && r.gifts.length === 1 && r.gifts[0].from === '지수' && r.sent.n === 1);
+ck('하루 3번까지 보내기', planGift({ kitchen: { dishes: { curry: 9 }, sent: { day: T, n: 3 } } }, null, '지수', 'curry', T).error === 'limit');
+ck('상대 대기 10개면 못 보냄', planGift(me, { kitchen: { gifts: Array.from({ length: 10 }, (_, i) => ({ k: 'x' + i, id: 'curry', from: '지수', at: T })) } }, '지수', 'curry', T).error === 'full');
+r = planEatGift({ kitchen: { gifts: [{ k: 'g1', id: 'curry', from: '현하', at: T }] } }, 'g1', T); ck('받은 선물 먹기: 요리 값 × 1.5', r.ok && r.coin === Math.min(giftValue('curry'), KITCHEN.giftCap) && r.gifts.length === 0 && r.from === '현하');
+ck('없는 선물은 못 먹음', planEatGift({}, 'zz', T).error === 'none');
+// 요리사
+ck('요리사 80·160, 최대 2', planHireChef({ coins: 79 }, T).error === 'coins' && planHireChef({ coins: 80 }, T).ok && planHireChef({ coins: 999, kitchen: { hands: [{}, {}] } }, T).error === 'max');
+ck('요리사 고르기: 단골 메뉴 우선, 안 되면 제일 비싼 것', chefPick('fried_egg', { egg: 3, chicken_meat: 1, potato: 1 }, {}) === 'fried_egg' && chefPick(null, { egg: 3, chicken_meat: 1, potato: 1 }, {}) === 'fried_chicken');
+const D0 = addDays(T, -2);
+let t = planTendKitchen({ coins: 50, farm: { inv: { egg: 2 } }, kitchen: { hands: [{ from: D0 }] } }, T);
+ck('요리사: 재료가 될 때만 하루 한 접시, 일당 4', t.ok && t.made === 2 && t.dishes.fried_egg === 2 && !t.inv.egg && t.wage === 8, JSON.stringify(t));
+ck('재료 없으면 일 안 함', planTendKitchen({ coins: 50, farm: { inv: {} }, kitchen: { hands: [{ from: D0 }] } }, T).error === 'idle');
+t = planTendKitchen({ coins: 50, farm: { inv: { egg: 9 } }, kitchen: { hands: [{ from: D0, days: 12 }] } }, T);
+ck('Lv4 요리사는 하루 두 접시', t.made === 6);
+t = planTendKitchen({ coins: 50, farm: { inv: { egg: 9 } }, kitchen: { hands: [{ from: D0, paid: T, days: 3 }] } }, T);
+ck('오늘까지 정산했으면 다시 안 함', t.error === 'idle');
+ck('정리: 모르는 레시피 버림', !kitchenOf({ kitchen: { dishes: { junk: 3, curry: 1 } } }).dishes.junk && kitchenOf({ kitchen: { dishes: { curry: 1 } } }).dishes.curry === 1);
+ck('재료 이름', itemOf('truffle').name === '송로버섯');
+console.log(`\n${bad ? `${bad} FAIL` : 'ALL PASS'}`); process.exit(bad ? 1 : 0);

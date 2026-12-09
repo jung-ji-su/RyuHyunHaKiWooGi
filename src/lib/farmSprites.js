@@ -131,8 +131,9 @@ const eye2 = (s, x, y) => s.px([[x, y], [x + 1, y], [x, y + 1], [x + 1, y + 1]],
 function farmer(lv, mode, frame, back, g = false) {
   const s = new S(40, 34), b = new S(40, 34), up = mode === 'walk' && frame % 2 ? 1 : 0;
   // g === 'herd' = 목동(1.0.254): 파란 두건·갈색 멜빵·지팡이, 물 주기 대신 사료 양동이
-  const herd = g === 'herd';
-  const dn = herd ? '#a0703c' : g ? '#6fbf73' : C.denim, dnD = herd ? '#7a5028' : g ? '#4c9550' : C.denimD, band = herd ? '#4f86b8' : g ? '#ff7aa8' : C.band, kerchief = herd ? '#5aa9f0' : g ? '#ff8fb0' : C.bandana;
+  // g === 'chef' = 요리사(1.0.255): 하얀 요리 모자(레벨마다 높아짐, 5는 금띠)·하얀 앞치마·빨간 스카프, 일할 땐 프라이팬, 쉴 땐 국자
+  const herd = g === 'herd', chef = g === 'chef';
+  const dn = chef ? '#f4f1ea' : herd ? '#a0703c' : g ? '#6fbf73' : C.denim, dnD = chef ? '#cfc8bb' : herd ? '#7a5028' : g ? '#4c9550' : C.denimD, band = herd ? '#4f86b8' : g ? '#ff7aa8' : C.band, kerchief = herd ? '#5aa9f0' : g ? '#ff8fb0' : C.bandana;
   b.ell(9.5, 9, 2.8, 2.8, C.fur).ell(22.5, 9, 2.8, 2.8, C.fur).ell(9.5, 9, 1.3, 1.3, C.pink).ell(22.5, 9, 1.3, 1.3, C.pink);
   b.ell(16, 19, 10.5, 10.5, C.fur);
   const feetY = 30 - (mode === 'walk' ? (frame % 4 === 1 ? 1 : 0) : 0), feet2 = 30 - (mode === 'walk' ? (frame % 4 === 3 ? 1 : 0) : 0);
@@ -142,14 +143,21 @@ function farmer(lv, mode, frame, back, g = false) {
     eye2(b, 11, 12); eye2(b, 19, 12); b.px([[15, 15], [16, 15]], C.pink).px([[15, 16], [16, 16]], C.ink);
     b.px([[9, 15], [22, 15]], '#f6b7b0');
   }
-  if (lv >= 3) {   // 멜빵바지(정원사는 초록 앞치마)
+  if (chef) {   // 하얀 앞치마 + 빨간 스카프
+    b.rect(9, 20, 14, 9, dn).rect(11, 17, 10, 3, dn);
+    if (!back) b.rect(10, 16, 12, 2, '#e0344b').px([[15, 18], [16, 18], [16, 19]], '#e0344b').rect(13, 24, 6, 2, dnD);
+  } else if (lv >= 3) {   // 멜빵바지(정원사는 초록 앞치마)
     b.rect(9, 22, 14, 7, dn).rect(10, 17, 3, 5, dn).rect(19, 17, 3, 5, dn);
     if (!back) b.rect(13, 21, 6, 4, dn).px([[11, 18], [20, 18]], C.gold).rect(14, 23, 4, 2, dnD);
   } else b.rect(9, 24, 14, 2, '#c9925a');   // 허리끈
   b.outline(C.ink).rim(C.fur, C.furD).rim(dn, dnD);
   // 모자
   const hat = new S(40, 34);
-  if (lv >= 2) {
+  if (chef) {   // 요리 모자: 레벨마다 한 칸씩 높아짐
+    const t = Math.min(2, lv - 1);
+    hat.rect(10, 4, 12, 3, '#ffffff').ell(16, 2 - t, 6.5, 3.5 + t * 0.6, '#ffffff').ell(12, 1 - t, 3, 3, '#ffffff').ell(20, 1 - t, 3, 3, '#ffffff').px([[13, 3], [19, 3], [16, 2 - t]], '#e2ddd2');
+    if (lv >= 5) hat.rect(10, 5, 12, 1, C.gold);
+  } else if (lv >= 2) {
     const hc = lv >= 5 ? C.gold : C.straw, hd = lv >= 5 ? C.goldD : C.strawD;
     hat.ell(16, 7, 11, 2.2, hc).ell(16, 4.5, 6, 3.5, hc).rect(10, 5, 12, 2, lv >= 5 ? '#e0344b' : band);
     if (g && !herd) hat.px([[21, 3], [23, 3], [22, 2], [22, 4]], '#ff5a8a').set(22, 3, '#ffd23f');
@@ -159,7 +167,14 @@ function farmer(lv, mode, frame, back, g = false) {
   hat.outline(C.ink);
   // 물뿌리개 / 빈손
   const tool = new S(40, 34);
-  if (mode === 'water' && herd) {   // 사료 양동이
+  if (chef && mode === 'water') {   // 프라이팬 흔들기
+    const dy = frame % 2 ? -1 : 0;
+    tool.line(25, 21, 29, 20 + dy, '#3a3a44').ell(33, 20 + dy, 4.5, 1.8, '#4a4a56').ell(33, 19 + dy, 3.5, 1, '#6a6a78').px([[32, 18 + dy - (frame % 2) * 2], [34, 17 + dy - (frame % 2) * 2]], '#ffd23f');
+    tool.ell(25, 21, 2, 2, C.fur);
+  } else if (chef && !back) {   // 국자
+    tool.line(26, 26, 27, 13, '#9c9ca8').ell(27, 27, 2.2, 1.6, '#9c9ca8');
+    tool.ell(25.5, 20, 2, 2, C.fur);
+  } else if (mode === 'water' && herd) {   // 사료 양동이
     tool.rect(27, 19, 7, 6, '#9c9ca8').rect(27, 19, 7, 1, '#c8c8d0').px([[28, 18], [30, 17], [32, 18], [29, 18], [31, 18]], '#f0c040').line(27, 19, 30, 14, '#6a6a78').line(30, 14, 34, 19, '#6a6a78');
     tool.ell(25, 20, 2, 2, C.fur);
   } else if (herd && !back) {   // 목동 지팡이
@@ -171,10 +186,10 @@ function farmer(lv, mode, frame, back, g = false) {
   } else if (!back) tool.ell(25.5, 20, 2, 2, C.fur);
   tool.outline(C.ink);
   s.blit(b, 0, -up).blit(hat, 0, -up).blit(tool, 0, -up);
-  if (mode === 'water' && !herd) s.px(frame % 2 ? [[38, 20], [39, 23], [37, 26]] : [[39, 19], [38, 22], [39, 25]], '#5aa9f0');
+  if (mode === 'water' && !herd && !chef) s.px(frame % 2 ? [[38, 20], [39, 23], [37, 26]] : [[39, 19], [38, 22], [39, 25]], '#5aa9f0');
   return s;
 }
-export const farmerSprite = (lv = 1, mode = 'idle', frame = 0, back = false, g = false) => pixUrl(`farmer:${lv}:${mode}:${frame % 4}:${back ? 1 : 0}:${g === 'herd' ? 'h' : g ? 1 : 0}`, () => farmer(lv, mode, frame % 4, back, g));
+export const farmerSprite = (lv = 1, mode = 'idle', frame = 0, back = false, g = false) => pixUrl(`farmer:${lv}:${mode}:${frame % 4}:${back ? 1 : 0}:${g === 'herd' ? 'h' : g === 'chef' ? 'c' : g ? 1 : 0}`, () => farmer(lv, mode, frame % 4, back, g));
 
 // ── 길 표지판 34×44 — 나무 기둥 + 화살표 판 세 장(그림만, 글자는 화면에서 얹는다) ──
 export const signpostSprite = () => pixUrl('signpost', () => {

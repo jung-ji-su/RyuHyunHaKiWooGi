@@ -59,6 +59,12 @@ const hop = keyframes`
   78% { transform: translateY(0) scale(1.1, 0.9) rotate(0deg); }
 `;
 // 술래잡기에서 잡혔을 때: 앞으로 고꾸라져 납작 → 튕기듯 일어나 늘어났다가 → 착지
+// 지하 주방 구멍으로 내려가기(2026-12-09): 아래로 내려가며 구멍 선 아래 부분부터 잘려 사라진다(그림 안쪽 장식 transform)
+const sinkDown = keyframes`
+  0% { transform: translateY(0); clip-path: inset(0 0 0 0); opacity: 1; }
+  20% { transform: translateY(-6%); clip-path: inset(0 0 0 0); }
+  100% { transform: translateY(70%); clip-path: inset(0 0 70% 0); opacity: 0.6; }
+`;
 const tumble = keyframes`
   0% { transform: rotate(0) translateY(0) scale(1, 1); }
   18% { transform: rotate(-78deg) translateY(8%) scale(1.08, 0.88); }
@@ -516,10 +522,14 @@ function useWander({ ids, W, H, L, active, frozen, hasHouse, hasWheel, blocks = 
       return plan;
     };
     // ── 두 번째 방: 문 앞까지 걸어가서 사라진다(옆방으로) → done ──
-    exitRef.current = (id, to, done) => {
+    exitRef.current = (id, to, done, o = {}) => {
       if (!alive || !posRef.current[id]) return false;
       tok[id] = (tok[id] ?? 0) + 1; cmd[id] = 'door';
       if (wheel.by === id) wheel.by = null;
+      if (o.sink) {   // 바닥 구멍: 도착하면 아래로 쏙 내려가며 사라진다
+        travel(id, to, () => { upd(id, { mode: 'idle', dur: 0, dir: 'f', sink: true }); laterFor(id, () => { upd(id, { hidden: true, sink: false }); done(); }, 1100); }, 'walk', { hidden: false, act: null, sink: false });
+        return true;
+      }
       travel(id, to, () => { upd(id, { hidden: true, mode: 'idle', dur: 0, dir: 'b' }); laterFor(id, done, 320); }, 'walk', { hidden: false, act: null });
       return true;
     };
@@ -655,7 +665,7 @@ function useWander({ ids, W, H, L, active, frozen, hasHouse, hasWheel, blocks = 
 
   const act = (objId) => (ctrl.current ? ctrl.current(objId) : { ok: false, reason: 'off' });
   const duo = (kind, opts) => (duoRef.current ? duoRef.current(kind, opts) : { ok: false });
-  const exit = (id, to, done) => (exitRef.current ? exitRef.current(id, to, done) : false);
+  const exit = (id, to, done, o) => (exitRef.current ? exitRef.current(id, to, done, o) : false);
   const pose = (id, kind, o) => (eggRef.current ? eggRef.current(id, kind, o) : false);
   return { pos, act, duo, exit, pose };
 }
@@ -815,7 +825,7 @@ function Hamster({ eggCb = null, fur = null, ent, st, size: size0, tint, p, L, d
   const ACT_ANIM = { nibble: `${nibble} 0.45s ease-in-out infinite`, hop: `${hop} 0.5s ease-in-out infinite`, jab: `${jab} 0.32s ease-out infinite`, sway: `${sway} 1.4s ease-in-out infinite`, dance: `${dance} 0.7s ease-in-out infinite`, peek: `${peek} 2.2s ease-in-out infinite`, leap: `${leap} 0.9s ease-in-out infinite`, rest: undefined };
   const caught = p.mode === 'duo' && p.act === 'caught';
   const EGG_ANIM = { pout: `${puff} 0.7s ease-in-out infinite`, flop: `${melt} 0.9s ease-in forwards`, stink: `${sway} 1.2s ease-in-out infinite`, window: undefined, fix: `${reach} 0.6s ease-in-out infinite`, broke: `${rumble} 0.42s ease-in-out infinite`, yawn: `${yawnK} 1.6s ease-in-out 2` };
-  const anim = reduce ? undefined : eggK ? EGG_ANIM[eggK] : caught && ent.guest ? `${tumble} 0.95s ease-out 1` : greet ? `${bow} 0.7s ease-in-out 3` : p.run && p.mode === 'walk' && p.dur > 0 ? `${runLean} 0.24s ease-in-out infinite` : kissing ? `${kissLean} 1.6s ease-in-out infinite` : happy ? `${hop} 0.4s ease-in-out 2` : p.mode === 'walk' ? (L.room && !egg ? undefined : `${hop} 0.38s ease-in-out infinite`) : onWheel ? `${run} 0.3s ease-in-out infinite` : acting ? (OBJ_ACTIONS[p.act].anim in ACT_ANIM ? ACT_ANIM[OBJ_ACTIONS[p.act].anim] : `${run} 0.55s ease-in-out infinite`) : duoE ? (p.act === 'dance' ? DANCE_ANIM[p.dm] ?? ACT_ANIM.dance : `${hop} 0.5s ease-in-out infinite`) : bob && idle ? `${headBob} 0.5s ease-in-out 4` : growl && idle ? `${rumble} 0.42s ease-in-out 4` : undefined;
+  const anim = reduce ? undefined : p.sink ? `${sinkDown} 1.1s ease-in forwards` : eggK ? EGG_ANIM[eggK] : caught && ent.guest ? `${tumble} 0.95s ease-out 1` : greet ? `${bow} 0.7s ease-in-out 3` : p.run && p.mode === 'walk' && p.dur > 0 ? `${runLean} 0.24s ease-in-out infinite` : kissing ? `${kissLean} 1.6s ease-in-out infinite` : happy ? `${hop} 0.4s ease-in-out 2` : p.mode === 'walk' ? (L.room && !egg ? undefined : `${hop} 0.38s ease-in-out infinite`) : onWheel ? `${run} 0.3s ease-in-out infinite` : acting ? (OBJ_ACTIONS[p.act].anim in ACT_ANIM ? ACT_ANIM[OBJ_ACTIONS[p.act].anim] : `${run} 0.55s ease-in-out infinite`) : duoE ? (p.act === 'dance' ? DANCE_ANIM[p.dm] ?? ACT_ANIM.dance : `${hop} 0.5s ease-in-out infinite`) : bob && idle ? `${headBob} 0.5s ease-in-out 4` : growl && idle ? `${rumble} 0.42s ease-in-out 4` : undefined;
   const touch = Math.max(48, SZ * 0.85);
   const below = (p.y - SZ) < 124;
   const bdx = W > 126 ? Math.max(63, Math.min(W - 63, p.x + SZ / 2)) - (p.x + SZ / 2) : 0;   // 말풍선(118px)이 마을 좌우 밖으로 잘리지 않게 밀어 준다   // 위쪽 줄에 있으면 말풍선이 마을 밖으로 잘리지 않게 아래에
@@ -986,7 +996,7 @@ function Cloud({ left, top, s }) {
 // fill: 부모(전체 화면 영역)를 가득 채움. readOnly: 구경 모드(조작 없이 말풍선만). visiting: 구경 중 표시(점선 테두리).
 // care: 내 마을에서만 주는 돌봄 정보 {data, canInteract, feedsLeft, snackLeft, cardPoop, onAction(action, opts)}. 보상·한도 계산은 전혀 없고 전부 onAction(공용 handleAction)으로 위임한다. 구경 모드는 null.
 // poop: 저장된 마을 똥(v2 {ts,gen,cln} 또는 옛 {n,at}). cleaners: 청소부 수(처리량). onPoopClean(생성시각[]): 손으로 치우기(내 마을만, 구경 모드는 null).
-export default function HamsterVillage({ onFarm = null, onEgg = null, onFamily = null, family = null, onArcade = null, onUnlock = null, editTick = 0, editOutside = false, breed = null, guest = null, mainAway = false, event = null, season: seasonProp, onPlay = null, tod: todProp = null, onFrameSide = null, babyOutfit = null, stages = null, userName, main, stage, owned, pets, fill = false, readOnly = false, visiting = false, poop = null, cleaners = 0, onPoopClean = null, care = null, look = null, gifts = [], onGift = null, onArrange = null, onPhoto = null, music = false, outfit = null }) {
+export default function HamsterVillage({ onKitchen = null, onFarm = null, onEgg = null, onFamily = null, family = null, onArcade = null, onUnlock = null, editTick = 0, editOutside = false, breed = null, guest = null, mainAway = false, event = null, season: seasonProp, onPlay = null, tod: todProp = null, onFrameSide = null, babyOutfit = null, stages = null, userName, main, stage, owned, pets, fill = false, readOnly = false, visiting = false, poop = null, cleaners = 0, onPoopClean = null, care = null, look = null, gifts = [], onGift = null, onArrange = null, onPhoto = null, music = false, outfit = null }) {
   const ref = useRef(null);
   const [editing, setEditing] = useState(false);    // 꾸미기(배치 편집) 모드
   // 꾸미기 버튼이 미니룸 밖(VillagePage 도구줄)에 있을 때: 누를 때마다 editTick이 올라온다
@@ -1284,6 +1294,20 @@ export default function HamsterVillage({ onFarm = null, onEgg = null, onFamily =
     if (walker && !reduce && exit(walker, spot, go)) setTimeout(go, 4500);   // 걷다가 끊겨도 4.5초 안에는 열린다
     else setTimeout(go, 250);
   };
+  // 지하 주방 구멍(2026-12-09, 농장 3단계): 첫 방 바닥 왼쪽 앞. 누르면 햄찌가 걸어가 계단으로 쏙 내려가고 주방이 열린다. 꾸미기 중엔 안 된다
+  const holeBox = L.room && W > 0 && view === 0 ? (() => { const w = Math.round(L.sz * 1.15), h = Math.round(w * 0.46), cx = Math.round(W * 0.13), cy = Math.round(L.yMax - h * 0.3); return { w, h, cx, cy }; })() : null;
+  const holeTap = () => {
+    if (editing || doorBusy.current || !holeBox) return;
+    if (visiting || readOnly || !onKitchen) { setNotice('🍳 지하 주방은 내 홈피에서만 갈 수 있어요'); return; }
+    doorBusy.current = true;
+    const spot = { x: holeBox.cx - L.sz / 2, y: holeBox.cy + holeBox.h * 0.15 };
+    const walker = ['main', ...ids].find((id) => pos[id] && !pos[id].hidden && (id !== 'main' || (!dead && !egg)) && (hroom[id] ?? 0) === view);
+    let done = false;
+    const go = () => { if (done) return; done = true; doorBusy.current = false; onKitchen(); };
+    setNotice('🍳 지하 주방으로 내려가요!');
+    if (walker && !reduce && exit(walker, spot, go, { sink: true })) setTimeout(go, 9500);   // 방 끝에서 걸어와도 내려갈 시간
+    else setTimeout(go, 250);
+  };
   const [doorFx, setDoorFx] = useState(null);       // { k: 'lock' | 'key', n }
   useEffect(() => { if (!doorFx) return undefined; const t = setTimeout(() => setDoorFx(null), 1500); return () => clearTimeout(t); }, [doorFx]);
   const [slide, setSlide] = useState(null);          // { ph: 'out' | 'in', dir }
@@ -1536,6 +1560,22 @@ export default function HamsterVillage({ onFarm = null, onEgg = null, onFamily =
       {L.room && W > 0 && doorBox && !editing && (
         <Box role="button" aria-label={room2 ? (view === 0 ? '옆방으로 가는 문' : '첫 방으로 돌아가는 문') : '잠긴 문'} data-door="1" onClick={(e) => { e.stopPropagation(); doorTap(); }}
           sx={{ position: 'absolute', left: doorBox.left - 14, top: doorBox.top - 8, width: doorBox.right - doorBox.left + 28, height: Math.max(60, doorBox.bottom - doorBox.top + 14), zIndex: 3, cursor: 'pointer', WebkitTapHighlightColor: 'transparent' }} />
+      )}
+      {holeBox && (   // 지하 주방 구멍: 열린 나무 뚜껑 + 아래로 내려가는 계단(눌리는 범위는 넉넉하게)
+        <Box role="button" aria-label="지하 주방으로 내려가는 구멍" data-kitchenhole="1" onClick={(e) => { e.stopPropagation(); if (!editing) holeTap(); }}
+          sx={{ position: 'absolute', left: holeBox.cx - holeBox.w / 2 - 16, top: holeBox.cy - holeBox.h / 2 - 34, width: holeBox.w + 32, height: holeBox.h + 50, zIndex: 3, cursor: editing ? 'default' : 'pointer', pointerEvents: editing ? 'none' : 'auto', WebkitTapHighlightColor: 'transparent' }}>
+          <svg width={holeBox.w + 32} height={holeBox.h + 50} viewBox={`0 0 ${holeBox.w + 32} ${holeBox.h + 50}`} aria-hidden="true" style={{ position: 'absolute', left: 0, top: 0, pointerEvents: 'none' }}>
+            <g transform={`translate(${16 + holeBox.w / 2} ${34 + holeBox.h / 2})`}>
+              <path d={`M ${-holeBox.w / 2 + 2} ${-holeBox.h * 0.1} L ${-holeBox.w * 0.42} ${-holeBox.h * 1.25} L ${holeBox.w * 0.42} ${-holeBox.h * 1.25} L ${holeBox.w / 2 - 2} ${-holeBox.h * 0.1} Z`} fill="#c9925a" stroke="#3a2618" strokeWidth="1.5" />
+              {[-0.18, 0.12].map((f) => <line key={f} x1={holeBox.w * f} y1={-holeBox.h * 0.15} x2={holeBox.w * f * 0.9} y2={-holeBox.h * 1.2} stroke="#9c6a3c" strokeWidth="1.2" />)}
+              <circle cx={holeBox.w * 0.3} cy={-holeBox.h * 0.7} r="2" fill="#ffd23f" stroke="#3a2618" strokeWidth=".8" />
+              <ellipse rx={holeBox.w / 2 + 3} ry={holeBox.h / 2 + 2} fill="#6b4429" stroke="#3a2618" strokeWidth="1.5" />
+              <ellipse rx={holeBox.w / 2 - 2} ry={holeBox.h / 2 - 2} fill="#1d130c" />
+              {[0, 1, 2].map((k) => <rect key={k} x={-holeBox.w * (0.28 - k * 0.04)} y={-holeBox.h * 0.2 + k * holeBox.h * 0.2} width={holeBox.w * (0.56 - k * 0.08)} height={holeBox.h * 0.12} fill={['#b07a4a', '#8a5a32', '#5e3c22'][k]} />)}
+            </g>
+          </svg>
+          <Box component="span" aria-hidden="true" sx={{ position: 'absolute', left: '50%', top: -4, translate: '-50% 0', whiteSpace: 'nowrap', px: '5px', borderRadius: '7px', bgcolor: 'rgba(255,253,244,0.92)', border: '1.5px solid #a0703c', fontFamily: "'Noto Sans KR',sans-serif", fontSize: '0.58rem', fontWeight: 700, color: '#7a4c22', lineHeight: 1.5, pointerEvents: 'none' }}>🍳 주방</Box>
+        </Box>
       )}
       {L.room && W > 0 && farmBox && !editing && (
         <Box role="button" aria-label="농장으로 가는 문" data-farmdoor="1" onClick={(e) => { e.stopPropagation(); farmTap(); }}
