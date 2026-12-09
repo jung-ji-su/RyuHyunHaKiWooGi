@@ -130,7 +130,9 @@ const eye2 = (s, x, y) => s.px([[x, y], [x + 1, y], [x, y + 1], [x + 1, y + 1]],
 // g = 정원사(1.0.253): 분홍 두건·꽃 단 모자·초록 앞치마
 function farmer(lv, mode, frame, back, g = false) {
   const s = new S(40, 34), b = new S(40, 34), up = mode === 'walk' && frame % 2 ? 1 : 0;
-  const dn = g ? '#6fbf73' : C.denim, dnD = g ? '#4c9550' : C.denimD, band = g ? '#ff7aa8' : C.band, kerchief = g ? '#ff8fb0' : C.bandana;
+  // g === 'herd' = 목동(1.0.254): 파란 두건·갈색 멜빵·지팡이, 물 주기 대신 사료 양동이
+  const herd = g === 'herd';
+  const dn = herd ? '#a0703c' : g ? '#6fbf73' : C.denim, dnD = herd ? '#7a5028' : g ? '#4c9550' : C.denimD, band = herd ? '#4f86b8' : g ? '#ff7aa8' : C.band, kerchief = herd ? '#5aa9f0' : g ? '#ff8fb0' : C.bandana;
   b.ell(9.5, 9, 2.8, 2.8, C.fur).ell(22.5, 9, 2.8, 2.8, C.fur).ell(9.5, 9, 1.3, 1.3, C.pink).ell(22.5, 9, 1.3, 1.3, C.pink);
   b.ell(16, 19, 10.5, 10.5, C.fur);
   const feetY = 30 - (mode === 'walk' ? (frame % 4 === 1 ? 1 : 0) : 0), feet2 = 30 - (mode === 'walk' ? (frame % 4 === 3 ? 1 : 0) : 0);
@@ -150,23 +152,29 @@ function farmer(lv, mode, frame, back, g = false) {
   if (lv >= 2) {
     const hc = lv >= 5 ? C.gold : C.straw, hd = lv >= 5 ? C.goldD : C.strawD;
     hat.ell(16, 7, 11, 2.2, hc).ell(16, 4.5, 6, 3.5, hc).rect(10, 5, 12, 2, lv >= 5 ? '#e0344b' : band);
-    if (g) hat.px([[21, 3], [23, 3], [22, 2], [22, 4]], '#ff5a8a').set(22, 3, '#ffd23f');
+    if (g && !herd) hat.px([[21, 3], [23, 3], [22, 2], [22, 4]], '#ff5a8a').set(22, 3, '#ffd23f');
     hat.px([[8, 7], [12, 8], [20, 8], [24, 7]], hd);
     if (lv >= 5) hat.px([[16, 2], [15, 3], [17, 3]], C.w);
   } else hat.rect(9, 5, 14, 3, kerchief).px([[23, 6], [24, 5], [24, 7]], kerchief).px([[12, 6], [18, 6]], C.w);
   hat.outline(C.ink);
   // 물뿌리개 / 빈손
   const tool = new S(40, 34);
-  if (mode === 'water') {
+  if (mode === 'water' && herd) {   // 사료 양동이
+    tool.rect(27, 19, 7, 6, '#9c9ca8').rect(27, 19, 7, 1, '#c8c8d0').px([[28, 18], [30, 17], [32, 18], [29, 18], [31, 18]], '#f0c040').line(27, 19, 30, 14, '#6a6a78').line(30, 14, 34, 19, '#6a6a78');
+    tool.ell(25, 20, 2, 2, C.fur);
+  } else if (herd && !back) {   // 목동 지팡이
+    tool.line(27, 31, 27, 10, '#8a5a32').line(27, 10, 29, 8, '#8a5a32').line(29, 8, 31, 9, '#8a5a32').line(31, 9, 31, 11, '#8a5a32');
+    tool.ell(25.5, 20, 2, 2, C.fur);
+  } else if (mode === 'water') {
     tool.rect(27, 18, 7, 6, C.can).rect(27, 18, 7, 1, '#cfe6fb').line(34, 20, 38, 16, C.canD).line(34, 21, 38, 17, C.can).line(28, 17, 31, 15, C.canD).line(31, 15, 33, 17, C.canD);
     tool.ell(25, 20, 2, 2, C.fur);
   } else if (!back) tool.ell(25.5, 20, 2, 2, C.fur);
   tool.outline(C.ink);
   s.blit(b, 0, -up).blit(hat, 0, -up).blit(tool, 0, -up);
-  if (mode === 'water') s.px(frame % 2 ? [[38, 20], [39, 23], [37, 26]] : [[39, 19], [38, 22], [39, 25]], '#5aa9f0');
+  if (mode === 'water' && !herd) s.px(frame % 2 ? [[38, 20], [39, 23], [37, 26]] : [[39, 19], [38, 22], [39, 25]], '#5aa9f0');
   return s;
 }
-export const farmerSprite = (lv = 1, mode = 'idle', frame = 0, back = false, g = false) => pixUrl(`farmer:${lv}:${mode}:${frame % 4}:${back ? 1 : 0}:${g ? 1 : 0}`, () => farmer(lv, mode, frame % 4, back, g));
+export const farmerSprite = (lv = 1, mode = 'idle', frame = 0, back = false, g = false) => pixUrl(`farmer:${lv}:${mode}:${frame % 4}:${back ? 1 : 0}:${g === 'herd' ? 'h' : g ? 1 : 0}`, () => farmer(lv, mode, frame % 4, back, g));
 
 // ── 길 표지판 34×44 — 나무 기둥 + 화살표 판 세 장(그림만, 글자는 화면에서 얹는다) ──
 export const signpostSprite = () => pixUrl('signpost', () => {
@@ -220,3 +228,99 @@ export const waterTubSprite = () => pixUrl('watertub', () => {
   s.rect(15, 2, 2, 10, '#7a8a96').rect(13, 2, 4, 2, '#7a8a96').rect(12, 3, 1, 3, '#5f6d78').rect(17, 4, 2, 1, '#5f6d78');   // 펌프
   return s.outline(C.ink);
 });
+
+// ── 목장(1.0.254) ── 생산물·고기 창고 아이콘 16×16
+const meatIcon = (c, cd) => (s) => { s.ell(6, 7, 4.5, 4, c).ell(5, 6, 2, 1.6, '#ffb1a1').px([[8, 9], [4, 9]], cd); s.line(9, 10, 13, 14, '#f3e6cf').ell(13.5, 14, 1.4, 1.4, '#f3e6cf'); };
+Object.assign(ICON, {
+  egg: (s) => { s.ell(8, 9, 4.5, 5.5, '#fff6e6').set(6, 6, C.w).px([[10, 12], [11, 10]], '#e9d3b0'); },
+  duck_egg: (s) => { s.ell(8, 9, 4.5, 5.5, '#d8eef0').set(6, 6, C.w).px([[10, 12], [6, 11], [9, 7]], '#9cc8cc'); },
+  milk: (s) => { s.rect(5, 5, 6, 9, C.w).rect(6, 2, 4, 3, C.w).rect(5, 8, 6, 3, '#7fb6e6').px([[6, 3], [9, 3]], '#d8e4f0'); },
+  goat_milk: (s) => { s.ell(8, 10, 4.5, 4.5, C.w).rect(6, 2, 4, 5, C.w).rect(6, 2, 4, 1, '#f29aa8').px([[6, 11], [10, 11]], '#e9d3b0'); },
+  wool: (s) => { s.ell(8, 9, 6, 5, '#f7efe0').px([[5, 7], [8, 6], [11, 8], [6, 11], [10, 11]], '#e2d3b8').line(3, 13, 13, 5, '#d8a0c0'); },
+  truffle: (s) => { s.ell(8, 10, 5.5, 4.5, '#5a3a28').px([[6, 9], [9, 8], [10, 11], [7, 12]], '#3a2418').set(6, 8, '#8a6048'); s.line(4, 4, 6, 6, '#c9a066').line(12, 4, 10, 6, '#c9a066'); },
+  chicken_meat: meatIcon('#e8b06a', '#b0782e'), duck_meat: meatIcon('#c9844a', '#8f5426'),
+  pork: (s) => { s.rect(2, 5, 12, 6, '#f2a0a0').rect(2, 7, 12, 1, C.w).rect(2, 9, 12, 1, '#c96060').px([[3, 6], [12, 6]], '#ffc8c8'); },
+  mutton: meatIcon('#d07060', '#9c4436'), goat_meat: meatIcon('#c86a58', '#943e30'),
+  beef: (s) => { s.ell(8, 8, 6.5, 5, '#d0424a').px([[5, 7], [9, 6], [10, 10], [6, 10]], '#f2a0a0').ell(11, 9, 1.4, 1.4, '#f7e6d6'); },
+});
+
+// 동물 30×24(오른쪽을 본다). baby = 0.68배 + 아기 색. mode: idle | walk | eat. frame 0~3
+export const ANI_W = 30, ANI_H = 24;
+function animal(id, adult, mode, frame) {
+  const s = new S(ANI_W, ANI_H), k = adult ? 1 : 0.68, ax = 15, gy = 23;
+  const T = (x, y) => [ax + (x - ax) * k, gy + (y - gy) * k];
+  const bob = mode === 'walk' && frame % 2 ? -1 : 0, step = mode === 'walk' ? (frame % 2 ? 1 : -1) : 0, dip = mode === 'eat' && frame % 2 ? 3 : mode === 'eat' ? 1 : 0;
+  const e = (x, y, rx, ry, c) => { const [X, Y] = T(x, y + bob); s.ell(X, Y, Math.max(0.8, rx * k), Math.max(0.8, ry * k), c); };
+  const r = (x, y, w, h, c) => { const [X, Y] = T(x, y); s.rect(Math.round(X), Math.round(Y), Math.max(1, Math.round(w * k)), Math.max(1, Math.round(h * k)), c); };
+  const p = (pts, c, b = true) => s.px(pts.map(([x, y]) => T(x, y + (b ? bob : 0)).map(Math.round)), c);
+  const legs = (xs, top, c, w = 2) => xs.forEach((x, j) => r(x + (j % 2 ? step : -step), top, w, gy - top + 1, c));
+  const eye = (x, y) => p([[x, y]], C.k);
+  switch (id) {
+    case 'chicken': {
+      const b = adult ? C.w : '#ffe36a', bd = adult ? '#e6e2da' : '#e8c53a';
+      legs([13, 17], 19, '#f0a030', 1);
+      e(15, 15, 6.5, 5, b); if (adult) e(8.5, 12, 2.6, 3.8, b);
+      e(20, 9 + dip, 3.4, 3.4, b); e(13, 15, 3, 2, bd);
+      p([[24, 9 + dip], [25, 9 + dip], [24, 10 + dip]], '#f0a030'); eye(21, 8 + dip);
+      if (adult) { p([[19, 5 + dip], [20, 5 + dip], [21, 5 + dip], [20, 4 + dip], [19, 6 + dip]], '#e0344b'); p([[22, 12 + dip], [22, 13 + dip]], '#e0344b'); }
+      break;
+    }
+    case 'duck': {
+      const b = adult ? C.w : '#ffe36a', h = adult ? '#2f8a4a' : '#ffe36a';
+      legs([12, 16], 19, '#f08a24', 1);
+      e(14, 15.5, 7.5, 4.5, b); e(7, 13, 2.2, 2.2, b); e(12, 15, 4, 2, adult ? '#e6e2da' : '#e8c53a');
+      e(21, 10 + dip, 3.2, 3.2, h); if (adult) p([[19, 13], [20, 13], [21, 13]], C.w);
+      p([[24, 10 + dip], [25, 10 + dip], [26, 10 + dip], [24, 11 + dip], [25, 11 + dip]], '#f5b83d'); eye(22, 9 + dip);
+      break;
+    }
+    case 'pig': {
+      const b = '#f6b6c0', bd = '#e48a9a';
+      legs([8, 11, 17, 20], 18, bd, 2);
+      e(14, 14, 9, 6, b); e(23, 13 + dip, 4.6, 4.4, b);
+      e(27, 14 + dip, 1.9, 1.6, bd); p([[27, 13 + dip], [27, 15 + dip]], '#b0566a');
+      p([[21, 8 + dip], [22, 8 + dip], [21, 9 + dip], [22, 9 + dip], [23, 9 + dip]], bd); eye(24, 12 + dip);
+      p([[5, 12], [4, 11], [5, 10], [6, 10]], bd);
+      break;
+    }
+    case 'sheep': {
+      const wool = adult ? '#f7efe0' : '#fffaf0', wd = '#e2d3b8', face = '#4a3a38';
+      legs([9, 12, 16, 19], 18, face, 2);
+      e(14, 13, 9, 6, wool); for (const [x, y] of [[7, 9], [11, 7.5], [15, 7], [19, 8], [8, 16], [20, 15]]) e(x, y, 2.6, 2.4, wool);
+      p([[10, 12], [14, 10], [17, 14], [12, 15]], wd);
+      e(23, 12 + dip, 3.4, 3.8, face); e(22, 8.5 + dip, 2.8, 2, wool); p([[20, 11 + dip], [19, 12 + dip]], face);
+      p([[24, 11 + dip]], C.w);
+      break;
+    }
+    case 'goat': {
+      const b = adult ? '#ece6dc' : '#f7f2ea', bd = '#c9bfb0';
+      legs([9, 12, 17, 20], 17, bd, 2);
+      e(14, 13.5, 8, 5, b); e(7, 10, 1.6, 2, b);
+      e(22, 9 + dip, 3, 3.6, b); e(24, 11 + dip, 2, 1.6, b);
+      if (adult) { s.line(...T(21, 5 + dip).map(Math.round), ...T(18, 2 + dip).map(Math.round), '#8a6a4a'); s.line(...T(22, 5 + dip).map(Math.round), ...T(20, 2 + dip).map(Math.round), '#8a6a4a'); p([[23, 13 + dip], [23, 14 + dip], [23, 15 + dip]], bd); }
+      p([[19, 8 + dip], [18, 9 + dip]], bd); eye(23, 8 + dip);
+      break;
+    }
+    case 'cow': {
+      const b = adult ? C.w : '#c98a5a', spot = adult ? '#2f2a26' : '#a06a40';
+      legs([7, 10, 17, 20], 18, adult ? '#e6e2da' : '#a06a40', 2);
+      e(13.5, 13, 10, 6.5, b); p([[8, 10], [9, 10], [9, 11], [8, 12], [15, 9], [16, 9], [16, 10], [17, 10], [12, 15], [13, 15], [13, 16]], spot);
+      if (adult) e(13, 19, 2, 1.3, '#f29aa8');
+      e(24, 11 + dip, 4, 4.2, b); e(26.5, 14 + dip, 2.6, 1.9, '#f2b0b8'); p([[26, 14 + dip], [28, 14 + dip]], '#b0566a');
+      p([[21, 8 + dip], [20, 8 + dip]], spot); if (adult) p([[22, 6 + dip], [26, 6 + dip], [22, 5 + dip], [26, 5 + dip]], '#e9d3a2');
+      eye(25, 10 + dip); p([[3, 12], [3, 13], [2, 14], [2, 15]], spot);
+      break;
+    }
+    default: break;
+  }
+  return s.outline(C.ink);
+}
+export const animalSprite = (id, adult = true, mode = 'idle', frame = 0) => pixUrl(`ani:${id}:${adult ? 1 : 0}:${mode}:${frame % 4}`, () => animal(id, adult, mode, frame % 4));
+// 묘비 20×22
+export const tombSprite = () => pixUrl('tomb', () => {
+  const s = new S(20, 22);
+  s.ell(10, 20, 8, 2, '#6fb85a').rect(4, 6, 12, 14, '#a9a9b5').ell(10, 6, 6, 4, '#a9a9b5').rect(9, 8, 2, 8, '#7a7a88').rect(7, 10, 6, 2, '#7a7a88');
+  s.px([[3, 18], [4, 17], [16, 18]], '#ff8fb0').set(4, 18, '#ffd23f');
+  return s.outline(C.ink).rim('#a9a9b5', '#8a8a96');
+});
+// 사료 포대 16×16
+ICON.feed = (s) => { s.rect(3, 4, 10, 10, '#e2c48a').rect(3, 4, 10, 2, '#c9a066').px([[6, 9], [7, 9], [9, 9], [8, 10], [6, 11], [10, 11]], '#f0a030').px([[5, 3], [11, 3]], '#c9a066'); };

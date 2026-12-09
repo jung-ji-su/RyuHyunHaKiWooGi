@@ -31,8 +31,20 @@ export const VEGGIES = [
 ];
 export const VEG_IDS = VEGGIES.map((v) => v.id);
 export const vegOf = (id) => VEGGIES.find((v) => v.id === id) ?? null;
-// 재료 값(요리 3단계에도 쓴다) = (씨앗값 + 물 횟수 × 3) ÷ 수확 개수. 팔 때는 그 80%
-export const valueOf = (id) => { const v = vegOf(id); return v ? Math.max(1, Math.round((v.price + v.need * 3) / v.yield)) : 0; };
+// 목장 생산물·고기(1.0.254) — 창고(farm.inv)에 채소와 같이 쌓인다. value = 재료 값(팔 때 80%)
+export const GOODS = [
+  { id: 'egg', name: '달걀', emoji: '🥚', value: 5 }, { id: 'duck_egg', name: '오리알', emoji: '🥚', value: 6 },
+  { id: 'milk', name: '우유', emoji: '🥛', value: 10 }, { id: 'goat_milk', name: '산양유', emoji: '🍼', value: 8 },
+  { id: 'wool', name: '양털', emoji: '🧶', value: 12 }, { id: 'truffle', name: '송로버섯', emoji: '🍄', value: 22 },
+  { id: 'chicken_meat', name: '닭고기', emoji: '🍗', value: 36, meat: true }, { id: 'duck_meat', name: '오리고기', emoji: '🍗', value: 42, meat: true },
+  { id: 'pork', name: '돼지고기', emoji: '🥓', value: 48, meat: true }, { id: 'mutton', name: '양고기', emoji: '🍖', value: 50, meat: true },
+  { id: 'goat_meat', name: '염소고기', emoji: '🍖', value: 44, meat: true }, { id: 'beef', name: '소고기', emoji: '🥩', value: 56, meat: true },
+];
+export const goodOf = (id) => GOODS.find((g) => g.id === id) ?? null;
+export const INV_IDS = [...VEG_IDS, ...GOODS.map((g) => g.id)];
+export const itemOf = (id) => vegOf(id) ?? goodOf(id);
+// 재료 값(요리 3단계에도 쓴다) = (씨앗값 + 물 횟수 × 3) ÷ 수확 개수(목장 물건은 정해진 값). 팔 때는 그 80%
+export const valueOf = (id) => { const v = vegOf(id); if (v) return Math.max(1, Math.round((v.price + v.need * 3) / v.yield)); return goodOf(id)?.value ?? 0; };
 export const sellOf = (id) => Math.max(1, Math.round(valueOf(id) * 0.8));
 export const FARM = { plots: 9, cols: 3, seedMax: 30, invMax: 99, dryDays: 2, deadDays: 4, pestDead: 3, perHand: 4, maxHands: 3, wage: 3, sellCap: 80, maxScan: 30 };
 export const HIRE = [0, 50, 120];   // n번째 농부 고용비
@@ -62,13 +74,13 @@ const cleanPlot = (p) => {
     w: DAY.test(p.w) ? p.w : '', fw: DAY.test(p.fw) ? p.fw : '', clr: DAY.test(p.clr) ? p.clr : '',
   };
 };
-const counts = (o, max) => { const out = {}; for (const id of VEG_IDS) { const n = Math.min(max, nat(o?.[id])); if (n > 0) out[id] = n; } return out; };
+const counts = (o, max, ids = VEG_IDS) => { const out = {}; for (const id of ids) { const n = Math.min(max, nat(o?.[id])); if (n > 0) out[id] = n; } return out; };
 
 export const farmOf = (u) => {
   const f = u?.farm ?? {}, raw = Array.isArray(f.plots) ? f.plots : [];
   return {
     plots: Array.from({ length: FARM.plots }, (_, i) => cleanPlot(raw[i])),
-    seeds: counts(f.seeds, FARM.seedMax), inv: counts(f.inv, FARM.invMax),
+    seeds: counts(f.seeds, FARM.seedMax), inv: counts(f.inv, FARM.invMax, INV_IDS),
     hands: (Array.isArray(f.hands) ? f.hands : []).slice(0, FARM.maxHands).map((h) => ({ days: nat(h?.days), from: DAY.test(h?.from) ? h.from : '', paid: DAY.test(h?.paid) ? h.paid : '' })),
     sold: { day: DAY.test(f.sold?.day) ? f.sold.day : '', n: nat(f.sold?.n) },
   };
@@ -189,7 +201,7 @@ export function planHarvestVeg(u, i) {
 }
 export function planSell(u, id, n, today) {
   const f = farmOf(u), have = f.inv[id] ?? 0, unit = sellOf(id);
-  if (!vegOf(id) || !DAY.test(today)) return { ok: false, error: 'bad' };
+  if (!itemOf(id) || !DAY.test(today)) return { ok: false, error: 'bad' };
   if (!have) return { ok: false, error: 'none' };
   const used = f.sold.day === today ? f.sold.n : 0, room = Math.floor((FARM.sellCap - used) / unit);
   if (room <= 0) return { ok: false, error: 'cap' };

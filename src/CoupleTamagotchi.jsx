@@ -65,6 +65,8 @@ const MONEY_KEYS = ['coins', 'ownedItems', 'pets', 'petsRemoved', 'villagePoop',
   'garden',
   // 농장(lib/farm.js, 2026-12-09): farm(텃밭·씨앗·창고·농부·판매 상한, 트랜잭션)
   'farm',
+  // 목장(lib/ranch.js, 1.0.254): ranch(우리·사료·목동, 트랜잭션 — 생산물·고기는 farm.inv)
+  'ranch',
   // 햄찌 놀러 보내기(lib/hamsterAway.js): away(놀러 간 곳, 내 필드만 부분 쓰기)·playCoin(같이 놀기 하루 첫 코인)
   'away', 'playCoin',
   // 햄찌 오락실(lib/arcade.js): 게임 코인(하루 10)·최고 점수·오늘 대결 기록·승리 보너스

@@ -1,18 +1,19 @@
 // 햄찌 농장(2026-12-09, 1단계) — 갈림길(표지판)과 채소 텃밭. 꽃밭은 기존 정원(GardenDialog)이고, 그 오른쪽 길로 여기 갈림길에 온다.
-// 갈림길: 표지판을 누르거나 아래 버튼으로 바로 이동(햄찌가 길을 따라 짧게 걸어간다). 목장은 2단계에서 열린다.
+// 갈림길: 표지판을 누르거나 아래 버튼으로 바로 이동(햄찌가 길을 따라 짧게 걸어간다). 목장(RanchView, 1.0.254)도 여기서 간다.
 // 텃밭: 6칸. 빈 칸 = 씨앗 심기, 자라는 칸 = 물 주기, 벌레 = 잡기, 말라 죽음 = 뽑기, 다 익음 = 수확(창고로). 창고에서 팔기, 씨앗 사기, 농부 고용.
 // 농부는 열 때 tendFarm(트랜잭션)으로 지난 날들을 정산하고, 화면에서는 맡은 칸을 돌아다니며 물을 주는 연출을 한다.
 // 규칙·저장은 lib/farm.js, 그림은 lib/farmSprites.js. 위치는 left/top px(transform 이동 없음), 움직임 줄이기면 걷기 없음.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Box, Typography, Dialog } from '@mui/material';
 import {
-  VEGGIES, FARM, HIRE, VSTAGES, vegOf, farmOf, vStageOf, isRipe, vPestOf, isVDry, isVDead, lifeOf, covered, handLevel, handRate, nextLevelIn, HAND_LOOKS, sellOf,
+  VEGGIES, GOODS, goodOf, FARM, HIRE, VSTAGES, vegOf, farmOf, vStageOf, isRipe, vPestOf, isVDry, isVDead, lifeOf, covered, handLevel, handRate, nextLevelIn, HAND_LOOKS, sellOf,
   buyVegSeed, plantVeg, waterVeg, catchVegPest, pullVeg, harvestVeg, sellCrop, hireHand, tendFarm,
 } from '../lib/farm';
 import { vegSprite, cropIcon, farmerSprite, signpostSprite, soilBed, pathGround, waterTubSprite, VEG_W, VEG_H, BED_W, BED_H, BED_TOP } from '../lib/farmSprites';
 import { canSprite, pestSprite } from '../lib/plantSprites';
 import { FIELD, makeField } from '../lib/fieldPaths';
 import useFieldHelpers from '../hooks/useFieldHelpers';
+import RanchView from './RanchView';
 
 const font = "'Noto Sans KR',sans-serif", jua = "'Jua',sans-serif";
 const reduceMotion = () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -36,6 +37,7 @@ const KF = {
   '@keyframes fmDirt': { '0%': { transform: 'translate(0,0)', opacity: 1 }, '100%': { transform: 'translate(var(--dx),-18px)', opacity: 0 } },
   '@keyframes fmFly': { '0%': { transform: 'translate(0,0) scale(1)', opacity: 1 }, '100%': { transform: 'translate(0,-60px) scale(.6)', opacity: 0 } },
 };
+const INV_ITEMS = [...VEGGIES, ...GOODS];   // 창고: 채소 + 목장 생산물·고기
 const jo = (w, a, b) => { const c = w.charCodeAt(w.length - 1) - 0xac00; return w + (c >= 0 && c <= 11171 && c % 28 ? a : b); };   // 받침 따라 을/를·이/가
 
 export default function FarmDialog({ open, onClose, db, docRef, me, myData, today, hamster, onPatch, onCoin, view: view0 = 'sign', onFlower }) {
@@ -118,13 +120,13 @@ export default function FarmDialog({ open, onClose, db, docRef, me, myData, toda
     const route = sign
       ? (to === 'flower' ? [{ x: -W * 0.06, y: H * 0.66 }] : to === 'veg' ? [{ x: W * 0.5, y: H * 0.66 }, { x: W * 1.06, y: H * 0.3 }] : [])
       : [...routeTo(hamRef.current, home), { x: -W * 0.06, y: W * TOPY }];
+    if (sign && to === 'ranch') route.splice(0, route.length, { x: W * 0.5, y: H * 0.66 }, { x: W * 1.06, y: H * 0.96 });
     walkPath(route, () => {
       busyRef.current = false; setBusy(false);
       if (to === 'flower') { onFlower?.(); return; }
       setPicker(null); setView(sign ? to : 'sign');
     }, 3.2);
   };
-  const ranch = () => say('🐄 목장은 지금 짓는 중이에요! 다음 업데이트에서 열려요', 2600);
 
   // ── 텃밭 동작 ──
   const doPlant = (i, id) => {
@@ -238,7 +240,7 @@ export default function FarmDialog({ open, onClose, db, docRef, me, myData, toda
   const sell = (id, n) => guard(async () => {
     const r = await sellCrop(db, docRef, me, id, n, today).catch((e) => { console.error(e); return { ok: false }; });
     if (!r.ok) { say(r.error === 'cap' ? `오늘은 더 못 팔아요(하루 ${FARM.sellCap}코인까지). 내일 또 팔아요!` : '팔지 못했어요'); return; }
-    apply(r.farm, r.coins); onCoin?.(r.coin); say(`${vegOf(id).emoji} ${r.n}개를 팔아 +${r.coin}코인`);
+    apply(r.farm, r.coins); onCoin?.(r.coin); say(`${(vegOf(id) ?? goodOf(id)).emoji} ${r.n}개를 팔아 +${r.coin}코인`);
   });
   const hire = () => guard(async () => {
     const r = await hireHand(db, docRef, me, today).catch((e) => { console.error(e); return { ok: false }; });
@@ -254,7 +256,7 @@ export default function FarmDialog({ open, onClose, db, docRef, me, myData, toda
   const hirePrice = HIRE[farm.hands.length];
 
   const btn = (bg, extra = {}) => ({ minHeight: 44, borderRadius: '12px', border: 'none', bgcolor: bg, color: '#fff', fontFamily: jua, fontSize: '0.92rem', cursor: 'pointer', ...extra });
-  const header = view === 'veg' ? '🥕 채소 텃밭' : '🪧 농장 갈림길';
+  const header = view === 'veg' ? '🥕 채소 텃밭' : view === 'ranch' ? '🐄 햄찌 목장' : '🪧 농장 갈림길';
 
   const hamEl = hamUrl && ham && (
     <Box data-farm-ham sx={{ position: 'absolute', left: ham.x - hs / 2, top: ham.y - hs, width: hs, height: hs, transition: `left ${hamDur}ms linear, top ${hamDur}ms linear`, zIndex: Math.round(ham.y) + 1, pointerEvents: 'none' }}>
@@ -290,9 +292,9 @@ export default function FarmDialog({ open, onClose, db, docRef, me, myData, toda
                 <path d={`M ${-10} ${H * 0.66} L ${W * 0.5} ${H * 0.66} L ${W + 10} ${H * 0.3}`} fill="none" stroke="#d9b98a" strokeWidth={W * 0.09} strokeLinejoin="round" strokeLinecap="round" />
                 <path d={`M ${W * 0.5} ${H * 0.66} L ${W + 10} ${H * 0.96}`} fill="none" stroke="#d9b98a" strokeWidth={W * 0.09} strokeLinecap="round" opacity=".75" />
                 {[[0.08, 0.3], [0.3, 0.42], [0.78, 0.55], [0.2, 0.86], [0.66, 0.84], [0.9, 0.7]].map(([x, y], i) => <g key={i} fill="#6fb85a"><rect x={x * W} y={y * H} width="2" height="5" /><rect x={x * W + 4} y={y * H + 1} width="2" height="4" /><rect x={x * W - 4} y={y * H + 2} width="2" height="3" /></g>)}
-                {/* 목장 쪽: 공사 중 울타리 */}
+                {/* 목장 쪽: 나무 울타리 */}
                 {[0, 1, 2].map((k) => <rect key={k} x={W * (0.8 + k * 0.06)} y={H * 0.83} width={W * 0.025} height={H * 0.08} fill="#e9d6b0" stroke="#9c6a3c" />)}
-                <rect x={W * 0.79} y={H * 0.855} width={W * 0.18} height={H * 0.02} fill="#f5d63a" stroke="#3a2618" />
+                <rect x={W * 0.79} y={H * 0.86} width={W * 0.2} height={H * 0.015} fill="#e9d6b0" stroke="#9c6a3c" />
               </svg>
               <Box sx={{ position: 'absolute', left: 8, top: 6, px: '8px', py: '2px', borderRadius: '8px', bgcolor: '#fffdf4', border: '2px solid #b08a5a', fontFamily: jua, fontSize: '0.78rem', color: '#6b4429', zIndex: 2 }}>🪧 {me}의 농장</Box>
               {/* 표지판(판을 눌러 바로 이동) */}
@@ -303,17 +305,21 @@ export default function FarmDialog({ open, onClose, db, docRef, me, myData, toda
                   <Box sx={{ position: 'absolute', left: sx, top: sy, width: sw, height: sh, zIndex: Math.round(H * 0.66) }}>
                     <Box component="img" src={signpostSprite()} alt="" sx={{ ...PIX, width: sw, height: sh }} />
                     {boards.map(([to, t, y, x]) => (
-                      <Box key={to} component="button" type="button" data-sign={to} onClick={() => (to === 'ranch' ? ranch() : travel(to))} disabled={busy}
-                        sx={{ position: 'absolute', left: x * k - 8, top: y * k - 6, width: 22 * k + 16, height: 6 * k + 12, p: 0, border: 'none', bgcolor: 'transparent', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: jua, fontSize: '0.7rem', color: to === 'ranch' ? '#8a6a4a' : '#4a2e12', WebkitTapHighlightColor: 'transparent' }}>{t}</Box>
+                      <Box key={to} component="button" type="button" data-sign={to} onClick={() => travel(to)} disabled={busy}
+                        sx={{ position: 'absolute', left: x * k - 8, top: y * k - 6, width: 22 * k + 16, height: 6 * k + 12, p: 0, border: 'none', bgcolor: 'transparent', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: jua, fontSize: '0.7rem', color: '#4a2e12', WebkitTapHighlightColor: 'transparent' }}>{t}</Box>
                     ))}
                   </Box>
                 );
               })()}
               <Box sx={{ position: 'absolute', right: 8, top: H * 0.22, px: '7px', py: '2px', borderRadius: '8px', bgcolor: 'rgba(255,253,244,0.95)', border: '1.5px solid #b08a5a', fontFamily: font, fontSize: '0.66rem', fontWeight: 700, color: '#5a3a20', zIndex: 3, pointerEvents: 'none' }}>🥕 텃밭 가는 길</Box>
-              <Box sx={{ position: 'absolute', right: 8, bottom: 8, px: '7px', py: '2px', borderRadius: '8px', bgcolor: 'rgba(255,253,244,0.95)', border: '1.5px solid #b08a5a', fontFamily: font, fontSize: '0.66rem', fontWeight: 700, color: '#8a6a4a', zIndex: 3, pointerEvents: 'none' }}>🚧 목장 공사 중</Box>
+              <Box sx={{ position: 'absolute', right: 8, bottom: 8, px: '7px', py: '2px', borderRadius: '8px', bgcolor: 'rgba(255,253,244,0.95)', border: '1.5px solid #b08a5a', fontFamily: font, fontSize: '0.66rem', fontWeight: 700, color: '#5a3a20', zIndex: 3, pointerEvents: 'none' }}>🐄 목장 가는 길 →</Box>
               <Box sx={{ position: 'absolute', left: 8, top: H * 0.66 + W * 0.06, px: '7px', py: '2px', borderRadius: '8px', bgcolor: 'rgba(255,253,244,0.95)', border: '1.5px solid #b08a5a', fontFamily: font, fontSize: '0.66rem', fontWeight: 700, color: '#5a3a20', zIndex: 3, pointerEvents: 'none' }}>← 🌷 꽃밭</Box>
               {hamEl}
             </Box>
+          )}
+          {W > 0 && view === 'ranch' && (
+            <RanchView W={W} db={db} docRef={docRef} me={me} myData={myData} farm={farm} today={today} hamster={hamster} onBack={() => { setPicker(null); setView('sign'); }}
+              onPatch={(x) => { if (x.coins !== undefined) setCoins(x.coins); if (x.farm) setFarm(x.farm); onPatch?.(x); }} />
           )}
           {W > 0 && view === 'veg' && (
             <Box data-farm-scene="veg" sx={{ position: 'relative', width: W, height: H, borderRadius: '16px', overflow: 'hidden', border: '3px solid var(--cy-line)', boxSizing: 'border-box' }}>
@@ -412,7 +418,7 @@ export default function FarmDialog({ open, onClose, db, docRef, me, myData, toda
               <Box sx={{ display: 'flex', gap: '8px' }}>
                 <Box component="button" type="button" disabled={busy} onClick={() => travel('flower')} sx={btn('#ff8fb0', { flex: 1 })}>🌷 꽃밭</Box>
                 <Box component="button" type="button" disabled={busy} onClick={() => travel('veg')} sx={btn('#5cb85c', { flex: 1 })}>🥕 텃밭</Box>
-                <Box component="button" type="button" onClick={ranch} sx={btn('var(--cy-line)', { flex: 1, color: 'var(--cy-text)' })}>🐄 목장(곧)</Box>
+                <Box component="button" type="button" disabled={busy} onClick={() => travel('ranch')} sx={btn('#a0703c', { flex: 1 })}>🐄 목장</Box>
               </Box>
             </Box>
           )}
@@ -445,10 +451,10 @@ export default function FarmDialog({ open, onClose, db, docRef, me, myData, toda
               </Box>
               {tab === 'inv' && (
                 <Box>
-                  <Typography sx={{ fontSize: '0.74rem', color: 'var(--cy-muted)', fontFamily: font, mb: '6px' }}>수확한 채소가 여기 쌓여요. 지금은 팔 수 있고(오늘 {soldToday}/{FARM.sellCap}코인), 곧 지하 주방에서 요리 재료가 돼요.</Typography>
-                  {VEGGIES.some((v) => farm.inv[v.id]) ? (
+                  <Typography sx={{ fontSize: '0.74rem', color: 'var(--cy-muted)', fontFamily: font, mb: '6px' }}>수확한 채소와 목장의 달걀·우유·고기가 여기 쌓여요. 지금은 팔 수 있고(오늘 {soldToday}/{FARM.sellCap}코인), 곧 지하 주방에서 요리 재료가 돼요.</Typography>
+                  {INV_ITEMS.some((v) => farm.inv[v.id]) ? (
                     <Box sx={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                      {VEGGIES.filter((v) => farm.inv[v.id]).map((v) => (
+                      {INV_ITEMS.filter((v) => farm.inv[v.id]).map((v) => (
                         <Box key={v.id} sx={{ display: 'flex', alignItems: 'center', gap: '8px', p: '6px 8px', borderRadius: '12px', border: '1.5px solid var(--cy-line)', bgcolor: 'var(--cy-bar)' }}>
                           <Box component="img" src={cropIcon(v.id)} alt="" sx={{ ...PIX, width: 32, height: 32 }} />
                           <Typography sx={{ flex: 1, fontFamily: font, fontSize: '0.84rem', fontWeight: 700, color: 'var(--cy-text)' }}>{v.name} ×{farm.inv[v.id]}<Box component="span" sx={{ ml: '6px', fontSize: '0.7rem', color: 'var(--cy-muted)', fontWeight: 400 }}>개당 {sellOf(v.id)}코인</Box></Typography>

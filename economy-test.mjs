@@ -806,6 +806,27 @@ const gstrip = (u) => { const c = { ...u }; delete c.giftSent; delete c.giftPend
   check('화분 만들기 동시 3번: 1번만, 코인 그대로, 소유품 pot_monster 하나', po.filter((x) => x.ok).length === 1 && m.coins === c0 && m.ownedItems.filter((x) => x === 'pot_monster').length === 1);
 }
 
+
+// ── 목장(1.0.254): 동물 사기·먹이·도축·목동 — 내 문서의 ranch·farm.inv·coins만, 동시 실행에도 한 번씩 ──
+{
+  const Rn = await import('./src/lib/ranch.js');
+  const D = '2026-12-10', D1 = '2026-12-11';
+  await reset({ coins: 50, stage: 2 });
+  const before = (await getDoc(ref)).data()['현하'];
+  const ba = await Promise.all([1, 2, 3].map(() => Rn.buyAnimal(db, ref, U, 'chicken', D))); m = await mine();
+  check('병아리 동시 3번(코인 50, 20씩): 2마리만, 코인 10', ba.filter((x) => x.ok).length === 2 && m.coins === 10 && m.ranch.pens.filter(Boolean).length === 2, JSON.stringify(m.ranch));
+  await Rn.buyFeed(db, ref, U); m = await mine();
+  const ff = await Promise.all([1, 2, 3].map(() => Rn.feedAnimal(db, ref, U, 0, 'feed', D1))); m = await mine();
+  check('같은 동물 동시 먹이 3번: 하루 1번, 사료 -1', ff.filter((x) => x.ok).length === 1 && m.ranch.pens[0].n === 1 && m.ranch.feed === 4);
+  await updateDoc(ref, { [U + '.ranch.pens']: [{ id: 'cow', k: 'cw', at: D, fed: D, n: 5 }, null, null, null, null, null], [U + '.farm.inv']: {} });
+  const bt = await Promise.all([1, 2, 3].map(() => Rn.butcherAnimal(db, ref, U, 0, D))); m = await mine();
+  check('도축 동시 3번: 1번만, 소고기 3', bt.filter((x) => x.ok).length === 1 && m.farm.inv.beef === 3 && m.ranch.pens[0] === null);
+  await updateDoc(ref, { [U + '.coins']: 100, [U + '.ranch.feed']: 5, [U + '.ranch.hands']: [{ days: 0, from: D }], [U + '.ranch.pens']: [{ id: 'chicken', k: 'ck', at: D, fed: D, n: 3 }, null, null, null, null, null] });
+  const tt = await Promise.all([1, 2, 3].map(() => Rn.tendRanch(db, ref, U, D1))); m = await mine();
+  check('목동 정산 동시 3번: 한 번만(밥 1, 달걀 1, 일당 3)', tt.filter((x) => x.ok).length === 1 && m.coins === 97 && m.ranch.feed === 4 && m.farm.inv.egg === 1 && m.ranch.pens[0].fed === D1, JSON.stringify({ c: m.coins, r: m.ranch, i: m.farm.inv }));
+  check('목장 동작은 상대 문서를 안 건드림', JSON.stringify((await getDoc(ref)).data()['현하']) === JSON.stringify(before));
+}
+
 // ── 농장 1단계(2026-12-09): 텃밭 씨앗·심기·수확·팔기·농부 정산 — 내 문서의 farm·coins만, 동시 실행에도 한 번씩 ──
 {
   const F = await import('./src/lib/farm.js');
