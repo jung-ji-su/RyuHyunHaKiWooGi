@@ -1437,3 +1437,107 @@ export const dirViewSizes = () => DIR_IDS.flatMap((id) => [0, 1, 2, 3].flatMap((
 
 // 정원 꽃 그림(lib/plantSprites.js)이 같은 도트 엔진을 쓴다
 export { S as PixCanvas, toUrl as pixUrl };
+
+// ── 햄찌 몸짓(2026-12-09, 1.0.257) ─────────────────────────────────────────────
+// 진화 단계·옷·털색이 다 들어간 기본 그림(정면/뒷모습)을 칸 단위로 변형해서 만든다 — 단계마다 따로 그리지 않아도 모든 단계·옷에 그대로 맞는다.
+// 캔버스 크기는 기본 그림과 같다(32×32, 옷 입으면 40×40). 좌우는 화면에서 뒤집는다(scaleX). 발(바닥) 위치는 늘 그대로.
+// pose: sit 앉기 · lie 눕기 · sleep 자기 · crawl 기어가기 · stretch 기지개 · bow 인사 · jump 점프 · roll 데굴데굴 · drink 물 마시기 · poop 응가(모래 덮기)
+//       yawn 하품 · scratch 귀 긁기 · groom 털 고르기 · cheek 볼에 씨앗 넣기 · surprise 깜짝 · wave 손 흔들기 · shake 몸 털기 · diag 대각선 걷기 · side 옆모습 걷기
+export const POSES = {
+  sit: { n: 2, ms: 700 }, lie: { n: 2, ms: 900 }, sleep: { n: 2, ms: 1100 }, crawl: { n: 4, ms: 130 }, stretch: { n: 6, ms: 260 }, bow: { n: 4, ms: 260 },
+  jump: { n: 4, ms: 170 }, roll: { n: 4, ms: 110 }, drink: { n: 4, ms: 300 }, poop: { n: 8, ms: 300 }, yawn: { n: 5, ms: 280 }, scratch: { n: 4, ms: 140 },
+  groom: { n: 4, ms: 190 }, cheek: { n: 6, ms: 330 }, surprise: { n: 3, ms: 160 }, wave: { n: 4, ms: 200 }, shake: { n: 4, ms: 70 }, diag: { n: 4, ms: 150 }, side: { n: 4, ms: 150 },
+};
+const OUTLN = new Set([C.ink, '#2b1d22']);
+function bboxOf(s) { let x0 = s.w, y0 = s.h, x1 = -1, y1 = -1; for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) if (s.get(x, y)) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } return { x0, y0, x1, y1 }; }
+// 바닥 가운데 기준 크기 바꾸기(가장 가까운 칸). sx·sy < 1이면 줄어든다
+function scaleS(s, sx, sy) {
+  const b = bboxOf(s), cx = (b.x0 + b.x1 + 1) / 2, by = b.y1 + 1, o = new S(s.w, s.h);
+  for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) { const X = Math.floor(cx + (x + 0.5 - cx) / sx), Y = Math.floor(by + (y + 0.5 - by) / sy); const c = s.get(X, Y); if (c) o.set(x, y, c); }
+  return o;
+}
+// 가운데 기준 90°씩 돌리기 → 바닥에 붙인다
+function rotS(s, q) {
+  q = ((q % 4) + 4) % 4; if (!q) return s;
+  const b = bboxOf(s), cx = (b.x0 + b.x1 + 1) / 2, cy = (b.y0 + b.y1 + 1) / 2, o = new S(s.w, s.h);
+  for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) {
+    const dx = x + 0.5 - cx, dy = y + 0.5 - cy;
+    const [sx, sy] = q === 1 ? [dy, -dx] : q === 2 ? [-dx, -dy] : [-dy, dx];
+    const c = s.get(Math.floor(cx + sx), Math.floor(cy + sy)); if (c) o.set(x, y, c);
+  }
+  const ob = bboxOf(o); return shiftS(o, 0, b.y1 - ob.y1);
+}
+function shiftS(s, dx, dy) { const o = new S(s.w, s.h); for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) { const c = s.get(x, y); if (c) o.set(x + dx, y + dy, c); } return o; }
+// y < cut 줄을 (dx, dy)만큼 옮겨 그 아래 몸 위에 덮는다(고개 숙이기·들기)
+function headShift(s, cut, dx, dy) { const o = new S(s.w, s.h); for (let y = cut; y < s.h; y++) for (let x = 0; x < s.w; x++) { const c = s.get(x, y); if (c) o.set(x, y, c); } for (let y = 0; y < cut; y++) for (let x = 0; x < s.w; x++) { const c = s.get(x, y); if (c) o.set(x + dx, y + dy, c); } return o; }
+// 줄마다 가로로 밀기(몸 털기·기울이기)
+function rowShift(s, fn) { const o = new S(s.w, s.h); for (let y = 0; y < s.h; y++) { const d = fn(y); for (let x = 0; x < s.w; x++) { const c = s.get(x, y); if (c) o.set(x + d, y, c); } } return o; }
+// 작은 조각(앞발·씨앗·물병…)을 따로 그려 테두리 친 뒤 얹는다
+function stamp(s, fn, ink = C.ink) { const L = new S(s.w, s.h); fn(L); return s.blit(L.outline(ink)); }
+function posePal(name, s, ox, oy) {
+  const st = DRESS[name], [ey, eh, lx, rx] = st.eye;
+  const fur = s.get(lx + ox - 2, ey + oy + 1) || s.get(lx + ox - 1, ey + oy - 2) || palOf(name).b;
+  const cx = (lx + rx + 2) / 2 + ox, my = ey + eh + oy + (name === '왕햄찌' || name === '전설햄찌' ? 2 : 3);
+  return { fur, light: lt(fur, 0.3), cx, ey: ey + oy, lx: lx + ox, rx: rx + ox, my, neck: st.neck + oy };
+}
+const eyesWide = (s, P) => { for (const ex of [P.lx, P.rx]) s.rect(ex - 1, P.ey - 1, 4, 4, C.w).rect(ex, P.ey, 2, 2, C.k); return s; };
+function poseOf(name, base, pose, f, ox, oy) {
+  const P = posePal(name, base, ox, oy), paw = (L, x, y) => L.ell(x, y, 2.1, 1.9, P.fur).set(Math.round(x - 1), Math.round(y), lt(P.fur, 0.25));
+  switch (pose) {
+    case 'sit': return scaleS(base, 1.06, f ? 0.87 : 0.88 + 0.0);
+    case 'lie': case 'sleep': { const o = rotS(scaleS(base, 1, 0.92), 3); return f ? scaleS(o, 1.02, 0.95) : o; }
+    case 'crawl': return stepOf(rowShift(scaleS(base, 1.14, 0.72), (y) => (y < P.neck * 0.8 && f % 2 ? 1 : 0)), f);
+    case 'stretch': {
+      const k = [0, 1, 2, 2, 1, 0][f], o = scaleS(base, 1 - k * 0.05, 1 + k * 0.08);
+      if (!k) return o;
+      const b = bboxOf(o);
+      return stamp(o, (L) => { const ty = b.y0 + 2 - k * 2; for (const [ax, bx] of [[P.cx - 7 + k, P.cx - 7], [P.cx + 6 - k, P.cx + 6]]) { L.line(ax, ty + 1, bx, b.y0 + 7, P.fur).line(ax + 1, ty + 1, bx + 1, b.y0 + 7, P.fur); paw(L, ax + 0.5, ty); } });
+    }
+    case 'bow': return headShift(base, P.neck, 0, [0, 2, 4, 2][f]);
+    case 'jump': return scaleS(base, [1.1, 0.93, 1, 1.08][f], [0.82, 1.1, 1.02, 0.88][f]);
+    case 'roll': return rotS(scaleS(base, 0.92, 0.86), f);
+    case 'drink': {
+      const o = headShift(base, P.neck, 1, f % 2 ? -1 : 0), bx = Math.min(o.w - 6, P.rx + 6);
+      return stamp(o, (L) => { L.rect(bx, 1, 5, 11, '#cfe9fb').rect(bx, 5 + (f >> 1), 5, 7 - (f >> 1), '#7fb6e6').rect(bx, 0, 5, 2, '#e05b52').line(bx, 11, P.cx + 3, P.my - 2, '#9aa3ad'); if (f % 2) L.set(bx + 2, 4 + (f >> 1), C.w); });
+    }
+    case 'poop': {
+      const o = scaleS(base, 1.06, f < 2 ? 0.86 : 0.83), b = bboxOf(o);
+      const sh = f === 2 ? rowShift(o, () => 1) : f === 3 ? rowShift(o, () => -1) : o;
+      if (f < 4) return sh;
+      const px = Math.max(1, b.x0 - 1), py = b.y1 - 2, n = f >= 7 ? 0 : f >= 6 ? 1 : 2;   // 응가 → 모래로 덮기(점점 작아짐)
+      const out = stamp(sh, (L) => { if (n >= 1) L.ell(px + 2, py + 1, n > 1 ? 2.4 : 1.6, n > 1 ? 1.6 : 1, '#8a5a32').set(px + 1, py, '#b07a4a'); });
+      if (f >= 5) out.px([[px, b.y1], [px + 3, b.y1 - 1], [px + 5, b.y1]], '#e2b37c');
+      return out;
+    }
+    case 'yawn': { const r = [0, 1.2, 2.2, 2.2, 1][f]; return r ? stamp(base, (L) => L.ell(P.cx, P.my, r * 0.9, r, '#7a2e4a').set(Math.round(P.cx), Math.round(P.my + r - 0.5), C.pink)) : base; }
+    case 'scratch': { const o = scaleS(base, 1.04, 0.92), b = bboxOf(o); return stamp(o, (L) => paw(L, P.lx - 2 + (f % 2), b.y0 + 3 + (f % 2))); }
+    case 'groom': return stamp(base, (L) => { const d = f % 2 ? 1 : -1; paw(L, P.lx - 1, P.my - 1 + d); paw(L, P.rx + 2, P.my - 1 - d); });
+    case 'cheek': {
+      if (f < 2) return stamp(base, (L) => L.ell(P.cx, P.my + (f ? 0 : 2), 1.6, 1.1, '#9c6a3c').set(Math.round(P.cx), Math.round(P.my), '#c9925a'));
+      const r = f === 2 ? 2.2 : 2.8;
+      return stamp(base, (L) => { L.ell(P.lx - 2, P.my, r, r * 0.85, P.light).ell(P.rx + 3, P.my, r, r * 0.85, P.light); if (f % 2) L.px([[P.lx - 2, P.my], [P.rx + 3, P.my]], lt(P.light, 0.3)); });
+    }
+    case 'surprise': return eyesWide(scaleS(base, f === 1 ? 0.94 : 1, f === 1 ? 1.12 : 1), P);
+    case 'wave': { const b = bboxOf(base); return stamp(base, (L) => { const x = Math.min(base.w - 3, b.x1 + 1), y = P.neck - 2 - (f % 2) * 3; paw(L, x, y); L.line(x - 1, y + 1, b.x1 - 2, P.neck + 1, P.fur); }); }
+    case 'shake': { const o = rowShift(base, (y) => ((y >> 1) + f) % 2 ? 1 : -1), b = bboxOf(o); return o.px(f % 2 ? [[b.x0 - 2, b.y0 + 4], [b.x1 + 2, b.y0 + 8], [b.x0 - 1, b.y1 - 6]] : [[b.x1 + 1, b.y0 + 3], [b.x0 - 2, b.y0 + 9], [b.x1 + 2, b.y1 - 5]], '#7fb6e6'); }
+    case 'diag': return stepOf(rowShift(base, (y) => (y < P.neck ? 2 : y < P.neck + 6 ? 1 : 0)), f);
+    case 'side': {   // 옆모습 비슷하게: 먼 쪽(왼쪽) 눈을 감추고 얼굴을 앞으로 내민 뒤 폭을 줄인다
+      const o = new S(base.w, base.h); o.blit(base);
+      const sk = base.get(P.lx - 1, P.ey + 1) || base.get(P.lx, P.ey - 1) || P.fur;
+      for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) o.set(P.lx + i, P.ey + j, sk);
+      return stepOf(scaleS(rowShift(o, (y) => (y < P.neck ? 2 : y < P.neck + 5 ? 1 : 0)), 0.86, 1), f);
+    }
+    default: return base;
+  }
+}
+// 몸짓 그림 URL. outfit이 있으면 옷 입은 그림(40×40)에서, 아니면 단계 그림(32×32)에서. eyes: 'blink' | 'sleepy' | null
+export const poseSprite = (name, pose, frame = 0, { outfit = null, fur = null, eyes = null, back = false } = {}) => {
+  if (!STAGE_FN[name] || !POSES[pose]) return null;
+  const n = POSES[pose].n, f = ((frame % n) + n) % n, dr = hasOutfit(outfit);
+  const ey = pose === 'sleep' || pose === 'groom' || pose === 'scratch' ? 'blink' : pose === 'lie' || pose === 'yawn' ? (pose === 'yawn' && f === 0 ? eyes : 'blink') : pose === 'poop' && f >= 1 && f <= 3 ? 'blink' : pose === 'surprise' ? null : eyes;
+  const bk = back && (pose === 'diag' || pose === 'crawl');
+  return toUrl(`pose:${name}:${pose}:${f}:${bk ? 1 : 0}:${dr ? okey(outfit) : ''}${ey ? ':' + ey : ''}${fk(fur)}`, () => {
+    const base = dr ? furize(dressed(name, outfit, bk, bk ? null : ey), name, fur, OX, OY) : furize(bk ? backOf(name, STAGE_FN[name]()) : eyesOf(STAGE_FN[name](), name, ey), name, fur);
+    return poseOf(name, base, pose, f, dr ? OX : 0, dr ? OY : 0);
+  });
+};
