@@ -193,7 +193,7 @@ export const SHOP_ITEMS = [
   { id: 'cleaner', cat: 'family', name: '청소부 햄찌', desc: '6시간에 똥 1개씩 쓸어 줘요(햄찌 1마리분). 햄찌 수만큼 둘 수 있어요.', unique: false },
   { id: 'ticket', cat: 'family', name: '입양권', desc: '아기 햄찌를 가족으로 맞아요. 이름을 지어 주면 성별은 랜덤! 매일 들어오면(젖병이 있으면 분유까지) 무럭무럭 자라요.', unique: false },
 ];
-export const SHOP_TABS = [{ id: 'wear', label: '드레스룸' }, { id: 'home', label: '집·바퀴·침대' }, { id: 'object', label: '물건' }, { id: 'wall', label: '벽지' }, { id: 'floor', label: '바닥' }, { id: 'door', label: '문' }, { id: 'bg', label: '배경' }, { id: 'hp', label: '홈피 스킨' }, { id: 'family', label: '가족' }];
+export const SHOP_TABS = [{ id: 'wear', label: '드레스룸' }, { id: 'seed', label: '씨앗' }, { id: 'home', label: '집·바퀴·침대' }, { id: 'object', label: '물건' }, { id: 'wall', label: '벽지' }, { id: 'floor', label: '바닥' }, { id: 'door', label: '문' }, { id: 'bg', label: '배경' }, { id: 'hp', label: '홈피 스킨' }, { id: 'family', label: '가족' }];
 export const itemOf = (id) => SHOP_ITEMS.find((i) => i.id === id);
 // ── 햄찌 옷장(2026-12-08) — <유저>.outfit = { head?, eyes?, top?, bottom?, suit?, shoes?, hand?, back? } (부위마다 아이템 id 하나). 컨셉복(suit)은 상의·하의 대신 입는다.
 export const WEAR_PARTS = ['head', 'eyes', 'face', 'top', 'bottom', 'suit', 'shoes', 'hand', 'back'];

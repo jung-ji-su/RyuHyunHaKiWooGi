@@ -14,6 +14,8 @@ import wheelImg from '../assets/village/wheel.webp';
 import { houseSprite, wheelSprite, objSprite, OBJ_SIZE, PIXEL_IMG, dressedSprite, stageSprite, walkSprite } from '../lib/pixelSprites';
 import PixelObj from './PixelObject';
 import { seasonOf, saleLabel } from '../lib/seasonEvent';
+import { SEEDS, GARDEN, gardenOf, buySeed, harvestCoinOf } from '../lib/garden';
+import { plantSprite } from '../lib/plantSprites';
 
 // ── CSS로 그린 아이템/코인 (이모지 대신) ─────────────────────────────
 const GOLD = '#F5B731', GOLD_DK = '#C98A12';
@@ -215,7 +217,7 @@ export function ShopDialog({ open, onClose, db, docRef, userName, me, today, onP
             <Box key={tb.id} component="button" type="button" role="tab" aria-selected={on} onClick={() => { if (!busy) setTab(tb.id); }}
               sx={{ flexShrink: 0, minHeight: 40, px: '14px', borderRadius: '999px', cursor: 'pointer', fontFamily: jua, fontSize: '0.92rem', WebkitTapHighlightColor: 'transparent',
                 border: `1.5px solid ${on ? B.pants : alpha(B.dark, '1c')}`, bgcolor: on ? B.pants : B.surface, color: on ? '#fff' : B.dark }}>
-              {tb.id === 'wear' ? '👗 ' : ''}{tb.label}
+              {tb.id === 'wear' ? '👗 ' : tb.id === 'seed' ? '🌱 ' : ''}{tb.label}
             </Box>
           );
         })}
@@ -234,6 +236,8 @@ export function ShopDialog({ open, onClose, db, docRef, userName, me, today, onP
             <DressingRoom key={wearWho} me={me} stageName={wearWho === 'baby' ? '아기햄찌' : wearStage} isEgg={wearWho === 'me' && !STAGE_OK.includes(stageName)} owned={owned} coins={coins} myOutfit={wearWho === 'baby' ? myBaby : myOutfit} dead={dead} busy={busy} setBusy={setBusy}
               items={listFor('wear').filter((i) => !!i.baby === (wearWho === 'baby'))} priceFor={priceFor} buyOne={buyOne} onWear={(o, bought) => onWear?.(o, bought, wearWho === 'baby')} />
           </>
+        ) : tab === 'seed' ? (
+          <SeedShop me={me} coins={coins} dead={dead} busy={busy} setBusy={setBusy} onBuy={(id, n) => buySeed(db, docRef, userName, id, n)} onBought={(r) => onPurchased({ coins: r.coins, garden: r.garden })} />
         ) : (
           <>
           {seasonNow && listFor(tab).some((i) => i.season === seasonNow.id && onSale(i)) && (
@@ -303,6 +307,56 @@ export function ShopDialog({ open, onClose, db, docRef, userName, me, today, onP
 const STAGE_OK = ['아기햄찌', '햄찌', '통통햄찌', '왕햄찌', '전설햄찌'];
 
 // 타일: 그림 + 이름 한 줄 + 가격(또는 상태). 설명은 팝업에서만.
+// 씨앗 가게(2026-12-09) — 정원에 심을 씨앗. 여러 개 살 수 있는 소모품이라 다른 탭(한 번 사면 끝)과 따로 그린다. 구매는 buySeed 트랜잭션.
+const SEED_ERR = { coins: '코인이 모자라요', full: `씨앗은 종류마다 ${GARDEN.seedMax}개까지 가질 수 있어요`, dead: '햄찌가 떠나 있는 동안은 살 수 없어요' };
+function SeedShop({ me, coins, dead, busy, setBusy, onBuy, onBought }) {
+  const [sel, setSel] = useState(null), [msg, setMsg] = useState(null);
+  const g = gardenOf(me), s = SEEDS.find((x) => x.id === sel);
+  const buy = async (n) => {
+    if (busy || !s) return;
+    setBusy(true); setMsg(null);
+    try { const r = await onBuy(s.id, n); if (r.ok) { onBought(r); setMsg({ ok: true, text: `${s.emoji} ${s.name} 씨앗 ${n}개를 샀어요! 햄찌 정원에 심어 보세요` }); } else setMsg({ ok: false, text: SEED_ERR[r.error] ?? '살 수 없어요' }); }
+    catch (e) { console.error('씨앗 구매 오류:', e); setMsg({ ok: false, text: '구매하지 못했어요. 잠시 후 다시 해 주세요' }); }
+    setBusy(false);
+  };
+  return (
+    <>
+      <Typography sx={{ fontSize: '0.78rem', color: alpha(B.dark, 'aa'), fontFamily: font, mb: '8px', px: '2px' }}>홈피 도구줄의 🌱 정원에 심고 매일 물을 주면 꽃이 피어요. 수확하면 씨앗값보다 코인을 더 받아요!</Typography>
+      <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '8px' }}>
+        {SEEDS.map((x) => (
+          <Box key={x.id} component="button" type="button" onClick={() => { setSel(x.id); setMsg(null); }} aria-pressed={sel === x.id}
+            sx={{ position: 'relative', minHeight: 128, p: '8px 4px', borderRadius: '14px', cursor: 'pointer', border: `2px solid ${sel === x.id ? B.pants : alpha(B.dark, '14')}`, bgcolor: B.surface, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '3px' }}>
+            <Box component="img" src={plantSprite(x.id, 3)} alt="" sx={{ ...PIXEL_IMG, width: 45, height: 60 }} />
+            <Typography sx={{ fontFamily: jua, fontSize: '0.84rem', color: B.dark, lineHeight: 1.2 }}>{x.name}</Typography>
+            <PriceTag n={x.price} size="0.8rem" />
+            {g.seeds[x.id] > 0 && <Box component="span" sx={{ position: 'absolute', top: 4, right: 4, px: '6px', borderRadius: '8px', bgcolor: alpha('#5cb85c', '22'), color: '#2e7d32', fontFamily: font, fontSize: '0.66rem', fontWeight: 800 }}>×{g.seeds[x.id]}</Box>}
+          </Box>
+        ))}
+      </Box>
+      {s && (
+        <Box sx={{ mt: '12px', p: '12px', borderRadius: '14px', border: `1.5px solid ${alpha(B.pants, '44')}`, bgcolor: alpha(B.pants, '0a') }}>
+          <Box sx={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
+            <Box sx={{ display: 'flex', gap: '2px', alignItems: 'flex-end' }}>{[0, 1, 2, 3].map((st) => <Box key={st} component="img" src={plantSprite(s.id, st)} alt="" sx={{ ...PIXEL_IMG, width: 24, height: 32 }} />)}</Box>
+            <Box sx={{ flex: 1, minWidth: 0 }}>
+              <Typography sx={{ fontFamily: jua, fontSize: '1rem', color: B.dark }}>{s.emoji} {s.name}</Typography>
+              <Typography sx={{ fontSize: '0.74rem', color: alpha(B.dark, 'aa'), fontFamily: font }}>물 {s.need}번이면 꽃 · 수확 +{harvestCoinOf(s.id)}코인</Typography>
+            </Box>
+          </Box>
+          <Typography sx={{ mt: '6px', fontSize: '0.78rem', color: B.dark, fontFamily: font }}>{s.desc}</Typography>
+          <Box sx={{ display: 'flex', gap: '8px', mt: '10px' }}>
+            {[1, 3].map((n) => (
+              <Button key={n} fullWidth onClick={() => buy(n)} disabled={busy || dead || coins < s.price * n} sx={{ ...btnSx(n === 1), minHeight: 46 }}>
+                {n}개 사기 · <CoinIcon size={13} />&nbsp;{s.price * n}
+              </Button>
+            ))}
+          </Box>
+          {msg && <Typography sx={{ mt: '8px', fontSize: '0.8rem', fontWeight: 700, color: msg.ok ? '#2e7d32' : B.error, fontFamily: font }}>{msg.text}</Typography>}
+        </Box>
+      )}
+    </>
+  );
+}
+
 function Tile({ it, stageName, onClick, badge, price, dim, sel, extra, tried = false }) {
   return (
     <Box component="button" type="button" onClick={onClick} aria-label={`${it.name}${price != null ? `, ${price}코인` : badge ? `, ${badge}` : ''}`}

@@ -1429,3 +1429,6 @@ export const gameSprite = (kind) => toUrl(`game:${kind}`, () => {
 
 // 테스트용(dir-test.mjs): 방향 있는 물건마다 4방향 × (쉬는/쓰는 중) 그림이 기존 크기와 같은지
 export const dirViewSizes = () => DIR_IDS.flatMap((id) => [0, 1, 2, 3].flatMap((d) => [false, true].map((busy) => { const s = viewFn(id, d)[0](1, busy, PAL.햄찌); return { id, d, busy, ok: s.w === OBJ_SIZE[id][0] && s.h === OBJ_SIZE[id][1] }; })));
+
+// 정원 꽃 그림(lib/plantSprites.js)이 같은 도트 엔진을 쓴다
+export { S as PixCanvas, toUrl as pixUrl };

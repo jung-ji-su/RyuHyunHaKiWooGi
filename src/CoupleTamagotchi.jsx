@@ -28,6 +28,7 @@ import MiniAlbum from './components/MiniAlbum';
 import MiniProfile from './components/MiniProfile';
 import { planProfile, cleanStart } from './lib/minihomeAlbum';
 import FamilyTree from './components/FamilyTree';
+import GardenDialog from './components/GardenDialog';
 import PetAura from './components/PetAura';
 import WalkMap from './components/WalkMap';
 import DexDialog from './components/DexDialog';
@@ -59,6 +60,8 @@ const MONEY_KEYS = ['coins', 'ownedItems', 'pets', 'petsRemoved', 'villagePoop',
   'dex',
   // 프로필(lib/minihomeAlbum.js, 2026-12-09): 프로필 그림·상태 메시지·오늘의 기분
   'profile',
+  // 정원(lib/garden.js, 2026-12-09): garden(화단·씨앗·피운 꽃, 트랜잭션 — 상대는 garden.plots만 물주기로 쓴다)
+  'garden',
   // 햄찌 놀러 보내기(lib/hamsterAway.js): away(놀러 간 곳, 내 필드만 부분 쓰기)·playCoin(같이 놀기 하루 첫 코인)
   'away', 'playCoin',
   // 햄찌 오락실(lib/arcade.js): 게임 코인(하루 10)·최고 점수·오늘 대결 기록·승리 보너스
@@ -1556,6 +1559,7 @@ export function VillagePage({ currentUser }) {
 
   // ── 가족(2026-12-08): 가족 액자 그림 = [방 주인 메인, 상대 메인, 두 집의 태어난 아기들] 털색. 가계도 창은 읽기만 ──
   const [famOpen, setFamOpen] = useState(false);
+  const [gardenOpen, setGardenOpen] = useState(false);
   // 산책 마을(2026-12-09) — 도구줄 🗺️. 기념사진은 내 사진첩으로(uploadAlbumPhoto), 코인·도장은 recordWalk 트랜잭션
   const [walkOpen, setWalkOpen] = useState(false);
   // 도감(2026-12-09) — 도구줄 📖. 이스터에그가 일어나면 처음 한 번만 dex.eggs에 기록(arrayUnion)
@@ -1771,6 +1775,8 @@ export function VillagePage({ currentUser }) {
             sx={{ position: 'relative', flexShrink: 0, width: 44, height: 44, p: 0, borderRadius: '50%', border: `1.5px solid ${alpha(B.pants, '55')}`, bgcolor: alpha(B.cream, 'f0'), fontSize: '1.2rem', lineHeight: 1, cursor: 'pointer' }}>📖
             {dexReady && <Box component="span" sx={{ position: 'absolute', top: 0, right: 0, width: 11, height: 11, borderRadius: '50%', bgcolor: '#FF5C8A', border: '2px solid #fff' }} />}
           </Box>
+          <Box component="button" type="button" aria-label="햄찌 정원" onClick={() => setGardenOpen(true)}
+            sx={{ flexShrink: 0, width: 44, height: 44, p: 0, borderRadius: '50%', border: `1.5px solid ${alpha(B.pants, '55')}`, bgcolor: alpha(B.cream, 'f0'), fontSize: '1.2rem', lineHeight: 1, cursor: 'pointer' }}>🌱</Box>
           <Box component="button" type="button" aria-label="우리 햄찌 가계도" onClick={() => setFamOpen(true)}
             sx={{ flexShrink: 0, width: 44, height: 44, p: 0, borderRadius: '50%', border: `1.5px solid ${alpha(B.pants, '55')}`, bgcolor: alpha(B.cream, 'f0'), fontSize: '1.2rem', lineHeight: 1, cursor: 'pointer' }}>🌳</Box>
           <Box sx={{ flex: 1 }} />
@@ -1912,11 +1918,15 @@ export function VillagePage({ currentUser }) {
       {dexOpen && md && <DexDialog open={dexOpen} onClose={() => setDexOpen(false)} me={md} partner={otherData} stageName={walkStageOf(md)} onClaim={onDexClaim} onTitle={onDexTitle} />}
       {eggToast && <Box role="status" sx={{ position: 'fixed', left: 0, right: 0, mx: 'auto', width: 'fit-content', maxWidth: 'calc(100% - 32px)', bottom: 'calc(env(safe-area-inset-bottom) + 96px)', px: '16px', py: '10px', borderRadius: '16px', bgcolor: 'rgba(40,30,20,0.9)', color: '#fff', fontFamily: "'Noto Sans KR',sans-serif", fontSize: '0.84rem', fontWeight: 700, zIndex: 1400, textAlign: 'center' }}>{eggToast}</Box>}
       {walkOpen && md && <WalkMap open={walkOpen} onClose={() => setWalkOpen(false)} me={md} otherName={otherUser} myHamster={walkHamsterOf(md)} otherHamster={walkHamsterOf(walkOther)} today={today} onArrive={onWalkArrive} onPhoto={onWalkPhoto} onOpenAlbum={() => { setWalkOpen(false); setTab('album'); }} />}
+      {gardenOpen && md && <GardenDialog open={gardenOpen} onClose={() => setGardenOpen(false)} db={db} docRef={care.docRef} me={currentUser} otherName={otherUser} myData={md} today={today}
+        hamster={!md.isDead && (md.stage ?? 0) > 0 && !myAway ? walkHamsterOf(md) : null} onPatch={care.patchMe} onCoin={care.showCoinGain}
+        loadOther={async () => { const snap = await getDoc(doc(db, 'couple_tamagotchi', COUPLE_ID)); return (snap.exists() ? snap.data() : {})[otherUser] ?? null; }}
+        onOpenShop={() => { setGardenOpen(false); setShopOpen('seed'); }} />}
       {famOpen && curData && <FamilyTree open={famOpen} onClose={() => setFamOpen(false)} a={{ name: who, data: curData }} b={famOther ? { name: visiting ? currentUser : otherUser, data: famOther } : null} stages={STAGES} />}
       {arcade && md && <ArcadeDialog open={!!arcade} start={arcade.start} onClose={() => { setArcade(null); if (new URLSearchParams(location.search).get('arcade')) navigate('/village', { replace: true }); }} me={md} meName={currentUser} otherName={otherUser} other={arcOther} today={today} hamster={arcHamster} onRecord={onRecord} onDuelWin={onDuelWin} />}
       {bgmOpen && md && <BgmDialog open={bgmOpen} onClose={() => setBgmOpen(false)} db={db} docRef={care.docRef} me={currentUser} myData={md} onPatch={care.patchMe} bgm={bgm} />}
       {giftOpen && <VoiceGiftDialog open={giftOpen} toName={otherUser} onSend={sendVoice} onClose={(sentOk) => { setGiftOpen(false); if (sentOk) setVmsg(`🎁 ${otherUser}의 마을에 선물상자를 두고 왔어요! 알림도 갔어요`); }} />}
-      {md && <ShopDialog open={!!shopOpen} initialTab={shopOpen === 'wear' ? 'wear' : 'object'} onClose={() => setShopOpen(false)} db={db} docRef={care.docRef} userName={currentUser} me={md} today={today} stageName={myStage?.name} onPurchased={care.patchMe} onEquip={care.equip} onWear={care.wear} />}
+      {md && <ShopDialog open={!!shopOpen} initialTab={shopOpen === 'wear' || shopOpen === 'seed' ? shopOpen : 'object'} onClose={() => setShopOpen(false)} db={db} docRef={care.docRef} userName={currentUser} me={md} today={today} stageName={myStage?.name} onPurchased={care.patchMe} onEquip={care.equip} onWear={care.wear} />}
     </Box>
   );
 }

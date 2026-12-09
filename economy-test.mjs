@@ -754,6 +754,30 @@ const gstrip = (u) => { const c = { ...u }; delete c.giftSent; delete c.giftPend
   check('이스터에그 기록: 같은 것 두 번 써도 하나, 받은 보상 유지', m.dex.eggs.length === 1 && m.dex.got['wear:half'] === 1);
 }
 
+
+// ── 정원(2026-12-09): 씨앗 구매·심기·물주기(상대 포함)·수확 트랜잭션 ──
+{
+  const { buySeed, plantSeed, waterPlot, harvestPlot, harvestCoinOf } = await import('./src/lib/garden.js');
+  const T = '2026-12-09';
+  await reset({ coins: 30, stage: 2 });
+  const bb = await Promise.all([1, 2, 3].map(() => buySeed(db, ref, U, 'sunflower', 1))); m = await mine();
+  check('씨앗 동시 3번(코인 30, 15씩): 2개만, 코인 0', bb.filter((x) => x.ok).length === 2 && m.coins === 0 && m.garden.seeds.sunflower === 2, JSON.stringify(m.garden));
+  const pp = await Promise.all([1, 2, 3].map(() => plantSeed(db, ref, U, 0, 'sunflower', T))); m = await mine();
+  check('같은 칸 동시 심기 3번: 1번만, 씨앗 1 남음', pp.filter((x) => x.ok).length === 1 && m.garden.seeds.sunflower === 1 && m.garden.plots[0].seed === 'sunflower');
+  const ww = await Promise.all([1, 2, 3].map(() => waterPlot(db, ref, U, U, 0, T))); m = await mine();
+  check('물주기 동시 3번: 하루 1번(+1)', ww.filter((x) => x.ok).length === 1 && m.garden.plots[0].pts === 1);
+  const before = (await getDoc(ref)).data()['현하'];
+  r = await waterPlot(db, ref, U, '현하', 0, T); m = await mine();
+  const after = (await getDoc(ref)).data()['현하'];
+  check('상대가 내 정원에 물주기: 둘이 같이 +1, 씨앗·코인 그대로', r.ok && r.both && m.garden.plots[0].pts === 2 && m.garden.seeds.sunflower === 1 && m.coins === 0);
+  check('물 준 사람(상대) 문서 무변화', JSON.stringify(before) === JSON.stringify(after));
+  r = await harvestPlot(db, ref, U, 0, 0.9);
+  check('덜 자란 꽃은 수확 불가', !r.ok && r.error === 'not_yet');
+  await updateDoc(ref, { [U + '.garden.plots']: [{ ...m.garden.plots[0], pts: 4 }, null, null, null] });
+  const hh = await Promise.all([1, 2, 3].map(() => harvestPlot(db, ref, U, 0, 0.9))); m = await mine();
+  check('수확 동시 3번: 1번만, 코인 +' + harvestCoinOf('sunflower') + ', 도감 1, 칸 비움', hh.filter((x) => x.ok).length === 1 && m.coins === harvestCoinOf('sunflower') && m.garden.bloomed.sunflower === 1 && m.garden.plots[0] === null, JSON.stringify(m.garden));
+}
+
 console.log(out.join('\n'));
 await env.cleanup();
 process.exit(bad ? 1 : 0);
