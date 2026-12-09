@@ -1561,20 +1561,16 @@ export default function HamsterVillage({ onKitchen = null, onFarm = null, onEgg 
         <Box role="button" aria-label={room2 ? (view === 0 ? '옆방으로 가는 문' : '첫 방으로 돌아가는 문') : '잠긴 문'} data-door="1" onClick={(e) => { e.stopPropagation(); doorTap(); }}
           sx={{ position: 'absolute', left: doorBox.left - 14, top: doorBox.top - 8, width: doorBox.right - doorBox.left + 28, height: Math.max(60, doorBox.bottom - doorBox.top + 14), zIndex: 3, cursor: 'pointer', WebkitTapHighlightColor: 'transparent' }} />
       )}
-      {holeBox && (   // 지하 주방 구멍: 열린 나무 뚜껑 + 아래로 내려가는 계단(눌리는 범위는 넉넉하게)
+      {holeBox && (   // 지하 주방 구멍: 글자·뚜껑 없이 구멍과 계단만(눌리는 범위는 넉넉하게)
         <Box role="button" aria-label="지하 주방으로 내려가는 구멍" data-kitchenhole="1" onClick={(e) => { e.stopPropagation(); if (!editing) holeTap(); }}
           sx={{ position: 'absolute', left: holeBox.cx - holeBox.w / 2 - 16, top: holeBox.cy - holeBox.h / 2 - 34, width: holeBox.w + 32, height: holeBox.h + 50, zIndex: 3, cursor: editing ? 'default' : 'pointer', pointerEvents: editing ? 'none' : 'auto', WebkitTapHighlightColor: 'transparent' }}>
           <svg width={holeBox.w + 32} height={holeBox.h + 50} viewBox={`0 0 ${holeBox.w + 32} ${holeBox.h + 50}`} aria-hidden="true" style={{ position: 'absolute', left: 0, top: 0, pointerEvents: 'none' }}>
             <g transform={`translate(${16 + holeBox.w / 2} ${34 + holeBox.h / 2})`}>
-              <path d={`M ${-holeBox.w / 2 + 2} ${-holeBox.h * 0.1} L ${-holeBox.w * 0.42} ${-holeBox.h * 1.25} L ${holeBox.w * 0.42} ${-holeBox.h * 1.25} L ${holeBox.w / 2 - 2} ${-holeBox.h * 0.1} Z`} fill="#c9925a" stroke="#3a2618" strokeWidth="1.5" />
-              {[-0.18, 0.12].map((f) => <line key={f} x1={holeBox.w * f} y1={-holeBox.h * 0.15} x2={holeBox.w * f * 0.9} y2={-holeBox.h * 1.2} stroke="#9c6a3c" strokeWidth="1.2" />)}
-              <circle cx={holeBox.w * 0.3} cy={-holeBox.h * 0.7} r="2" fill="#ffd23f" stroke="#3a2618" strokeWidth=".8" />
               <ellipse rx={holeBox.w / 2 + 3} ry={holeBox.h / 2 + 2} fill="#6b4429" stroke="#3a2618" strokeWidth="1.5" />
               <ellipse rx={holeBox.w / 2 - 2} ry={holeBox.h / 2 - 2} fill="#1d130c" />
               {[0, 1, 2].map((k) => <rect key={k} x={-holeBox.w * (0.28 - k * 0.04)} y={-holeBox.h * 0.2 + k * holeBox.h * 0.2} width={holeBox.w * (0.56 - k * 0.08)} height={holeBox.h * 0.12} fill={['#b07a4a', '#8a5a32', '#5e3c22'][k]} />)}
             </g>
           </svg>
-          <Box component="span" aria-hidden="true" sx={{ position: 'absolute', left: '50%', top: -4, translate: '-50% 0', whiteSpace: 'nowrap', px: '5px', borderRadius: '7px', bgcolor: 'rgba(255,253,244,0.92)', border: '1.5px solid #a0703c', fontFamily: "'Noto Sans KR',sans-serif", fontSize: '0.58rem', fontWeight: 700, color: '#7a4c22', lineHeight: 1.5, pointerEvents: 'none' }}>🍳 주방</Box>
         </Box>
       )}
       {L.room && W > 0 && farmBox && !editing && (
