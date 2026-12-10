@@ -1442,7 +1442,7 @@ export { S as PixCanvas, toUrl as pixUrl };
 // 진화 단계·옷·털색이 다 들어간 기본 그림(정면/뒷모습)을 칸 단위로 변형해서 만든다 — 단계마다 따로 그리지 않아도 모든 단계·옷에 그대로 맞는다.
 // 캔버스 크기는 기본 그림과 같다(32×32, 옷 입으면 40×40). 좌우는 화면에서 뒤집는다(scaleX). 발(바닥) 위치는 늘 그대로.
 // pose: sit 앉기 · lie 눕기 · sleep 자기 · crawl 기어가기 · stretch 기지개 · bow 인사 · jump 점프 · roll 데굴데굴 · drink 물 마시기 · poop 응가(모래 덮기)
-//       yawn 하품 · scratch 귀 긁기 · groom 털 고르기 · cheek 볼에 씨앗 넣기 · surprise 깜짝 · wave 손 흔들기 · shake 몸 털기 · diag 대각선 걷기 · side 옆모습 걷기
+//       yawn 하품 · scratch 귀 긁기 · groom 털 고르기 · cheek 볼에 씨앗 넣기 · surprise 깜짝 · wave 손 흔들기 · shake 몸 털기 · diag 대각선 걷기 · side 옆으로 걷기(고개 돌린 3/4 얼굴)
 export const POSES = {
   sit: { n: 2, ms: 700 }, lie: { n: 2, ms: 900 }, sleep: { n: 2, ms: 1100 }, crawl: { n: 4, ms: 130 }, stretch: { n: 6, ms: 260 }, bow: { n: 4, ms: 260 },
   jump: { n: 4, ms: 170 }, roll: { n: 4, ms: 110 }, drink: { n: 4, ms: 300 }, poop: { n: 8, ms: 300 }, yawn: { n: 5, ms: 280 }, scratch: { n: 4, ms: 140 },
@@ -1523,10 +1523,11 @@ function poseOf(name, base, pose, f, ox, oy) {
     case 'wave': { const b = bboxOf(base); return stamp(base, (L) => { const x = Math.min(base.w - 3, b.x1 + 1), y = P.neck - 2 - (f % 2) * 3; paw(L, x, y); L.line(x - 1, y + 1, b.x1 - 2, P.neck + 1, P.fur); }); }
     case 'shake': { const o = rowShift(base, (y) => ((y >> 1) + f) % 2 ? 1 : -1), b = bboxOf(o); return o.px(f % 2 ? [[b.x0 - 2, b.y0 + 4], [b.x1 + 2, b.y0 + 8], [b.x0 - 1, b.y1 - 6]] : [[b.x1 + 1, b.y0 + 3], [b.x0 - 2, b.y0 + 9], [b.x1 + 2, b.y1 - 5]], '#7fb6e6'); }
     case 'diag': return stepOf(rowShift(base, (y) => (y < P.neck ? 2 : y < P.neck + 6 ? 1 : 0)), f);
-    case 'side': {   // 옆모습 비슷하게: 먼 쪽(왼쪽) 눈을 감추고 얼굴을 앞으로 내민 뒤 폭을 줄인다
+    case 'side': {   // 고개를 옆으로 돌린 모습(3/4): 두 눈·볼·주둥이를 앞으로 2칸 옮기고(빈 자리는 털색), 머리를 앞으로 내민 뒤 폭을 줄인다
       const o = new S(base.w, base.h); o.blit(base);
-      const sk = base.get(P.lx - 1, P.ey + 1) || base.get(P.lx, P.ey - 1) || P.fur;
-      for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) o.set(P.lx + i, P.ey + j, sk);
+      const x0 = P.lx - 3, x1 = P.rx + 4, y0 = P.ey - 1, y1 = P.my + 2, keep = (c) => !c || c === P.fur || OUTLN.has(c);
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (!keep(base.get(x, y))) o.set(x, y, P.fur);
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const c = base.get(x, y); if (!keep(c) && !OUTLN.has(o.get(x + 2, y)) && o.get(x + 2, y)) o.set(x + 2, y, c); }
       return stepOf(scaleS(rowShift(o, (y) => (y < P.neck ? 2 : y < P.neck + 5 ? 1 : 0)), 0.86, 1), f);
     }
     case 'climb': {   // 뒷모습으로 팔 하나씩 머리 위 가로대로, 반대쪽 발 들기

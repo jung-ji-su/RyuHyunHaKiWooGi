@@ -1695,7 +1695,7 @@ export default function HamsterVillage({ onKitchen = null, onFarm = null, onEgg 
           ))}
         </Box>
       )}
-      {L.room && W > 0 && season && <SeasonDecor id={season} W={W} H={H} room={L.room} fairy={!!fairy} top={!event?.kind} reduce={reduce} />}
+      {L.room && W > 0 && season && <SeasonDecor id={season} W={W} H={H} room={L.room} fairy={!!fairy} top={!event?.kind} reduce={reduce} clear={Math.min(doorBox?.top ?? Infinity, farmBox?.top ?? Infinity)} />}
       {L.room && W > 0 && event?.kind && <RoomEventDecor kind={event.kind} W={W} H={H} room={L.room} yMin={L.yMin} fairy={!!fairy} reduce={reduce} />}
       {love && W > 0 && placed.includes('bed') && (() => {   // 이불 속 두 햄찌 위로 하트 뿅뿅
         const q = objAt('bed'), h = DIM.bed[1] * unit;
