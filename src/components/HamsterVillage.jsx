@@ -1621,9 +1621,13 @@ export default function HamsterVillage({ onKitchen = null, onFarm = null, onEgg 
       {L.room && W > 0 && framed && (() => {
         const { cy, s } = L.room, right = frameRight;
         // 2026-12-08 크게(사용자 요청 "3배"): 왼쪽 벽은 벽 끝(0.02W)부터 문 앞(0.37W)까지, 위로는 비스듬한 윗변이 벽 꼭대기 4px 아래까지, 아래는 걸레받이 바로 위
-        const x0 = right ? W * 0.62 : W * 0.02, x1 = right ? W * 0.81 : W * 0.37, fw = x1 - x0;
-        const yb = cy + Math.abs(x0 - W / 2) * s, h0 = cy * 0.1;
-        const h1 = right ? Math.min(cy * 1.05, yb - 4) : Math.max(h0 + 40, yb - fw * s - 4);
+        const X0 = right ? W * 0.62 : W * 0.02, X1 = right ? W * 0.81 : W * 0.37, fw = X1 - X0;
+        const YB = cy + Math.abs(X0 - W / 2) * s, H0 = cy * 0.1;
+        const H1 = right ? Math.min(cy * 1.05, YB - 4) : Math.max(H0 + 40, YB - fw * s - 4);
+        // 2026-12-10 "너무 크다" → 벽 위 같은 자리(가운데)를 중심으로 가로·세로 82%
+        const k = 0.82, mx = (X0 + X1) / 2, mh = (H0 + H1) / 2;
+        const x0 = mx - fw * k / 2, x1 = mx + fw * k / 2, h0 = mh - (H1 - H0) * k / 2, h1 = mh + (H1 - H0) * k / 2;
+        const yb = cy + Math.abs(x0 - W / 2) * s;   // 옮긴 왼쪽 끝에서의 벽 밑선
         const mine = !!onPhoto && !readOnly && !visiting, photo = look?.photo, on = editing && sel === 'frame';
         return (
           <Box role={mine ? 'button' : undefined} data-obj="frame" aria-label={editing ? '사진 액자 고르기' : mine ? '액자 사진 고르기' : '사진 액자'}
