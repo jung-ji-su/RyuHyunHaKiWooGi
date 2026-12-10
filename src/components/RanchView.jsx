@@ -16,6 +16,8 @@ import useActFrame from '../hooks/useActFrame';
 import useFieldHelpers from '../hooks/useFieldHelpers';
 import { LevelChip, LevelUp, LockTag } from './FarmLevel';
 import { LOCKED_IMG } from '../lib/farmSprites';
+import SceneSeason from './SceneSeason';
+import { seasonIdOf } from '../lib/seasonEvent';
 import useBuyConfirm from './BuyConfirm';
 
 const font = "'Noto Sans KR',sans-serif", jua = "'Jua',sans-serif";
@@ -265,6 +267,7 @@ export default function RanchView({ W, db, docRef, me, myData, farm, today, hams
   return (
     <Box sx={{ ...KF, ...BUILD_KF }}>
       <Box data-farm-scene="ranch" sx={{ position: 'relative', width: W, height: H, borderRadius: '16px', overflow: 'hidden', border: '3px solid var(--cy-line)', boxSizing: 'border-box' }}>
+        <SceneSeason season={seasonIdOf()} reduce={reduce} z={1990} />
         <svg width={W} height={W * 0.24} aria-hidden="true" style={{ position: 'absolute', left: 0, top: 0 }}>
           <rect width={W} height={W * 0.24} fill="#bfe6ff" /><circle cx={W * 0.86} cy={W * 0.07} r={W * 0.045} fill="#ffe27a" />
           <ellipse cx={W * 0.3} cy={W * 0.06} rx={W * 0.1} ry={W * 0.028} fill="#fff" opacity=".9" />

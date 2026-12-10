@@ -17,6 +17,8 @@ import { Building, BuildFx, LandLot, BUILD_KF } from './FarmBuild';
 import useFieldHelpers from '../hooks/useFieldHelpers';
 import RanchView from './RanchView';
 import CrossroadView from './CrossroadView';
+import SceneSeason from './SceneSeason';
+import { seasonIdOf } from '../lib/seasonEvent';
 import useBuyConfirm from './BuyConfirm';
 import { LevelChip, LevelUp, LockTag } from './FarmLevel';
 import { LOCKED_IMG } from '../lib/farmSprites';
@@ -350,6 +352,7 @@ export default function FarmDialog({ open, onClose, db, docRef, me, myData, toda
           )}
           {W > 0 && view === 'veg' && (
             <Box data-farm-scene="veg" sx={{ position: 'relative', width: W, height: H, borderRadius: '16px', overflow: 'hidden', border: '3px solid var(--cy-line)', boxSizing: 'border-box' }}>
+              <SceneSeason season={seasonIdOf()} reduce={reduce} z={1990} />
               {/* 하늘·울타리 + 밟아 다진 흙길 바닥 + 두둑 9개(진짜 흙 질감: 이랑·얼룩·돌 / 물 먹으면 진하게 / 마르면 갈라짐) */}
               <svg width={W} height={W * 0.22} aria-hidden="true" style={{ position: 'absolute', left: 0, top: 0 }}>
                 <rect width={W} height={W * 0.22} fill="#bfe6ff" /><circle cx={W * 0.86} cy={W * 0.07} r={W * 0.045} fill="#ffe27a" />

@@ -2,16 +2,19 @@
 // 이동은 표지판 판자로만: 꽃밭 = 왼쪽, 텃밭 = 오른쪽 위, 목장 = 오른쪽 아래. 판자를 누르면 햄찌가 그 길로 걸어가다 동그랗게 닫히며 넘어간다(1초 안팎).
 // 허브: 떠돌이 상인(수레) · 길 위 줍기(반짝) · 우체통 배달 의뢰 · 판자 알림 깃발 · 길손(여우·토끼·고양이) · 이스터에그(기둥 연타 = 빙글, 허수아비, 풍차).
 // 2단계(1.0.266): 이장님 하루 부탁(다 하면 코인 + 선물 상자) · 낮밤(한국 시간, 화면 위에 색을 곱해 물들이고 해/달·별·반딧불·창 불빛은 그 위에) · 시간대별 길손(밤 손님) → 방문객 도감.
+// 3단계(1.0.267): 계절(lib/seasonEvent, 날짜로) — 크리스마스 눈 덮인 땅·화환·판자 전구·트리·산타 모자 허수아비, 봄 벚나무, 할로윈 호박 등, 떨어지는 도트(SceneSeason).
 // 규칙·저장은 lib/crossroad.js, 그림은 lib/crossroadArt.js. 위치는 left/top px, 움직이는 장식은 CSS 애니메이션(움직임 줄이기면 멈춤).
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Box } from '@mui/material';
-import { GEO, roadBg, cloudSprite, sunSprite, moonSprite, chiefSprite, bubbleSprite, boxSprite, bladesSprite, birdSprite, butterflySprite, tuftSprite, postSprite, boardSprite, iconSprite, flagSprite, mailboxSprite, letterSprite, scarecrowSprite, cartSprite, merchantSprite, pickSprite, visitorSprite, heartSprite } from '../lib/crossroadArt';
+import { wreathSprite, xtreeSprite, pumpkinSprite, GEO, roadBg, cloudSprite, sunSprite, moonSprite, chiefSprite, bubbleSprite, boxSprite, bladesSprite, birdSprite, butterflySprite, tuftSprite, postSprite, boardSprite, iconSprite, flagSprite, mailboxSprite, letterSprite, scarecrowSprite, cartSprite, merchantSprite, pickSprite, visitorSprite, heartSprite } from '../lib/crossroadArt';
 import { ROAD, PICKS, visitorFor, visitorOf, questOf, finishQuest, roadOf, merchantOf, dealName, orderOf, orderDone, itemName, flagsOf, buyDeal, pickUp, takeGift, deliver, patchOf } from '../lib/crossroad';
 import { farmOf } from '../lib/farm';
 import { cropIcon, vegSprite } from '../lib/farmSprites';
 import { seedOf } from '../lib/garden';
 import useActFrame from '../hooks/useActFrame';
 import { todOf } from '../lib/daylight';
+import { seasonIdOf } from '../lib/seasonEvent';
+import SceneSeason from './SceneSeason';
 import useBuyConfirm from './BuyConfirm';
 
 const jua = "'Jua',sans-serif";
@@ -41,6 +44,8 @@ const lerp = (a, b, t) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t 
 const now = () => Date.now();
 let uid = 0;
 // 낮밤 물들이기(곱하기) — 낮은 그대로
+const HATS = { christmas: 'santa', halloween: 'witch', spring: 'flower' };   // 꽃밭 허수아비와 같은 모자
+const LIGHTS = ['#ff6b6b', '#ffd84a', '#7fd0ff', '#8be07a', '#ff9ad0'];
 const TINT = { morning: ['#ffe8cc', 0.55], evening: ['#ffaa80', 0.5], night: ['#33438a', 0.88] };
 const STARS = [[0.08, 0.08], [0.22, 0.13], [0.36, 0.07], [0.47, 0.17], [0.58, 0.1], [0.68, 0.19], [0.92, 0.07], [0.14, 0.21], [0.4, 0.24], [0.96, 0.2], [0.3, 0.17], [0.62, 0.05]];
 const FLIES = [[0.12, 0.8], [0.3, 0.83], [0.24, 0.92], [0.55, 0.78], [0.9, 0.6], [0.08, 0.6], [0.44, 0.55], [0.7, 0.92]];
@@ -51,6 +56,7 @@ export default function CrossroadView({ W, H, db, docRef, me, myData, today, ham
   const [busy, setBusy] = useState(false), [sheet, setSheet] = useState(null), [floats, setFloats] = useState([]), [iris, setIris] = useState('in');
   const [drop, setDrop] = useState(null), [vis, setVis] = useState(null), [visPos, setVisPos] = useState(null), [tick, setTick] = useState(0);
   const [wig, setWig] = useState(null), [twirl, setTwirl] = useState(false), [scare, setScare] = useState(0), [crow, setCrow] = useState(false), [millFast, setMillFast] = useState(false);
+  const [season] = useState(() => seasonIdOf()), xmas = season === 'christmas';
   const [tod, setTod] = useState(() => todOf()), [gbox, setGbox] = useState(null);
   const [confirmBuy, buyAsk] = useBuyConfirm(coins);
   const timers = useRef([]), busyRef = useRef(false), hamRef = useRef(null), taps = useRef({ post: [], scare: [] }), visRef = useRef(null), dropRef = useRef(null), mdRef = useRef(myData), sheetRef = useRef(null), todRef = useRef(tod);
@@ -236,7 +242,7 @@ export default function CrossroadView({ W, H, db, docRef, me, myData, today, ham
   const frame = useActFrame(walking, pose, reduce);
   const hamUrl = hamster ? hamster(walking ? frame % 4 : pose ? frame : null, pose) : null;
   const gw = Math.round(W / 3), gh = Math.round(H / 3);
-  const bg = useMemo(() => (W && H ? roadBg(gw, gh, 'day') : null), [gw, gh, W, H]);
+  const bg = useMemo(() => (W && H ? roadBg(gw, gh, 'day', season) : null), [gw, gh, W, H, season]);
   const anim = (a) => (reduce ? 'none' : a);
 
   const zOf = (y) => Math.round(y) + 10;
@@ -262,7 +268,7 @@ export default function CrossroadView({ W, H, db, docRef, me, myData, today, ham
       {/* 허수아비(텃밭 쪽) */}
       <Box component="button" type="button" aria-label="허수아비" onClick={tapScare} sx={{ ...tapBtn, left: scareAt.x - scW / 2, top: scareAt.y - scH, width: scW, height: scH, zIndex: zOf(scareAt.y) }}>
         <Box sx={{ width: '100%', height: '100%', transformOrigin: '50% 100%', animation: scare === 2 ? anim('crHop .4s ease-out 3') : scare === 1 ? anim('crWiggle .6s ease-out') : 'none' }}>
-          <Box component="img" src={scarecrowSprite(scare ? 1 : 0)} alt="" sx={{ ...PIX, width: '100%', height: '100%', animation: scare === 2 ? anim('crTwirl 1.2s ease-in-out') : 'none' }} />
+          <Box component="img" src={scarecrowSprite(scare ? 1 : 0, HATS[season])} alt="" sx={{ ...PIX, width: '100%', height: '100%', animation: scare === 2 ? anim('crTwirl 1.2s ease-in-out') : 'none' }} />
         </Box>
       </Box>
       {crow && <Box component="img" src={birdSprite(f2)} alt="" sx={{ ...PIX, position: 'absolute', left: scareAt.x - 10, top: scareAt.y - scH - 8, width: 9 * 3, height: 5 * 3, zIndex: 3000, animation: anim('crFlyAway 1.6s ease-in forwards') }} />}
@@ -289,6 +295,7 @@ export default function CrossroadView({ W, H, db, docRef, me, myData, today, ham
         <Box sx={{ position: 'absolute', inset: 0, transformOrigin: `${C.x}px ${C.y}px`, animation: twirl ? anim('crTwirl 1.4s cubic-bezier(.3,.1,.3,1)') : 'none' }}>
           <Box component="button" type="button" aria-label="표지판" data-post onClick={tapPost} sx={{ ...tapBtn, pointerEvents: 'auto', left: postX - 8, top: postY + postH * 0.55, width: postW + 16, height: postH * 0.48 }} />
           <Box component="img" src={postSprite()} alt="" sx={{ ...PIX, position: 'absolute', left: postX, top: postY, width: postW, height: postH, animation: wig === 'post' ? anim('crWiggle .5s') : 'none', transformOrigin: '50% 100%' }} />
+          {xmas && <Box component="img" src={wreathSprite()} alt="" sx={{ ...PIX, position: 'absolute', left: C.x - 6 * k * 0.9, top: postY + postH * 0.62, width: 12 * k * 0.9, height: 12 * k * 0.9, zIndex: 1 }} />}
           {BOARDS.map((b) => {
             const left = b.dir === 'left' ? C.x - bw + 3 * bk : C.x - 3 * bk, fl = flags[b.to];
             return (
@@ -300,6 +307,7 @@ export default function CrossroadView({ W, H, db, docRef, me, myData, today, ham
                     <Box component="img" src={iconSprite(b.to)} alt="" sx={{ ...PIX, width: 13 * bk * 0.95, height: 13 * bk * 0.95 }} />
                     <Box component="span" sx={{ fontFamily: "'Galmuri11','Jua',sans-serif", fontWeight: 700, fontSize: Math.round(bh * 0.42), color: '#4a2e12', letterSpacing: '0.5px', textShadow: '0 1px 0 rgba(255,255,255,.6)' }}>{b.name}</Box>
                   </Box>
+                  {xmas && LIGHTS.map((c, j) => <Box key={j} sx={{ position: 'absolute', left: `${12 + j * 17}%`, top: -3, width: 5, height: 5, borderRadius: '50%', bgcolor: c, boxShadow: `0 0 5px ${c}`, border: '1px solid #3a2618', animation: anim(`crTwinkle 1.2s steps(2) ${j * 0.24}s infinite`) }} />)}
                   {fl && (
                     <Box component="img" src={flagSprite(fl, f2)} alt="" data-flag={`${b.to}:${fl}`} sx={{ ...PIX, position: 'absolute', [b.dir === 'left' ? 'left' : 'right']: 2 * bk, top: -11 * bk, width: 8 * bk, height: 12 * bk, transform: b.dir === 'left' ? 'scaleX(-1)' : 'none' }} />
                   )}
@@ -325,6 +333,8 @@ export default function CrossroadView({ W, H, db, docRef, me, myData, today, ham
           {gbox.open && <Box sx={{ position: 'absolute', left: '50%', top: -14, translate: '-50% 0', fontSize: 18, animation: anim('crSpark .8s ease-in-out infinite') }}>✨</Box>}
         </Box>
       )}
+      {xmas && (() => { const t = P(0.33, 0.787), tw = Math.round(16 * k * 0.9), th = Math.round(24 * k * 0.9); return <Box component="img" src={xtreeSprite()} alt="" sx={{ ...PIX, position: 'absolute', left: t.x - tw / 2, top: t.y - th, width: tw, height: th, zIndex: zOf(t.y) }} />; })()}
+      {season === 'halloween' && [[0.42, 0.672], [0.6, 0.662]].map(([x, y], j) => <Box key={j} component="img" src={pumpkinSprite()} alt="" sx={{ ...PIX, position: 'absolute', left: W * x - 6 * k * 0.8, top: H * y - 10 * k * 0.8, width: 12 * k * 0.8, height: 10 * k * 0.8, zIndex: zOf(H * y), filter: night || dusk ? 'drop-shadow(0 0 6px rgba(255,200,90,.9))' : 'none' }} />)}
       {/* 줍는 물건 */}
       {drop && !drop.taken && (
         <Box component="button" type="button" data-drop={drop.kind} onClick={takeDrop} sx={{ ...tapBtn, left: drop.x - 22, top: drop.y - 34, width: 44, height: 44, zIndex: zOf(drop.y), animation: anim('crBlink .5s steps(2) 8s infinite') }}>
@@ -361,6 +371,7 @@ export default function CrossroadView({ W, H, db, docRef, me, myData, today, ham
           <Box sx={{ position: 'absolute', left: C.x - W * 0.3, top: C.y - postH * 0.95 - W * 0.3, width: W * 0.6, height: W * 0.6, borderRadius: '50%', background: 'radial-gradient(circle, rgba(255,214,140,.5) 0%, rgba(255,214,140,.18) 45%, rgba(255,214,140,0) 70%)', mixBlendMode: 'screen' }} />
         </Box>
       )}
+      <SceneSeason season={season} reduce={reduce} z={8020} n={14} />
       {floats.map((f) => <Box key={f.id} sx={{ position: 'absolute', left: f.x, top: f.y, translate: '-50% 0', whiteSpace: 'nowrap', zIndex: 9000, pointerEvents: 'none', fontFamily: jua, fontSize: '1rem', color: '#fff', WebkitTextStroke: '0.6px #3a2618', textShadow: '0 2px 0 #3a2618', animation: 'crUp 1.3s ease-out forwards' }}>{f.text}</Box>)}
 
       {/* 위에 얹은 제목·코인·집으로 */}

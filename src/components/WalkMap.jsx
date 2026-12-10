@@ -4,6 +4,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Box, Typography, Dialog } from '@mui/material';
 import { PLACES, HOME, WALK, walkOf, stampDate } from '../lib/hamsterWalk';
+import SceneSeason from './SceneSeason';
+import { seasonIdOf } from '../lib/seasonEvent';
 import { drawScene, hamsterSpots, HAMSTER_W, SCENE_W, SCENE_H } from '../lib/walkScenes';
 
 const font = "'Noto Sans KR',sans-serif", jua = "'Jua',sans-serif";
@@ -143,6 +145,7 @@ export default function WalkMap({ open, onClose, me, otherName, myHamster, other
                 <Typography sx={{ fontSize: '0.76rem', color: 'var(--cy-muted)', fontFamily: font }}>도장 {Object.keys(walk.n).length}/{PLACES.length} · {walk.day === today && walk.paid ? '오늘 산책 코인 받음' : `오늘 첫 산책 +${WALK.coin}`}</Typography>
               </Box>
               <Box ref={setMapEl} sx={{ position: 'relative', width: '100%', height: mh || 420, borderRadius: '16px', overflow: 'hidden', border: '3px solid var(--cy-line)', boxSizing: 'border-box', bgcolor: '#9fd67c' }}>
+                <SceneSeason season={seasonIdOf()} reduce={reduce} z={1990} />
                 {mw > 0 && (
                   <svg width={mw} height={mh} aria-hidden="true" style={{ position: 'absolute', left: 0, top: 0 }}>
                     <path d={`M${mw * 0.58} ${mh} Q${mw * 0.7} ${mh * 0.62} ${mw} ${mh * 0.55} L${mw} ${mh} Z`} fill="#6cc3ef" />

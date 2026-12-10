@@ -34,7 +34,8 @@ export const PALS = {
 export const palOf = (tod = 'day') => PALS[tod] ?? PALS.day;
 
 // ── 배경 ──
-export const roadBg = (gw, gh, tod = 'day', snow = false) => pixUrl(`road:${gw}:${gh}:${tod}:${snow ? 1 : 0}`, () => {
+export const roadBg = (gw, gh, tod = 'day', season = null) => pixUrl(`road:${gw}:${gh}:${tod}:${season ?? ''}`, () => {   // season = seasonEvent id(3단계: 크리스마스 눈 · 봄 벚나무)
+  const snow = season === 'christmas';
   const P = palOf(tod), s = new S(gw, gh), r = rng(`road${gw}x${gh}`);
   const X = (fx) => Math.round(fx * gw), Y = (fy) => Math.round(fy * gh), hz = Y(GEO.hz);
   // 하늘(위 → 아래 네 띠, 띠 사이는 체크 무늬로 섞음)
@@ -116,11 +117,22 @@ export const roadBg = (gw, gh, tod = 'day', snow = false) => pixUrl(`road:${gw}:
   // 왼쪽 큰 나무(가까이)
   const tx = X(0.06), ty = Y(0.705);
   s.rect(tx - 2, ty, 4, 12, P.roof).rect(tx - 2, ty, 1, 12, P.roofD).ell(tx, ty + 12, 6, 1.6, P.grassDD);
-  s.ell(tx, ty - 6, 11, 9, P.treeD).ell(tx - 1, ty - 8, 10, 8, P.tree).ell(tx - 4, ty - 11, 4.5, 3.5, P.treeL).ell(tx + 4, ty - 5, 3, 2.5, P.treeL);
-  for (const [ax, ay] of [[-4, -4], [3, -10], [6, -2]]) s.set(tx + ax, ty + ay, P.fl[4]);
+  const [cD, cM, cL] = season === 'spring' ? ['#e58fb0', '#f6b6cc', '#ffdbe7'] : [P.treeD, P.tree, P.treeL];
+  s.ell(tx, ty - 6, 11, 9, cD).ell(tx - 1, ty - 8, 10, 8, cM).ell(tx - 4, ty - 11, 4.5, 3.5, cL).ell(tx + 4, ty - 5, 3, 2.5, cL);
+  if (season !== 'spring') for (const [ax, ay] of [[-4, -4], [3, -10], [6, -2]]) s.set(tx + ax, ty + ay, P.fl[4]);
   // 앞쪽 덤불
   for (const [fx, fy, rr] of [[0.5, 0.995, 6], [0.62, 1.0, 4.5], [0.06, 1.0, 5]]) { s.ell(X(fx), Y(fy), rr + 1, rr * 0.7, P.treeD).ell(X(fx) - 1, Y(fy) - 1, rr, rr * 0.6, P.tree).ell(X(fx) - 2, Y(fy) - 2, rr * 0.4, rr * 0.3, P.treeL); }
-  if (snow) { /* 3단계(계절)에서 눈 덮기 */ }
+  if (snow) {   // 눈: 풀밭에 쌓인 눈 무더기 · 지붕·나무·울타리 위 · 길가 · 연못 얼음 가장자리
+    const SN = '#f6fbff', SND = '#d8e6f3', GR = [P.grass, P.grassD, P.grassL, P.grassDD], isGrass = (x, y) => y > gtop && GR.includes(s.get(x, y)) && GR.includes(s.get(x, y + 1)) && !has(x, y + 1);
+    for (let k = 0; k < gw * gh * 0.0045; k++) { const x = Math.floor(r() * gw), y = gtop + 2 + Math.floor(r() * (gh - gtop - 2)), w = 3 + Math.floor(r() * 5); for (let i = 0; i < w; i++) if (isGrass(x + i, y)) { s.set(x + i, y, i && i < w - 1 ? SN : SND).set(x + i, y + 1, SN); if (i > 1 && i < w - 2 && isGrass(x + i, y - 1)) s.set(x + i, y - 1, SND); } }
+    for (const key of onPath) { const [x, y] = key.split(',').map(Number); if (y > gtop && (!has(x, y - 1) || !has(x, y + 1)) && r() < 0.55) s.set(x, y, SN); }
+    for (let k = 0; k < 6; k++) s.rect(bx - 2 + k, by - 1 - k, bw + 4 - k * 2, 1, k % 2 ? SND : SN);
+    s.ell(tx - 1, ty - 13, 8, 3, SN).ell(tx + 2, ty - 12, 4, 1.6, SND);
+    s.rect(X(0.76), fyR - 5, gw, 1, SN).rect(0, fy0 - 4, X(0.17), 1, SN);
+    for (let x = vx0 + 2; x < gw; x += 4) s.set(x, vy0 - 4, SN);
+    s.rect(mx - 3, my - 4, 7, 1, SN);
+    for (let a = 0; a < Math.PI * 2; a += 0.05) { const x = Math.round(px0 + Math.cos(a) * (prx - 1)), y = Math.round(py0 + Math.sin(a) * (pry - 1)); s.set(x, y, '#e6f4ff'); }
+  }
   return s;
 });
 
@@ -200,13 +212,15 @@ export const mailboxSprite = (up = false) => pixUrl(`rmail:${up ? 1 : 0}`, () =>
 });
 export const letterSprite = () => pixUrl('rletter', () => { const s = new S(9, 7); s.rect(0, 0, 9, 7, '#fff6e6').line(0, 0, 4, 3, '#d9b48a').line(8, 0, 4, 3, '#d9b48a').set(4, 4, '#ff6f96'); return s.outline(INK); });
 // 허수아비 18×28, frame 0 기본 · 1 팔 위로
-export const scarecrowSprite = (f = 0) => pixUrl(`rscare:${f % 2}`, () => {
+export const scarecrowSprite = (f = 0, hat = 'straw') => pixUrl(`rscare:${f % 2}:${hat}`, () => {   // hat: straw · santa · witch · flower
   const s = new S(18, 28);
   s.rect(8, 9, 2, 19, '#8a5a32');
   if (f % 2) { s.line(9, 13, 2, 7, '#8a5a32').line(9, 13, 16, 7, '#8a5a32'); s.rect(1, 5, 2, 2, '#f0cf6a').rect(15, 5, 2, 2, '#f0cf6a'); } else { s.rect(1, 12, 16, 2, '#8a5a32'); s.rect(0, 11, 2, 3, '#f0cf6a').rect(16, 11, 2, 3, '#f0cf6a'); }
   s.rect(5, 12, 8, 8, '#5aa0d8').rect(5, 12, 8, 1, '#3f7fb8').set(7, 15, '#f28a2e').set(10, 17, '#f28a2e').rect(5, 19, 8, 1, '#f0cf6a');
   s.ell(9, 7.5, 3.6, 3.4, '#f6e0b0').px([[7, 7], [11, 7]], '#3a2618').px([[8, 9], [9, 9], [10, 9]], '#c9631a');
-  s.rect(4, 3, 10, 1, '#e0b04a').rect(6, 0, 6, 3, '#e0b04a').rect(6, 2, 6, 1, '#d8574a');
+  if (hat === 'santa') s.rect(5, 3, 9, 2, '#ffffff').rect(6, 1, 7, 2, '#d8574a').rect(9, 0, 3, 1, '#d8574a').set(12, 0, '#ffffff').set(13, 1, '#ffffff');
+  else if (hat === 'witch') s.rect(3, 4, 12, 1, '#4a3a6a').rect(6, 2, 6, 2, '#4a3a6a').rect(7, 0, 3, 2, '#4a3a6a').rect(6, 3, 6, 1, '#f0b91c');
+  else { s.rect(4, 3, 10, 1, '#e0b04a').rect(6, 0, 6, 3, '#e0b04a').rect(6, 2, 6, 1, '#d8574a'); if (hat === 'flower') s.set(7, 1, '#ff8fb0').set(10, 1, '#ffd6e2').set(11, 2, '#ff8fb0'); }
   return s.outline(INK);
 });
 // 떠돌이 상인 수레 34×26(차양 줄무늬·바퀴·보따리)
@@ -319,3 +333,29 @@ export const boxSprite = (open = false) => pixUrl(`rbox:${open ? 1 : 0}`, () => 
 });
 // 달 15×15(초승달 느낌) · 별 3×3
 export const moonSprite = () => pixUrl('rmoon', () => { const s = new S(15, 15); s.ell(7.5, 7.5, 6.5, 6.5, '#fff3b8').ell(7.5, 7.5, 6.5, 6.5, '#fff3b8'); s.ell(10.5, 5.5, 5, 5, 0); s.px([[5, 9], [4, 7], [6, 11]], '#efd98a'); return s; });
+
+// ── 3단계 계절 장식 ──
+// 화환 12×12(표지판 기둥 꼭대기)
+export const wreathSprite = () => pixUrl('rwreath', () => {
+  const s = new S(12, 12);
+  s.ell(6, 6, 5.5, 5.5, '#3f8a4a').ell(6, 6, 2.6, 2.6, 0).px([[2, 4], [9, 3], [10, 7], [4, 10], [7, 10]], '#d8574a').px([[3, 7], [8, 2]], '#ffd84a');
+  s.rect(4, 9, 4, 2, '#d8574a').px([[3, 11], [8, 11]], '#d8574a');
+  return s.outline(INK);
+});
+// 작은 크리스마스트리 16×24(별·장식)
+export const xtreeSprite = () => pixUrl('rxtree', () => {
+  const s = new S(16, 24);
+  for (let y = 3; y < 20; y++) { const hw = Math.floor(((y - 3) % 6) * 0.9 + (y - 3) / 3.2); s.rect(8 - hw, y, hw * 2 + 1, 1, y % 6 === 2 ? '#2f7a3e' : '#3f9a4e'); }
+  s.rect(7, 20, 3, 3, '#8a5a32').rect(5, 22, 7, 2, '#d8574a');
+  s.px([[8, 1], [7, 2], [9, 2], [8, 2], [8, 3]], '#ffd84a');
+  s.px([[6, 8], [10, 11], [5, 14], [11, 16], [8, 17], [7, 12]], '#ff6b6b').px([[9, 7], [5, 11], [10, 15], [4, 18]], '#9fd8ff');
+  s.rect(4, 5, 1, 1, '#ffffff').set(12, 18, '#ffffff');
+  return s.outline(INK);
+});
+// 호박 등 12×10(할로윈)
+export const pumpkinSprite = () => pixUrl('rpumpkin', () => {
+  const s = new S(12, 10);
+  s.ell(6, 6, 5.5, 4, '#f08a2e').px([[3, 4], [3, 5], [3, 6], [3, 7], [8, 4], [8, 5], [8, 6], [8, 7]], '#c9631a').rect(5, 0, 2, 2, '#5a7a3a');
+  s.px([[4, 5], [7, 5], [4, 8], [5, 8], [6, 8], [7, 8]], '#ffe27a');
+  return s.outline(INK);
+});
