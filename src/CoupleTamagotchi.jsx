@@ -1597,7 +1597,7 @@ export function VillagePage({ currentUser }) {
   const dexReady = !!md && claimable(md, otherData).length > 0;
   const walkStageOf = (d) => STAGES[Math.max(1, Math.min(d?.stage ?? 1, STAGES.length - 1))].name;
   // pose(2026-12-09): 장소별 몸짓(climb·hoe·pour·pounce·tug·hold·stir·milk 등) — 주면 그 그림, 없으면 예전처럼 서기/걷기
-  const walkHamsterOf = (d) => (d ? (f, pose = null) => { const nm = walkStageOf(d), o = outfitOf(d); if (pose) { const u = poseSprite(nm, pose, f ?? 0, { outfit: o, fur: null }); if (u) return u; } return f == null ? (dressedSprite(nm, o) || stageSprite(nm)) : (dressedSprite(nm, o, false, f) || walkSprite(nm, false, f)); } : null);
+  const walkHamsterOf = (d) => (d ? (f, pose = null, back = false) => { const nm = walkStageOf(d), o = outfitOf(d); if (pose) { const u = poseSprite(nm, pose, f ?? 0, { outfit: o, fur: null, back }); if (u) return u; } return f == null ? (dressedSprite(nm, o) || stageSprite(nm)) : (dressedSprite(nm, o, back, f) || walkSprite(nm, back, f)); } : null);
   const walkOther = otherData && !otherData.isDead && (otherData.stage ?? 0) > 0 ? otherData : null;
   const onWalkArrive = async (placeId) => {
     const r = await recordWalk(db, care.docRef, currentUser, placeId, today);

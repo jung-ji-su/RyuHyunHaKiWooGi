@@ -13,6 +13,7 @@ import {
 import { handLevel, nextLevelIn, nextLand, lvOf } from '../lib/farm';
 import { soilBed, pathGround, farmerSprite, BED_W, BED_H, BED_TOP } from '../lib/farmSprites';
 import useActFrame from '../hooks/useActFrame';
+import { walkDirOf, walkPoseOf, walkBackOf } from '../lib/walkDir';
 import useBuyConfirm from './BuyConfirm';
 import { FIELD, makeField, rowsOf, fieldHR } from '../lib/fieldPaths';
 import { LandLot, BUILD_KF } from './FarmBuild';
@@ -58,7 +59,7 @@ export default function GardenDialog({ open, onClose, db, docRef, me, otherName,
   const [owned, setOwned] = useState(() => (Array.isArray(myData?.ownedItems) ? myData.ownedItems : []));
   const [other, setOther] = useState(null);
   const [W, setW] = useState(0), [boxEl, setBoxEl] = useState(null);
-  const [ham, setHam] = useState(null), [hamDur, setHamDur] = useState(0), [hamFlip, setHamFlip] = useState(false), [walking, setWalking] = useState(false);
+  const [ham, setHam] = useState(null), [hamDur, setHamDur] = useState(0), [hamFlip, setHamFlip] = useState(false), [walking, setWalking] = useState(false), [hamDir, setHamDir] = useState('f');
   const [hamFx, setHamFx] = useState(null), [bubble, setBubble] = useState(null), [can, setCan] = useState(false);
   const [action, setAction] = useState(null), [chomp, setChomp] = useState({}), [poof, setPoof] = useState(null);
   const [busy, setBusy] = useState(false), [toast, setToast] = useState(null), [picker, setPicker] = useState(null), [popup, setPopup] = useState(null);
@@ -198,7 +199,7 @@ export default function GardenDialog({ open, onClose, db, docRef, me, otherName,
     setWalking(true);
     pts.forEach((p) => {
       const d = Math.round(Math.hypot(p.x - prev.x, p.y - prev.y) * speed) + 60, from = prev;
-      later(() => { if (Math.abs(p.x - from.x) > 1) setHamFlip(p.x < from.x); setHamDur(d); setHam(p); }, t);
+      later(() => { if (Math.abs(p.x - from.x) > 1) setHamFlip(p.x < from.x); setHamDir(walkDirOf(from, p)); setHamDur(d); setHam(p); }, t);
       t += d; prev = p;
     });
     later(() => { setWalking(false); cb(); }, t);
@@ -381,7 +382,7 @@ export default function GardenDialog({ open, onClose, db, docRef, me, otherName,
   // 일하는 몸짓(2026-12-09): 심기 = 괭이질 · 물 = 붓기 · 벌레·잡초 = 덮치기 · 뽑기 = 잡아당기기 · 수확 = 번쩍 들기 · 식인꽃 = 깜짝
   const pose = walking ? null : hamFx === 'scare' ? 'surprise' : action?.kind === 'catch' ? 'pounce' : action?.kind === 'pull' ? 'tug' : can || action?.kind === 'water' ? 'pour' : hamFx === 'hop' ? 'hold' : hamFx === 'bob' ? 'hoe' : null;
   const frame = useActFrame(walking, pose, reduce);
-  const hamUrl = hamster ? hamster(walking ? frame % 4 : pose ? frame : null, pose) : null;
+  const hamUrl = hamster ? hamster(walking ? frame % 4 : pose ? frame : null, pose ?? (walking ? walkPoseOf(hamDir) : null), walking && walkBackOf(hamDir)) : null;   // 걷는 방향대로 옆·대각선·뒷모습
   const seedsHave = SEEDS.filter((s) => mine.seeds[s.id] > 0);
   const hp = picker?.type === 'harvest' ? garden.plots[picker.i] : null, hs2 = hp && seedOf(hp.seed);
   const hat = HATS[season] ?? 'straw', fall = FALL[season], decoY = W * 0.27;
@@ -542,7 +543,7 @@ export default function GardenDialog({ open, onClose, db, docRef, me, otherName,
 
               {/* 햄찌 */}
               {hamUrl && ham && (
-                <Box data-garden-ham sx={{ position: 'absolute', left: ham.x - hs / 2, top: ham.y - hs, width: hs, height: hs, transition: `left ${hamDur}ms linear, top ${hamDur}ms linear`, zIndex: Math.round(ham.y) + 1, pointerEvents: 'none' }}>
+                <Box data-garden-ham sx={{ position: 'absolute', left: 0, top: 0, width: hs, height: hs, willChange: 'transform', pointerEvents: 'none' }} style={{ transform: `translate3d(${ham.x - hs / 2}px, ${ham.y - hs}px, 0)`, transition: `transform ${hamDur}ms linear`, zIndex: Math.round(ham.y) + 1 }}>
                   <Box sx={{ width: '100%', height: '100%', animation: (hamFx === 'hop' || hamFx === 'scare') && !reduce ? 'gdHop .45s ease-out 2' : hamFx === 'bob' && !reduce ? 'gdBob .3s ease-in-out infinite' : 'none' }}>
                     <Box component="img" src={hamUrl} alt="" sx={{ ...PIX, width: '100%', height: '100%', transform: hamFlip ? 'scaleX(-1)' : 'none' }} />
                   </Box>

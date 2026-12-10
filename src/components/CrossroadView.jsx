@@ -12,6 +12,7 @@ import { farmOf } from '../lib/farm';
 import { cropIcon, vegSprite } from '../lib/farmSprites';
 import { seedOf } from '../lib/garden';
 import useActFrame from '../hooks/useActFrame';
+import { walkDirOf, walkPoseOf, walkBackOf } from '../lib/walkDir';
 import { todOf } from '../lib/daylight';
 import { seasonIdOf } from '../lib/seasonEvent';
 import SceneSeason from './SceneSeason';
@@ -38,7 +39,7 @@ const KF = {
   '@keyframes crTwinkle': { '0%,100%': { opacity: 0.25 }, '50%': { opacity: 1 } },
   '@keyframes crFly': { '0%,100%': { transform: 'translate(0,0)', opacity: 0.2 }, '30%': { opacity: 1 }, '50%': { transform: 'translate(14px,-10px)', opacity: 0.9 }, '80%': { transform: 'translate(-6px,-18px)', opacity: 0.3 } },
   '@keyframes crOpen': { '0%': { transform: 'translateY(0) scale(.6)' }, '40%': { transform: 'translateY(-26px) scale(1.15)' }, '100%': { transform: 'translateY(-20px) scale(1)' } },
-  '@keyframes crPop': { '0%': { transform: 'translate(-50%,0) scale(.5)', opacity: 0 }, '70%': { transform: 'translate(-50%,0) scale(1.05)', opacity: 1 }, '100%': { transform: 'translate(-50%,0) scale(1)', opacity: 1 } },
+  '@keyframes crPop': { '0%': { transform: 'scale(.5)', opacity: 0 }, '70%': { transform: 'scale(1.05)', opacity: 1 }, '100%': { transform: 'none', opacity: 1 } },
 };
 const lerp = (a, b, t) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
 const now = () => Date.now();
@@ -52,7 +53,7 @@ const FLIES = [[0.12, 0.8], [0.3, 0.83], [0.24, 0.92], [0.55, 0.78], [0.9, 0.6],
 const PICK_SPOTS = [[0.33, 0.636], [0.2, 0.615], [0.67, 0.555], [0.75, 0.508], [0.63, 0.755], [0.72, 0.8], [0.55, 0.668], [0.42, 0.642]];
 
 export default function CrossroadView({ W, H, db, docRef, me, myData, today, hamster, coins, onPatch, onCoin, onGo, onHome, reduce = false }) {
-  const [ham, setHam] = useState(null), [dur, setDur] = useState(0), [flip, setFlip] = useState(false), [walking, setWalking] = useState(false), [hop, setHop] = useState(false);
+  const [ham, setHam] = useState(null), [dur, setDur] = useState(0), [flip, setFlip] = useState(false), [walking, setWalking] = useState(false), [hop, setHop] = useState(false), [hamDir, setHamDir] = useState('f');
   const [busy, setBusy] = useState(false), [sheet, setSheet] = useState(null), [floats, setFloats] = useState([]), [iris, setIris] = useState('in');
   const [drop, setDrop] = useState(null), [vis, setVis] = useState(null), [visPos, setVisPos] = useState(null), [tick, setTick] = useState(0);
   const [wig, setWig] = useState(null), [twirl, setTwirl] = useState(false), [scare, setScare] = useState(0), [crow, setCrow] = useState(false), [millFast, setMillFast] = useState(false);
@@ -83,7 +84,7 @@ export default function CrossroadView({ W, H, db, docRef, me, myData, today, ham
     if (!hamster || reduce || !hamRef.current) { if (pts.length) { setDur(0); setHam(pts[pts.length - 1]); } cb?.(); return 0; }
     let t = 0, prev = hamRef.current;
     setWalking(true);
-    pts.forEach((p) => { const d = Math.round(Math.hypot(p.x - prev.x, p.y - prev.y) * speed) + 40, from = prev; later(() => { if (Math.abs(p.x - from.x) > 1) setFlip(p.x < from.x); setDur(d); setHam(p); }, t); t += d; prev = p; });
+    pts.forEach((p) => { const d = Math.round(Math.hypot(p.x - prev.x, p.y - prev.y) * speed) + 40, from = prev; later(() => { if (Math.abs(p.x - from.x) > 1) setFlip(p.x < from.x); setHamDir(walkDirOf(from, p)); setDur(d); setHam(p); }, t); t += d; prev = p; });
     later(() => { setWalking(false); cb?.(); }, t);
     return t;
   };
@@ -240,7 +241,7 @@ export default function CrossroadView({ W, H, db, docRef, me, myData, today, ham
   const hs = Math.round(W * 0.15), f2 = tick % 2;
   const pose = walking ? null : hop ? 'hold' : null;
   const frame = useActFrame(walking, pose, reduce);
-  const hamUrl = hamster ? hamster(walking ? frame % 4 : pose ? frame : null, pose) : null;
+  const hamUrl = hamster ? hamster(walking ? frame % 4 : pose ? frame : null, pose ?? (walking ? walkPoseOf(hamDir) : null), walking && walkBackOf(hamDir)) : null;   // 걷는 방향대로 옆·대각선·뒷모습
   const gw = Math.round(W / 3), gh = Math.round(H / 3);
   const bg = useMemo(() => (W && H ? roadBg(gw, gh, 'day', season) : null), [gw, gh, W, H, season]);
   const anim = (a) => (reduce ? 'none' : a);
@@ -354,7 +355,7 @@ export default function CrossroadView({ W, H, db, docRef, me, myData, today, ham
       )}
       {/* 햄찌 */}
       {hamUrl && ham && (
-        <Box data-farm-ham sx={{ position: 'absolute', left: ham.x - hs / 2, top: ham.y - hs, width: hs, height: hs, transition: `left ${dur}ms linear, top ${dur}ms linear`, zIndex: zOf(ham.y) + 1, pointerEvents: 'none' }}>
+        <Box data-farm-ham sx={{ position: 'absolute', left: 0, top: 0, width: hs, height: hs, willChange: 'transform', pointerEvents: 'none' }} style={{ transform: `translate3d(${ham.x - hs / 2}px, ${ham.y - hs}px, 0)`, transition: `transform ${dur}ms linear`, zIndex: zOf(ham.y) + 1 }}>
           <Box sx={{ width: '100%', height: '100%', animation: hop ? anim('crHop .45s ease-out') : 'none' }}>
             <Box component="img" src={hamUrl} alt="" sx={{ ...PIX, width: '100%', height: '100%', transform: flip ? 'scaleX(-1)' : 'none' }} />
           </Box>
@@ -389,7 +390,7 @@ export default function CrossroadView({ W, H, db, docRef, me, myData, today, ham
       {sheet && (
         <>
           <Box onClick={() => setSheet(null)} sx={{ position: 'absolute', inset: 0, zIndex: 9600 }} />
-          <Box data-sheet={sheet} sx={{ position: 'absolute', left: '50%', top: 'calc(env(safe-area-inset-top) + 66px)', width: 'calc(100% - 28px)', maxWidth: 380, zIndex: 9700, p: '14px', borderRadius: '18px', bgcolor: '#fff8e8', border: '3px solid #8a5a32', boxShadow: '0 5px 0 #8a5a32, 0 12px 28px rgba(0,0,0,.25)', animation: 'crPop .28s ease-out forwards', boxSizing: 'border-box' }}>
+          <Box data-sheet={sheet} sx={{ position: 'absolute', left: 14, right: 14, mx: 'auto', top: 'calc(env(safe-area-inset-top) + 66px)', maxWidth: 380, zIndex: 9700, p: '14px', borderRadius: '18px', bgcolor: '#fff8e8', border: '3px solid #8a5a32', boxShadow: '0 5px 0 #8a5a32, 0 12px 28px rgba(0,0,0,.25)', animation: 'crPop .28s ease-out', boxSizing: 'border-box' }}>
             {sheet === 'mail' && (
               <Box sx={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                 <Box sx={{ position: 'relative', width: 64, height: 64, borderRadius: '14px', bgcolor: '#fff', border: '2px dashed #d9b48a', display: 'grid', placeItems: 'center', flexShrink: 0 }}>

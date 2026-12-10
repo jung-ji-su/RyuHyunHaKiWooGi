@@ -13,6 +13,7 @@ import { VEGGIES, handLevel, nextLevelIn, goodOf, lvOf, nextLand } from '../lib/
 import { Building, BuildFx, LandLot, BUILD_KF } from './FarmBuild';
 import { animalSprite, tombSprite, farmerSprite, cropIcon, pathGround, ANI_W, ANI_H } from '../lib/farmSprites';
 import useActFrame from '../hooks/useActFrame';
+import { walkDirOf, walkPoseOf, walkBackOf } from '../lib/walkDir';
 import useFieldHelpers from '../hooks/useFieldHelpers';
 import { LevelChip, LevelUp, LockTag } from './FarmLevel';
 import { LOCKED_IMG } from '../lib/farmSprites';
@@ -52,7 +53,7 @@ export default function RanchView({ W, db, docRef, me, myData, farm, today, hams
   const [coins, setCoins] = useState(() => Number(myData?.coins) || 0);
   const [sel, setSel] = useState(null), [tab, setTab] = useState('shop'), [confirm, setConfirm] = useState(false);
   const [toast, setToast] = useState(null), [busy, setBusy] = useState(false), [tick, setTick] = useState(0);
-  const [ham, setHam] = useState(null), [hamDur, setHamDur] = useState(0), [hamFlip, setHamFlip] = useState(false), [walking, setWalking] = useState(false);
+  const [ham, setHam] = useState(null), [hamDur, setHamDur] = useState(0), [hamFlip, setHamFlip] = useState(false), [walking, setWalking] = useState(false), [hamDir, setHamDir] = useState('f');
   const [hamFx, setHamFx] = useState(null), [bubble, setBubble] = useState(null), [pail, setPail] = useState(false), [milkNow, setMilkNow] = useState(false);
   const [pos, setPos] = useState({}), [eating, setEating] = useState({}), [souls, setSouls] = useState([]), [poof, setPoof] = useState(null), [tip, setTip] = useState(null);
   const [confirmBuy, buyAsk] = useBuyConfirm(coins);
@@ -127,7 +128,7 @@ export default function RanchView({ W, db, docRef, me, myData, farm, today, hams
     if (!hamster || reduce || !hamRef.current) { if (pts.length) { setHamDur(0); setHam(pts[pts.length - 1]); } cb(); return; }
     let t = 0, prev = hamRef.current;
     setWalking(true);
-    pts.forEach((p) => { const d = Math.round(Math.hypot(p.x - prev.x, p.y - prev.y) * speed) + 60, from = prev; later(() => { if (Math.abs(p.x - from.x) > 1) setHamFlip(p.x < from.x); setHamDur(d); setHam(p); }, t); t += d; prev = p; });
+    pts.forEach((p) => { const d = Math.round(Math.hypot(p.x - prev.x, p.y - prev.y) * speed) + 60, from = prev; later(() => { if (Math.abs(p.x - from.x) > 1) setHamFlip(p.x < from.x); setHamDir(walkDirOf(from, p)); setHamDur(d); setHam(p); }, t); t += d; prev = p; });
     later(() => { setWalking(false); cb(); }, t);
   };
   const start = () => { busyRef.current = true; setBusy(true); };
@@ -259,7 +260,7 @@ export default function RanchView({ W, db, docRef, me, myData, farm, today, hams
   // 일하는 몸짓(2026-12-09): 밥 주기 = 붓기(소·염소는 젖 짜기) · 도축·묻기 = 고개 숙여 인사
   const pose = walking ? null : hamFx === 'dig' ? 'hoe' : hamFx === 'bob' ? (/고마웠어|잘 가/.test(bubble ?? '') ? 'bow' : milkNow ? 'milk' : 'pour') : null;
   const frame = useActFrame(walking, pose, reduce);
-  const hamUrl = hamster ? hamster(walking ? frame % 4 : pose ? frame : null, pose) : null;
+  const hamUrl = hamster ? hamster(walking ? frame % 4 : pose ? frame : null, pose ?? (walking ? walkPoseOf(hamDir) : null), walking && walkBackOf(hamDir)) : null;   // 걷는 방향대로 옆·대각선·뒷모습
   const vegHave = VEGGIES.filter((v) => inv[v.id] > 0);
   const sa = sel != null ? ranch.pens[sel] : null;
   const btn = (bg, extra = {}) => ({ minHeight: 44, borderRadius: '12px', border: 'none', bgcolor: bg, color: '#fff', fontFamily: jua, fontSize: '0.9rem', cursor: 'pointer', ...extra });
@@ -372,7 +373,7 @@ export default function RanchView({ W, db, docRef, me, myData, farm, today, hams
         )}
         {/* 햄찌 */}
         {hamUrl && ham && (
-          <Box data-farm-ham sx={{ position: 'absolute', left: ham.x - hs / 2, top: ham.y - hs, width: hs, height: hs, transition: `left ${hamDur}ms linear, top ${hamDur}ms linear`, zIndex: Math.round(ham.y) + 1, pointerEvents: 'none' }}>
+          <Box data-farm-ham sx={{ position: 'absolute', left: 0, top: 0, width: hs, height: hs, willChange: 'transform', pointerEvents: 'none' }} style={{ transform: `translate3d(${ham.x - hs / 2}px, ${ham.y - hs}px, 0)`, transition: `transform ${hamDur}ms linear`, zIndex: Math.round(ham.y) + 1 }}>
             <Box sx={{ width: '100%', height: '100%', animation: (hamFx === 'bob' || hamFx === 'dig') && !reduce ? 'rnBob .3s ease-in-out infinite' : 'none' }}>
               <Box component="img" src={hamUrl} alt="" sx={{ ...PIX, width: '100%', height: '100%', transform: hamFlip ? 'scaleX(-1)' : 'none' }} />
             </Box>
