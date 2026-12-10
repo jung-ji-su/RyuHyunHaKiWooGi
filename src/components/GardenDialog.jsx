@@ -13,6 +13,7 @@ import {
 import { handLevel, nextLevelIn } from '../lib/farm';
 import { soilBed, pathGround, farmerSprite, BED_W, BED_H, BED_TOP } from '../lib/farmSprites';
 import useActFrame from '../hooks/useActFrame';
+import useBuyConfirm from './BuyConfirm';
 import { FIELD, makeField } from '../lib/fieldPaths';
 import useFieldHelpers from '../hooks/useFieldHelpers';
 import { LevelChip, LevelUp } from './FarmLevel';
@@ -60,6 +61,7 @@ export default function GardenDialog({ open, onClose, db, docRef, me, otherName,
   const [hamFx, setHamFx] = useState(null), [bubble, setBubble] = useState(null), [can, setCan] = useState(false);
   const [action, setAction] = useState(null), [chomp, setChomp] = useState({}), [poof, setPoof] = useState(null);
   const [busy, setBusy] = useState(false), [toast, setToast] = useState(null), [picker, setPicker] = useState(null), [popup, setPopup] = useState(null);
+  const [confirmBuy, buyAsk] = useBuyConfirm(Number(myData?.coins) || 0);
   const [guests, setGuests] = useState([]), [fairy, setFairy] = useState(null), [tick, setTick] = useState(0), [season] = useState(() => seasonIdOf());
   const [helperTip, setHelperTip] = useState(null), tended = useRef(false);
   const timers = useRef([]), busyRef = useRef(false), gidRef = useRef(0), plotsRef = useRef([]), hamRef = useRef(null);
@@ -582,7 +584,7 @@ export default function GardenDialog({ open, onClose, db, docRef, me, otherName,
                 </Box>
               ); })}
               {mine.hands.length < GARDENER.max ? (
-                <Box component="button" type="button" data-hire-gardener onClick={hire} disabled={busy}
+                <Box component="button" type="button" data-hire-gardener onClick={() => confirmBuy(`${mine.hands.length + 1}번 정원사 고용`, GARDENER.hire[mine.hands.length], hire)} disabled={busy}
                   sx={{ mt: '4px', width: '100%', minHeight: 44, borderRadius: '12px', border: 'none', bgcolor: '#ff8fb0', color: '#fff', fontFamily: jua, fontSize: '0.92rem', cursor: 'pointer' }}>
                   🧑‍🌾 {mine.hands.length + 1}번 정원사 고용 · 🪙 {GARDENER.hire[mine.hands.length]}
                 </Box>
@@ -613,6 +615,7 @@ export default function GardenDialog({ open, onClose, db, docRef, me, otherName,
           <Box role="status" sx={{ position: 'fixed', left: 12, right: 12, mx: 'auto', width: 'fit-content', maxWidth: 'calc(100% - 24px)', bottom: 'calc(env(safe-area-inset-bottom) + 24px)', px: '16px', py: '10px', borderRadius: '16px', bgcolor: 'rgba(40,30,20,0.9)', color: '#fff', fontFamily: font, fontSize: '0.84rem', fontWeight: 700, zIndex: 5, textAlign: 'center' }}>{toast}</Box>
         )}
       </Box>
+      {buyAsk}
     </Dialog>
   );
 }

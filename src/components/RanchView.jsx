@@ -15,6 +15,7 @@ import useActFrame from '../hooks/useActFrame';
 import useFieldHelpers from '../hooks/useFieldHelpers';
 import { LevelChip, LevelUp, LockTag } from './FarmLevel';
 import { LOCKED_IMG } from '../lib/farmSprites';
+import useBuyConfirm from './BuyConfirm';
 
 const font = "'Noto Sans KR',sans-serif", jua = "'Jua',sans-serif";
 const PIX = { display: 'block', imageRendering: 'pixelated', userSelect: 'none', pointerEvents: 'none' };
@@ -46,6 +47,7 @@ export default function RanchView({ W, db, docRef, me, myData, farm, today, hams
   const [ham, setHam] = useState(null), [hamDur, setHamDur] = useState(0), [hamFlip, setHamFlip] = useState(false), [walking, setWalking] = useState(false);
   const [hamFx, setHamFx] = useState(null), [bubble, setBubble] = useState(null), [pail, setPail] = useState(false), [milkNow, setMilkNow] = useState(false);
   const [pos, setPos] = useState({}), [eating, setEating] = useState({}), [souls, setSouls] = useState([]), [poof, setPoof] = useState(null), [tip, setTip] = useState(null);
+  const [confirmBuy, buyAsk] = useBuyConfirm(coins);
   const timers = useRef([]), busyRef = useRef(false), hamRef = useRef(null), tended = useRef(false), soulId = useRef(0);
   const hs = Math.round(W * 0.15), as = Math.round(W * 0.15), fs = Math.round(W * 0.14);
   const home = useMemo(() => ({ x: W * 0.07, y: W * TOPY }), [W]);
@@ -383,7 +385,7 @@ export default function RanchView({ W, db, docRef, me, myData, farm, today, hams
       {tab === 'shop' && (
         <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '8px' }}>
           {[...ANIMALS].sort((a, b) => a.lv - b.lv).map((s) => { const lock = lvOf(ranch.xp) < s.lv; return (
-            <Box key={s.id} component="button" type="button" data-buy-animal={s.id} disabled={busy || lock} onClick={() => buy(s.id)} aria-label={`${s.baby} ${s.price}코인`}
+            <Box key={s.id} component="button" type="button" data-buy-animal={s.id} disabled={busy || lock} onClick={() => confirmBuy(s.name, s.price, () => buy(s.id))} aria-label={`${s.baby} ${s.price}코인`}
               sx={{ minHeight: 112, p: '6px 4px', borderRadius: '12px', border: '1.5px solid var(--cy-line)', bgcolor: 'var(--cy-bar)', cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '2px', '&:active': { transform: 'scale(.96)' } }}>
               <Box component="img" src={animalSprite(s.id, true)} alt="" sx={{ ...PIX, width: 50, height: 40, ...(lock ? LOCKED_IMG : {}) }} />
               <Typography component="span" sx={{ fontFamily: jua, fontSize: '0.85rem', color: lock ? 'var(--cy-muted)' : 'var(--cy-title)', lineHeight: 1.2 }}>{lock ? '???' : s.name}</Typography>
@@ -395,7 +397,7 @@ export default function RanchView({ W, db, docRef, me, myData, farm, today, hams
       )}
       {tab === 'feed' && (
         <Box sx={{ p: '12px', borderRadius: '14px', border: '1.5px solid var(--cy-line)', bgcolor: 'var(--cy-bar)' }}>
-          <Box component="button" type="button" data-buy-feed onClick={bag} disabled={busy} sx={btn('#5cb85c', { width: '100%' })}>🌾 사료 {RANCH.bagN}개 사기 · 🪙 {RANCH.bagPrice}</Box>
+          <Box component="button" type="button" data-buy-feed onClick={() => confirmBuy(`사료 ${RANCH.bagN}개`, RANCH.bagPrice, bag)} disabled={busy} sx={btn('#5cb85c', { width: '100%' })}>🌾 사료 {RANCH.bagN}개 사기 · 🪙 {RANCH.bagPrice}</Box>
         </Box>
       )}
       {tab === 'hand' && (
@@ -406,13 +408,14 @@ export default function RanchView({ W, db, docRef, me, myData, farm, today, hams
               <Typography sx={{ fontFamily: font, fontSize: '0.76rem', fontWeight: 700, color: 'var(--cy-text)' }}>{k + 1}번 · {k ? '아래' : '위'} 줄 우리 · Lv{lv} {HERDER_LOOKS[lv]}{nx ? ` (${nx}일 더 일하면 레벨업)` : ''}</Typography>
             </Box>
           ); })}
-          {ranch.hands.length < RANCH.maxHands && <Box component="button" type="button" data-hire-herder onClick={hire} disabled={busy} sx={btn('#4f86b8', { width: '100%' })}>🤠 {ranch.hands.length + 1}번 목동 고용 · 🪙 {RANCH.hire[ranch.hands.length]}</Box>}
-          <Typography sx={{ mt: '6px', fontSize: '0.7rem', color: 'var(--cy-muted)', fontFamily: font }}>한 명이 우리 한 줄(3칸)을 맡아 날마다 밥을 줘요(사료 먼저, 없으면 창고의 제일 싼 채소) · 일당 하루 {RANCH.wage}코인 · 🪙 지금 {coins}</Typography>
+          {ranch.hands.length < RANCH.maxHands && <Box component="button" type="button" data-hire-herder onClick={() => confirmBuy(`${ranch.hands.length + 1}번 목동 고용`, RANCH.hire[ranch.hands.length], hire)} disabled={busy} sx={btn('#4f86b8', { width: '100%' })}>🤠 {ranch.hands.length + 1}번 목동 고용 · 🪙 {RANCH.hire[ranch.hands.length]}</Box>}
+          <Typography sx={{ mt: '6px', fontSize: '0.7rem', color: 'var(--cy-muted)', fontFamily: font }}>일당 {RANCH.wage}코인 · 🪙 {coins}</Typography>
         </Box>
       )}
       {toast && (
         <Box role="status" sx={{ position: 'fixed', left: 12, right: 12, mx: 'auto', width: 'fit-content', maxWidth: 'calc(100% - 24px)', bottom: 'calc(env(safe-area-inset-bottom) + 24px)', px: '16px', py: '10px', borderRadius: '14px', bgcolor: 'rgba(40,28,20,0.92)', color: '#fff', fontFamily: font, fontSize: '0.84rem', fontWeight: 700, zIndex: 1400, textAlign: 'center' }}>{toast}</Box>
       )}
+      {buyAsk}
     </Box>
   );
 }

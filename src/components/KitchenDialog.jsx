@@ -12,6 +12,7 @@ import {
 import { farmOf, handLevel, nextLevelIn } from '../lib/farm';
 import { cropIcon, farmerSprite } from '../lib/farmSprites';
 import useActFrame from '../hooks/useActFrame';
+import useBuyConfirm from './BuyConfirm';
 
 const font = "'Noto Sans KR',sans-serif", jua = "'Jua',sans-serif";
 const PIX = { display: 'block', imageRendering: 'pixelated', userSelect: 'none', pointerEvents: 'none' };
@@ -37,6 +38,7 @@ export default function KitchenDialog({ open, onClose, db, docRef, me, other, my
   const [kit, setKit] = useState(() => kitchenOf(myData));
   const [inv, setInv] = useState(() => farmOf(myData).inv);
   const [coins, setCoins] = useState(() => Number(myData?.coins) || 0);
+  const [confirmBuy, buyAsk] = useBuyConfirm(coins);
   const [tab, setTab] = useState('recipe'), [sel, setSel] = useState(null), [toast, setToast] = useState(null), [busy, setBusy] = useState(false);
   const [ham, setHam] = useState(null), [hamDur, setHamDur] = useState(0), [hamFlip, setHamFlip] = useState(false), [walking, setWalking] = useState(false);
   const [hamFx, setHamFx] = useState(null), [bubble, setBubble] = useState(null), [held, setHeld] = useState(null), [onLadder, setOnLadder] = useState(false);
@@ -384,7 +386,7 @@ export default function KitchenDialog({ open, onClose, db, docRef, me, other, my
                 </Box>
               ); })}
               {kit.order && <Typography sx={{ fontFamily: font, fontSize: '0.74rem', color: 'var(--cy-text)', mb: '6px' }}>⭐ 단골 메뉴: {recipeOf(kit.order).emoji} {recipeOf(kit.order).name}</Typography>}
-              {chefPrice({ kitchen: kit }) !== null && <Box component="button" type="button" data-hire-chef onClick={hire} disabled={busy} sx={btn('#e8743b', { width: '100%' })}>👨‍🍳 {kit.hands.length + 1}번 요리사 고용 · 🪙 {chefPrice({ kitchen: kit })}</Box>}
+              {chefPrice({ kitchen: kit }) !== null && <Box component="button" type="button" data-hire-chef onClick={() => confirmBuy(`${kit.hands.length + 1}번 요리사 고용`, chefPrice({ kitchen: kit }), hire)} disabled={busy} sx={btn('#e8743b', { width: '100%' })}>👨‍🍳 {kit.hands.length + 1}번 요리사 고용 · 🪙 {chefPrice({ kitchen: kit })}</Box>}
               <Typography sx={{ mt: '6px', fontSize: '0.7rem', color: 'var(--cy-muted)', fontFamily: font }}>일당 {KITCHEN.wage}코인 · 🪙 {coins}</Typography>
             </Box>
           )}
@@ -393,6 +395,7 @@ export default function KitchenDialog({ open, onClose, db, docRef, me, other, my
           <Box role="status" sx={{ position: 'fixed', left: 12, right: 12, mx: 'auto', width: 'fit-content', maxWidth: 'calc(100% - 24px)', bottom: 'calc(env(safe-area-inset-bottom) + 24px)', px: '16px', py: '10px', borderRadius: '14px', bgcolor: 'rgba(40,28,20,0.92)', color: '#fff', fontFamily: font, fontSize: '0.84rem', fontWeight: 700, zIndex: 1400, textAlign: 'center' }}>{toast}</Box>
         )}
       </Box>
+      {buyAsk}
     </Dialog>
   );
 }

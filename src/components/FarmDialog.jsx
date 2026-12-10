@@ -15,6 +15,7 @@ import { canSprite, pestSprite } from '../lib/plantSprites';
 import { FIELD, makeField } from '../lib/fieldPaths';
 import useFieldHelpers from '../hooks/useFieldHelpers';
 import RanchView from './RanchView';
+import useBuyConfirm from './BuyConfirm';
 import { LevelChip, LevelUp, LockTag } from './FarmLevel';
 import { LOCKED_IMG } from '../lib/farmSprites';
 
@@ -232,6 +233,7 @@ export default function FarmDialog({ open, onClose, db, docRef, me, myData, toda
 
   // ── 창고·씨앗·농부 ──
   const [sending, setSending] = useState(false);
+  const [confirmBuy, buyAsk] = useBuyConfirm(coins);
   const guard = async (fn) => { if (sending) return; setSending(true); try { await fn(); } finally { setSending(false); } };
   const buy = (id, n) => guard(async () => {
     const r = await buyVegSeed(db, docRef, me, id, n).catch((e) => { console.error(e); return { ok: false }; });
@@ -475,7 +477,7 @@ export default function FarmDialog({ open, onClose, db, docRef, me, myData, toda
               {tab === 'seed' && (   // 씨앗 가게: 3열 카드, 누르면 1개 사기(가격만 표시)
                 <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '8px' }}>
                   {[...VEGGIES].sort((a, b) => a.lv - b.lv).map((v) => { const lock = lvOf(farm.xp) < v.lv; return (
-                    <Box key={v.id} component="button" type="button" data-buy={v.id} disabled={sending || lock} onClick={() => buy(v.id, 1)} aria-label={`${v.name} 씨앗 ${v.price}코인`}
+                    <Box key={v.id} component="button" type="button" data-buy={v.id} disabled={sending || lock} onClick={() => confirmBuy(`${v.name} 씨앗`, v.price, () => buy(v.id, 1))} aria-label={`${v.name} 씨앗 ${v.price}코인`}
                       sx={{ position: 'relative', minHeight: 108, p: '6px 4px', borderRadius: '12px', border: '1.5px solid var(--cy-line)', bgcolor: 'var(--cy-bar)', cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '2px', WebkitTapHighlightColor: 'transparent', '&:active': { transform: 'scale(.96)' } }}>
                       {farm.seeds[v.id] > 0 && <Box component="span" sx={{ position: 'absolute', top: 4, right: 4, px: '5px', borderRadius: '8px', bgcolor: '#5cb85c', color: '#fff', fontFamily: font, fontSize: '0.6rem', fontWeight: 700, lineHeight: 1.6 }}>×{farm.seeds[v.id]}</Box>}
                       <Box component="img" src={vegSprite(v.id, 3)} alt="" sx={{ ...PIX, width: 33, height: 44, ...(lock ? LOCKED_IMG : {}) }} />
@@ -500,7 +502,7 @@ export default function FarmDialog({ open, onClose, db, docRef, me, myData, toda
                     );
                   })}
                   {hirePrice !== undefined && (farm.hands.length * FARM.perHand < FARM.plots ? (
-                    <Box component="button" type="button" data-hire="1" disabled={sending} onClick={hire} sx={btn('#5aa9f0')}>👩‍🌾 {farm.hands.length + 1}번 농부 고용 · {hirePrice ? `${hirePrice}코인` : '첫 농부는 무료!'}</Box>
+                    <Box component="button" type="button" data-hire="1" disabled={sending} onClick={() => confirmBuy(`${farm.hands.length + 1}번 농부 고용`, hirePrice, hire)} sx={btn('#5aa9f0')}>👩‍🌾 {farm.hands.length + 1}번 농부 고용 · {hirePrice ? `${hirePrice}코인` : '첫 농부는 무료!'}</Box>
                   ) : null)}
                 </Box>
               )}
@@ -511,6 +513,7 @@ export default function FarmDialog({ open, onClose, db, docRef, me, myData, toda
           <Box role="status" sx={{ position: 'fixed', left: 12, right: 12, mx: 'auto', width: 'fit-content', maxWidth: 'calc(100% - 24px)', bottom: 'calc(env(safe-area-inset-bottom) + 24px)', px: '16px', py: '10px', borderRadius: '16px', bgcolor: 'rgba(40,30,20,0.9)', color: '#fff', fontFamily: font, fontSize: '0.84rem', fontWeight: 700, zIndex: 5, textAlign: 'center' }}>{toast}</Box>
         )}
       </Box>
+      {buyAsk}
     </Dialog>
   );
 }

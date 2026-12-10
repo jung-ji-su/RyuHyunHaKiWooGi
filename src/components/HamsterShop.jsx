@@ -18,6 +18,7 @@ import { SEEDS, GARDEN, GDECO, gardenOf, buySeed, buyGardenDeco, harvestCoinOf }
 import { lvOf } from '../lib/farm';
 import { LockTag } from './FarmLevel';
 import { LOCKED_IMG } from '../lib/farmSprites';
+import useBuyConfirm from './BuyConfirm';
 import { plantSprite, scarecrowSprite, signSprite, pinwheelSprite } from '../lib/plantSprites';
 
 // ── CSS로 그린 아이템/코인 (이모지 대신) ─────────────────────────────
@@ -313,6 +314,7 @@ const SEED_ERR = { coins: '코인이 모자라요', full: `씨앗은 종류마�
 const DECO_IMG = { scarecrow: [() => scarecrowSprite(), 40, 60], sign: [() => signSprite(), 55, 40], pinwheel: [() => pinwheelSprite(), 40, 40] };
 function SeedShop({ me, coins, dead, busy, setBusy, onBuy, onBuyDeco, onBought }) {
   const [sel, setSel] = useState(null), [msg, setMsg] = useState(null);
+  const [confirmBuy, buyAsk] = useBuyConfirm(coins);
   const g = gardenOf(me), s = SEEDS.find((x) => x.id === sel && !x.hybrid);
   const buyDeco = async (d) => {
     if (busy) return;
@@ -353,7 +355,7 @@ function SeedShop({ me, coins, dead, busy, setBusy, onBuy, onBuyDeco, onBought }
           <Typography sx={{ mt: '6px', fontSize: '0.78rem', color: B.dark, fontFamily: font }}>{s.desc}</Typography>
           <Box sx={{ display: 'flex', gap: '8px', mt: '10px' }}>
             {[1, 3].map((n) => (
-              <Button key={n} fullWidth onClick={() => buy(n)} disabled={busy || dead || coins < s.price * n} sx={{ ...btnSx(n === 1), minHeight: 46 }}>
+              <Button key={n} fullWidth onClick={() => confirmBuy(`${s.name} 씨앗 ${n}개`, s.price * n, () => buy(n))} disabled={busy || dead || coins < s.price * n} sx={{ ...btnSx(n === 1), minHeight: 46 }}>
                 {n}개 사기 · <CoinIcon size={13} />&nbsp;{s.price * n}
               </Button>
             ))}
@@ -368,11 +370,12 @@ function SeedShop({ me, coins, dead, busy, setBusy, onBuy, onBuyDeco, onBought }
             <Box sx={{ height: 60, display: 'flex', alignItems: 'flex-end' }}><Box component="img" src={img()} alt="" sx={{ ...PIXEL_IMG, width: w, height: h }} /></Box>
             <Typography sx={{ fontFamily: jua, fontSize: '0.84rem', color: B.dark, lineHeight: 1.2 }}>{d.name}</Typography>
             <Typography sx={{ fontSize: '0.66rem', color: alpha(B.dark, 'aa'), fontFamily: font, textAlign: 'center', lineHeight: 1.3, minHeight: 34 }}>{d.desc}</Typography>
-            <Button fullWidth onClick={() => buyDeco(d)} disabled={have || busy || dead || coins < d.price} sx={{ ...btnSx(false), minHeight: 40, fontSize: '0.78rem' }}>{have ? '세워 뒀어요' : <>사기 · <CoinIcon size={12} />&nbsp;{d.price}</>}</Button>
+            <Button fullWidth onClick={() => confirmBuy(d.name, d.price, () => buyDeco(d))} disabled={have || busy || dead || coins < d.price} sx={{ ...btnSx(false), minHeight: 40, fontSize: '0.78rem' }}>{have ? '세워 뒀어요' : <>사기 · <CoinIcon size={12} />&nbsp;{d.price}</>}</Button>
           </Box>
         ); })}
       </Box>
       {msg && !s && <Typography role="status" sx={{ mt: '8px', fontSize: '0.8rem', fontWeight: 700, color: msg.ok ? '#2e7d32' : B.error, fontFamily: font }}>{msg.text}</Typography>}
+      {buyAsk}
     </>
   );
 }
