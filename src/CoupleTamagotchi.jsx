@@ -60,6 +60,8 @@ const MONEY_KEYS = ['coins', 'ownedItems', 'pets', 'petsRemoved', 'villagePoop',
   'walk',
   // 도감(lib/dex.js): dex(이스터에그 발견·받은 보상·칭호)
   'dex',
+  // 농장 갈림길(lib/crossroad.js, 2026-12-10): road(오늘 줍기·길손 선물·상인 구매·배달 기록)
+  'road',
   // 프로필(lib/minihomeAlbum.js, 2026-12-09): 프로필 그림·상태 메시지·오늘의 기분
   'profile',
   // 정원(lib/garden.js, 2026-12-09): garden(화단·씨앗·피운 꽃, 트랜잭션 — 상대는 garden.plots만 물주기로 쓴다)

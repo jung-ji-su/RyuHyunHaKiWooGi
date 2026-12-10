@@ -191,16 +191,6 @@ function farmer(lv, mode, frame, back, g = false) {
 }
 export const farmerSprite = (lv = 1, mode = 'idle', frame = 0, back = false, g = false) => pixUrl(`farmer:${lv}:${mode}:${frame % 4}:${back ? 1 : 0}:${g === 'herd' ? 'h' : g === 'chef' ? 'c' : g ? 1 : 0}`, () => farmer(lv, mode, frame % 4, back, g));
 
-// ── 길 표지판 34×44 — 나무 기둥 + 화살표 판 세 장(그림만, 글자는 화면에서 얹는다) ──
-export const signpostSprite = () => pixUrl('signpost', () => {
-  const s = new S(34, 44);
-  s.rect(15, 8, 4, 36, C.wood).rect(15, 8, 1, 36, C.woodL).rect(18, 8, 1, 36, C.woodD);
-  const board = (y, left) => { const x0 = left ? 3 : 9; s.rect(x0, y, 22, 6, C.woodL).rect(x0, y + 5, 22, 1, C.woodD); if (left) s.px([[2, y + 2], [2, y + 3], [1, y + 3]], C.woodL); else s.px([[31, y + 2], [31, y + 3], [32, y + 3]], C.woodL); };
-  board(6, true); board(16, false); board(26, false);
-  s.ell(17, 43, 7, 1.5, C.soil);
-  return s.outline(C.ink);
-});
-
 // ── 텃밭 흙(2026-12-09) — 두둑 이랑이 있는 흙더미(위 면 + 앞 면). 상태: 'plain' 갓 간 흙 · 'wet' 물 먹은 흙(진하고 반짝) · 'dry' 마른 흙(옅고 갈라짐)
 // 같은 칸은 늘 같은 얼룩(seed). 크기 BED_W×BED_H, 그중 위 면 BED_TOP줄.
 export const BED_W = 34, BED_H = 22, BED_TOP = 17;
