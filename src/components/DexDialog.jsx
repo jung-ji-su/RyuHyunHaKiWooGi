@@ -9,6 +9,10 @@ import { seedOf } from '../lib/garden';
 import { plantSprite } from '../lib/plantSprites';
 import { FUR_BASE } from '../lib/hamsterFur';
 import { Thumb } from './HamsterShop';
+import { vegOf } from '../lib/farm';
+import { animalOf } from '../lib/ranch';
+import { recipeOf } from '../lib/kitchen';
+import { vegSprite, animalSprite } from '../lib/farmSprites';
 
 const font = "'Noto Sans KR',sans-serif", jua = "'Jua',sans-serif";
 // 털색 이름 → 견본 색
@@ -46,6 +50,9 @@ export default function DexDialog({ open, onClose, me, partner, stageName = '햄
       if (id.startsWith('mut:')) { const k = id.slice(4); return <Cell key={id} found={f} label={k === 'gold' ? '황금꽃' : '거대꽃'}><Box component="img" src={plantSprite('sunflower', 3, { gold: k === 'gold' })} alt="" sx={{ width: k === 'gold' ? 33 : 40, height: k === 'gold' ? 44 : 53, imageRendering: 'pixelated' }} /></Cell>; }
       const s = seedOf(id); return <Cell key={id} found={f} label={f ? s?.name : '???'}><Box component="img" src={plantSprite(id, 3)} alt="" sx={{ width: 33, height: 44, imageRendering: 'pixelated' }} /></Cell>;
     }
+    if (cat === 'veg') { const v = vegOf(id); return <Cell key={id} found={f} label={v?.name}><Box component="img" src={vegSprite(id, 3)} alt="" sx={{ width: 33, height: 44, imageRendering: 'pixelated' }} /></Cell>; }
+    if (cat === 'animal') { const a = animalOf(id); return <Cell key={id} found={f} label={a?.name}><Box component="img" src={animalSprite(id, true)} alt="" sx={{ width: 50, height: 40, imageRendering: 'pixelated' }} /></Cell>; }
+    if (cat === 'dish') { const r = recipeOf(id); return <Cell key={id} found={f} label={r?.name}><Box sx={{ fontSize: '1.9rem' }}>{r?.emoji}</Box></Cell>; }
     if (cat === 'walk') { const p = PLACES.find((x) => x.id === id); return <Cell key={id} found={f} label={p?.name}><Box sx={{ fontSize: '1.9rem' }}>{p?.emoji}</Box></Cell>; }
     const e = EGGS.find((x) => x.id === id);
     return f ? <Cell key={id} found label={e.name}><Box sx={{ fontSize: '1.9rem' }}>{e.emoji}</Box></Cell>
@@ -118,7 +125,7 @@ export default function DexDialog({ open, onClose, me, partner, stageName = '햄
               {EGGS.filter((e) => found.has(e.id)).map((e) => <Typography key={e.id} sx={{ fontSize: '0.76rem', color: 'var(--cy-text)', fontFamily: font, lineHeight: 1.7 }}>{e.emoji} {e.name} — {e.how}</Typography>)}
             </Box>
           )}
-          <Typography sx={{ mt: '12px', fontSize: '0.74rem', color: 'var(--cy-muted)', fontFamily: font, textAlign: 'center' }}>모든 분야(7개)를 채우면 👑 전설의 수집가 + 황금 햄찌 트로피(+{MASTER.coin}코인)</Typography>
+          <Typography sx={{ mt: '12px', fontSize: '0.74rem', color: 'var(--cy-muted)', fontFamily: font, textAlign: 'center' }}>모든 분야({DEX_CATS.length}개)를 채우면 👑 전설의 수집가 + 황금 햄찌 트로피(+{MASTER.coin}코인)</Typography>
         </Box>
       </Box>
     </Dialog>

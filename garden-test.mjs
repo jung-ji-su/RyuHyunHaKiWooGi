@@ -99,7 +99,7 @@ ck('변이 종류 2개', Object.keys(MUTS).join() === 'gold,giant');
   let h = planHireGardener({ coins: 39 }, T); ck('정원사 1번째 40코인 — 모자라면 거부', h.error === 'coins');
   h = planHireGardener({ coins: 40 }, T); ck('정원사 고용 → hands 1명(from 오늘)', h.ok && h.price === 40 && h.garden.hands.length === 1 && h.garden.hands[0].from === T);
   const three = { garden: { hands: [{}, {}, {}] }, coins: 999 };
-  ck('정원사 최대 3명(9칸)', planHireGardener(three, T).error === 'max' && GARDENER.hire.join() === '40,90,150' && gCovered(gardenOf(three), 8) && !gCovered(gardenOf({ garden: { hands: [{}] } }), 3));
+  ck('정원사 최대 3명(9칸)', planHireGardener(three, T).error === 'max' && GARDENER.hire.join() === '40,90,150,220,300' && gCovered(gardenOf(three), 8) && !gCovered(gardenOf({ garden: { hands: [{}] } }), 3));
   const T2 = addDays(T, 2), d0 = addDays(T, -1);
   const u = { coins: 100, garden: { hands: [{ days: 0, from: d0 }], plots: [plot('rainbow', { k: clean, at: d0, last: d0 }), plot('rainbow', { k: clean, at: d0, last: d0 }), null, plot('rose', { k: clean, at: d0, last: d0 })] } };
   let t = planTendGarden(u, T2);

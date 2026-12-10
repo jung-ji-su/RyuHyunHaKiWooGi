@@ -8,13 +8,14 @@ import { Box, Typography, Dialog } from '@mui/material';
 import {
   SEEDS, GARDEN, MUTS, GUESTS, WEATHER, seedOf, gardenOf, stageOf, isDry, isDead, pestOf, hpOf, scareOf, wateredBy, waterersToday, harvestCoinOf, potId,
   weatherOf, visitsSince, STAGE_NAMES, planWater, plantSeed, waterPlot, harvestPlot, rainGarden, catchPest, pullPlot, catchGuest,
-  GARDENER, GARDENER_LOOKS, gCovered, hireGardener, tendGarden,
+  GARDENER, GARDENER_LOOKS, gCovered, hireGardener, tendGarden, maxGardeners, buyGardenLand,
 } from '../lib/garden';
-import { handLevel, nextLevelIn } from '../lib/farm';
+import { handLevel, nextLevelIn, nextLand, lvOf } from '../lib/farm';
 import { soilBed, pathGround, farmerSprite, BED_W, BED_H, BED_TOP } from '../lib/farmSprites';
 import useActFrame from '../hooks/useActFrame';
 import useBuyConfirm from './BuyConfirm';
-import { FIELD, makeField } from '../lib/fieldPaths';
+import { FIELD, makeField, rowsOf, fieldHR } from '../lib/fieldPaths';
+import { LandLot, BUILD_KF } from './FarmBuild';
 import useFieldHelpers from '../hooks/useFieldHelpers';
 import { LevelChip, LevelUp } from './FarmLevel';
 import { plantSprite, canSprite, pestSprite, guestSprite, fairySprite, scarecrowSprite, signSprite, pinwheelSprite, PLANT_W, PLANT_H } from '../lib/plantSprites';
@@ -23,7 +24,7 @@ import { seasonIdOf } from '../lib/seasonEvent';
 const font = "'Noto Sans KR',sans-serif", jua = "'Jua',sans-serif";
 const reduceMotion = () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 const PIX = { display: 'block', imageRendering: 'pixelated', userSelect: 'none', pointerEvents: 'none' };
-const { COLS, ROWS, TOPY, HR, BEDW } = FIELD;
+const { COLS, TOPY, BEDW } = FIELD, LOT = 0.3;   // LOT = 땅 넓히기 터 높이(W 비율, 내 꽃밭만)
 const KF = {
   '@keyframes gdSway': { '0%,100%': { transform: 'rotate(-2.5deg)' }, '50%': { transform: 'rotate(2.5deg)' } },
   '@keyframes gdWiggle': { '0%,100%': { transform: 'rotate(0)' }, '25%': { transform: 'rotate(-7deg)' }, '75%': { transform: 'rotate(7deg)' } },
@@ -64,14 +65,16 @@ export default function GardenDialog({ open, onClose, db, docRef, me, otherName,
   const [confirmBuy, buyAsk] = useBuyConfirm(Number(myData?.coins) || 0);
   const [guests, setGuests] = useState([]), [fairy, setFairy] = useState(null), [tick, setTick] = useState(0), [season] = useState(() => seasonIdOf());
   const [helperTip, setHelperTip] = useState(null), tended = useRef(false);
+  const [dig, setDig] = useState(false), [fresh, setFresh] = useState(null);   // 땅 파는 중 · 새로 생긴 칸 시작 번호
   const timers = useRef([]), busyRef = useRef(false), gidRef = useRef(0), plotsRef = useRef([]), hamRef = useRef(null);
   const garden = view === 'mine' ? mine : other ?? gardenOf(null);
   const owner = view === 'mine' ? me : otherName;
-  const H = Math.round(W * HR), home = useMemo(() => ({ x: W * 0.09, y: W * TOPY }), [W]);
+  const nRows = garden.plots.length / GARDEN.cols, lotStep = view === 'mine' ? nextLand(mine, 'garden') : null, lotTop = W * fieldHR(nRows);
+  const H = Math.round(W * (fieldHR(nRows) + (lotStep ? LOT : 0))), home = useMemo(() => ({ x: W * 0.09, y: W * TOPY }), [W]);
   const weather = weatherOf(today), scare = scareOf(garden);
   const pw = Math.round(W * 0.17), ph = Math.round((pw * PLANT_H) / PLANT_W), hs = Math.round(W * 0.15), fs = Math.round(W * 0.14);
   const bedW = Math.round(W * BEDW), bedImgH = Math.round((bedW * BED_H) / BED_W), bedTopH = Math.round((bedW * BED_TOP) / BED_W);
-  const field = makeField(W, bedTopH), { spot, standOf, routeTo } = field;
+  const field = makeField(W, bedTopH, nRows), { spot, standOf, routeTo } = field;
   useEffect(() => { plotsRef.current = garden.plots; hamRef.current = ham; });
 
   const later = (fn, ms) => { const id = setTimeout(fn, ms); timers.current.push(id); return id; };
@@ -204,6 +207,26 @@ export default function GardenDialog({ open, onClose, db, docRef, me, otherName,
   const goHome = (ms = 900) => later(() => walkPath(routeTo(hamRef.current, home), () => { setHamFlip(false); busyRef.current = false; setBusy(false); }), ms);
   const start = () => { busyRef.current = true; setBusy(true); setPicker(null); };
   const fail = (t) => { say(t); setCan(false); setAction(null); setHamFx(null); goHome(300); };
+  // 땅 넓히기(1.0.264): 햄찌가 터로 내려가 괭이질 → 흙이 튀고 말뚝이 흔들림 → 새 화단 세 개가 톡톡 솟는다
+  const doLand = () => {
+    if (busyRef.current) return;
+    const n0 = mine.plots.length, ly = lotTop + W * LOT * 0.8;
+    start();
+    walkPath([...routeTo(hamRef.current, { x: W * 0.045, y: ly }), { x: W * 0.16, y: ly }], () => {
+      setHamFlip(false); setHamFx('bob'); setDig(true); setBubble('영차! 영차!');
+      const t0 = Date.now();
+      buyGardenLand(db, docRef, me).then((r) => {
+        later(() => {
+          setDig(false); setHamFx(null);
+          if (!r.ok) { setBubble(null); fail(r.error === 'coins' ? '코인이 모자라요' : '넓히지 못했어요'); return; }
+          patchMine(r.garden, { coins: r.coins }); setFresh(n0); setHamFx('hop'); setBubble('넓어졌다! 🎉');
+          say(`🌷 꽃밭이 ${r.garden.plots.length}칸이 됐어요`);
+          later(() => { setFresh(null); setBubble(null); setHamFx(null); }, 1600);
+          goHome(1300);
+        }, Math.max(0, 1600 - (Date.now() - t0)));
+      }).catch((e) => { console.error('땅 넓히기 오류:', e); setDig(false); setBubble(null); fail('넓히지 못했어요. 잠시 후 다시 해 주세요'); });
+    });
+  };
   const setPlots = (plots) => { if (view === 'mine') patchMine({ ...mine, plots }); else setOther((g) => ({ ...g, plots })); };
 
   const doWater = (i) => {
@@ -365,7 +388,7 @@ export default function GardenDialog({ open, onClose, db, docRef, me, otherName,
 
   return (
     <Dialog open={open} onClose={() => { if (!busyRef.current) onClose(); }} fullScreen PaperProps={{ className: 'cy-pop', sx: { backgroundImage: 'none' } }}>
-      <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%', pt: 'calc(env(safe-area-inset-top) + 10px)', boxSizing: 'border-box', ...KF }}>
+      <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%', pt: 'calc(env(safe-area-inset-top) + 10px)', boxSizing: 'border-box', ...KF, ...BUILD_KF }}>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: '8px', px: '14px', pb: '8px' }}>
           <Typography sx={{ flex: 1, fontFamily: jua, fontSize: '1.2rem', color: 'var(--cy-title)' }}>🌱 햄찌 정원</Typography>
           <Box sx={{ px: '9px', py: '3px', borderRadius: '10px', bgcolor: 'var(--cy-bar)', border: '1.5px solid var(--cy-line)', fontFamily: font, fontSize: '0.74rem', fontWeight: 700, color: 'var(--cy-text)' }}>{WEATHER[weather].emoji} 오늘 {WEATHER[weather].name}</Box>
@@ -397,9 +420,11 @@ export default function GardenDialog({ open, onClose, db, docRef, me, otherName,
                 {Array.from({ length: 22 }, (_, k) => { const x = (k * 0.047 + ((k * 37) % 7) * 0.004) * W, y = W * 0.205 + (k % 3) * 2; return <g key={k} fill={k % 2 ? '#6fb85a' : '#5ea84a'}><rect x={x} y={y} width="2" height="5" /><rect x={x + 3} y={y + 1} width="2" height="4" /></g>; })}
                 {/* 길가 작은 꽃 */}
                 {[[0.03, 0.5], [0.97, 0.78], [0.03, 1.1], [0.97, 1.38], [0.5, 1.39]].map(([x, y], k) => <g key={`f${k}`}><circle cx={x * W} cy={y * W} r="2.2" fill={['#ff8fb0', '#ffd23f', '#b59cff', '#ff8fb0', '#7fc6ff'][k]} /><circle cx={x * W} cy={y * W} r=".9" fill="#fff" /></g>)}
-                {ROWS.flatMap((ry) => COLS.map((cx) => <ellipse key={`${cx}${ry}`} cx={cx * W + 3} cy={ry * W - bedImgH * 9 / 22 + bedImgH + 1} rx={bedW * 0.5} ry={W * 0.012} fill="#6b4f33" opacity=".28" />))}
+                {rowsOf(nRows).flatMap((ry) => COLS.map((cx) => <ellipse key={`${cx}${ry}`} cx={cx * W + 3} cy={ry * W - bedImgH * 9 / 22 + bedImgH + 1} rx={bedW * 0.5} ry={W * 0.012} fill="#6b4f33" opacity=".28" />))}
               </svg>
               <Box sx={{ position: 'absolute', left: 8, top: 6, px: '8px', py: '2px', borderRadius: '8px', bgcolor: '#fffdf4', border: '2px solid #b08a5a', fontFamily: jua, fontSize: '0.78rem', color: '#6b4429', zIndex: 2 }}>🌱 {owner}의 정원</Box>
+              {lotStep && <LandLot W={W} top={lotTop} h={W * LOT} step={lotStep} locked={lvOf(mine.xp) < lotStep.lv} digging={dig} reduce={reduce} disabled={busy}
+                onTap={() => confirmBuy('땅 넓히기', lotStep.price, doLand)} />}
 
               {onPath && view === 'mine' && (
                 <Box component="button" type="button" data-path="sign" onClick={goPath} disabled={busy}
@@ -441,7 +466,7 @@ export default function GardenDialog({ open, onClose, db, docRef, me, otherName,
                 const bedY = cy - (bedImgH * 9) / 22, bot = bedY + bedImgH, hasHelper = gCovered(garden, i) && view === 'mine';
                 return (
                   <Box key={i}>
-                    <Box sx={{ position: 'absolute', left: cx - bedW / 2, top: bedY, width: bedW, height: bedImgH, zIndex: 2, pointerEvents: 'none' }}>
+                    <Box sx={{ position: 'absolute', left: cx - bedW / 2, top: bedY, width: bedW, height: bedImgH, zIndex: 2, pointerEvents: 'none', animation: fresh !== null && i >= fresh && view === 'mine' && !reduce ? `fbBed .55s ease-out ${(i - fresh) * 0.18}s both` : 'none' }}>
                       <Box component="img" src={soilBed(parched ? 'dry' : 'plain', i + 20)} alt="" sx={{ ...PIX, position: 'absolute', inset: 0, width: '100%', height: '100%' }} />
                       <Box component="img" src={soilBed('wet', i + 20)} alt="" sx={{ ...PIX, position: 'absolute', inset: 0, width: '100%', height: '100%', opacity: wet || act === 'water' ? 1 : 0, transition: 'opacity 1.4s ease-in' }} />
                       {act === 'water' && !reduce && [0, 1].map((k) => <Box key={k} sx={{ position: 'absolute', left: '22%', top: '10%', width: '56%', height: '55%', borderRadius: '50%', border: '2px solid rgba(190,225,250,0.9)', animation: `gdPoof .9s ease-out ${k * 0.45}s infinite` }} />)}
@@ -576,14 +601,14 @@ export default function GardenDialog({ open, onClose, db, docRef, me, otherName,
 
           {view === 'mine' && (   // 정원사 고용
             <Box sx={{ mt: '12px', p: '12px', borderRadius: '14px', border: '1.5px solid var(--cy-line)', bgcolor: 'var(--cy-bar)' }}>
-              <Typography sx={{ fontFamily: jua, fontSize: '0.95rem', color: 'var(--cy-title)', mb: '6px' }}>🧑‍🌾 정원사 {mine.hands.length}/{GARDENER.max}</Typography>
+              <Typography sx={{ fontFamily: jua, fontSize: '0.95rem', color: 'var(--cy-title)', mb: '6px' }}>🧑‍🌾 정원사 {mine.hands.length}/{maxGardeners(mine)}</Typography>
               {mine.hands.map((h, k) => { const lv = handLevel(h), nx = nextLevelIn(h); return (
                 <Box key={k} sx={{ display: 'flex', alignItems: 'center', gap: '8px', mb: '6px' }}>
                   <Box component="img" src={farmerSprite(lv, 'idle', 0, false, true)} alt="" sx={{ ...PIX, width: 40, height: 34 }} />
                   <Typography sx={{ fontFamily: font, fontSize: '0.76rem', fontWeight: 700, color: 'var(--cy-text)' }}>{k + 1}번 · {k * 3 + 1}~{k * 3 + 3}번 칸 · Lv{lv} {GARDENER_LOOKS[lv]}{nx ? ` (${nx}일 더 일하면 레벨업)` : ''}</Typography>
                 </Box>
               ); })}
-              {mine.hands.length < GARDENER.max ? (
+              {mine.hands.length < maxGardeners(mine) ? (
                 <Box component="button" type="button" data-hire-gardener onClick={() => confirmBuy(`${mine.hands.length + 1}번 정원사 고용`, GARDENER.hire[mine.hands.length], hire)} disabled={busy}
                   sx={{ mt: '4px', width: '100%', minHeight: 44, borderRadius: '12px', border: 'none', bgcolor: '#ff8fb0', color: '#fff', fontFamily: jua, fontSize: '0.92rem', cursor: 'pointer' }}>
                   🧑‍🌾 {mine.hands.length + 1}번 정원사 고용 · 🪙 {GARDENER.hire[mine.hands.length]}

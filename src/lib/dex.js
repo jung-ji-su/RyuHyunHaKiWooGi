@@ -8,6 +8,12 @@ import { SHOP_ITEMS } from './hamsterEconomy.js';
 import { furOf, furName, FUR_DEX } from './hamsterFur.js';
 import { PLACES } from './hamsterWalk.js';
 import { SEED_IDS, HYBRID_IDS } from './garden.js';
+import { VEG_IDS } from './farm.js';
+import { ANIMALS } from './ranch.js';
+import { RECIPES } from './kitchen.js';
+const RECIPE_IDS = RECIPES.map((r) => r.id);
+const ANIMAL_PROD = Object.fromEntries(ANIMALS.map((a) => [a.id, [a.prod, a.meat]]));   // 다 키워야 나오는 것
+const ANIMAL_GROW = Object.fromEntries(ANIMALS.map((a) => [a.id, a.grow]));
 
 export const EGGS = [
   { id: 'pout', emoji: '💢', name: '삐짐', how: '내 햄찌를 빠르게 세 번 톡톡톡' },
@@ -32,6 +38,9 @@ export const DEX_CATS = [
   { id: 'walk', name: '산책 도장', emoji: '🐾', titles: ['동네 산책러', '마을 여행가'] },
   { id: 'flower', name: '꽃', emoji: '🌷', titles: ['새싹 정원사', '꽃박사 햄찌'] },   // 2026-12-09 정원: 피워서 수확한 꽃(garden.bloomed)
   { id: 'rare', name: '특별한 꽃', emoji: '✨', titles: ['신기한 꽃 발견', '전설의 원예가'] },   // 2026-12-09 정원 2차: 교배 품종 4 + 황금꽃 + 거대꽃
+  { id: 'veg', name: '채소', emoji: '🥕', titles: ['텃밭 새내기', '채소 박사'] },   // 1.0.264 농장: 수확한 채소(farm.got, 옛 기록 없으면 창고에 있는 것)
+  { id: 'animal', name: '동물', emoji: '🐄', titles: ['꼬마 목동', '목장 주인'] },   // 다 키운 동물(ranch.got, 옛 기록 없으면 우리의 다 큰 동물·창고의 생산물·고기)
+  { id: 'dish', name: '요리', emoji: '🍳', titles: ['꼬마 요리사', '햄찌 셰프'] },   // 만든 요리(kitchen.cooked)
   { id: 'egg', name: '이스터에그', emoji: '🥚', titles: ['호기심 햄찌', '비밀 탐정'] },
 ];
 export const DEX_TIERS = [{ key: 'half', at: 0.5, coin: 10 }, { key: 'full', at: 1, coin: 50 }];
@@ -45,6 +54,9 @@ export const dexList = (cat) => {
   if (cat === 'walk') return PLACES.map((p) => p.id);
   if (cat === 'flower') return [...SEED_IDS];
   if (cat === 'rare') return [...HYBRID_IDS, 'mut:gold', 'mut:giant'];
+  if (cat === 'veg') return [...VEG_IDS];
+  if (cat === 'animal') return Object.keys(ANIMAL_PROD);
+  if (cat === 'dish') return [...RECIPE_IDS];
   if (cat === 'egg') return [...EGG_IDS];
   return [];
 };
@@ -73,6 +85,13 @@ export function dexFound(cat, u, pu = null) {
   if (cat === 'walk') return list.filter((id) => Number(u?.walk?.n?.[id]) > 0);
   if (cat === 'flower') return list.filter((id) => Number(u?.garden?.bloomed?.[id]) > 0);
   if (cat === 'rare') return list.filter((id) => (id.startsWith('mut:') ? Number(u?.garden?.mut?.[id.slice(4)]) : Number(u?.garden?.bloomed?.[id])) > 0);
+  const n = (o, id) => Number(o?.[id]) > 0, inv = u?.farm?.inv;
+  if (cat === 'veg') return list.filter((id) => n(u?.farm?.got, id) || n(inv, id));
+  if (cat === 'animal') {
+    const pens = Array.isArray(u?.ranch?.pens) ? u.ranch.pens : [];
+    return list.filter((id) => n(u?.ranch?.got, id) || ANIMAL_PROD[id].some((g) => n(inv, g)) || pens.some((a) => a?.id === id && Number(a.n) >= ANIMAL_GROW[id]));
+  }
+  if (cat === 'dish') return list.filter((id) => n(u?.kitchen?.cooked, id) || n(u?.kitchen?.dishes, id));
   if (cat === 'egg') return dexOf(u).eggs;
   return [];
 }

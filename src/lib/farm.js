@@ -46,8 +46,19 @@ export const itemOf = (id) => vegOf(id) ?? goodOf(id);
 // 재료 값(요리 3단계에도 쓴다) = (씨앗값 + 물 횟수 × 3) ÷ 수확 개수(목장 물건은 정해진 값). 팔 때는 그 80%
 export const valueOf = (id) => { const v = vegOf(id); if (v) return Math.max(1, Math.round((v.price + v.need * 3) / v.yield)); return goodOf(id)?.value ?? 0; };
 export const sellOf = (id) => Math.max(1, Math.round(valueOf(id) * 0.8));
-export const FARM = { plots: 9, cols: 3, seedMax: 30, invMax: 99, dryDays: 2, deadDays: 4, pestDead: 3, perHand: 3, maxHands: 3, wage: 3, sellCap: 80, maxScan: 30 };
-export const HIRE = [0, 50, 120];   // n번째 농부 고용비
+export const FARM = { plots: 9, cols: 3, seedMax: 30, dryDays: 2, deadDays: 4, pestDead: 3, perHand: 3, wage: 3, sellCap: 80, maxScan: 30 };
+export const HIRE = [0, 50, 120, 200, 300];   // n번째 농부 고용비(4·5번은 땅을 넓혀 4·5줄이 생겼을 때)
+// 땅 넓히기·창고(농장 4단계, 1.0.264) — 한 번에 한 줄(3칸)씩. 값은 일부러 비싸게(농장 수입이 이미 기존 경제보다 커서).
+// LAND[장소][k] = k+1번째로 넓힐 때 { 코인, 필요한 장소 레벨 }. 도우미는 한 명이 한 줄 — 줄이 늘면 고용할 수 있는 도우미 수도 는다.
+export const LAND = {
+  farm: [{ price: 300, lv: 2 }, { price: 600, lv: 4 }],
+  garden: [{ price: 400, lv: 2 }, { price: 800, lv: 4 }],
+  ranch: [{ price: 350, lv: 2 }, { price: 700, lv: 4 }],
+};
+export const landOf = (v, kind) => Math.min(LAND[kind].length, nat(v));
+// 창고(farm.store 0~2): 종류마다 담는 개수. 올리려면 텃밭 레벨 + 코인
+export const STORE = [{ cap: 99 }, { cap: 150, price: 150, lv: 3 }, { cap: 250, price: 350, lv: 5 }];
+export const invCap = (f) => STORE[Math.min(STORE.length - 1, nat(f?.store))].cap;
 export const PEST_P = 0.12;
 // 장소별 농장 레벨(1.0.262) — 텃밭·꽃밭·목장마다 따로. 텃밭·꽃밭은 수확할 때 자란 날 수(need)만큼, 목장은 밥 한 끼 +1·도축 +자란 날 수.
 // 레벨이 오르면 새 씨앗·동물(목록의 lv)을 가게에서 살 수 있다. 이미 가진 씨앗·동물은 레벨과 상관없이 쓴다.
@@ -74,6 +85,7 @@ export const HAND_LOOKS = ['', '새내기 농부', '밀짚모자 농부', '멜�
 export const nextLevelIn = (h) => (handLevel(h) >= 5 ? 0 : 4 - (nat(h?.days) % 4));
 export const handOfPlot = (i) => Math.floor(i / FARM.perHand);
 export const covered = (f, i) => handOfPlot(i) < f.hands.length;
+export const maxHandsOf = (f) => f.plots.length / FARM.perHand;   // 한 줄에 한 명
 
 const cleanPlot = (p) => {
   if (!p || !vegOf(p.veg)) return null;
@@ -85,12 +97,12 @@ const cleanPlot = (p) => {
 const counts = (o, max, ids = VEG_IDS) => { const out = {}; for (const id of ids) { const n = Math.min(max, nat(o?.[id])); if (n > 0) out[id] = n; } return out; };
 
 export const farmOf = (u) => {
-  const f = u?.farm ?? {}, raw = Array.isArray(f.plots) ? f.plots : [];
-  const plots = Array.from({ length: FARM.plots }, (_, i) => cleanPlot(raw[i])), seeds = counts(f.seeds, FARM.seedMax);
+  const f = u?.farm ?? {}, raw = Array.isArray(f.plots) ? f.plots : [], land = landOf(f.land, 'farm'), store = Math.min(STORE.length - 1, nat(f.store));
+  const plots = Array.from({ length: FARM.plots + land * FARM.cols }, (_, i) => cleanPlot(raw[i])), seeds = counts(f.seeds, FARM.seedMax);
   return {
-    plots, seeds, inv: counts(f.inv, FARM.invMax, INV_IDS),
+    plots, seeds, inv: counts(f.inv, STORE[store].cap, INV_IDS), land, store, got: counts(f.got, 99999),   // got = 지금까지 수확한 채소(도감)
     xp: seedXp(f.xp, [...plots.map((p) => p && vegOf(p.veg).lv), ...Object.keys(seeds).map((id) => vegOf(id).lv)]),
-    hands: (Array.isArray(f.hands) ? f.hands : []).slice(0, FARM.maxHands).map((h) => ({ days: nat(h?.days), from: DAY.test(h?.from) ? h.from : '', paid: DAY.test(h?.paid) ? h.paid : '' })),
+    hands: (Array.isArray(f.hands) ? f.hands : []).slice(0, plots.length / FARM.perHand).map((h) => ({ days: nat(h?.days), from: DAY.test(h?.from) ? h.from : '', paid: DAY.test(h?.paid) ? h.paid : '' })),
     sold: { day: DAY.test(f.sold?.day) ? f.sold.day : '', n: nat(f.sold?.n) },
   };
 };
@@ -131,7 +143,7 @@ export function planTend(u, today) {
     hands.forEach((h, hi) => {
       if (broke.has(hi) || (h.from && d < h.from)) return;
       const mine = [];
-      for (let i = hi * FARM.perHand; i < Math.min(FARM.plots, (hi + 1) * FARM.perHand); i++) {
+      for (let i = hi * FARM.perHand; i < Math.min(plots.length, (hi + 1) * FARM.perHand); i++) {
         const p = plots[i];
         if (!p || (p.fw && p.fw >= d) || p.at > d || isRipe(p) || isVDead(p, d)) continue;
         mine.push(i);
@@ -166,7 +178,7 @@ export function planBuyVeg(u, id, n = 1) {
 }
 export function planPlantVeg(u, i, id, today, key = Math.random().toString(36).slice(2, 10)) {
   const f = farmOf(u);
-  if (!vegOf(id) || !DAY.test(today) || i < 0 || i >= FARM.plots) return { ok: false, error: 'bad' };
+  if (!vegOf(id) || !DAY.test(today) || i < 0 || i >= f.plots.length) return { ok: false, error: 'bad' };
   if (f.plots[i]) return { ok: false, error: 'taken' };
   if (!(f.seeds[id] > 0)) return { ok: false, error: 'noseed' };
   const plots = [...f.plots]; plots[i] = { veg: id, k: key, at: today, pts: 0, last: today, w: '', fw: '', clr: '' };
@@ -203,11 +215,11 @@ export function planPullVeg(u, i, today) {
 export function planHarvestVeg(u, i) {
   const f = farmOf(u), p = f.plots[i];
   if (!p || !isRipe(p)) return { ok: false, error: 'notripe' };
-  const v = vegOf(p.veg), have = f.inv[v.id] ?? 0;
-  if (have >= FARM.invMax) return { ok: false, error: 'full' };
-  const n = Math.min(v.yield, FARM.invMax - have);
+  const v = vegOf(p.veg), have = f.inv[v.id] ?? 0, cap = invCap(f);
+  if (have >= cap) return { ok: false, error: 'full' };
+  const n = Math.min(v.yield, cap - have);
   const plots = [...f.plots]; plots[i] = null;
-  return { ok: true, id: v.id, n, xp: v.need, farm: { ...f, plots, inv: { ...f.inv, [v.id]: have + n }, xp: f.xp + v.need } };
+  return { ok: true, id: v.id, n, xp: v.need, first: !f.got[v.id], farm: { ...f, plots, inv: { ...f.inv, [v.id]: have + n }, xp: f.xp + v.need, got: { ...f.got, [v.id]: (f.got[v.id] ?? 0) + 1 } } };
 }
 export function planSell(u, id, n, today) {
   const f = farmOf(u), have = f.inv[id] ?? 0, unit = sellOf(id);
@@ -222,9 +234,31 @@ export function planSell(u, id, n, today) {
 export const hirePrice = (u) => HIRE[farmOf(u).hands.length] ?? null;
 export function planHire(u, today = '') {
   const f = farmOf(u), price = HIRE[f.hands.length];
-  if (price === undefined || f.hands.length >= FARM.maxHands) return { ok: false, error: 'max' };
+  if (price === undefined || f.hands.length >= maxHandsOf(f)) return { ok: false, error: 'max' };
   if ((Number(u?.coins) || 0) < price) return { ok: false, error: 'coins' };
   return { ok: true, price, farm: { ...f, hands: [...f.hands, { days: 0, from: DAY.test(today) ? today : '' }] } };
+}
+
+// 땅 넓히기(텃밭·꽃밭·목장 공용 판정) — 장소 데이터 x(plots/pens·land·xp)로 다음 단계를 본다
+export function planLand(x, kind, coins) {
+  const step = LAND[kind][x.land];
+  if (!step) return { ok: false, error: 'max' };
+  if (lvOf(x.xp) < step.lv) return { ok: false, error: 'locked' };
+  if ((Number(coins) || 0) < step.price) return { ok: false, error: 'coins' };
+  return { ok: true, price: step.price, land: x.land + 1 };
+}
+export const nextLand = (x, kind) => LAND[kind][x.land] ?? null;
+export function planLandFarm(u) {
+  const f = farmOf(u), r = planLand(f, 'farm', u?.coins);
+  if (!r.ok) return r;
+  return { ...r, farm: { ...f, land: r.land, plots: [...f.plots, ...Array(FARM.cols).fill(null)] } };
+}
+export function planStore(u) {
+  const f = farmOf(u), step = STORE[f.store + 1];
+  if (!step) return { ok: false, error: 'max' };
+  if (lvOf(f.xp) < step.lv) return { ok: false, error: 'locked' };
+  if ((Number(u?.coins) || 0) < step.price) return { ok: false, error: 'coins' };
+  return { ok: true, price: step.price, farm: { ...f, store: f.store + 1 } };
 }
 
 // ── 트랜잭션(전부 내 문서의 farm(+coins)만) ──
@@ -243,4 +277,6 @@ export const pullVeg = (db, docRef, me, i, today) => run(db, docRef, me, (u) => 
 export const harvestVeg = (db, docRef, me, i) => run(db, docRef, me, (u) => planHarvestVeg(u, i), (p) => ({ [`${me}.farm`]: p.farm }));
 export const sellCrop = (db, docRef, me, id, n, today) => run(db, docRef, me, (u) => planSell(u, id, n, today), (p) => ({ [`${me}.farm`]: p.farm, [`${me}.coins`]: increment(p.coin) }));
 export const hireHand = (db, docRef, me, today) => run(db, docRef, me, (u) => planHire(u, today), (p) => ({ [`${me}.farm`]: p.farm, ...(p.price ? { [`${me}.coins`]: increment(-p.price) } : {}) }));
+export const buyFarmLand = (db, docRef, me) => run(db, docRef, me, (u) => planLandFarm(u), (p) => ({ [`${me}.farm`]: p.farm, [`${me}.coins`]: increment(-p.price) }));
+export const upgradeStore = (db, docRef, me) => run(db, docRef, me, (u) => planStore(u), (p) => ({ [`${me}.farm.store`]: p.farm.store, [`${me}.coins`]: increment(-p.price) }));
 export const tendFarm = (db, docRef, me, today) => run(db, docRef, me, (u) => planTend(u, today), (p) => ({ [`${me}.farm.plots`]: p.plots, [`${me}.farm.hands`]: p.hands, ...(p.wage ? { [`${me}.coins`]: increment(-p.wage) } : {}) }));
