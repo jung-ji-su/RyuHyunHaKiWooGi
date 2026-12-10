@@ -1,12 +1,12 @@
 // 햄찌 지하 주방(2026-12-09, 농장 3단계, 1.0.255) — 미니룸 바닥 구멍 → 계단 → 지하 주방.
 // - 레시피 20종: 재료는 창고(farm.inv: 텃밭 채소 + 목장 생산물·고기). 레시피를 누르면 재료·보유 개수(모자라면 빨강)·구하는 곳.
-// - 요리 값(dishValue) = 재료 값 합 × 1.3 + 수고(work) × 3. 요리하면 접시(kitchen.dishes)에 쌓인다(종류마다 30).
-// - 먹기: 요리 값만큼 코인, 하루 상한 KITCHEN.eatCap(남은 만큼만 받는다). 상한을 넘겨도 먹을 수는 있다(배불러서 코인 0).
-// - 선물: 내 접시 하나를 상대에게(보내는 사람 하루 3번, 상대 대기 최대 10). 받은 음식을 먹으면 요리 값 × 1.5(선물 보너스), 하루 상한 giftCap 따로.
+// - 요리 값(dishValue) = 재료 값 합 × 2.7 + 수고(work) × 2 — 재료비의 약 3배(재료 20코인 → 약 60코인, 1.0.260). 요리하면 접시(kitchen.dishes)에 쌓인다(종류마다 30).
+// - 먹기: 요리 값만큼 코인, 하루 KITCHEN.eatCap접시까지(접시 수 상한이라 비싼 요리도 제값). 상한을 넘겨도 먹을 수는 있다(배불러서 코인 0).
+// - 선물: 내 접시 하나를 상대에게(보내는 사람 하루 3번, 상대 대기 최대 10). 받은 음식을 먹으면 요리 값 × 1.5(선물 보너스), 하루 giftCap접시까지 따로.
 //   상대 문서에는 <상대>.kitchen.gifts 한 필드만 쓴다(그 외 무변화). 주인의 쓰기는 늘 kitchen 하위 필드 단위(gifts를 덮지 않게).
 // - 요리사: 80·160코인(최대 2명). 앱을 열 때 tendKitchen이 고용한 날 이후·최근 30일을 하루씩 — 단골 메뉴(order)가 되면 그것, 아니면 지금 만들 수 있는
 //   제일 비싼 요리를 하루 1접시(Lv4부터 2접시). 만든 날만 일당 4코인, 코인이 모자라면 그날부터 쉼. 레벨은 농부 규칙(handLevel).
-// 저장 <유저>.kitchen = { dishes{id:n}, gifts[{k, id, from, at}], eat{day,n}, geat{day,n}, sent{day,n}, hands[], order, cooked{id:n} } — MONEY_KEYS.
+// 저장 <유저>.kitchen = { dishes{id:n}, gifts[{k, id, from, at}], ate{day,n}, gate{day,n}(먹은 접시 수 — 1.0.259까지의 eat·geat는 코인 합이라 안 씀), sent{day,n}, hands[], order, cooked{id:n} } — MONEY_KEYS.
 import { runTransaction, increment } from 'firebase/firestore';
 import { farmOf, FARM, vegOf, goodOf, itemOf, valueOf, addDays, handLevel, handRate } from './farm.js';
 import { ANIMALS } from './ranch.js';
@@ -34,12 +34,12 @@ export const RECIPES = [
   { id: 'feast', name: '햄찌 잔치상', emoji: '🎉', ing: { beef: 1, chicken_meat: 1, rice: 2, tomato: 1, corn: 1, egg: 1 }, work: 5, desc: '온 가족 모여 먹는 한 상.' },
 ];
 export const recipeOf = (id) => RECIPES.find((r) => r.id === id) ?? null;
-export const KITCHEN = { dishMax: 30, eatCap: 60, giftCap: 60, giftBonus: 1.5, sendMax: 3, giftMax: 10, hire: [80, 160], maxHands: 2, wage: 4, maxScan: 30 };
+export const KITCHEN = { dishMax: 30, eatCap: 3, giftCap: 3, giftBonus: 1.5, sendMax: 3, giftMax: 10, hire: [80, 160], maxHands: 2, wage: 4, maxScan: 30 };
 export const CHEF_LOOKS = ['', '새내기 요리사', '앞치마 요리사', '두건 요리사', '척척 요리사(하루 두 접시)', '황금 셰프'];
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const nat = (v) => Math.max(0, Math.floor(Number(v) || 0));
-export const dishValue = (id) => { const r = recipeOf(id); if (!r) return 0; return Math.round(Object.entries(r.ing).reduce((s, [k, n]) => s + valueOf(k) * n, 0) * 1.3 + r.work * 3); };
+export const dishValue = (id) => { const r = recipeOf(id); if (!r) return 0; return Math.round(Object.entries(r.ing).reduce((s, [k, n]) => s + valueOf(k) * n, 0) * 2.7 + r.work * 2); };
 export const giftValue = (id) => Math.round(dishValue(id) * KITCHEN.giftBonus);
 // 구하는 곳: 채소 = 텃밭, 생산물 = 목장 그 동물, 고기 = 목장 그 동물 도축
 export const sourceOf = (id) => {
@@ -56,8 +56,8 @@ export const kitchenOf = (u) => {
   return {
     dishes: cleanCount(k.dishes, RIDS, KITCHEN.dishMax),
     gifts: (Array.isArray(k.gifts) ? k.gifts : []).filter((g) => g && recipeOf(g.id) && typeof g.k === 'string').slice(0, KITCHEN.giftMax).map((g) => ({ k: g.k.slice(0, 16), id: g.id, from: String(g.from ?? '').slice(0, 8), at: DAY.test(g.at) ? g.at : '' })),
-    eat: k.eat && DAY.test(k.eat.day) ? { day: k.eat.day, n: nat(k.eat.n) } : null,
-    geat: k.geat && DAY.test(k.geat.day) ? { day: k.geat.day, n: nat(k.geat.n) } : null,
+    ate: k.ate && DAY.test(k.ate.day) ? { day: k.ate.day, n: nat(k.ate.n) } : null,
+    gate: k.gate && DAY.test(k.gate.day) ? { day: k.gate.day, n: nat(k.gate.n) } : null,
     sent: k.sent && DAY.test(k.sent.day) ? { day: k.sent.day, n: nat(k.sent.n) } : null,
     hands: (Array.isArray(k.hands) ? k.hands : []).slice(0, KITCHEN.maxHands).map((h) => ({ days: nat(h?.days), from: DAY.test(h?.from) ? h.from : '', paid: DAY.test(h?.paid) ? h.paid : '' })),
     order: recipeOf(k.order) ? k.order : null,
@@ -67,8 +67,8 @@ export const kitchenOf = (u) => {
 // 재료 확인: [{ id, need, have, short }]
 export const needsOf = (id, inv) => { const r = recipeOf(id); if (!r) return []; return Object.entries(r.ing).map(([k, n]) => ({ id: k, item: itemOf(k), need: n, have: nat(inv?.[k]), short: nat(inv?.[k]) < n, from: sourceOf(k) })); };
 export const canCook = (id, inv) => !!recipeOf(id) && needsOf(id, inv).every((x) => !x.short);
-export const eatLeft = (k, today) => Math.max(0, KITCHEN.eatCap - counter(k.eat, today));
-export const giftEatLeft = (k, today) => Math.max(0, KITCHEN.giftCap - counter(k.geat, today));
+export const eatLeft = (k, today) => Math.max(0, KITCHEN.eatCap - counter(k.ate, today));
+export const giftEatLeft = (k, today) => Math.max(0, KITCHEN.giftCap - counter(k.gate, today));
 export const sentToday = (k, today) => counter(k.sent, today);
 const takeIng = (inv, id) => { const out = { ...inv }; for (const [k, n] of Object.entries(recipeOf(id).ing)) { out[k] = nat(out[k]) - n; if (!out[k]) delete out[k]; } return out; };
 
@@ -83,15 +83,15 @@ export function planCook(u, id) {
 export function planEat(u, id, today) {
   const k = kitchenOf(u);
   if (!DAY.test(today) || !(k.dishes[id] > 0)) return { ok: false, error: 'none' };
-  const coin = Math.min(dishValue(id), eatLeft(k, today));
+  const full = !eatLeft(k, today), coin = full ? 0 : dishValue(id);
   const dishes = { ...k.dishes, [id]: k.dishes[id] - 1 }; if (!dishes[id]) delete dishes[id];
-  return { ok: true, coin, full: coin < dishValue(id), dishes, eat: { day: today, n: counter(k.eat, today) + coin } };
+  return { ok: true, coin, full, dishes, ate: { day: today, n: counter(k.ate, today) + (full ? 0 : 1) } };
 }
 export function planEatGift(u, key, today) {
   const k = kitchenOf(u), g = k.gifts.find((x) => x.k === key);
   if (!DAY.test(today) || !g) return { ok: false, error: 'none' };
-  const coin = Math.min(giftValue(g.id), giftEatLeft(k, today));
-  return { ok: true, coin, id: g.id, from: g.from, full: coin < giftValue(g.id), gifts: k.gifts.filter((x) => x.k !== key), geat: { day: today, n: counter(k.geat, today) + coin } };
+  const full = !giftEatLeft(k, today), coin = full ? 0 : giftValue(g.id);
+  return { ok: true, coin, id: g.id, from: g.from, full, gifts: k.gifts.filter((x) => x.k !== key), gate: { day: today, n: counter(k.gate, today) + (full ? 0 : 1) } };
 }
 // 선물: 내 접시 -1, 상대 gifts에 하나 추가
 export function planGift(me, other, meName, id, today, key = Math.random().toString(36).slice(2, 12)) {
@@ -151,9 +151,9 @@ const K = (me) => `${me}.kitchen`;
 export const cookDish = (db, docRef, me, id) => run(db, docRef, me, (u) => planCook(u, id),
   (p) => ({ [`${me}.farm.inv`]: p.inv, [`${K(me)}.dishes`]: p.dishes, [`${K(me)}.cooked`]: p.cooked }));
 export const eatDish = (db, docRef, me, id, today) => run(db, docRef, me, (u) => planEat(u, id, today),
-  (p) => ({ [`${K(me)}.dishes`]: p.dishes, [`${K(me)}.eat`]: p.eat, ...(p.coin ? { [`${me}.coins`]: increment(p.coin) } : {}) }));
+  (p) => ({ [`${K(me)}.dishes`]: p.dishes, [`${K(me)}.ate`]: p.ate, ...(p.coin ? { [`${me}.coins`]: increment(p.coin) } : {}) }));
 export const eatGift = (db, docRef, me, key, today) => run(db, docRef, me, (u) => planEatGift(u, key, today),
-  (p) => ({ [`${K(me)}.gifts`]: p.gifts, [`${K(me)}.geat`]: p.geat, ...(p.coin ? { [`${me}.coins`]: increment(p.coin) } : {}) }));
+  (p) => ({ [`${K(me)}.gifts`]: p.gifts, [`${K(me)}.gate`]: p.gate, ...(p.coin ? { [`${me}.coins`]: increment(p.coin) } : {}) }));
 export const giftDish = (db, docRef, me, other, id, today) => run(db, docRef, me, (u, all) => planGift(u, all[other] ?? null, me, id, today),
   (p) => ({ [`${K(me)}.dishes`]: p.dishes, [`${K(me)}.sent`]: p.sent, [`${K(other)}.gifts`]: p.gifts }));
 export const setOrder = (db, docRef, me, id) => run(db, docRef, me, (u) => planOrder(u, id), (p) => ({ [`${K(me)}.order`]: p.order }));

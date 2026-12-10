@@ -63,7 +63,7 @@ u = mk(0); r = F.planHire(u, D); ok(r.ok && r.price === 0, '첫 농부 무료');
 r = F.planHire(u, D); ok(!r.ok && r.error === 'coins' && F.hirePrice(u) === 50, '두 번째 50코인');
 u = { ...u, coins: 1000 }; for (const want of [50, 120]) { r = F.planHire(u, D); ok(r.ok && r.price === want, `고용비 ${want}`); u = apply(u, r); }
 ok(F.planHire(u, D).error === 'max', '농부 최대 3명(9칸)');
-ok(F.covered(F.farmOf(u), 5) && F.handOfPlot(5) === 1 && F.covered(F.farmOf(u), 8) && F.handOfPlot(8) === 2, '5번 칸 = 2번 농부, 8번 칸 = 3번 농부');
+ok(F.covered(F.farmOf(u), 5) && F.handOfPlot(5) === 1 && F.handOfPlot(6) === 2 && F.covered(F.farmOf(u), 8) && F.handOfPlot(8) === 2, '6번 칸 = 2번 농부, 7~9번 칸 = 3번 농부(3칸씩)');
 
 // 정산: 맡은 칸에 날마다 물 + 일당, 고용 전 날짜는 안 함
 let fu = { coins: 100, farm: { hands: [{ days: 0, from: D }], plots: [{ veg: 'cabbage', k: 'c1', at: '2026-12-09', pts: 0, last: '2026-12-09' }, { veg: 'carrot', k: 'c2', at: D, pts: 0, last: D }] } };
@@ -81,9 +81,9 @@ r = F.planTend(poor, F.addDays(D, 2)); ok(r.ok && r.worked === 1 && r.wage === 3
 // Lv4 = 하루 두 번
 const pro = { coins: 100, farm: { hands: [{ days: 12, from: '2026-01-01' }], plots: [{ veg: 'cabbage', k: 'q', at: D, pts: 0, last: D }] } };
 r = F.planTend(pro, D); ok(r.ok && r.plots[0].pts === 2 && F.handRate(F.handLevel(pro.farm.hands[0])) === 2, 'Lv4 하루 물 2번');
-// 맡지 않은 칸(5번째)은 안 함
-const unc = { coins: 100, farm: { hands: [{ days: 0, from: D }], plots: [null, null, null, null, { veg: 'carrot', k: 'u', at: D, pts: 0, last: D }] } };
-ok(F.planTend(unc, D).ok === false, '농부 1명은 1~4번 칸만');
+// 맡지 않은 칸(4번째)은 안 함 — 1.0.260부터 농부 1명 3칸
+const unc = { coins: 100, farm: { hands: [{ days: 0, from: D }], plots: [null, null, null, { veg: 'carrot', k: 'u', at: D, pts: 0, last: D }] } };
+ok(F.planTend(unc, D).ok === false, '농부 1명은 1~3번 칸만');
 // 오래 비워도 30일만
 const old = { coins: 1000, farm: { hands: [{ days: 0, from: '2026-01-01' }], plots: [{ veg: 'cabbage', k: 'o', at: '2026-10-30', pts: 0, last: '2026-11-10' }] } };
 r = F.planTend(old, D); ok(r.ok && r.worked <= F.FARM.maxScan, '최대 30일만 거슬러 정산');

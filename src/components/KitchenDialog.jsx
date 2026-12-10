@@ -153,10 +153,10 @@ export default function KitchenDialog({ open, onClose, db, docRef, me, other, my
         later(() => {
           setHamFx(null); setTable(null);
           if (!r.ok) { fail('먹지 못했어요'); return; }
-          apply({ kitchen: gift ? { gifts: r.gifts, geat: r.geat } : { dishes: r.dishes, eat: r.eat }, coins: r.coins });
+          apply({ kitchen: gift ? { gifts: r.gifts, gate: r.gate } : { dishes: r.dishes, ate: r.ate }, coins: r.coins });
           if (r.coin) { onCoin?.(r.coin); setFly({ x: P.table.x, y: P.table.y - hs, t: `+${r.coin}🪙` }); later(() => setFly(null), 1300); }
           setBubble(r.coin ? '맛있다! 💕' : '배불러… 🫃');
-          say(gift ? `${r0.emoji} ${gift.from}의 ${r0.name}! 선물 보너스 +${r.coin}코인${r.full ? ' (오늘 선물 상한)' : ''}` : r.coin ? `${r0.emoji} ${r0.name} 냠냠 +${r.coin}코인${r.full ? ' (오늘 상한까지)' : ''}` : `${r0.emoji} 오늘은 배불러서 코인은 없어요(하루 ${KITCHEN.eatCap}코인까지)`, 3400);
+          say(gift ? (r.coin ? `${r0.emoji} ${gift.from}의 ${r0.name}! 선물 보너스 +${r.coin}코인` : `${r0.emoji} 오늘은 배불러서 코인은 없어요(선물은 하루 ${KITCHEN.giftCap}접시까지)`) : r.coin ? `${r0.emoji} ${r0.name} 냠냠 +${r.coin}코인` : `${r0.emoji} 오늘은 배불러서 코인은 없어요(하루 ${KITCHEN.eatCap}접시까지)`, 3400);
           later(() => { setBubble(null); done(); }, 1100);
         }, reduce ? 200 : 1800);
       }).catch((e) => { console.error('먹기 오류:', e); setTable(null); fail('먹지 못했어요'); });
@@ -282,7 +282,7 @@ export default function KitchenDialog({ open, onClose, db, docRef, me, other, my
       )}
       <Box component="button" type="button" data-ladder onClick={leave} disabled={busy}
         sx={{ position: 'absolute', left: 6, top: H * 0.07, minHeight: 34, px: '8px', borderRadius: '10px', border: '1.5px solid #b08a5a', bgcolor: 'rgba(255,253,244,0.95)', fontFamily: font, fontSize: '0.7rem', fontWeight: 700, color: '#5a3a20', cursor: 'pointer', zIndex: 4000 }}>🪜 올라가기</Box>
-      <Box sx={{ position: 'absolute', right: 8, top: 8, px: '8px', py: '2px', borderRadius: '8px', bgcolor: '#fffdf4', border: '2px solid #b08a5a', fontFamily: jua, fontSize: '0.74rem', color: '#6b4429', zIndex: 4000 }}>😋 오늘 {KITCHEN.eatCap - eatLeft(kit, today)}/{KITCHEN.eatCap}</Box>
+      <Box sx={{ position: 'absolute', right: 8, top: 8, px: '8px', py: '2px', borderRadius: '8px', bgcolor: '#fffdf4', border: '2px solid #b08a5a', fontFamily: jua, fontSize: '0.74rem', color: '#6b4429', zIndex: 4000 }}>😋 오늘 {KITCHEN.eatCap - eatLeft(kit, today)}/{KITCHEN.eatCap}접시</Box>
     </Box>
   );
 
@@ -350,13 +350,13 @@ export default function KitchenDialog({ open, onClose, db, docRef, me, other, my
           )}
           {tab === 'dish' && (
             <Box sx={{ display: 'flex', flexDirection: 'column', gap: '7px' }}>
-              <Typography sx={{ fontFamily: font, fontSize: '0.74rem', color: 'var(--cy-muted)' }}>먹으면 요리 값만큼 코인(하루 {KITCHEN.eatCap}까지, 오늘 남은 {eatLeft(kit, today)}) · {other ?? '상대'}에게 선물하면 {other ?? '상대'}가 먹을 때 ×{KITCHEN.giftBonus} 보너스 (하루 {KITCHEN.sendMax}번, 오늘 {sentToday(kit, today)}번 보냄)</Typography>
+              <Typography sx={{ fontFamily: font, fontSize: '0.74rem', color: 'var(--cy-muted)' }}>먹으면 요리 값만큼 코인(하루 {KITCHEN.eatCap}접시까지, 오늘 {eatLeft(kit, today)}접시 남음) · {other ?? '상대'}에게 선물하면 {other ?? '상대'}가 먹을 때 ×{KITCHEN.giftBonus} 보너스 (하루 {KITCHEN.sendMax}번, 오늘 {sentToday(kit, today)}번 보냄)</Typography>
               {!dishIds.length && <Typography sx={{ fontFamily: font, fontSize: '0.84rem', color: 'var(--cy-text)', py: '12px', textAlign: 'center' }}>아직 만든 요리가 없어요. 📖 레시피에서 만들어 봐요!</Typography>}
               {dishIds.map((id) => { const r = recipeOf(id); return (
                 <Box key={id} data-dish={id} sx={{ display: 'flex', alignItems: 'center', gap: '8px', p: '8px', borderRadius: '12px', border: '1.5px solid var(--cy-line)', bgcolor: 'var(--cy-bar)' }}>
                   <Box sx={{ fontSize: 28, lineHeight: 1 }}>{r.emoji}</Box>
                   <Typography sx={{ flex: 1, fontFamily: jua, fontSize: '0.9rem', color: 'var(--cy-title)' }}>{r.name} <Box component="span" sx={{ fontFamily: font, fontSize: '0.72rem', color: 'var(--cy-muted)' }}>×{kit.dishes[id]}</Box></Typography>
-                  <Box component="button" type="button" data-eat={id} disabled={busy} onClick={() => eat(id)} sx={btn('#5cb85c', { px: '10px', fontSize: '0.8rem' })}>😋 +{Math.min(dishValue(id), eatLeft(kit, today))}</Box>
+                  <Box component="button" type="button" data-eat={id} disabled={busy} onClick={() => eat(id)} sx={btn('#5cb85c', { px: '10px', fontSize: '0.8rem' })}>😋 +{eatLeft(kit, today) ? dishValue(id) : 0}</Box>
                   {other && <Box component="button" type="button" data-gift={id} disabled={busy || sentToday(kit, today) >= KITCHEN.sendMax} onClick={() => gift(id)} sx={btn('#ff7aa8', { px: '10px', fontSize: '0.8rem' })}>🎁 선물</Box>}
                 </Box>
               ); })}
@@ -364,13 +364,13 @@ export default function KitchenDialog({ open, onClose, db, docRef, me, other, my
           )}
           {tab === 'gift' && (
             <Box sx={{ display: 'flex', flexDirection: 'column', gap: '7px' }}>
-              <Typography sx={{ fontFamily: font, fontSize: '0.74rem', color: 'var(--cy-muted)' }}>{other ?? '상대'}가 만들어 보낸 요리예요. 먹으면 요리 값 ×{KITCHEN.giftBonus} 코인(하루 {KITCHEN.giftCap}까지, 오늘 남은 {giftEatLeft(kit, today)})</Typography>
+              <Typography sx={{ fontFamily: font, fontSize: '0.74rem', color: 'var(--cy-muted)' }}>{other ?? '상대'}가 만들어 보낸 요리예요. 먹으면 요리 값 ×{KITCHEN.giftBonus} 코인(하루 {KITCHEN.giftCap}접시까지, 오늘 {giftEatLeft(kit, today)}접시 남음)</Typography>
               {!kit.gifts.length && <Typography sx={{ fontFamily: font, fontSize: '0.84rem', color: 'var(--cy-text)', py: '12px', textAlign: 'center' }}>받은 선물이 없어요 🎁</Typography>}
               {kit.gifts.map((g) => { const r = recipeOf(g.id); return (
                 <Box key={g.k} data-giftdish={g.k} sx={{ display: 'flex', alignItems: 'center', gap: '8px', p: '8px', borderRadius: '12px', border: '1.5px solid #ff7aa8', bgcolor: 'var(--cy-bar)' }}>
                   <Box sx={{ fontSize: 28, lineHeight: 1 }}>{r.emoji}</Box>
                   <Typography sx={{ flex: 1, fontFamily: jua, fontSize: '0.88rem', color: 'var(--cy-title)' }}>{r.name}<Box component="span" sx={{ display: 'block', fontFamily: font, fontSize: '0.68rem', color: 'var(--cy-muted)' }}>💌 {g.from} · {g.at.slice(5).replace('-', '/')}</Box></Typography>
-                  <Box component="button" type="button" data-eatgift={g.k} disabled={busy} onClick={() => eat(null, g)} sx={btn('#ff7aa8', { px: '10px', fontSize: '0.8rem' })}>😋 +{Math.min(giftValue(g.id), giftEatLeft(kit, today))}</Box>
+                  <Box component="button" type="button" data-eatgift={g.k} disabled={busy} onClick={() => eat(null, g)} sx={btn('#ff7aa8', { px: '10px', fontSize: '0.8rem' })}>😋 +{giftEatLeft(kit, today) ? giftValue(g.id) : 0}</Box>
                 </Box>
               ); })}
             </Box>

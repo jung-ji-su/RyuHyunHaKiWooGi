@@ -6,7 +6,7 @@
 //   - 벌레: 날마다 칸마다 정해진 확률(칸 고유값+날짜 해시 — 순수 계산). 있으면 물을 줘도 안 자라고, 사흘 두면 죽는다. 누르면 잡는다.
 //   - 앱을 닫아 둔 동안의 시간은 열 때 날짜로 계산한다(정원과 같은 방식, 주기적 쓰기 없음).
 // 창고: 채소별 개수(최대 99). 지금은 팔아서 코인(하루 상한) — 3단계 주방이 생기면 요리 재료가 된다.
-// 농부 도우미: 첫 번째는 무료로 고용, 그다음 50 → 120 → 200코인(최대 4). 한 명이 4칸을 맡는다(1번 농부 = 0~3칸, 2번 = 4~7칸…).
+// 농부 도우미: 첫 번째는 무료로 고용, 그다음 50 → 120 → 200코인(최대 4). 한 명이 3칸을 맡는다(1번 농부 = 0~2칸, 2번 = 3~5칸, 3번 = 6~8칸 — 1.0.260, 4칸이면 3번 농부가 1칸만 맡아 일당이 수익보다 컸다).
 //   - 맡은 칸에 날마다 물을 주고 벌레를 잡는다(반복 일만 — 심기·수확·뽑기는 주인이). 앱을 열 때 지난 날들을 한 번에 정산(tendFarm 트랜잭션).
 //   - 일당: 일한 날마다 농부 한 명당 FARM.wage 코인(수확 수입의 약 1/5). 코인이 모자라면 그날부터 쉰다.
 //   - 일한 날 수로 레벨이 오른다(4일마다, 최대 5) — 2레벨 밀짚모자 · 3레벨 멜빵바지 · 4레벨부터 하루 두 번 물(빨라짐) · 5레벨 황금 모자.
@@ -46,7 +46,7 @@ export const itemOf = (id) => vegOf(id) ?? goodOf(id);
 // 재료 값(요리 3단계에도 쓴다) = (씨앗값 + 물 횟수 × 3) ÷ 수확 개수(목장 물건은 정해진 값). 팔 때는 그 80%
 export const valueOf = (id) => { const v = vegOf(id); if (v) return Math.max(1, Math.round((v.price + v.need * 3) / v.yield)); return goodOf(id)?.value ?? 0; };
 export const sellOf = (id) => Math.max(1, Math.round(valueOf(id) * 0.8));
-export const FARM = { plots: 9, cols: 3, seedMax: 30, invMax: 99, dryDays: 2, deadDays: 4, pestDead: 3, perHand: 4, maxHands: 3, wage: 3, sellCap: 80, maxScan: 30 };
+export const FARM = { plots: 9, cols: 3, seedMax: 30, invMax: 99, dryDays: 2, deadDays: 4, pestDead: 3, perHand: 3, maxHands: 3, wage: 3, sellCap: 80, maxScan: 30 };
 export const HIRE = [0, 50, 120];   // n번째 농부 고용비
 export const PEST_P = 0.12;
 export const VSTAGES = ['씨앗', '싹', '자라는 중', '다 익음'];
