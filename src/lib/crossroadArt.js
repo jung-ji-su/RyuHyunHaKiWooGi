@@ -248,19 +248,74 @@ const BEAST = {
   fox: { b: '#f08a3c', d: '#c0611a', l: '#fff3e6', ear: '#3a2618', tail: true },
   rabbit: { b: '#f4efe8', d: '#cfc6ba', l: '#ffffff', ear: '#f7b5c4', long: true },
   cat: { b: '#9a9aa6', d: '#6f6f7c', l: '#d6d6de', ear: '#f7b5c4', stripes: true },
+  squirrel: { b: '#c9783a', d: '#8a4f22', l: '#f6dcb8', ear: '#8a4f22', bush: true },
+  deer: { b: '#c08a5a', d: '#7a5232', l: '#f6e6cf', ear: '#7a5232', tall: true, spots: true },
+  hedgehog: { b: '#b89a7a', d: '#6b5038', l: '#f3e4cf', ear: '#6b5038', spiky: true },
+  raccoon: { b: '#8f8a86', d: '#3f3a38', l: '#d9d4cf', ear: '#3f3a38', mask: true, ringed: true },
 };
 export const visitorSprite = (id, f = 0) => pixUrl(`rvis:${id}:${f % 2}`, () => {
-  const s = new S(22, 16), c = BEAST[id] ?? BEAST.cat, up = f % 2;
-  s.ell(12, 10, 6.5, 3.6, c.b).ell(12, 11.5, 4.5, 1.8, c.l);
-  if (c.tail) s.ell(19.5, 8, 3.2, 2.2, c.b).px([[21, 7], [21, 8], [20, 6]], c.l);
+  const s = new S(22, 16), up = f % 2;
+  if (id === 'owl') {   // 부엉이: 서서 뒤뚱(앞모습에 가깝게)
+    const b = '#8a6440', d = '#5f4228', l = '#e9d6b0';
+    s.ell(11, 9 - up * 0.5, 5.5, 6, b).ell(11, 11, 3.6, 3.6, l).px([[10, 10], [12, 11], [10, 12]], d);
+    s.px([[6, 2], [7, 3], [16, 2], [15, 3]], b).ell(9, 6, 2, 2, '#fff6e6').ell(13, 6, 2, 2, '#fff6e6').set(9, 6, '#1b1412').set(13, 6, '#1b1412').set(11, 8, '#f0b91c');
+    s.ell(5.5, 10, 1.6, 3.2, d).ell(16.5, 10, 1.6, 3.2, d);
+    s.px(up ? [[9, 15], [10, 15], [13, 14], [14, 14]] : [[9, 14], [10, 14], [13, 15], [14, 15]], '#f0b91c');
+    return s.outline(INK);
+  }
+  const c = BEAST[id] ?? BEAST.cat, ly = c.tall ? 2 : 0;   // tall = 다리가 긴 아기 사슴(몸을 위로 올림)
+  s.ell(12, 10 - ly, 6.5, 3.6, c.b).ell(12, 11.5 - ly, 4.5, 1.8, c.l);
+  if (c.bush) s.ell(19, 6, 3, 4.5, c.b).ell(19.5, 5, 1.6, 2.5, c.l);   // 다람쥐 꼬리(위로 둥글게)
+  else if (c.ringed) { s.ell(19.5, 9, 3, 1.8, c.b); s.px([[18, 8], [18, 9], [20, 8], [20, 9]], c.d); }   // 너구리 줄무늬 꼬리
+  else if (c.spiky) { for (let x = 7; x < 19; x += 2) s.set(x, 5, c.d).set(x + 1, 6, c.d); s.ell(12, 8, 6, 2.6, c.d); }   // 고슴도치 가시
+  else if (c.tail) s.ell(19.5, 8, 3.2, 2.2, c.b).px([[21, 7], [21, 8], [20, 6]], c.l);
   else if (c.long) s.ell(19, 9, 1.8, 1.8, c.l);
+  else if (c.tall) s.px([[18, 7], [19, 7]], c.l);
   else s.line(18, 10, 21, 5, c.b).set(21, 4, c.d);
   if (c.stripes) s.px([[10, 7], [10, 8], [13, 7], [13, 8], [16, 8]], c.d);
-  s.ell(5.5, 7, 3.8, 3.4, c.b).ell(4.2, 8.6, 2.2, 1.4, c.l);
-  if (c.long) { s.rect(4, 0, 2, 5, c.b).rect(7, 0, 2, 5, c.b).set(4, 1, c.ear).set(7, 1, c.ear); } else { s.px([[3, 3], [3, 2], [4, 3]], c.b).px([[7, 3], [7, 2], [8, 3]], c.b).set(3, 2, c.ear).set(7, 2, c.ear); }
-  s.set(4, 6, '#1b1412').set(2, 8, '#3a2618');
+  if (c.spots) s.px([[10, 6], [13, 7], [15, 6], [11, 8]], c.l);
+  const hy = 7 - ly;
+  s.ell(5.5, hy, 3.8, 3.4, c.b).ell(4.2, hy + 1.6, 2.2, 1.4, c.l);
+  if (c.mask) s.rect(3, hy - 1, 5, 2, c.d).set(4, hy - 1, '#ffffff');
+  if (c.long) { s.rect(4, 0, 2, 5, c.b).rect(7, 0, 2, 5, c.b).set(4, 1, c.ear).set(7, 1, c.ear); }
+  else { s.px([[3, hy - 4], [3, hy - 5], [4, hy - 4]], c.b).px([[7, hy - 4], [7, hy - 5], [8, hy - 4]], c.b).set(3, hy - 5, c.ear).set(7, hy - 5, c.ear); }
+  s.set(4, hy - 1, '#1b1412').set(2, hy + 1, '#3a2618');
   const legs = up ? [[8, 13], [10, 14], [14, 14], [16, 13]] : [[7, 14], [10, 13], [14, 13], [17, 14]];
-  for (const [x, y] of legs) s.rect(x, 12, 1, y - 11, c.d);
+  for (const [x, y] of legs) s.rect(x, 12 - ly - (c.tall ? 1 : 0), 1, y - 11 + ly + (c.tall ? 1 : 0), c.d);
   return s.outline(INK);
 });
 export const heartSprite = () => pixUrl('rheart', () => { const s = new S(7, 6); s.px([[1, 0], [2, 0], [4, 0], [5, 0]], '#ff6f96').rect(0, 1, 7, 2, '#ff6f96').rect(1, 3, 5, 1, '#ff6f96').rect(2, 4, 3, 1, '#ff6f96').set(3, 5, '#ff6f96').set(1, 1, '#ffd0dc'); return s.outline(INK); });
+
+// 이장님 22×28 — 흰 눈썹·수염, 둥근 안경, 중절모, 지팡이. frame 0/1(지팡이 톡톡)
+export const chiefSprite = (f = 0) => pixUrl(`rchief:${f % 2}`, () => {
+  const s = new S(22, 28), fur = '#e9c79a', furD = '#c9a070', belly = '#fff3e0';
+  s.ell(10, 19, 7, 7.5, '#6b8f5a').rect(4, 19, 13, 1, '#5a7a4a').ell(10, 22, 4, 3.5, belly);   // 조끼
+  s.ell(10, 11, 6.5, 5.6, fur).ell(10, 13.5, 4, 2.8, belly);
+  s.ell(4.5, 7.5, 1.8, 1.8, furD).ell(15.5, 7.5, 1.8, 1.8, furD);
+  s.rect(2, 6, 17, 1, '#4a3a5a').rect(5, 1, 11, 5, '#5a4a6a').rect(5, 4, 11, 1, '#d8574a');   // 모자
+  s.ell(7.5, 11, 1.8, 1.8, '#3a2618').ell(12.5, 11, 1.8, 1.8, '#3a2618').set(7.5, 11, '#fff6e6').set(12.5, 11, '#fff6e6').set(10, 11, '#3a2618');   // 안경
+  s.px([[6, 9], [7, 9], [8, 9], [12, 9], [13, 9], [14, 9]], '#ffffff');   // 흰 눈썹
+  s.px([[8, 14], [9, 15], [10, 15], [11, 15], [12, 14], [7, 15], [13, 15]], '#ffffff').set(10, 13, '#f29aa8');   // 수염·코
+  s.ell(7, 26.5, 2.2, 1, furD).ell(13, 26.5, 2.2, 1, furD);
+  const cy = f % 2 ? 1 : 0;
+  s.rect(19, 13 + cy, 1, 14 - cy, '#8a5a32').rect(17, 13 + cy, 3, 1, '#8a5a32').ell(17, 18, 1.6, 1.6, fur);   // 지팡이와 손
+  return s.outline(INK);
+});
+// 말풍선 9×9 — '!'(부탁 있음) · 'box'(다 했음, 상자)
+export const bubbleSprite = (kind = '!') => pixUrl(`rbub:${kind}`, () => {
+  const s = new S(11, 11);
+  s.rect(0, 0, 11, 8, '#ffffff').set(4, 8, '#ffffff').set(5, 8, '#ffffff').set(4, 9, '#ffffff');
+  if (kind === '!') s.rect(5, 1, 1, 4, '#d8574a').set(5, 6, '#d8574a');
+  else s.rect(2, 3, 7, 4, '#e8584a').rect(2, 2, 7, 1, '#ff8a7a').rect(5, 2, 1, 5, '#ffd84a');
+  return s.outline(INK);
+});
+// 선물 상자 13×12, open = 뚜껑 열림
+export const boxSprite = (open = false) => pixUrl(`rbox:${open ? 1 : 0}`, () => {
+  const s = new S(13, 12);
+  s.rect(1, 5, 11, 7, '#e8584a').rect(1, 5, 11, 1, '#c8263a').rect(6, 5, 1, 7, '#ffd84a');
+  if (open) s.rect(0, 0, 13, 2, '#ff8a7a').rect(6, 0, 1, 2, '#ffd84a').line(2, 2, 4, 4, '#ffd84a');
+  else s.rect(0, 2, 13, 3, '#ff8a7a').rect(6, 2, 1, 3, '#ffd84a').px([[4, 1], [5, 0], [7, 0], [8, 1]], '#ffd84a');
+  return s.outline(INK);
+});
+// 달 15×15(초승달 느낌) · 별 3×3
+export const moonSprite = () => pixUrl('rmoon', () => { const s = new S(15, 15); s.ell(7.5, 7.5, 6.5, 6.5, '#fff3b8').ell(7.5, 7.5, 6.5, 6.5, '#fff3b8'); s.ell(10.5, 5.5, 5, 5, 0); s.px([[5, 9], [4, 7], [6, 11]], '#efd98a'); return s; });

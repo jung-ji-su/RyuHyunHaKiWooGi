@@ -1,15 +1,17 @@
 // 농장 갈림길(2026-12-10, 1.0.265) — 화면 전체 높이를 장면으로 쓴다(제목·코인·집으로는 하늘 위에 얹음).
 // 이동은 표지판 판자로만: 꽃밭 = 왼쪽, 텃밭 = 오른쪽 위, 목장 = 오른쪽 아래. 판자를 누르면 햄찌가 그 길로 걸어가다 동그랗게 닫히며 넘어간다(1초 안팎).
 // 허브: 떠돌이 상인(수레) · 길 위 줍기(반짝) · 우체통 배달 의뢰 · 판자 알림 깃발 · 길손(여우·토끼·고양이) · 이스터에그(기둥 연타 = 빙글, 허수아비, 풍차).
+// 2단계(1.0.266): 이장님 하루 부탁(다 하면 코인 + 선물 상자) · 낮밤(한국 시간, 화면 위에 색을 곱해 물들이고 해/달·별·반딧불·창 불빛은 그 위에) · 시간대별 길손(밤 손님) → 방문객 도감.
 // 규칙·저장은 lib/crossroad.js, 그림은 lib/crossroadArt.js. 위치는 left/top px, 움직이는 장식은 CSS 애니메이션(움직임 줄이기면 멈춤).
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Box } from '@mui/material';
-import { GEO, roadBg, cloudSprite, sunSprite, bladesSprite, birdSprite, butterflySprite, tuftSprite, postSprite, boardSprite, iconSprite, flagSprite, mailboxSprite, letterSprite, scarecrowSprite, cartSprite, merchantSprite, pickSprite, visitorSprite, heartSprite } from '../lib/crossroadArt';
-import { ROAD, PICKS, VISITORS, roadOf, merchantOf, dealName, orderOf, orderDone, itemName, flagsOf, buyDeal, pickUp, takeGift, deliver, patchOf } from '../lib/crossroad';
+import { GEO, roadBg, cloudSprite, sunSprite, moonSprite, chiefSprite, bubbleSprite, boxSprite, bladesSprite, birdSprite, butterflySprite, tuftSprite, postSprite, boardSprite, iconSprite, flagSprite, mailboxSprite, letterSprite, scarecrowSprite, cartSprite, merchantSprite, pickSprite, visitorSprite, heartSprite } from '../lib/crossroadArt';
+import { ROAD, PICKS, visitorFor, visitorOf, questOf, finishQuest, roadOf, merchantOf, dealName, orderOf, orderDone, itemName, flagsOf, buyDeal, pickUp, takeGift, deliver, patchOf } from '../lib/crossroad';
 import { farmOf } from '../lib/farm';
 import { cropIcon, vegSprite } from '../lib/farmSprites';
 import { seedOf } from '../lib/garden';
 import useActFrame from '../hooks/useActFrame';
+import { todOf } from '../lib/daylight';
 import useBuyConfirm from './BuyConfirm';
 
 const jua = "'Jua',sans-serif";
@@ -30,11 +32,18 @@ const KF = {
   '@keyframes crFlut': { '0%': { transform: 'translate(0,0)' }, '25%': { transform: 'translate(28px,-18px)' }, '50%': { transform: 'translate(6px,-34px)' }, '75%': { transform: 'translate(-22px,-12px)' }, '100%': { transform: 'translate(0,0)' } },
   '@keyframes crIn': { from: { width: 0, height: 0 }, to: { width: 'var(--ir)', height: 'var(--ir)' } },
   '@keyframes crOut': { from: { width: 'var(--ir)', height: 'var(--ir)' }, to: { width: 0, height: 0 } },
+  '@keyframes crTwinkle': { '0%,100%': { opacity: 0.25 }, '50%': { opacity: 1 } },
+  '@keyframes crFly': { '0%,100%': { transform: 'translate(0,0)', opacity: 0.2 }, '30%': { opacity: 1 }, '50%': { transform: 'translate(14px,-10px)', opacity: 0.9 }, '80%': { transform: 'translate(-6px,-18px)', opacity: 0.3 } },
+  '@keyframes crOpen': { '0%': { transform: 'translateY(0) scale(.6)' }, '40%': { transform: 'translateY(-26px) scale(1.15)' }, '100%': { transform: 'translateY(-20px) scale(1)' } },
   '@keyframes crPop': { '0%': { transform: 'translate(-50%,0) scale(.5)', opacity: 0 }, '70%': { transform: 'translate(-50%,0) scale(1.05)', opacity: 1 }, '100%': { transform: 'translate(-50%,0) scale(1)', opacity: 1 } },
 };
 const lerp = (a, b, t) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
 const now = () => Date.now();
 let uid = 0;
+// 낮밤 물들이기(곱하기) — 낮은 그대로
+const TINT = { morning: ['#ffe8cc', 0.55], evening: ['#ffaa80', 0.5], night: ['#33438a', 0.88] };
+const STARS = [[0.08, 0.08], [0.22, 0.13], [0.36, 0.07], [0.47, 0.17], [0.58, 0.1], [0.68, 0.19], [0.92, 0.07], [0.14, 0.21], [0.4, 0.24], [0.96, 0.2], [0.3, 0.17], [0.62, 0.05]];
+const FLIES = [[0.12, 0.8], [0.3, 0.83], [0.24, 0.92], [0.55, 0.78], [0.9, 0.6], [0.08, 0.6], [0.44, 0.55], [0.7, 0.92]];
 const PICK_SPOTS = [[0.33, 0.636], [0.2, 0.615], [0.67, 0.555], [0.75, 0.508], [0.63, 0.755], [0.72, 0.8], [0.55, 0.668], [0.42, 0.642]];
 
 export default function CrossroadView({ W, H, db, docRef, me, myData, today, hamster, coins, onPatch, onCoin, onGo, onHome, reduce = false }) {
@@ -42,19 +51,22 @@ export default function CrossroadView({ W, H, db, docRef, me, myData, today, ham
   const [busy, setBusy] = useState(false), [sheet, setSheet] = useState(null), [floats, setFloats] = useState([]), [iris, setIris] = useState('in');
   const [drop, setDrop] = useState(null), [vis, setVis] = useState(null), [visPos, setVisPos] = useState(null), [tick, setTick] = useState(0);
   const [wig, setWig] = useState(null), [twirl, setTwirl] = useState(false), [scare, setScare] = useState(0), [crow, setCrow] = useState(false), [millFast, setMillFast] = useState(false);
+  const [tod, setTod] = useState(() => todOf()), [gbox, setGbox] = useState(null);
   const [confirmBuy, buyAsk] = useBuyConfirm(coins);
-  const timers = useRef([]), busyRef = useRef(false), hamRef = useRef(null), taps = useRef({ post: [], scare: [] }), visRef = useRef(null), dropRef = useRef(null), mdRef = useRef(myData), sheetRef = useRef(null);
-  useEffect(() => { hamRef.current = ham; visRef.current = vis; dropRef.current = drop; mdRef.current = myData; sheetRef.current = sheet; });
+  const timers = useRef([]), busyRef = useRef(false), hamRef = useRef(null), taps = useRef({ post: [], scare: [] }), visRef = useRef(null), dropRef = useRef(null), mdRef = useRef(myData), sheetRef = useRef(null), todRef = useRef(tod);
+  useEffect(() => { hamRef.current = ham; visRef.current = vis; dropRef.current = drop; mdRef.current = myData; sheetRef.current = sheet; todRef.current = tod; });
   const later = (fn, ms) => { const id = setTimeout(fn, ms); timers.current.push(id); return id; };
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
   useEffect(() => { if (reduce) return undefined; const id = setInterval(() => { if (!document.hidden) setTick((t) => t + 1); }, 320); return () => clearInterval(id); }, [reduce]);
 
+  useEffect(() => { const id = setInterval(() => setTod(todOf()), 60000); return () => clearInterval(id); }, []);
   const P = (fx, fy) => ({ x: fx * W, y: fy * H });
   const C = P(GEO.C.x, GEO.C.y), home = useMemo(() => ({ x: W * 0.39, y: H * 0.7 }), [W, H]);
   const k = W / 134;   // 배경 도트 한 칸 = k px
   const road = roadOf(myData, today), merchant = useMemo(() => merchantOf(myData, today), [myData, today]);
   const order = useMemo(() => orderOf(myData, me, today), [myData, me, today]), done = orderDone(myData, today);
   const flags = useMemo(() => flagsOf(myData, today), [myData, today]);
+  const quest = questOf(myData, me, today), night = tod === 'night', dusk = tod === 'evening';
   const inv = farmOf(myData).inv;
 
   useEffect(() => { if (W && !busyRef.current) { setDur(0); setHam(home); } }, [W, home]);
@@ -143,7 +155,7 @@ export default function CrossroadView({ W, H, db, docRef, me, myData, today, ham
       const pts = [...[...GEO.paths[a]].reverse().slice(0, -1), ...GEO.paths[b]].map(([x, y]) => P(x, y + 0.012));
       const segs = []; let t = 0;
       for (let i = 0; i < pts.length - 1; i++) { const d = Math.hypot(pts[i + 1].x - pts[i].x, pts[i + 1].y - pts[i].y) * 14; segs.push({ a: pts[i], b: pts[i + 1], t0: t, d }); t += d; }
-      const v = { id: VISITORS[Math.floor(Math.random() * VISITORS.length)].id, key: now(), segs, total: t, start: now() };
+      const v = { id: visitorFor(todRef.current), key: now(), segs, total: t, start: now() };
       setVis(v);
     }, 1000);
     return () => clearInterval(id);
@@ -163,8 +175,14 @@ export default function CrossroadView({ W, H, db, docRef, me, myData, today, ham
     const v = visRef.current; if (!v || v.stop) return;
     const at = visAt(v, now()), stopAt = now();
     setVis({ ...v, stop: true }); setVisPos({ ...at, dur: 0 });
-    if (!v.gave && roadOf(mdRef.current, today).gift < ROAD.giftCap) {
-      takeGift(db, docRef, me, v.id, today).then((r) => { if (r.ok) { applyR(r); float(at.x, at.y - 46, gotText(r.got)); } }).catch((e) => console.error('길손 선물 오류:', e));
+    const rd = roadOf(mdRef.current, today);
+    if (!v.gave && (rd.gift < ROAD.giftCap || !rd.met.includes(v.id))) {
+      takeGift(db, docRef, me, v.id, today).then((r) => {
+        if (!r.ok) return;
+        applyR(r);
+        if (r.got) float(at.x, at.y - 46, gotText(r.got));
+        if (r.first) later(() => float(at.x, at.y - 72, `📖 ${visitorOf(v.id)?.name} NEW`), r.got ? 350 : 0);
+      }).catch((e) => console.error('길손 선물 오류:', e));
     }
     later(() => setVis((o) => (o && o.key === v.key ? { ...o, stop: false, gave: true, paused: (o.paused ?? 0) + (now() - stopAt) } : o)), 1500);
   };
@@ -184,6 +202,18 @@ export default function CrossroadView({ W, H, db, docRef, me, myData, today, ham
       float(mail.x, mail.y - mailH - 10, `🪙 +${r.coin} · ⭐ +${r.order.xp}`); unlock();
     }).catch((e) => { console.error('배달 오류:', e); unlock(); });
   };
+  const doQuest = () => {
+    if (busyRef.current) return;
+    lock();
+    finishQuest(db, docRef, me, today).then((r) => {
+      if (!r.ok) { unlock(); return; }
+      applyR(r); setSheet(null);
+      const at = { x: chief.x, y: chief.y - chH - 6 };
+      setGbox({ ...at, open: false }); setHop(true); later(() => setHop(false), 500);
+      later(() => { setGbox({ ...at, open: true }); float(at.x, at.y - 40, `🪙 +${r.coin}`); later(() => float(at.x, at.y - 66, gotText(r.box)), 300); }, 650);
+      later(() => { setGbox(null); unlock(); }, 2300);
+    }).catch((e) => { console.error('이장님 부탁 오류:', e); unlock(); });
+  };
   const doBuy = (d) => confirmBuy(`${dealName(d)} ×${d.n}`, d.price, () => {
     buyDeal(db, docRef, me, d.id, today).then((r) => { if (r.ok) { applyR(r); float(cart.x + cartW / 2, cart.y - cartH, `${gotText(r.deal.kind === 'veg' ? { kind: 'veg', item: r.deal.item, n: r.deal.n } : r.deal.kind === 'flower' ? { kind: 'flower', item: r.deal.item, n: r.deal.n } : { kind: 'feed', n: r.deal.n })}`); } else if (r.error === 'coins') float(cart.x + cartW / 2, cart.y - cartH, '🪙 부족'); else if (r.error === 'full') float(cart.x + cartW / 2, cart.y - cartH, '가득 찼어요'); }).catch((e) => console.error('상인 오류:', e));
   });
@@ -197,6 +227,7 @@ export default function CrossroadView({ W, H, db, docRef, me, myData, today, ham
     { to: 'ranch', name: '목장', dir: 'right', y: postY + postH * 0.4, rot: 26 },
   ];
   const mail = P(0.25, 0.745), mailW = Math.round(16 * k * 0.9), mailH = Math.round(22 * k * 0.9);
+  const chief = P(0.79, 0.705), chW = Math.round(22 * k * 0.85), chH = Math.round(28 * k * 0.85);
   const cartW = Math.round(34 * k * 0.85), cartH = Math.round(26 * k * 0.85), cart = P(0.4, 0.885);
   const scareAt = P(0.9, 0.435), scW = Math.round(18 * k * 0.8), scH = Math.round(28 * k * 0.8);
   const hub = P(0.17, 0.255 - 1.5 / 291), blade = Math.round(25 * k);
@@ -215,9 +246,9 @@ export default function CrossroadView({ W, H, db, docRef, me, myData, today, ham
     <Box data-farm-scene="sign" sx={{ position: 'relative', width: W, height: H, overflow: 'hidden', bgcolor: '#8fd06c', ...KF }}>
       {bg && <Box component="img" src={bg} alt="" sx={{ ...PIX, position: 'absolute', left: 0, top: 0, width: W, height: H }} />}
       {/* 하늘: 해 · 구름 · 새 */}
-      <Box component="img" src={sunSprite()} alt="" sx={{ ...PIX, position: 'absolute', left: W * 0.8, top: H * 0.12, width: 17 * k, height: 17 * k, animation: anim('crBob 4s ease-in-out infinite') }} />
+      {!night && (() => { const [sx, sy, sc] = tod === 'morning' ? [0.3, 0.155, 1] : dusk ? [0.84, 0.215, 1.25] : [0.8, 0.12, 1]; return <Box component="img" src={sunSprite()} alt="" sx={{ ...PIX, position: 'absolute', left: W * sx, top: H * sy, width: 17 * k * sc, height: 17 * k * sc, filter: dusk ? 'saturate(1.6) hue-rotate(-28deg)' : 'none', animation: anim('crBob 4s ease-in-out infinite') }} />; })()}
       {[[0, 0.1, 95, -20], [1, 0.165, 120, -70], [2, 0.215, 80, -45]].map(([v, y, s, d]) => (
-        <Box key={v} component="img" src={cloudSprite(v)} alt="" sx={{ ...PIX, position: 'absolute', left: 0, top: H * y, width: 30 * k * (v === 1 ? 0.8 : 1), height: 11 * k * (v === 1 ? 0.8 : 1), opacity: 0.95, animation: anim(`crDrift ${s}s linear ${d}s infinite`) }} />
+        <Box key={v} component="img" src={cloudSprite(v)} alt="" sx={{ ...PIX, position: 'absolute', left: 0, top: H * y, width: 30 * k * (v === 1 ? 0.8 : 1), height: 11 * k * (v === 1 ? 0.8 : 1), opacity: night ? 0.45 : 0.95, animation: anim(`crDrift ${s}s linear ${d}s infinite`) }} />
       ))}
       {!reduce && (
         <Box sx={{ position: 'absolute', left: 0, top: H * 0.19, animation: 'crBirds 16s linear 3s infinite', zIndex: 1 }}>
@@ -283,6 +314,17 @@ export default function CrossroadView({ W, H, db, docRef, me, myData, today, ham
         <Box component="img" src={mailboxSprite(!done)} alt="" sx={{ ...PIX, position: 'absolute', left: 10, bottom: 0, width: mailW, height: mailH, transformOrigin: '50% 100%', animation: wig === 'mail' ? anim('crWiggle .5s') : 'none' }} />
         {!done && <Box component="img" src={letterSprite()} alt="" sx={{ ...PIX, position: 'absolute', left: 10 + mailW * 0.22, top: 0, width: 9 * k * 0.8, height: 7 * k * 0.8, animation: anim('crBob 1.1s ease-in-out infinite') }} />}
       </Box>
+      {/* 이장님(하루 부탁) */}
+      <Box component="button" type="button" data-chief onClick={() => openAt('chief', { x: chief.x - chW * 0.95, y: chief.y + 2 })} aria-label="이장님" sx={{ ...tapBtn, left: chief.x - chW / 2 - 8, top: chief.y - chH - 26, width: chW + 16, height: chH + 26, zIndex: zOf(chief.y) }}>
+        <Box component="img" src={chiefSprite(tick % 4 < 2 ? 0 : 1)} alt="" sx={{ ...PIX, position: 'absolute', left: 8, bottom: 0, width: chW, height: chH, transform: 'scaleX(-1)' }} />
+        {!quest.done && <Box component="img" src={bubbleSprite(quest.ready ? 'box' : '!')} alt="" data-bubble={quest.ready ? 'box' : '!'} sx={{ ...PIX, position: 'absolute', left: 8 + chW * 0.55, top: 0, width: 11 * k * 0.75, height: 11 * k * 0.75, animation: anim('crBob 1.2s ease-in-out infinite') }} />}
+      </Box>
+      {gbox && (
+        <Box sx={{ position: 'absolute', left: gbox.x - 13 * k * 0.5, top: gbox.y - 12 * k, width: 13 * k, height: 12 * k, zIndex: 8950, pointerEvents: 'none', animation: anim('crOpen .6s ease-out forwards') }}>
+          <Box component="img" src={boxSprite(gbox.open)} alt="" sx={{ ...PIX, width: '100%', height: '100%' }} />
+          {gbox.open && <Box sx={{ position: 'absolute', left: '50%', top: -14, translate: '-50% 0', fontSize: 18, animation: anim('crSpark .8s ease-in-out infinite') }}>✨</Box>}
+        </Box>
+      )}
       {/* 줍는 물건 */}
       {drop && !drop.taken && (
         <Box component="button" type="button" data-drop={drop.kind} onClick={takeDrop} sx={{ ...tapBtn, left: drop.x - 22, top: drop.y - 34, width: 44, height: 44, zIndex: zOf(drop.y), animation: anim('crBlink .5s steps(2) 8s infinite') }}>
@@ -306,6 +348,17 @@ export default function CrossroadView({ W, H, db, docRef, me, myData, today, ham
           <Box sx={{ width: '100%', height: '100%', animation: hop ? anim('crHop .45s ease-out') : 'none' }}>
             <Box component="img" src={hamUrl} alt="" sx={{ ...PIX, width: '100%', height: '100%', transform: flip ? 'scaleX(-1)' : 'none' }} />
           </Box>
+        </Box>
+      )}
+      {/* 낮밤: 장면 위에 색을 곱하고, 빛나는 것(달·별·반딧불·창·표지판 등불)은 그 위에 */}
+      {TINT[tod] && <Box aria-hidden sx={{ position: 'absolute', inset: 0, bgcolor: TINT[tod][0], opacity: TINT[tod][1], mixBlendMode: 'multiply', zIndex: 8000, pointerEvents: 'none', transition: 'opacity 2s' }} />}
+      {(night || dusk) && (
+        <Box aria-hidden sx={{ position: 'absolute', inset: 0, zIndex: 8010, pointerEvents: 'none' }}>
+          {night && <Box component="img" src={moonSprite()} alt="" sx={{ ...PIX, position: 'absolute', left: W * 0.78, top: H * 0.115, width: 15 * k, height: 15 * k, filter: 'drop-shadow(0 0 10px rgba(255,240,170,.7))' }} />}
+          {night && STARS.map(([x, y], i) => <Box key={i} sx={{ position: 'absolute', left: W * x, top: H * y, width: i % 3 ? 3 : 4, height: i % 3 ? 3 : 4, bgcolor: '#fff7d6', boxShadow: '0 0 4px #fff7d6', animation: anim(`crTwinkle ${1.6 + (i % 4) * 0.5}s ease-in-out ${i * 0.3}s infinite`) }} />)}
+          {FLIES.slice(0, night ? 8 : 4).map(([x, y], i) => <Box key={i} sx={{ position: 'absolute', left: W * x, top: H * y, width: 4, height: 4, borderRadius: '50%', bgcolor: '#f6ff9a', boxShadow: '0 0 6px 2px rgba(230,255,120,.8)', animation: anim(`crFly ${3 + (i % 3)}s ease-in-out ${i * 0.45}s infinite`) }} />)}
+          {[0, 1].map((j) => <Box key={j} sx={{ position: 'absolute', left: (Math.round(0.79 * gw) + (j ? Math.round(gw * 0.21) - 7 : 3)) * (W / gw), top: (Math.round(0.765 * gh) + 3) * (H / gh), width: 4 * (W / gw), height: 3 * (H / gh), bgcolor: '#ffd56a', boxShadow: '0 0 12px 4px rgba(255,200,90,.55)' }} />)}
+          <Box sx={{ position: 'absolute', left: C.x - W * 0.3, top: C.y - postH * 0.95 - W * 0.3, width: W * 0.6, height: W * 0.6, borderRadius: '50%', background: 'radial-gradient(circle, rgba(255,214,140,.5) 0%, rgba(255,214,140,.18) 45%, rgba(255,214,140,0) 70%)', mixBlendMode: 'screen' }} />
         </Box>
       )}
       {floats.map((f) => <Box key={f.id} sx={{ position: 'absolute', left: f.x, top: f.y, translate: '-50% 0', whiteSpace: 'nowrap', zIndex: 9000, pointerEvents: 'none', fontFamily: jua, fontSize: '1rem', color: '#fff', WebkitTextStroke: '0.6px #3a2618', textShadow: '0 2px 0 #3a2618', animation: 'crUp 1.3s ease-out forwards' }}>{f.text}</Box>)}
@@ -341,6 +394,20 @@ export default function CrossroadView({ W, H, db, docRef, me, myData, today, ham
                   </Box>
                 </Box>
                 <Box component="button" type="button" data-deliver disabled={busy || (inv[order.id] ?? 0) < order.n} onClick={doDeliver} sx={{ minWidth: 74, minHeight: 48, borderRadius: '12px', border: 'none', bgcolor: '#5cb85c', color: '#fff', fontFamily: jua, fontSize: '0.95rem', cursor: 'pointer', boxShadow: '0 3px 0 #3e8e41', '&:disabled': { bgcolor: '#c9c2b6', boxShadow: '0 3px 0 #a89f92', cursor: 'default' } }}>배달하기</Box>
+              </Box>
+            )}
+            {sheet === 'chief' && (
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                <Box component="img" src={chiefSprite(0)} alt="" sx={{ ...PIX, width: 50, height: 64, flexShrink: 0 }} />
+                <Box sx={{ flex: 1, minWidth: 0 }}>
+                  <Box sx={{ fontFamily: jua, fontSize: '1.05rem', color: '#5a3416' }}>{quest.emoji} {quest.name} {quest.have}/{quest.n}</Box>
+                  <Box sx={{ mt: '4px', height: 8, borderRadius: '4px', bgcolor: '#ecdcc0', overflow: 'hidden' }}><Box sx={{ width: `${(quest.have / quest.n) * 100}%`, height: '100%', bgcolor: quest.ready ? '#5cb85c' : '#f0b91c', transition: 'width .4s' }} /></Box>
+                  <Box sx={{ mt: '6px', display: 'flex', alignItems: 'center', gap: '6px', fontFamily: jua, fontSize: '0.85rem' }}>
+                    <Box sx={{ px: '7px', borderRadius: '8px', bgcolor: '#fff1c2', color: '#9a6a00' }}>🪙 6</Box>
+                    <Box component="img" src={boxSprite(false)} alt="" sx={{ ...PIX, width: 22, height: 20 }} />
+                  </Box>
+                </Box>
+                <Box component="button" type="button" data-quest disabled={busy || !quest.ready || quest.done} onClick={doQuest} sx={{ minWidth: 70, minHeight: 48, borderRadius: '12px', border: 'none', bgcolor: quest.done ? '#c9c2b6' : '#5cb85c', color: '#fff', fontFamily: jua, fontSize: '0.95rem', cursor: 'pointer', '&:disabled': { bgcolor: '#c9c2b6', cursor: 'default' } }}>{quest.done ? '✓' : '받기'}</Box>
               </Box>
             )}
             {sheet === 'merchant' && merchant && (

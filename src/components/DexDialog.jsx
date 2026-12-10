@@ -13,6 +13,8 @@ import { vegOf } from '../lib/farm';
 import { animalOf } from '../lib/ranch';
 import { recipeOf } from '../lib/kitchen';
 import { vegSprite, animalSprite } from '../lib/farmSprites';
+import { visitorOf } from '../lib/crossroad';
+import { visitorSprite } from '../lib/crossroadArt';
 
 const font = "'Noto Sans KR',sans-serif", jua = "'Jua',sans-serif";
 // 털색 이름 → 견본 색
@@ -53,6 +55,7 @@ export default function DexDialog({ open, onClose, me, partner, stageName = '햄
     if (cat === 'veg') { const v = vegOf(id); return <Cell key={id} found={f} label={v?.name}><Box component="img" src={vegSprite(id, 3)} alt="" sx={{ width: 33, height: 44, imageRendering: 'pixelated' }} /></Cell>; }
     if (cat === 'animal') { const a = animalOf(id); return <Cell key={id} found={f} label={a?.name}><Box component="img" src={animalSprite(id, true)} alt="" sx={{ width: 50, height: 40, imageRendering: 'pixelated' }} /></Cell>; }
     if (cat === 'dish') { const r = recipeOf(id); return <Cell key={id} found={f} label={r?.name}><Box sx={{ fontSize: '1.9rem' }}>{r?.emoji}</Box></Cell>; }
+    if (cat === 'visitor') return <Cell key={id} found={f} label={visitorOf(id)?.name}><Box component="img" src={visitorSprite(id, 0)} alt="" sx={{ width: 50, height: 36, imageRendering: 'pixelated' }} /></Cell>;
     if (cat === 'walk') { const p = PLACES.find((x) => x.id === id); return <Cell key={id} found={f} label={p?.name}><Box sx={{ fontSize: '1.9rem' }}>{p?.emoji}</Box></Cell>; }
     const e = EGGS.find((x) => x.id === id);
     return f ? <Cell key={id} found label={e.name}><Box sx={{ fontSize: '1.9rem' }}>{e.emoji}</Box></Cell>

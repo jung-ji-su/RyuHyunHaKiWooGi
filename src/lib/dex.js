@@ -11,6 +11,7 @@ import { SEED_IDS, HYBRID_IDS } from './garden.js';
 import { VEG_IDS } from './farm.js';
 import { ANIMALS } from './ranch.js';
 import { RECIPES } from './kitchen.js';
+import { VISITORS } from './crossroad.js';
 const RECIPE_IDS = RECIPES.map((r) => r.id);
 const ANIMAL_PROD = Object.fromEntries(ANIMALS.map((a) => [a.id, [a.prod, a.meat]]));   // 다 키워야 나오는 것
 const ANIMAL_GROW = Object.fromEntries(ANIMALS.map((a) => [a.id, a.grow]));
@@ -41,6 +42,7 @@ export const DEX_CATS = [
   { id: 'veg', name: '채소', emoji: '🥕', titles: ['텃밭 새내기', '채소 박사'] },   // 1.0.264 농장: 수확한 채소(farm.got, 옛 기록 없으면 창고에 있는 것)
   { id: 'animal', name: '동물', emoji: '🐄', titles: ['꼬마 목동', '목장 주인'] },   // 다 키운 동물(ranch.got, 옛 기록 없으면 우리의 다 큰 동물·창고의 생산물·고기)
   { id: 'dish', name: '요리', emoji: '🍳', titles: ['꼬마 요리사', '햄찌 셰프'] },   // 만든 요리(kitchen.cooked)
+  { id: 'visitor', name: '방문객', emoji: '🦊', titles: ['길손 친구', '숲속 인기쟁이'] },   // 1.0.266 농장 갈림길: 눌러서 만난 길손(road.met). 밤·아침에만 오는 손님도 있다
   { id: 'egg', name: '이스터에그', emoji: '🥚', titles: ['호기심 햄찌', '비밀 탐정'] },
 ];
 export const DEX_TIERS = [{ key: 'half', at: 0.5, coin: 10 }, { key: 'full', at: 1, coin: 50 }];
@@ -57,6 +59,7 @@ export const dexList = (cat) => {
   if (cat === 'veg') return [...VEG_IDS];
   if (cat === 'animal') return Object.keys(ANIMAL_PROD);
   if (cat === 'dish') return [...RECIPE_IDS];
+  if (cat === 'visitor') return VISITORS.map((v) => v.id);
   if (cat === 'egg') return [...EGG_IDS];
   return [];
 };
@@ -92,6 +95,7 @@ export function dexFound(cat, u, pu = null) {
     return list.filter((id) => n(u?.ranch?.got, id) || ANIMAL_PROD[id].some((g) => n(inv, g)) || pens.some((a) => a?.id === id && Number(a.n) >= ANIMAL_GROW[id]));
   }
   if (cat === 'dish') return list.filter((id) => n(u?.kitchen?.cooked, id) || n(u?.kitchen?.dishes, id));
+  if (cat === 'visitor') { const met = Array.isArray(u?.road?.met) ? u.road.met : []; return list.filter((id) => met.includes(id)); }
   if (cat === 'egg') return dexOf(u).eggs;
   return [];
 }

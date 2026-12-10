@@ -2,6 +2,7 @@
 // 보상은 일부러 작게(농장 수입이 이미 크다): 줍기 하루 6번, 길손 선물 하루 3번, 배달 하루 1번, 상인 물건은 하루 한 번씩.
 // 날짜(KST 'YYYY-MM-DD')와 이름으로 정해지는 순수 계산 + 내 문서 트랜잭션. 저장 <유저>.road = { day, pick, gift, buy[], dd } — MONEY_KEYS.
 //   day = 아래 카운터의 날짜(바뀌면 0부터) · pick = 오늘 주운 수 · gift = 오늘 길손 선물 수 · buy = 오늘 상인에게 산 물건 id · dd = 배달을 마친 날
+//   qd = 이장님 부탁을 마친 날 · met = 만난 길손 id(방문객 도감, 날이 바뀌어도 남음) — 2단계(1.0.266)
 import { runTransaction, increment } from 'firebase/firestore';
 import { VEGGIES, GOODS, FARM, farmOf, lvOf, valueOf, vegOf, goodOf, isRipe, isVDry, isVDead, vPestOf, invCap } from './farm.js';
 import { SEEDS, GARDEN, gardenOf, stageOf, isDry, isDead, pestOf, scareOf, hash01 } from './garden.js';
@@ -13,7 +14,7 @@ const nat = (v) => (Number.isFinite(Number(v)) && Number(v) > 0 ? Math.floor(Num
 
 export const roadOf = (u, today) => {
   const r = u?.road ?? {}, same = DAY.test(r.day) && r.day === today;
-  return { day: today, pick: same ? Math.min(99, nat(r.pick)) : 0, gift: same ? Math.min(99, nat(r.gift)) : 0, buy: same && Array.isArray(r.buy) ? r.buy.filter((s) => typeof s === 'string').slice(0, 9) : [], dd: DAY.test(r.dd) ? r.dd : '' };
+  return { day: today, pick: same ? Math.min(99, nat(r.pick)) : 0, gift: same ? Math.min(99, nat(r.gift)) : 0, buy: same && Array.isArray(r.buy) ? r.buy.filter((s) => typeof s === 'string').slice(0, 9) : [], dd: DAY.test(r.dd) ? r.dd : '', qd: DAY.test(r.qd) ? r.qd : '', met: Array.isArray(r.met) ? r.met.filter((id) => VIS_IDS.includes(id)) : [] };
 };
 
 // ── 떠돌이 상인: 열흘에 서너 번, 그날 하루만. 둘 다 같은 날 같은 물건(날짜만으로 정함), 값·묶음은 내 레벨에 맞춰서 ──
@@ -67,17 +68,57 @@ export function planPick(u, kind, today, rnd = Math.random()) {
   return { ok: true, ...g, got: g.coin ? { kind: 'coin', item: 'coin', n: g.coin } : got, road: { ...r, pick: r.pick + 1 } };
 }
 
-// ── 길손(동물 친구): 가끔 지나가고, 누르면 작은 선물. 하루 3번 ──
+// ── 길손(동물 친구): 가끔 지나가고, 누르면 작은 선물(하루 3번). 처음 만나면 방문객 도감에 남는다 ──
+// tods = 나오는 시간대(daylight.todOf), w = 나오는 무게(작을수록 드묾)
 export const VISITORS = [
-  { id: 'fox', name: '여우' }, { id: 'rabbit', name: '토끼' }, { id: 'cat', name: '고양이' },
+  { id: 'fox', name: '여우', tods: ['morning', 'day', 'evening'], w: 3 },
+  { id: 'rabbit', name: '토끼', tods: ['morning', 'day'], w: 3 },
+  { id: 'cat', name: '고양이', tods: ['morning', 'day', 'evening', 'night'], w: 2 },
+  { id: 'squirrel', name: '다람쥐', tods: ['morning', 'day'], w: 2 },
+  { id: 'deer', name: '아기 사슴', tods: ['morning'], w: 0.6 },
+  { id: 'hedgehog', name: '고슴도치', tods: ['evening', 'night'], w: 2 },
+  { id: 'raccoon', name: '너구리', tods: ['night'], w: 2 },
+  { id: 'owl', name: '부엉이', tods: ['night'], w: 0.6 },
 ];
+const VIS_IDS = VISITORS.map((v) => v.id);
+export const visitorOf = (id) => VISITORS.find((v) => v.id === id);
+export function visitorFor(tod, rnd = Math.random()) {   // 이 시간대에 나올 길손 하나(무게대로)
+  const list = VISITORS.filter((v) => v.tods.includes(tod)), sum = list.reduce((a, v) => a + v.w, 0);
+  let t = rnd * sum;
+  for (const v of list) { t -= v.w; if (t < 0) return v.id; }
+  return list[list.length - 1].id;
+}
 export function planGift(u, who, today, rnd = Math.random()) {
-  if (!VISITORS.some((v) => v.id === who)) return { ok: false, error: 'who' };
-  const r = roadOf(u, today);
-  if (r.gift >= ROAD.giftCap) return { ok: false, error: 'cap' };
+  if (!VIS_IDS.includes(who)) return { ok: false, error: 'who' };
+  const r = roadOf(u, today), met = r.met.includes(who) ? r.met : [...r.met, who];
+  if (r.gift >= ROAD.giftCap) return met === r.met ? { ok: false, error: 'cap' } : { ok: true, road: { ...r, met }, first: true };
   const kind = rnd < 0.55 ? 'coin' : rnd < 0.8 ? 'seed' : 'acorn';
   const p = planPick({ ...u, road: { ...r, pick: 0 } }, kind, today, (rnd * 7) % 1);
-  return { ...p, road: { ...r, gift: r.gift + 1 } };
+  return { ...p, road: { ...r, gift: r.gift + 1, met }, first: met !== r.met };
+}
+
+// ── 이장님 부탁: 하루 한 가지(오늘 갈림길에서 하는 일). 다 하면 코인 6 + 선물 상자(씨앗·사료) ──
+export const QUESTS = [
+  { id: 'pick', n: 3, emoji: '✨', name: '줍기' },
+  { id: 'gift', n: 2, emoji: '🐾', name: '길손 만나기' },
+  { id: 'deliver', n: 1, emoji: '📮', name: '배달' },
+  { id: 'buy', n: 1, emoji: '🛒', name: '상인 물건 사기' },
+];
+export function questOf(u, me, today) {
+  const list = QUESTS.filter((q) => q.id !== 'buy' || merchantHere(today)), q = pick(list, hash01(`chief|${me}|${today}`)), r = roadOf(u, today);
+  const have = q.id === 'pick' ? r.pick : q.id === 'gift' ? r.gift : q.id === 'deliver' ? (r.dd === today ? 1 : 0) : r.buy.length;
+  return { ...q, have: Math.min(q.n, have), ready: have >= q.n, done: r.qd === today };
+}
+export function planQuest(u, me, today, rnd = Math.random()) {
+  const q = questOf(u, me, today);
+  if (q.done) return { ok: false, error: 'done' };
+  if (!q.ready) return { ok: false, error: 'not_yet' };
+  const fl = lvOf(farmOf(u).xp), gl = lvOf(gardenOf(u).xp);
+  const box = rnd < 0.45 ? { kind: 'veg', item: pick(VEGGIES.filter((v) => v.lv <= fl), (rnd * 13) % 1).id, n: 2 }
+    : rnd < 0.75 ? { kind: 'flower', item: pick(SEEDS.filter((s) => !s.hybrid && s.lv <= gl), (rnd * 17) % 1).id, n: 1 }
+      : { kind: 'feed', item: 'feed', n: 3 };
+  const g = give(u, box.kind, box.item, box.n);
+  return { ok: true, ...(g ?? {}), coin: g ? 6 : 8, box: g ? box : { kind: 'coin', item: 'coin', n: 2 }, road: { ...roadOf(u, today), qd: today } };   // 상자 칸이 꽉 찼으면 코인 2 더
 }
 
 // ── 배달 의뢰: 하루 한 장. 내 레벨로 키울 수 있는 채소·목장 물건 중 하나를 몇 개. 갖다주면 재료값의 1.25배 + 2코인, 그 장소 경험치 +3 ──
@@ -133,6 +174,7 @@ export const buyDeal = (db, docRef, me, id, today) => run(db, docRef, me, (u) =>
 export const pickUp = (db, docRef, me, kind, today) => run(db, docRef, me, (u) => planPick(u, kind, today));
 export const takeGift = (db, docRef, me, who, today) => run(db, docRef, me, (u) => planGift(u, who, today));
 export const deliver = (db, docRef, me, today) => run(db, docRef, me, (u) => planDeliver(u, me, today));
+export const finishQuest = (db, docRef, me, today) => run(db, docRef, me, (u) => planQuest(u, me, today));
 
 // 화면(onPatch)에 넘길 내 문서 조각 — 트랜잭션이 쓴 것과 같은 값
 export function patchOf(md, p) {
