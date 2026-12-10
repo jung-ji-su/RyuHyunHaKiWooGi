@@ -6,7 +6,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Box, Typography, Dialog } from '@mui/material';
 import {
-  VEGGIES, GOODS, goodOf, FARM, HIRE, VSTAGES, vegOf, farmOf, vStageOf, isRipe, vPestOf, isVDry, isVDead, lifeOf, covered, handLevel, handRate, nextLevelIn, HAND_LOOKS, sellOf,
+  VEGGIES, GOODS, goodOf, FARM, lvOf, HIRE, VSTAGES, vegOf, farmOf, vStageOf, isRipe, vPestOf, isVDry, isVDead, lifeOf, covered, handLevel, handRate, nextLevelIn, HAND_LOOKS, sellOf,
   buyVegSeed, plantVeg, waterVeg, catchVegPest, pullVeg, harvestVeg, sellCrop, hireHand, tendFarm,
 } from '../lib/farm';
 import { vegSprite, cropIcon, farmerSprite, signpostSprite, soilBed, pathGround, waterTubSprite, VEG_W, VEG_H, BED_W, BED_H, BED_TOP } from '../lib/farmSprites';
@@ -15,6 +15,8 @@ import { canSprite, pestSprite } from '../lib/plantSprites';
 import { FIELD, makeField } from '../lib/fieldPaths';
 import useFieldHelpers from '../hooks/useFieldHelpers';
 import RanchView from './RanchView';
+import { LevelChip, LevelUp, LockTag } from './FarmLevel';
+import { LOCKED_IMG } from '../lib/farmSprites';
 
 const font = "'Noto Sans KR',sans-serif", jua = "'Jua',sans-serif";
 const reduceMotion = () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -412,6 +414,8 @@ export default function FarmDialog({ open, onClose, db, docRef, me, myData, toda
                 </Box>
               )}
               {hamEl}
+              <LevelChip xp={farm.xp} />
+              <LevelUp xp={farm.xp} reduce={reduce} items={(lv) => VEGGIES.filter((v) => v.lv === lv).map((v) => ({ id: v.id, src: vegSprite(v.id, 3), w: 33, h: 44 }))} />
             </Box>
           )}</Box>
 
@@ -470,15 +474,15 @@ export default function FarmDialog({ open, onClose, db, docRef, me, myData, toda
               )}
               {tab === 'seed' && (   // 씨앗 가게: 3열 카드, 누르면 1개 사기(가격만 표시)
                 <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '8px' }}>
-                  {VEGGIES.map((v) => (
-                    <Box key={v.id} component="button" type="button" data-buy={v.id} disabled={sending} onClick={() => buy(v.id, 1)} aria-label={`${v.name} 씨앗 ${v.price}코인`}
+                  {[...VEGGIES].sort((a, b) => a.lv - b.lv).map((v) => { const lock = lvOf(farm.xp) < v.lv; return (
+                    <Box key={v.id} component="button" type="button" data-buy={v.id} disabled={sending || lock} onClick={() => buy(v.id, 1)} aria-label={`${v.name} 씨앗 ${v.price}코인`}
                       sx={{ position: 'relative', minHeight: 108, p: '6px 4px', borderRadius: '12px', border: '1.5px solid var(--cy-line)', bgcolor: 'var(--cy-bar)', cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '2px', WebkitTapHighlightColor: 'transparent', '&:active': { transform: 'scale(.96)' } }}>
                       {farm.seeds[v.id] > 0 && <Box component="span" sx={{ position: 'absolute', top: 4, right: 4, px: '5px', borderRadius: '8px', bgcolor: '#5cb85c', color: '#fff', fontFamily: font, fontSize: '0.6rem', fontWeight: 700, lineHeight: 1.6 }}>×{farm.seeds[v.id]}</Box>}
-                      <Box component="img" src={vegSprite(v.id, 3)} alt="" sx={{ ...PIX, width: 33, height: 44 }} />
-                      <Typography component="span" sx={{ fontFamily: jua, fontSize: '0.85rem', color: 'var(--cy-title)', lineHeight: 1.2 }}>{v.name}</Typography>
-                      <Typography component="span" sx={{ fontFamily: font, fontSize: '0.72rem', fontWeight: 700, color: '#b07a12' }}>🪙 {v.price}</Typography>
+                      <Box component="img" src={vegSprite(v.id, 3)} alt="" sx={{ ...PIX, width: 33, height: 44, ...(lock ? LOCKED_IMG : {}) }} />
+                      <Typography component="span" sx={{ fontFamily: jua, fontSize: '0.85rem', color: lock ? 'var(--cy-muted)' : 'var(--cy-title)', lineHeight: 1.2 }}>{lock ? '???' : v.name}</Typography>
+                      {lock ? <LockTag lv={v.lv} /> : <Typography component="span" sx={{ fontFamily: font, fontSize: '0.72rem', fontWeight: 700, color: '#b07a12' }}>🪙 {v.price}</Typography>}
                     </Box>
-                  ))}
+                  ); })}
                 </Box>
               )}
               {tab === 'hand' && (

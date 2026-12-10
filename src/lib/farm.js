@@ -16,18 +16,18 @@
 import { runTransaction, increment } from 'firebase/firestore';
 
 export const VEGGIES = [
-  { id: 'carrot', name: '당근', emoji: '🥕', price: 8, need: 3, yield: 2, desc: '금방 자라는 주황 당근. 처음 키우기 딱 좋아요.' },
-  { id: 'onion', name: '양파', emoji: '🧅', price: 8, need: 3, yield: 2, desc: '동글동글 양파. 요리마다 쏙쏙 들어가요.' },
-  { id: 'potato', name: '감자', emoji: '🥔', price: 10, need: 4, yield: 3, desc: '땅속에 주렁주렁. 한 번에 세 알!' },
-  { id: 'rice', name: '벼', emoji: '🌾', price: 10, need: 5, yield: 4, desc: '황금빛으로 익으면 쌀 네 줌.' },
-  { id: 'tomato', name: '토마토', emoji: '🍅', price: 12, need: 4, yield: 3, desc: '빨갛게 익은 방울토마토.' },
-  { id: 'sweet_potato', name: '고구마', emoji: '🍠', price: 12, need: 5, yield: 3, desc: '달달한 자색 고구마. 군고구마 생각나요.' },
-  { id: 'corn', name: '옥수수', emoji: '🌽', price: 14, need: 5, yield: 2, desc: '키다리 옥수수. 수염이 나면 다 익은 거예요.' },
-  { id: 'cabbage', name: '배추', emoji: '🥬', price: 16, need: 6, yield: 1, desc: '커다란 통배추 한 포기. 김치의 시작!' },
-  { id: 'pepper', name: '고추', emoji: '🌶️', price: 10, need: 4, yield: 3, desc: '빨갛게 익는 매콤 고추. 한 번에 세 개!' },
-  { id: 'broccoli', name: '브로콜리', emoji: '🥦', price: 12, need: 4, yield: 2, desc: '몽글몽글 초록 나무 같은 브로콜리.' },
-  { id: 'eggplant', name: '가지', emoji: '🍆', price: 14, need: 5, yield: 2, desc: '반들반들 보라색 가지 두 개.' },
-  { id: 'pumpkin', name: '호박', emoji: '🎃', price: 18, need: 7, yield: 1, desc: '오래 걸리지만 커다란 늙은 호박 한 덩이.' },
+  { id: 'carrot', lv: 1, name: '당근', emoji: '🥕', price: 8, need: 3, yield: 2, desc: '금방 자라는 주황 당근. 처음 키우기 딱 좋아요.' },
+  { id: 'onion', lv: 1, name: '양파', emoji: '🧅', price: 8, need: 3, yield: 2, desc: '동글동글 양파. 요리마다 쏙쏙 들어가요.' },
+  { id: 'potato', lv: 1, name: '감자', emoji: '🥔', price: 10, need: 4, yield: 3, desc: '땅속에 주렁주렁. 한 번에 세 알!' },
+  { id: 'rice', lv: 2, name: '벼', emoji: '🌾', price: 10, need: 5, yield: 4, desc: '황금빛으로 익으면 쌀 네 줌.' },
+  { id: 'tomato', lv: 2, name: '토마토', emoji: '🍅', price: 12, need: 4, yield: 3, desc: '빨갛게 익은 방울토마토.' },
+  { id: 'sweet_potato', lv: 3, name: '고구마', emoji: '🍠', price: 12, need: 5, yield: 3, desc: '달달한 자색 고구마. 군고구마 생각나요.' },
+  { id: 'corn', lv: 4, name: '옥수수', emoji: '🌽', price: 14, need: 5, yield: 2, desc: '키다리 옥수수. 수염이 나면 다 익은 거예요.' },
+  { id: 'cabbage', lv: 5, name: '배추', emoji: '🥬', price: 16, need: 6, yield: 1, desc: '커다란 통배추 한 포기. 김치의 시작!' },
+  { id: 'pepper', lv: 2, name: '고추', emoji: '🌶️', price: 10, need: 4, yield: 3, desc: '빨갛게 익는 매콤 고추. 한 번에 세 개!' },
+  { id: 'broccoli', lv: 3, name: '브로콜리', emoji: '🥦', price: 12, need: 4, yield: 2, desc: '몽글몽글 초록 나무 같은 브로콜리.' },
+  { id: 'eggplant', lv: 4, name: '가지', emoji: '🍆', price: 14, need: 5, yield: 2, desc: '반들반들 보라색 가지 두 개.' },
+  { id: 'pumpkin', lv: 5, name: '호박', emoji: '🎃', price: 18, need: 7, yield: 1, desc: '오래 걸리지만 커다란 늙은 호박 한 덩이.' },
 ];
 export const VEG_IDS = VEGGIES.map((v) => v.id);
 export const vegOf = (id) => VEGGIES.find((v) => v.id === id) ?? null;
@@ -49,6 +49,14 @@ export const sellOf = (id) => Math.max(1, Math.round(valueOf(id) * 0.8));
 export const FARM = { plots: 9, cols: 3, seedMax: 30, invMax: 99, dryDays: 2, deadDays: 4, pestDead: 3, perHand: 3, maxHands: 3, wage: 3, sellCap: 80, maxScan: 30 };
 export const HIRE = [0, 50, 120];   // n번째 농부 고용비
 export const PEST_P = 0.12;
+// 장소별 농장 레벨(1.0.262) — 텃밭·꽃밭·목장마다 따로. 텃밭·꽃밭은 수확할 때 자란 날 수(need)만큼, 목장은 밥 한 끼 +1·도축 +자란 날 수.
+// 레벨이 오르면 새 씨앗·동물(목록의 lv)을 가게에서 살 수 있다. 이미 가진 씨앗·동물은 레벨과 상관없이 쓴다.
+// 저장 <유저>.farm.xp · garden.xp · ranch.xp. 없으면(옛 저장) 이미 가진 것 중 제일 높은 레벨이 열리는 만큼으로 시작한다(seedXp).
+export const XP_STEPS = [0, 20, 50, 100, 170];   // Lv n이 되는 누적 경험치
+export const MAX_LV = XP_STEPS.length;
+export const lvOf = (xp) => XP_STEPS.filter((s) => nat(xp) >= s).length;
+export const xpBar = (xp) => { const lv = lvOf(xp); if (lv >= MAX_LV) return { lv, cur: 1, need: 1 }; return { lv, cur: nat(xp) - XP_STEPS[lv - 1], need: XP_STEPS[lv] - XP_STEPS[lv - 1] }; };
+export const seedXp = (raw, lvs) => (raw !== undefined && raw !== null ? nat(raw) : XP_STEPS[Math.max(1, ...lvs.filter(Boolean)) - 1]);
 export const VSTAGES = ['씨앗', '싹', '자라는 중', '다 익음'];
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -78,9 +86,10 @@ const counts = (o, max, ids = VEG_IDS) => { const out = {}; for (const id of ids
 
 export const farmOf = (u) => {
   const f = u?.farm ?? {}, raw = Array.isArray(f.plots) ? f.plots : [];
+  const plots = Array.from({ length: FARM.plots }, (_, i) => cleanPlot(raw[i])), seeds = counts(f.seeds, FARM.seedMax);
   return {
-    plots: Array.from({ length: FARM.plots }, (_, i) => cleanPlot(raw[i])),
-    seeds: counts(f.seeds, FARM.seedMax), inv: counts(f.inv, FARM.invMax, INV_IDS),
+    plots, seeds, inv: counts(f.inv, FARM.invMax, INV_IDS),
+    xp: seedXp(f.xp, [...plots.map((p) => p && vegOf(p.veg).lv), ...Object.keys(seeds).map((id) => vegOf(id).lv)]),
     hands: (Array.isArray(f.hands) ? f.hands : []).slice(0, FARM.maxHands).map((h) => ({ days: nat(h?.days), from: DAY.test(h?.from) ? h.from : '', paid: DAY.test(h?.paid) ? h.paid : '' })),
     sold: { day: DAY.test(f.sold?.day) ? f.sold.day : '', n: nat(f.sold?.n) },
   };
@@ -149,6 +158,7 @@ export function planBuyVeg(u, id, n = 1) {
   const v = vegOf(id), f = farmOf(u), have = f.seeds[id] ?? 0;
   n = Math.max(1, Math.min(10, nat(n)));
   if (!v) return { ok: false, error: 'unknown' };
+  if (lvOf(f.xp) < v.lv) return { ok: false, error: 'locked' };
   if (have + n > FARM.seedMax) return { ok: false, error: 'full' };
   const price = v.price * n;
   if ((Number(u?.coins) || 0) < price) return { ok: false, error: 'coins' };
@@ -197,7 +207,7 @@ export function planHarvestVeg(u, i) {
   if (have >= FARM.invMax) return { ok: false, error: 'full' };
   const n = Math.min(v.yield, FARM.invMax - have);
   const plots = [...f.plots]; plots[i] = null;
-  return { ok: true, id: v.id, n, farm: { ...f, plots, inv: { ...f.inv, [v.id]: have + n } } };
+  return { ok: true, id: v.id, n, xp: v.need, farm: { ...f, plots, inv: { ...f.inv, [v.id]: have + n }, xp: f.xp + v.need } };
 }
 export function planSell(u, id, n, today) {
   const f = farmOf(u), have = f.inv[id] ?? 0, unit = sellOf(id);

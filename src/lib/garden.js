@@ -14,18 +14,18 @@
 // - 교배: 이웃한 두 칸이 둘 다 꽃이면, 수확할 때 짝이 맞는 품종 씨앗이 생긴다(장미+튤립 = 하트꽃 등). 짝이 아니어도 가끔 이웃 꽃 씨앗.
 // - 정원 손님(나비·벌·달팽이): 화면 연출, 잡으면 코인·씨앗(하루 3번). 요정: 둘이 같은 날 물을 주면 가끔 나타나 다른 꽃들을 한 번씩 더 키운다(하루 한 번).
 import { runTransaction, increment } from 'firebase/firestore';
-import { handLevel, handRate } from './farm.js';
+import { handLevel, handRate, lvOf, seedXp } from './farm.js';
 
 export const SEEDS = [
-  { id: 'sunflower', name: '해바라기', emoji: '🌻', price: 15, need: 4, desc: '햇볕을 좋아하는 키다리 꽃. 해바라기씨는 덤!' },
-  { id: 'tulip', name: '튤립', emoji: '🌷', price: 15, need: 4, desc: '동그란 컵 모양 분홍 꽃. 금방 피어요.' },
-  { id: 'clover', name: '네잎클로버', emoji: '🍀', price: 20, need: 5, desc: '행운의 풀. 수확할 때 가끔 코인이 두 배!' },
-  { id: 'cactus', name: '선인장', emoji: '🌵', price: 20, need: 6, desc: '가시투성이지만 꼭대기에 분홍 꽃이 피어요.' },
-  { id: 'rose', name: '장미', emoji: '🌹', price: 25, need: 6, desc: '빨간 장미 한 송이. 가시 조심!' },
-  { id: 'strawberry', name: '딸기', emoji: '🍓', price: 25, need: 6, desc: '하얀 꽃이 지면 빨간 딸기가 주렁주렁.' },
-  { id: 'banana', name: '바나나', emoji: '🍌', price: 35, need: 8, desc: '커다란 잎 아래 바나나 송이가 열려요.' },
-  { id: 'monster', name: '식인괴물꽃', emoji: '👾', price: 40, need: 8, desc: '물 주다가 깨물릴지도… 가끔 햄찌를 놀래켜요.' },
-  { id: 'rainbow', name: '무지개꽃', emoji: '🌈', price: 50, need: 10, desc: '꽃잎마다 색이 다른 전설의 꽃. 오래 걸려요.' },
+  { id: 'sunflower', lv: 1, name: '해바라기', emoji: '🌻', price: 15, need: 4, desc: '햇볕을 좋아하는 키다리 꽃. 해바라기씨는 덤!' },
+  { id: 'tulip', lv: 1, name: '튤립', emoji: '🌷', price: 15, need: 4, desc: '동그란 컵 모양 분홍 꽃. 금방 피어요.' },
+  { id: 'clover', lv: 2, name: '네잎클로버', emoji: '🍀', price: 20, need: 5, desc: '행운의 풀. 수확할 때 가끔 코인이 두 배!' },
+  { id: 'cactus', lv: 2, name: '선인장', emoji: '🌵', price: 20, need: 6, desc: '가시투성이지만 꼭대기에 분홍 꽃이 피어요.' },
+  { id: 'rose', lv: 3, name: '장미', emoji: '🌹', price: 25, need: 6, desc: '빨간 장미 한 송이. 가시 조심!' },
+  { id: 'strawberry', lv: 3, name: '딸기', emoji: '🍓', price: 25, need: 6, desc: '하얀 꽃이 지면 빨간 딸기가 주렁주렁.' },
+  { id: 'banana', lv: 4, name: '바나나', emoji: '🍌', price: 35, need: 8, desc: '커다란 잎 아래 바나나 송이가 열려요.' },
+  { id: 'monster', lv: 4, name: '식인괴물꽃', emoji: '👾', price: 40, need: 8, desc: '물 주다가 깨물릴지도… 가끔 햄찌를 놀래켜요.' },
+  { id: 'rainbow', lv: 5, name: '무지개꽃', emoji: '🌈', price: 50, need: 10, desc: '꽃잎마다 색이 다른 전설의 꽃. 오래 걸려요.' },
   // 교배 품종 — 상점에서 안 판다. 이웃한 두 꽃(from)을 같이 피워 수확하면 씨앗이 생긴다
   { id: 'heartbloom', name: '하트꽃', emoji: '💗', price: 45, need: 7, hybrid: true, from: ['rose', 'tulip'], desc: '장미와 튤립 사이에서 태어난 하트 모양 꽃.' },
   { id: 'sunspike', name: '햇살선인장', emoji: '🌞', price: 45, need: 8, hybrid: true, from: ['sunflower', 'cactus'], desc: '꼭대기에 해바라기가 핀 선인장. 가시가 따끈해요.' },
@@ -84,6 +84,8 @@ export const gardenOf = (u) => {
     plots: Array.from({ length: GARDEN.plots }, (_, i) => cleanPlot(Array.isArray(g.plots) ? g.plots[i] : null)),
     seeds: counts(g.seeds),
     bloomed: counts(g.bloomed),
+    // 농장 레벨(1.0.262): 수확할 때 자란 날 수(need)만큼. 옛 저장은 지금까지 피운 꽃만큼으로 시작(가진 씨앗이 열리는 만큼은 보장)
+    xp: g.xp !== undefined && g.xp !== null ? seedXp(g.xp, []) : Math.max(Object.entries(counts(g.bloomed)).reduce((a, [id, n]) => a + seedOf(id).need * n, 0), seedXp(null, Object.keys(counts(g.seeds)).map((id) => seedOf(id).lv))),
     mut: counts(g.mut, Object.keys(MUTS)),
     deco: Array.isArray(g.deco) ? GDECO.map((d) => d.id).filter((id) => g.deco.includes(id)) : [],
     pc: dayCount(g.pc), gst: dayCount(g.gst),
@@ -135,6 +137,7 @@ export function planBuySeed(u, id, n = 1) {
   if (!s || s.hybrid || n < 1 || n > 10) return { ok: false, error: 'seed' };
   if (!u) return { ok: false, error: 'nodata' };
   if (u.isDead) return { ok: false, error: 'dead' };
+  if (lvOf(gardenOf(u).xp) < s.lv) return { ok: false, error: 'locked' };
   const g = gardenOf(u), have = g.seeds[id] ?? 0, price = s.price * n;
   if (have + n > GARDEN.seedMax) return { ok: false, error: 'full' };
   if ((Number(u.coins) || 0) < price) return { ok: false, error: 'coins' };
@@ -251,7 +254,7 @@ export function planHarvest(u, i, rnd = Math.random(), { pot = false, today = ''
   const plots = g.plots.slice(); plots[i] = null;
   const mut = p.mut ? { ...g.mut, [p.mut]: (g.mut[p.mut] ?? 0) + 1 } : g.mut;
   return { ok: true, coin, lucky, seed: p.seed, mutKind: p.mut, pot: pot ? potId(p.seed) : null, got: gotOk, ownedItems: pot ? [...owned, potId(p.seed)] : null,
-    garden: { ...g, plots, seeds, mut, bloomed: { ...g.bloomed, [p.seed]: (g.bloomed[p.seed] ?? 0) + 1 } } };
+    garden: { ...g, plots, seeds, mut, bloomed: { ...g.bloomed, [p.seed]: (g.bloomed[p.seed] ?? 0) + 1 }, xp: g.xp + seedOf(p.seed).need } };
 }
 
 // 정원 손님 잡기(내 코인·씨앗, 하루 3번). 달팽이는 아무 기본 씨앗 하나(가득이면 코인 1)

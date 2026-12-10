@@ -97,4 +97,10 @@ ok(bad.plots.length === 9 && bad.plots[0] === null && bad.plots[2].pts === 0 && 
   const fx = F.farmOf(x); fx.plots[1] = { veg: 'onion', k: 's2', at: D, pts: 0, last: D, w: '', fw: '', clr: '' }; x = { ...x, farm: fx };
   const r2 = F.planTend(x, D); ok(r1.wage === 3 && r2.ok && r2.wage === 0 && r2.plots[1].pts === 1 && r2.hands[0].days === 1, '같은 날 두 번째 정산: 새 칸만 물, 일당 0'); }
 console.log(fail ? `${fail} FAIL` : 'ALL PASS');
+// 농장 레벨(1.0.262)
+ok(F.lvOf(0) === 1 && F.lvOf(19) === 1 && F.lvOf(20) === 2 && F.lvOf(170) === 5 && F.lvOf(999) === 5, '레벨 경계 0/20/50/100/170');
+ok(F.planBuyVeg(mk(), 'rice').error === 'locked' && F.planBuyVeg(mk(), 'carrot').ok, '새 텃밭 Lv1: 당근은 되고 벼는 잠김');
+ok(F.farmOf(mk(0, { seeds: { corn: 2 } })).xp === 100 && F.farmOf(mk(0, { xp: 7, seeds: { corn: 2 } })).xp === 7, '옛 저장: 가진 씨앗 레벨만큼 시작, 저장된 xp는 그대로');
+{ const u = mk(0, { xp: 18, plots: [{ veg: 'potato', k: 'a', at: D, pts: 4, last: D }] }), r = F.planHarvestVeg(u, 0); ok(r.ok && r.farm.xp === 22 && F.lvOf(r.farm.xp) === 2 && F.planBuyVeg({ coins: 99, farm: r.farm }, 'rice').ok, '감자 수확 +4 → Lv2, 벼 열림'); }
+
 process.exit(fail ? 1 : 0);

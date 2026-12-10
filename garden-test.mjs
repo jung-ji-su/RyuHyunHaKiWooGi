@@ -24,9 +24,10 @@ ck('빈 데이터 = 화단 9칸(3×3), 옛 4·6칸 데이터도 9칸으로', gar
 ck('이웃 칸: 0→1,3 · 4→1,3,5,7 · 8→5,7', neighborsOf(0).sort().join() === '1,3' && neighborsOf(4).sort().join() === '1,3,5,7' && neighborsOf(8).sort().join() === '5,7');
 ck('이상한 값 정리', gardenOf({ garden: { plots: [{ seed: 'x' }], seeds: { rose: -1, tulip: 2.7, zzz: 3 }, deco: ['scarecrow', 'nope'], mut: { gold: 2, x: 1 } } }).plots[0] === null && JSON.stringify(gardenOf({ garden: { seeds: { rose: -1, tulip: 2.7, zzz: 3 } } }).seeds) === '{"tulip":2}' && gardenOf({ garden: { deco: ['scarecrow', 'nope'] } }).deco.join() === 'scarecrow');
 
+ck('농장 레벨: 새 정원은 Lv1(장미 잠김), 피운 꽃만큼 경험치로 시작, 수확하면 +need', planBuySeed({ coins: 99 }, 'rose').error === 'locked' && gardenOf({ garden: { bloomed: { rose: 5, tulip: 4 } } }).xp === 46 && planBuySeed({ coins: 99, garden: { bloomed: { rose: 5, tulip: 5 } } }, 'rose').ok && gardenOf({ garden: { seeds: { rainbow: 1 } } }).xp === 170 && gardenOf({ garden: { xp: 3, bloomed: { rose: 9 } } }).xp === 3);
 let r = planBuySeed({ coins: 40 }, 'sunflower', 2);
 ck('씨앗 사기 15×2', r.ok && r.price === 30 && r.garden.seeds.sunflower === 2);
-ck('코인 부족·죽은 햄찌·30개 상한', planBuySeed({ coins: 10 }, 'rose').error === 'coins' && planBuySeed({ coins: 99, isDead: true }, 'rose').error === 'dead' && planBuySeed({ coins: 999, garden: { seeds: { tulip: 29 } } }, 'tulip', 2).error === 'full');
+ck('코인 부족·죽은 햄찌·30개 상한', planBuySeed({ coins: 10 }, 'tulip').error === 'coins' && planBuySeed({ coins: 99, isDead: true }, 'tulip').error === 'dead' && planBuySeed({ coins: 999, garden: { seeds: { tulip: 29 } } }, 'tulip', 2).error === 'full');
 ck('꾸미기: 허수아비 사기·중복·코인 부족', planBuyDeco({ coins: 40 }, 'scarecrow').ok && planBuyDeco({ coins: 99, garden: { deco: ['scarecrow'] } }, 'scarecrow').error === 'owned' && planBuyDeco({ coins: 5 }, 'sign').error === 'coins');
 
 r = planPlant({ garden: { seeds: { sunflower: 1 } } }, 5, 'sunflower', T, 0.9, clean);

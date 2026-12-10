@@ -15,6 +15,9 @@ import { houseSprite, wheelSprite, objSprite, OBJ_SIZE, PIXEL_IMG, dressedSprite
 import PixelObj from './PixelObject';
 import { seasonOf, saleLabel } from '../lib/seasonEvent';
 import { SEEDS, GARDEN, GDECO, gardenOf, buySeed, buyGardenDeco, harvestCoinOf } from '../lib/garden';
+import { lvOf } from '../lib/farm';
+import { LockTag } from './FarmLevel';
+import { LOCKED_IMG } from '../lib/farmSprites';
 import { plantSprite, scarecrowSprite, signSprite, pinwheelSprite } from '../lib/plantSprites';
 
 // ── CSS로 그린 아이템/코인 (이모지 대신) ─────────────────────────────
@@ -328,15 +331,15 @@ function SeedShop({ me, coins, dead, busy, setBusy, onBuy, onBuyDeco, onBought }
   return (
     <>
       <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '8px' }}>
-        {SEEDS.filter((x) => !x.hybrid).map((x) => (
-          <Box key={x.id} component="button" type="button" onClick={() => { setSel(x.id); setMsg(null); }} aria-pressed={sel === x.id}
+        {SEEDS.filter((x) => !x.hybrid).map((x) => { const lock = lvOf(g.xp) < x.lv; return (
+          <Box key={x.id} component="button" type="button" disabled={lock} onClick={() => { setSel(x.id); setMsg(null); }} aria-pressed={sel === x.id}
             sx={{ position: 'relative', minHeight: 128, p: '8px 4px', borderRadius: '14px', cursor: 'pointer', border: `2px solid ${sel === x.id ? B.pants : alpha(B.dark, '14')}`, bgcolor: B.surface, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '3px' }}>
-            <Box component="img" src={plantSprite(x.id, 3)} alt="" sx={{ ...PIXEL_IMG, width: 45, height: 60 }} />
-            <Typography sx={{ fontFamily: jua, fontSize: '0.84rem', color: B.dark, lineHeight: 1.2 }}>{x.name}</Typography>
-            <PriceTag n={x.price} size="0.8rem" />
+            <Box component="img" src={plantSprite(x.id, 3)} alt="" sx={{ ...PIXEL_IMG, width: 45, height: 60, ...(lock ? LOCKED_IMG : {}) }} />
+            <Typography sx={{ fontFamily: jua, fontSize: '0.84rem', color: lock ? alpha(B.dark, '66') : B.dark, lineHeight: 1.2 }}>{lock ? '???' : x.name}</Typography>
+            {lock ? <LockTag lv={x.lv} /> : <PriceTag n={x.price} size="0.8rem" />}
             {g.seeds[x.id] > 0 && <Box component="span" sx={{ position: 'absolute', top: 4, right: 4, px: '6px', borderRadius: '8px', bgcolor: alpha('#5cb85c', '22'), color: '#2e7d32', fontFamily: font, fontSize: '0.66rem', fontWeight: 800 }}>×{g.seeds[x.id]}</Box>}
           </Box>
-        ))}
+        ); })}
       </Box>
       {s && (
         <Box sx={{ mt: '12px', p: '12px', borderRadius: '14px', border: `1.5px solid ${alpha(B.pants, '44')}`, bgcolor: alpha(B.pants, '0a') }}>

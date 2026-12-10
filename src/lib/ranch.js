@@ -9,15 +9,15 @@
 //   동물 = { id, k(고유값), at(산 날), fed(마지막 밥 먹은 날), n(밥 먹은 횟수) }
 // 전부 내 문서의 ranch·farm.inv·coins 트랜잭션(상대 문서 무변화).
 import { runTransaction, increment } from 'firebase/firestore';
-import { farmOf, FARM, VEG_IDS, sellOf, addDays, dayDiff, handLevel } from './farm.js';
+import { farmOf, FARM, VEG_IDS, sellOf, addDays, dayDiff, handLevel, lvOf, seedXp } from './farm.js';
 
 export const ANIMALS = [
-  { id: 'chicken', name: '닭', baby: '병아리', emoji: '🐔', price: 20, grow: 3, prod: 'egg', every: 1, meat: 'chicken_meat', meatN: 1, desc: '날마다 달걀을 하나씩 낳아요.' },
-  { id: 'duck', name: '오리', baby: '아기 오리', emoji: '🦆', price: 25, grow: 3, prod: 'duck_egg', every: 1, meat: 'duck_meat', meatN: 1, desc: '꽥꽥! 오리알을 낳아요.' },
-  { id: 'pig', name: '돼지', baby: '아기 돼지', emoji: '🐷', price: 55, grow: 4, prod: 'truffle', every: 3, meat: 'pork', meatN: 2, desc: '코로 킁킁, 사흘에 한 번 송로버섯을 찾아요.' },
-  { id: 'sheep', name: '양', baby: '아기 양', emoji: '🐑', price: 65, grow: 4, prod: 'wool', every: 2, meat: 'mutton', meatN: 2, desc: '이틀에 한 번 복슬복슬 양털.' },
-  { id: 'goat', name: '염소', baby: '아기 염소', emoji: '🐐', price: 55, grow: 4, prod: 'goat_milk', every: 1, meat: 'goat_meat', meatN: 2, desc: '메에~ 산양유를 짜요.' },
-  { id: 'cow', name: '소', baby: '송아지', emoji: '🐄', price: 95, grow: 5, prod: 'milk', every: 1, meat: 'beef', meatN: 3, desc: '음매~ 날마다 우유 한 병.' },
+  { id: 'chicken', lv: 1, name: '닭', baby: '병아리', emoji: '🐔', price: 20, grow: 3, prod: 'egg', every: 1, meat: 'chicken_meat', meatN: 1, desc: '날마다 달걀을 하나씩 낳아요.' },
+  { id: 'duck', lv: 2, name: '오리', baby: '아기 오리', emoji: '🦆', price: 25, grow: 3, prod: 'duck_egg', every: 1, meat: 'duck_meat', meatN: 1, desc: '꽥꽥! 오리알을 낳아요.' },
+  { id: 'pig', lv: 3, name: '돼지', baby: '아기 돼지', emoji: '🐷', price: 55, grow: 4, prod: 'truffle', every: 3, meat: 'pork', meatN: 2, desc: '코로 킁킁, 사흘에 한 번 송로버섯을 찾아요.' },
+  { id: 'sheep', lv: 4, name: '양', baby: '아기 양', emoji: '🐑', price: 65, grow: 4, prod: 'wool', every: 2, meat: 'mutton', meatN: 2, desc: '이틀에 한 번 복슬복슬 양털.' },
+  { id: 'goat', lv: 3, name: '염소', baby: '아기 염소', emoji: '🐐', price: 55, grow: 4, prod: 'goat_milk', every: 1, meat: 'goat_meat', meatN: 2, desc: '메에~ 산양유를 짜요.' },
+  { id: 'cow', lv: 5, name: '소', baby: '송아지', emoji: '🐄', price: 95, grow: 5, prod: 'milk', every: 1, meat: 'beef', meatN: 3, desc: '음매~ 날마다 우유 한 병.' },
 ];
 export const animalOf = (id) => ANIMALS.find((a) => a.id === id) ?? null;
 export const RANCH = { pens: 6, cols: 3, bagN: 5, bagPrice: 10, feedMax: 99, starve: 3, hire: [60, 130], maxHands: 2, perHand: 3, wage: 3, maxScan: 30 };
@@ -31,8 +31,9 @@ const cleanPen = (a) => {
 };
 export const ranchOf = (u) => {
   const r = u?.ranch ?? {}, raw = Array.isArray(r.pens) ? r.pens : [];
+  const pens = Array.from({ length: RANCH.pens }, (_, i) => cleanPen(raw[i]));
   return {
-    pens: Array.from({ length: RANCH.pens }, (_, i) => cleanPen(raw[i])),
+    pens, xp: seedXp(r.xp, pens.map((a) => a && animalOf(a.id).lv)),   // 농장 레벨(1.0.262): 밥 한 끼 +1 · 도축 +자란 날 수
     feed: Math.min(RANCH.feedMax, nat(r.feed)),
     hands: (Array.isArray(r.hands) ? r.hands : []).slice(0, RANCH.maxHands).map((h) => ({ days: nat(h?.days), from: DAY.test(h?.from) ? h.from : '', paid: DAY.test(h?.paid) ? h.paid : '' })),
   };
@@ -61,6 +62,7 @@ const cheapestVeg = (inv) => VEG_IDS.filter((id) => inv[id] > 0).sort((a, b) => 
 export function planBuyAnimal(u, id, today, key = Math.random().toString(36).slice(2, 10)) {
   const s = animalOf(id), r = ranchOf(u);
   if (!s || !DAY.test(today)) return { ok: false, error: 'bad' };
+  if (lvOf(r.xp) < s.lv) return { ok: false, error: 'locked' };
   const i = r.pens.findIndex((p) => !p);
   if (i < 0) return { ok: false, error: 'full' };
   if ((Number(u?.coins) || 0) < s.price) return { ok: false, error: 'coins' };
@@ -83,7 +85,7 @@ export function planFeed(u, i, food, today) {
   else { if (!VEG_IDS.includes(food) || !(inv[food] > 0)) return { ok: false, error: 'nofood' }; inv[food]--; if (!inv[food]) delete inv[food]; }
   const { na, prod, grew } = eat(a, today, inv);
   const pens = [...r.pens]; pens[i] = na;
-  return { ok: true, prod, grew, animal: na, ranch: { ...r, pens, feed }, inv };
+  return { ok: true, prod, grew, animal: na, ranch: { ...r, pens, feed, xp: r.xp + 1 }, inv };
 }
 export function planButcher(u, i, today) {
   const r = ranchOf(u), f = farmOf(u), a = r.pens[i];
@@ -94,7 +96,7 @@ export function planButcher(u, i, today) {
   if (have >= FARM.invMax) return { ok: false, error: 'invfull' };
   const n = Math.min(s.meatN, FARM.invMax - have); inv[s.meat] = have + n;
   const pens = [...r.pens]; pens[i] = null;
-  return { ok: true, id: a.id, meat: s.meat, n, ranch: { ...r, pens }, inv };
+  return { ok: true, id: a.id, meat: s.meat, n, ranch: { ...r, pens, xp: r.xp + s.grow }, inv };
 }
 export function planBury(u, i, today) {
   const r = ranchOf(u), a = r.pens[i];
@@ -140,7 +142,7 @@ export function planTendRanch(u, today) {
     });
   }
   if (!worked && !broke.size) return { ok: false, error: 'idle', hungry };
-  return { ok: true, pens, hands, feed, inv, wage, meals, prods, hungry, broke: broke.size > 0, worked };
+  return { ok: true, pens, hands, feed, inv, wage, meals, prods, hungry, broke: broke.size > 0, worked, xp: r.xp + meals };
 }
 
 // ── 트랜잭션(내 문서의 ranch·farm.inv·coins만) ──
@@ -159,5 +161,5 @@ export const butcherAnimal = (db, docRef, me, i, today) => run(db, docRef, me, (
 export const buryAnimal = (db, docRef, me, i, today) => run(db, docRef, me, (u) => planBury(u, i, today), (p) => R(me, p));
 export const hireHerder = (db, docRef, me, today) => run(db, docRef, me, (u) => planHireHerder(u, today), (p) => ({ ...R(me, p), [`${me}.coins`]: increment(-p.price) }));
 export const tendRanch = (db, docRef, me, today) => run(db, docRef, me, (u) => planTendRanch(u, today),
-  (p) => ({ [`${me}.ranch.pens`]: p.pens, [`${me}.ranch.hands`]: p.hands, [`${me}.ranch.feed`]: p.feed, [`${me}.farm.inv`]: p.inv, ...(p.wage ? { [`${me}.coins`]: increment(-p.wage) } : {}) }));
+  (p) => ({ [`${me}.ranch.pens`]: p.pens, [`${me}.ranch.hands`]: p.hands, [`${me}.ranch.feed`]: p.feed, [`${me}.ranch.xp`]: p.xp, [`${me}.farm.inv`]: p.inv, ...(p.wage ? { [`${me}.coins`]: increment(-p.wage) } : {}) }));
 export { handLevel };

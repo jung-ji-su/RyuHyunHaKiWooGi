@@ -15,6 +15,7 @@ import { soilBed, pathGround, farmerSprite, BED_W, BED_H, BED_TOP } from '../lib
 import useActFrame from '../hooks/useActFrame';
 import { FIELD, makeField } from '../lib/fieldPaths';
 import useFieldHelpers from '../hooks/useFieldHelpers';
+import { LevelChip, LevelUp } from './FarmLevel';
 import { plantSprite, canSprite, pestSprite, guestSprite, fairySprite, scarecrowSprite, signSprite, pinwheelSprite, PLANT_W, PLANT_H } from '../lib/plantSprites';
 import { seasonIdOf } from '../lib/seasonEvent';
 
@@ -531,6 +532,8 @@ export default function GardenDialog({ open, onClose, db, docRef, me, otherName,
                   )}
                 </Box>
               )}
+              {view === 'mine' && <LevelChip xp={mine.xp} />}
+              <LevelUp xp={mine.xp} reduce={reduce} items={(lv) => SEEDS.filter((x) => x.lv === lv).map((x) => ({ id: x.id, src: plantSprite(x.id, 3), w: 36, h: 48 }))} />
             </Box>
           )}</Box>
 

@@ -647,3 +647,12 @@
 - 새 몸짓 8종: climb(뒷모습으로 팔 번갈아 머리 위·발 들기) · hoe(괭이 들었다 내리찍고 흙 튐) · pour(앞으로 기울여 붓기) · pounce(낮췄다가 앞으로 쭉) · tug(뒤로 젖히며 당기기) · hold(두 팔 번쩍) · stir(국자 원 그리기) · milk(앉아서 양동이에 젖 짜기).
 - 연결: `walkHamsterOf(d)`가 `(frame, pose)`를 받는다(pose가 있으면 `poseSprite`). 각 장소 다이얼로그가 지금 하는 일에서 pose를 고른다 — 텃밭·꽃밭: 심기 hoe · 물 pour · 벌레/잡초 pounce · 뽑기 tug · 수확 hold · (꽃밭) 식인꽃 깜짝 surprise(`hamFx 'scare'`) / 목장: 밥 pour · 다 큰 소·염소 밥 = milk(`milkNow`) · 도축·묻기 bow / 주방: 사다리 climb(오르내릴 때 모두) · 요리 stir. 프레임 시계는 공용 `useActFrame(walking, pose, reduce)`(걷기 140ms, 몸짓은 POSES[pose].ms).
 - 검증: 5단계×옷 그림 하네스 확인, 빌드·eslint 18·village-actions. 다이얼로그 안 실제 연출은 화면으로 못 봤다(로그인 필요한 VillagePage 안). **실기기 확인 못 함.**
+
+## 농장 레벨 — 장소별 (2026-12-10, 1.0.262, `lib/farm.js` XP_STEPS·`components/FarmLevel.jsx`)
+- 농장 4단계 중 2번(사용자 "일단 2번"). 땅 넓히기·건물 업그레이드·도감은 아직.
+- 텃밭·꽃밭·목장 따로 Lv1~5, 누적 경험치 0/20/50/100/170(`XP_STEPS`). 텃밭·꽃밭 = 수확할 때 자란 날 수(`need`), 목장 = 밥 한 끼 +1(목동 정산 포함) · 도축 +`grow`.
+- 열리는 것(목록의 `lv`): 텃밭 1 당근·양파·감자 / 2 벼·토마토·고추 / 3 고구마·브로콜리 / 4 옥수수·가지 / 5 배추·호박. 꽃밭 1 해바라기·튤립 / 2 네잎클로버·선인장 / 3 장미·딸기 / 4 바나나·식인괴물꽃 / 5 무지개꽃(교배 품종은 그대로). 목장 1 닭 / 2 오리 / 3 돼지·염소 / 4 양 / 5 소.
+- 막는 건 가게에서 사기만(`error: 'locked'`). 이미 가진 씨앗·동물은 그대로 심고 키운다. 잠긴 카드는 까만 실루엣 + ??? + 🔒 LvN(`LOCKED_IMG`·`LockTag`), 레벨 순 정렬.
+- 저장 `farm.xp`·`garden.xp`·`ranch.xp`(farmOf·gardenOf·ranchOf가 통째 저장에 같이 실어 나른다). 옛 저장(xp 없음): 가진 씨앗·동물 중 제일 높은 레벨까지 열리게 시작, 꽃밭은 지금까지 피운 꽃(need×개수)과 그중 큰 값.
+- 화면: 장면 가운데 위 `LevelChip`(Lv + 경험치 막대, 목장은 헛간 피해 왼쪽 아래로), 레벨이 오르면 `LevelUp`(0.7초 뒤 별 터짐·햇살·Lv N! 팝 → 새로 열린 씨앗·동물 그림이 하나씩 튀어나와 통통, 3.4초 또는 탭하면 닫힘).
+- 검증: farm·garden·ranch·kitchen 테스트 ALL PASS, 클라우드 하네스(가짜 firestore, 402×874)에서 감자 수확 → 텃밭 Lv2, 닭 밥 3번 → 목장 Lv2(오리 열림), 튤립 수확 → 꽃밭 Lv3 연출 확인. 상점(HamsterShop) 씨앗 잠금은 eslint만. **실기기 확인 못 함.**

@@ -10,7 +10,8 @@ ck('빈 데이터 = 우리 6칸', ranchOf(null).pens.length === 6 && ranchOf(nul
 let r = planBuyAnimal({ coins: 19 }, 'chicken', T); ck('코인 모자라면 못 삼', r.error === 'coins');
 r = planBuyAnimal({ coins: 20 }, 'chicken', T); ck('병아리 사기: 첫 칸, 산 날 배부름', r.ok && r.i === 0 && r.ranch.pens[0].fed === T && r.price === 20);
 const full = { coins: 999, ranch: { pens: Array.from({ length: 6 }, (_, i) => ani('pig', { k: 'p' + i })) } };
-ck('우리 6칸이 다 차면 못 삼', planBuyAnimal(full, 'cow', T).error === 'full');
+ck('우리 6칸이 다 차면 못 삼', planBuyAnimal(full, 'pig', T).error === 'full');
+ck('농장 레벨: 새 목장은 Lv1(닭만), 이미 있는 돼지만큼 열림, 소는 Lv5', planBuyAnimal({ coins: 999 }, 'duck', T).error === 'locked' && ranchOf(full).xp === 50 && planBuyAnimal(full, 'cow', T).error === 'locked');
 ck('사료 5개 10코인', planBuyFeed({ coins: 10 }).ranch?.feed === 5 && planBuyFeed({ coins: 9 }).error === 'coins');
 
 // 굶기

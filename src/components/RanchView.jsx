@@ -9,10 +9,12 @@ import {
   ANIMALS, RANCH, HERDER_LOOKS, animalOf, ranchOf, hungryDays, isStarved, isAdult, fedToday, lifeLeft, rCovered,
   buyAnimal, buyFeed, feedAnimal, butcherAnimal, buryAnimal, hireHerder, tendRanch,
 } from '../lib/ranch';
-import { VEGGIES, handLevel, nextLevelIn, goodOf } from '../lib/farm';
+import { VEGGIES, handLevel, nextLevelIn, goodOf, lvOf } from '../lib/farm';
 import { animalSprite, tombSprite, farmerSprite, cropIcon, pathGround, ANI_W, ANI_H } from '../lib/farmSprites';
 import useActFrame from '../hooks/useActFrame';
 import useFieldHelpers from '../hooks/useFieldHelpers';
+import { LevelChip, LevelUp, LockTag } from './FarmLevel';
+import { LOCKED_IMG } from '../lib/farmSprites';
 
 const font = "'Noto Sans KR',sans-serif", jua = "'Jua',sans-serif";
 const PIX = { display: 'block', imageRendering: 'pixelated', userSelect: 'none', pointerEvents: 'none' };
@@ -77,7 +79,7 @@ export default function RanchView({ W, db, docRef, me, myData, farm, today, hams
     if (!ranchOf(myData).hands.length) return;
     tendRanch(db, docRef, me, today).then((r) => {
       if (!r.ok) { if (r.hungry) later(() => say('🤠 목동이 줄 밥이 없었어요', 3600), 700); return; }
-      apply({ ...ranchOf(myData), pens: r.pens, hands: r.hands, feed: r.feed }, r.inv, r.coins);
+      apply({ ...ranchOf(myData), pens: r.pens, hands: r.hands, feed: r.feed, xp: r.xp }, r.inv, r.coins);
       const parts = [r.meals ? `밥 ${r.meals}번` : '', r.prods ? `생산물 ${r.prods}개` : ''].filter(Boolean).join(' · ');
       later(() => say(r.worked ? `🤠 목동이 일했어요${parts ? ` — ${parts}` : ''} · 일당 -${r.wage}코인${r.hungry ? ' (밥이 모자란 날도 있었어요)' : ''}` : '🤠 코인이 모자라 목동이 쉬었어요', 3600), 700);
     }).catch((e) => console.error('목동 정산 오류:', e));
@@ -329,6 +331,8 @@ export default function RanchView({ W, db, docRef, me, myData, farm, today, hams
             {bubble && <Box sx={{ position: 'absolute', left: '50%', bottom: hs + 2, translate: '-50% 0', whiteSpace: 'nowrap', px: '8px', py: '2px', borderRadius: '10px', bgcolor: '#fff', border: '2px solid #3a2618', fontFamily: jua, fontSize: '0.8rem', color: '#3a2618' }}>{bubble}</Box>}
           </Box>
         )}
+        <LevelChip xp={ranch.xp} at={{ left: W * 0.3, top: W * 0.13 }} />
+        <LevelUp xp={ranch.xp} reduce={reduce} items={(lv) => ANIMALS.filter((x) => x.lv === lv).map((x) => ({ id: x.id, src: animalSprite(x.id, true), w: 50, h: 40 }))} />
       </Box>
 
       {/* 고른 동물 */}
@@ -378,15 +382,15 @@ export default function RanchView({ W, db, docRef, me, myData, farm, today, hams
       </Box>
       {tab === 'shop' && (
         <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '8px' }}>
-          {ANIMALS.map((s) => (
-            <Box key={s.id} component="button" type="button" data-buy-animal={s.id} disabled={busy} onClick={() => buy(s.id)} aria-label={`${s.baby} ${s.price}코인`}
+          {[...ANIMALS].sort((a, b) => a.lv - b.lv).map((s) => { const lock = lvOf(ranch.xp) < s.lv; return (
+            <Box key={s.id} component="button" type="button" data-buy-animal={s.id} disabled={busy || lock} onClick={() => buy(s.id)} aria-label={`${s.baby} ${s.price}코인`}
               sx={{ minHeight: 112, p: '6px 4px', borderRadius: '12px', border: '1.5px solid var(--cy-line)', bgcolor: 'var(--cy-bar)', cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '2px', '&:active': { transform: 'scale(.96)' } }}>
-              <Box component="img" src={animalSprite(s.id, true)} alt="" sx={{ ...PIX, width: 50, height: 40 }} />
-              <Typography component="span" sx={{ fontFamily: jua, fontSize: '0.85rem', color: 'var(--cy-title)', lineHeight: 1.2 }}>{s.name}</Typography>
-              <Typography component="span" sx={{ fontFamily: font, fontSize: '0.6rem', color: 'var(--cy-muted)', lineHeight: 1.2 }}>{goodOf(s.prod).emoji} {goodOf(s.prod).name}</Typography>
-              <Typography component="span" sx={{ fontFamily: font, fontSize: '0.72rem', fontWeight: 700, color: '#b07a12' }}>🪙 {s.price}</Typography>
+              <Box component="img" src={animalSprite(s.id, true)} alt="" sx={{ ...PIX, width: 50, height: 40, ...(lock ? LOCKED_IMG : {}) }} />
+              <Typography component="span" sx={{ fontFamily: jua, fontSize: '0.85rem', color: lock ? 'var(--cy-muted)' : 'var(--cy-title)', lineHeight: 1.2 }}>{lock ? '???' : s.name}</Typography>
+              {!lock && <Typography component="span" sx={{ fontFamily: font, fontSize: '0.6rem', color: 'var(--cy-muted)', lineHeight: 1.2 }}>{goodOf(s.prod).emoji} {goodOf(s.prod).name}</Typography>}
+              {lock ? <LockTag lv={s.lv} /> : <Typography component="span" sx={{ fontFamily: font, fontSize: '0.72rem', fontWeight: 700, color: '#b07a12' }}>🪙 {s.price}</Typography>}
             </Box>
-          ))}
+          ); })}
         </Box>
       )}
       {tab === 'feed' && (

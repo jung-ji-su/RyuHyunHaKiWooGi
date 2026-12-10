@@ -339,3 +339,6 @@ export const tombSprite = () => pixUrl('tomb', () => {
 });
 // 사료 포대 16×16
 ICON.feed = (s) => { s.rect(3, 4, 10, 10, '#e2c48a').rect(3, 4, 10, 2, '#c9a066').px([[6, 9], [7, 9], [9, 9], [8, 10], [6, 11], [10, 11]], '#f0a030').px([[5, 3], [11, 3]], '#c9a066'); };
+
+// 가게 카드의 아직 안 열린(농장 레벨 1.0.262) 그림: 까만 실루엣
+export const LOCKED_IMG = { filter: 'brightness(0)', opacity: 0.28 };
