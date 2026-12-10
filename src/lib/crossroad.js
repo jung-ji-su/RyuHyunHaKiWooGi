@@ -7,6 +7,7 @@ import { runTransaction, increment } from 'firebase/firestore';
 import { VEGGIES, GOODS, FARM, farmOf, lvOf, valueOf, vegOf, goodOf, isRipe, isVDry, isVDead, vPestOf, invCap } from './farm.js';
 import { SEEDS, GARDEN, gardenOf, stageOf, isDry, isDead, pestOf, scareOf, hash01 } from './garden.js';
 import { ANIMALS, RANCH, ranchOf, hungryDays } from './ranch.js';
+import { basePrice } from './priceBase.js';
 
 export const ROAD = { pickCap: 6, giftCap: 3, merchantP: 0.35 };
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -26,9 +27,9 @@ export function merchantOf(u, today) {
   const veg = pick(VEGGIES.filter((v) => v.lv <= fl), hash01(`mv|${today}`)), flo = pick(SEEDS.filter((s) => !s.hybrid && s.lv <= gl), hash01(`mf|${today}`));
   const rare = VEGGIES.filter((v) => v.lv === fl + 1);   // 아직 못 사는 다음 레벨 씨앗 한 알(비싸게)
   const deals = [
-    { id: 'veg', kind: 'veg', item: veg.id, n: 3, price: Math.round(veg.price * 3 * 0.7) },
-    { id: 'flower', kind: 'flower', item: flo.id, n: 2, price: Math.round(flo.price * 2 * 0.7) },
-    rare.length ? { id: 'rare', kind: 'veg', item: pick(rare, hash01(`mr|${today}`)).id, n: 1, price: Math.round(pick(rare, hash01(`mr|${today}`)).price * 2), rare: true }
+    { id: 'veg', kind: 'veg', item: veg.id, n: 3, price: Math.round(basePrice(veg) * 3 * 0.7) },
+    { id: 'flower', kind: 'flower', item: flo.id, n: 2, price: Math.round(basePrice(flo) * 2 * 0.7) },
+    rare.length ? { id: 'rare', kind: 'veg', item: pick(rare, hash01(`mr|${today}`)).id, n: 1, price: Math.round(basePrice(pick(rare, hash01(`mr|${today}`))) * 2), rare: true }
       : { id: 'feed', kind: 'feed', item: 'feed', n: 5, price: 7 },
   ];
   return { deals };

@@ -35,6 +35,7 @@ import {
 import { createRipple, createBuriPang } from './touchEffects';
 import { useFCM }        from './hooks/useFCM';
 import { useColorMode }  from './hooks/useColorMode';
+import { usePrices } from './hooks/usePrices';
 import { reportClient }  from './lib/clientHeartbeat';
 import InstallPrompt     from './components/InstallPrompt';
 
@@ -147,6 +148,7 @@ function AppInner() {
   const { currentUser, loading, login, logout } = useAuth();
   const { mode: colorMode, effective: effectiveColorMode, setMode: setColorMode, season, setSeason } = useColorMode(currentUser);
   const { requestPermission } = useFCM(currentUser);
+  usePrices(currentUser);   // 관리자가 바꾼 상점 가격(appConfig/prices) 덮어쓰기 — 바뀌면 다시 그려진다
   const thermoState = useThermoState(currentUser);   // 온도계 체온·잠금(서버가 판정, 여기선 구독만)
   const [updateDialogOpen, setUpdateDialogOpen] = useState(false);
 

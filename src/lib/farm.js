@@ -14,6 +14,7 @@
 //   농부 = { days(일한 날 수), from(고용한 날 — 그 전 날짜는 일하지 않는다), paid(일당 받은 마지막 날) }
 //   칸 = { veg, k(칸 고유값), at(심은 날), pts, last(마지막 물), w(주인이 물 준 날), fw(농부가 일한 마지막 날), clr(벌레 잡은 날) }
 import { runTransaction, increment } from 'firebase/firestore';
+import { basePrice } from './priceBase.js';
 
 export const VEGGIES = [
   { id: 'carrot', lv: 1, name: '당근', emoji: '🥕', price: 8, need: 3, yield: 2, desc: '금방 자라는 주황 당근. 처음 키우기 딱 좋아요.' },
@@ -44,7 +45,7 @@ export const goodOf = (id) => GOODS.find((g) => g.id === id) ?? null;
 export const INV_IDS = [...VEG_IDS, ...GOODS.map((g) => g.id)];
 export const itemOf = (id) => vegOf(id) ?? goodOf(id);
 // 재료 값(요리 3단계에도 쓴다) = (씨앗값 + 물 횟수 × 3) ÷ 수확 개수(목장 물건은 정해진 값). 팔 때는 그 80%
-export const valueOf = (id) => { const v = vegOf(id); if (v) return Math.max(1, Math.round((v.price + v.need * 3) / v.yield)); return goodOf(id)?.value ?? 0; };
+export const valueOf = (id) => { const v = vegOf(id); if (v) return Math.max(1, Math.round((basePrice(v) + v.need * 3) / v.yield)); return goodOf(id)?.value ?? 0; };
 export const sellOf = (id) => Math.max(1, Math.round(valueOf(id) * 0.8));
 export const FARM = { plots: 9, cols: 3, seedMax: 30, dryDays: 2, deadDays: 4, pestDead: 3, perHand: 3, wage: 3, sellCap: 80, maxScan: 30 };
 export const HIRE = [0, 50, 120, 200, 300];   // n번째 농부 고용비(4·5번은 땅을 넓혀 4·5줄이 생겼을 때)

@@ -10,6 +10,7 @@ import { onSnapshot } from 'firebase/firestore';
 import { UserContext } from '../lib/UserContext';
 import MenuEditor from './AdminMenuEditor';
 import AdminThermo from './AdminThermo';
+import AdminPrices from './AdminPrices';
 import { BUNDLE_VERSION } from '../lib/clientHeartbeat';
 import { alpha } from '../lib/color';
 
@@ -350,6 +351,8 @@ export default function AdminPage() {
       </div>
 
       <MenuEditor />
+
+      <AdminPrices />
 
       <ClientsCard />
 

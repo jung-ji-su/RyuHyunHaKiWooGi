@@ -15,6 +15,7 @@
 // - 정원 손님(나비·벌·달팽이): 화면 연출, 잡으면 코인·씨앗(하루 3번). 요정: 둘이 같은 날 물을 주면 가끔 나타나 다른 꽃들을 한 번씩 더 키운다(하루 한 번).
 import { runTransaction, increment } from 'firebase/firestore';
 import { handLevel, handRate, lvOf, seedXp, landOf, planLand } from './farm.js';
+import { basePrice } from './priceBase.js';
 
 export const SEEDS = [
   { id: 'sunflower', lv: 1, name: '해바라기', emoji: '🌻', price: 15, need: 4, desc: '햇볕을 좋아하는 키다리 꽃. 해바라기씨는 덤!' },
@@ -38,7 +39,7 @@ export const ALL_SEED_IDS = SEEDS.map((s) => s.id);
 export const GARDEN = { plots: 9, cols: 3, seedMax: 30, dryDays: 2, harvestMul: 1.6, luck: 0.25, hp: 3, catchCap: 3, guestCap: 3 };
 export const seedOf = (id) => SEEDS.find((s) => s.id === id) ?? null;
 export const MUTS = { gold: { name: '황금', emoji: '✨', mul: 3, p: 0.05 }, giant: { name: '거대', emoji: '🔎', mul: 2, p: 0.08 } };
-export const harvestCoinOf = (id, mut = '') => { const s = seedOf(id); return s ? Math.round(s.price * GARDEN.harvestMul) * (MUTS[mut]?.mul ?? 1) : 0; };
+export const harvestCoinOf = (id, mut = '') => { const s = seedOf(id); return s ? Math.round(basePrice(s) * GARDEN.harvestMul) * (MUTS[mut]?.mul ?? 1) : 0; };
 export const hybridOf = (a, b) => (a && b && a !== b ? SEEDS.find((s) => s.hybrid && s.from.includes(a) && s.from.includes(b))?.id ?? null : null);
 export const potId = (seed) => `pot_${seed}`;
 // 정원 꾸미기(정원 안에만 놓인다 — 미니룸 물건이 아님)
