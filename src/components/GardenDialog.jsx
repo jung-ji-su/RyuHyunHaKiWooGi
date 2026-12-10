@@ -6,7 +6,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Box, Typography, Dialog } from '@mui/material';
 import {
-  SEEDS, GARDEN, MUTS, GUESTS, WEATHER, seedOf, gardenOf, stageOf, isDry, isDead, pestOf, hpOf, scareOf, wateredBy, waterersToday, harvestCoinOf, hybridOf, neighborsOf, potId,
+  SEEDS, GARDEN, MUTS, GUESTS, WEATHER, seedOf, gardenOf, stageOf, isDry, isDead, pestOf, hpOf, scareOf, wateredBy, waterersToday, harvestCoinOf, potId,
   weatherOf, visitsSince, STAGE_NAMES, planWater, plantSeed, waterPlot, harvestPlot, rainGarden, catchPest, pullPlot, catchGuest,
   GARDENER, GARDENER_LOOKS, gCovered, hireGardener, tendGarden,
 } from '../lib/garden';
@@ -171,7 +171,7 @@ export default function GardenDialog({ open, onClose, db, docRef, me, otherName,
     if (!r.ok) { say(r.error === 'coins' ? '코인이 모자라요' : '더는 고용할 수 없어요'); return; }
     const ng = { ...mine, hands: r.garden.hands }; setMine(ng); onPatch?.({ garden: ng, coins: r.coins });
     const n = ng.hands.length;
-    say(`🧑‍🌾 ${n}번 정원사를 고용했어요! ${n}번째 줄 꽃에 매일 물뿌리개로 물을 주고 벌레를 잡아요`, 3800);
+    say(`🧑‍🌾 ${n}번 정원사를 고용했어요!`, 3800);
   };
 
   const switchTo = async (v) => {
@@ -220,11 +220,11 @@ export default function GardenDialog({ open, onClose, db, docRef, me, otherName,
           setPlots(r.plots);
           const m = r.mut && MUTS[r.mut];
           setBubble(r.bloom ? (m ? `${m.emoji} ${m.name}꽃이다!!` : '피었다! 🌸') : r.grew ? '쑥쑥!' : '💧 +1');
-          say(r.bloom ? `${m ? `${m.emoji} 우와, ${m.name}꽃이 피었어요! 수확하면 코인 ×${m.mul} · ` : `${s.emoji} ${s.name} 꽃이 활짝 피었어요! `}${view === 'mine' ? '눌러서 수확하세요' : `${otherName}가 수확할 수 있어요`}`
+          say(r.bloom ? `${m ? `${m.emoji} 우와, ${m.name}꽃이 피었어요!` : `${s.emoji} ${s.name} 꽃이 활짝 피었어요!`}`
             : r.both ? '둘이 같이 물을 줘서 오늘은 두 배로 자랐어요 💕'
             : r.revived ? '시들었던 꽃이 다시 기운을 차렸어요!'
             : r.grew ? `${STAGE_NAMES[stageOf(r.plot)]}이 됐어요! (${Math.min(r.plot.pts, s.need)}/${s.need})`
-            : `물을 줬어요 (${r.plot.pts}/${s.need}) · ${otherName}도 오늘 주면 두 배로 자라요`, 3200);
+            : `물을 줬어요 (${r.plot.pts}/${s.need})`, 3200);
           if (r.fairy) {
             later(() => {
               setFairy({ x: -30, y: H * 0.45, dur: 0 });
@@ -254,7 +254,7 @@ export default function GardenDialog({ open, onClose, db, docRef, me, otherName,
           else { setOther((g) => ({ ...g, plots: r.plots })); if (r.coin) { setMine((g) => ({ ...g, pc: r.pc })); onPatch?.({ garden: { ...mine, pc: r.pc }, coins: r.coins }); } }
           if (r.coin) onCoin?.(r.coin);
           setBubble(pest.kind === 'bug' ? '벌레 잡았다! 🐛' : '잡초 뽑았다! 🌿');
-          say(`${pest.kind === 'bug' ? '🐛 벌레를 잡았어요' : '🌿 잡초를 뽑았어요'}${r.coin ? ' +1코인' : ' (오늘 코인은 다 받았어요)'} · 이제 다시 물을 줄 수 있어요`);
+          say(`${pest.kind === 'bug' ? '🐛 벌레를 잡았어요' : '🌿 잡초를 뽑았어요'}${r.coin ? ' +1코인' : ''}`);
           later(() => setBubble(null), 1100);
           goHome(800);
         }, 900);
@@ -270,7 +270,7 @@ export default function GardenDialog({ open, onClose, db, docRef, me, otherName,
           setHamFx(null); setAction(null);
           if (!r.ok) { fail('뽑지 못했어요'); return; }
           patchMine(r.garden);
-          setBubble('잘 가… 🥀'); say('시든 꽃을 뽑았어요. 다음엔 벌레를 꼭 잡아 줘요!');
+          setBubble('잘 가… 🥀'); say('시든 꽃을 뽑았어요');
           later(() => setBubble(null), 1200);
           goHome(900);
         }, 1100);
@@ -286,7 +286,7 @@ export default function GardenDialog({ open, onClose, db, docRef, me, otherName,
         if (!r.ok) { fail(r.error === 'noseed' ? '씨앗이 없어요' : '심지 못했어요'); return; }
         patchMine(r.garden); setAction({ i, kind: 'plant' });
         if (r.morph) { setBubble('어?! 무지개빛…! 🌈'); say(`🌈 무지개가 뜬 날이라 ${seedOf(id).name} 씨앗이 무지개꽃 씨앗으로 변했어요!`, 3600); }
-        else { setBubble('영차! 🌱'); say(`${seedOf(id).emoji} ${seedOf(id).name} 씨앗을 심었어요. 매일 물을 주세요!`); }
+        else { setBubble('영차! 🌱'); say(`${seedOf(id).emoji} ${seedOf(id).name} 씨앗을 심었어요`); }
         later(() => { setAction(null); setBubble(null); }, 1100);
         goHome(900);
       }).catch((e) => { console.error('심기 오류:', e); setHamFx(null); fail('심지 못했어요. 잠시 후 다시 해 주세요'); });
@@ -307,7 +307,7 @@ export default function GardenDialog({ open, onClose, db, docRef, me, otherName,
         const { cx, cy } = spot(i);
         setPoof({ x: cx, y: cy - ph * 0.6, t: pot ? '🪴' : `+${r.coin} 🪙` }); later(() => setPoof(null), 1000);
         setBubble(pot ? '화분에 쏙! 🪴' : r.lucky ? '🍀 행운이다!' : m ? `${m.emoji} 반짝반짝!` : `${s.emoji} 수확!`);
-        const head = pot ? `🪴 ${s.name} 화분을 만들었어요! 미니룸 꾸미기에서 놓을 수 있어요` : r.lucky ? `🍀 행운! 코인 두 배 +${r.coin}코인` : `${m ? `${m.emoji} ${m.name} ` : s.emoji + ' '}${s.name} 수확! +${r.coin}코인`;
+        const head = pot ? `🪴 ${s.name} 화분을 만들었어요!` : r.lucky ? `🍀 행운! 코인 두 배 +${r.coin}코인` : `${m ? `${m.emoji} ${m.name} ` : s.emoji + ' '}${s.name} 수확! +${r.coin}코인`;
         const extra = r.got.map((x) => (x.hybrid ? `💞 새 품종 ${seedOf(x.id).name} 씨앗이 생겼어요!` : `🌱 옆 꽃에서 ${seedOf(x.id).name} 씨앗이 날아왔어요`)).join(' ');
         say(`${head}${extra ? ` · ${extra}` : ''}`, extra ? 4600 : 3200);
         later(() => setBubble(null), 1300);
@@ -339,16 +339,16 @@ export default function GardenDialog({ open, onClose, db, docRef, me, otherName,
   const onPlot = (i) => {
     if (busyRef.current) return undefined;
     const p = garden.plots[i], st = stageOf(p), pest = pestOf(p, today, scare), dead = isDead(p, today, scare), mineV = view === 'mine';
-    if (!p) { if (!mineV) return say(`빈 화단이에요. ${otherName}가 씨앗을 심어야 해요`); setPicker((x) => (x?.i === i && x.type === 'seed' ? null : { type: 'seed', i })); return undefined; }
-    if (dead) return mineV ? doPull(i) : say(`벌레 때문에 시들어 버렸어요… ${otherName}가 뽑아야 해요`);
+    if (!p) { if (!mineV) return say('빈 화단이에요'); setPicker((x) => (x?.i === i && x.type === 'seed' ? null : { type: 'seed', i })); return undefined; }
+    if (dead) return mineV ? doPull(i) : say('시들어 버렸어요…');
     if (pest) return doCatch(i, pest);
-    if (st === 3) { if (!mineV) return say(`활짝 피었어요! ${otherName}가 수확할 수 있어요`); setPicker((x) => (x?.i === i && x.type === 'harvest' ? null : { type: 'harvest', i })); return undefined; }
+    if (st === 3) { if (!mineV) return say('활짝 피었어요!'); setPicker((x) => (x?.i === i && x.type === 'harvest' ? null : { type: 'harvest', i })); return undefined; }
     if (!mineV) {
       const ck = planWater({ garden }, i, me, today);
       if (!ck.ok) return say(ck.error === 'done' ? '오늘은 이미 물을 줬어요' : '물을 줄 수 없어요');
       return doWater(i);
     }
-    if (wateredBy(p, today, me)) return say(waterersToday(p, today).length >= 2 ? '오늘은 둘 다 물을 줬어요. 내일 또 주세요!' : `오늘은 이미 물을 줬어요. ${otherName}가 주면 두 배로 자라요`);
+    if (wateredBy(p, today, me)) return say(waterersToday(p, today).length >= 2 ? '오늘은 둘 다 물을 줬어요' : '오늘은 이미 물을 줬어요');
     return doWater(i);
   };
 
@@ -358,7 +358,6 @@ export default function GardenDialog({ open, onClose, db, docRef, me, otherName,
   const hamUrl = hamster ? hamster(walking ? frame % 4 : pose ? frame : null, pose) : null;
   const seedsHave = SEEDS.filter((s) => mine.seeds[s.id] > 0);
   const hp = picker?.type === 'harvest' ? garden.plots[picker.i] : null, hs2 = hp && seedOf(hp.seed);
-  const pair = hp ? neighborsOf(picker.i).some((j) => hybridOf(hp.seed, garden.plots[j]?.seed) && stageOf(garden.plots[j]) === 3) : false;
   const hat = HATS[season] ?? 'straw', fall = FALL[season], decoY = W * 0.27;
 
   return (
@@ -549,8 +548,7 @@ export default function GardenDialog({ open, onClose, db, docRef, me, otherName,
                     </Box>
                   ))}
                 </Box>
-              ) : <Typography sx={{ fontSize: '0.82rem', color: 'var(--cy-text)', fontFamily: font, mb: '8px' }}>씨앗이 없어요. 상점에서 골라 오세요!</Typography>}
-              {weather === 'rainbow' && <Typography sx={{ mt: '8px', fontSize: '0.74rem', color: 'var(--cy-muted)', fontFamily: font }}>🌈 무지개 뜬 날! 심는 씨앗이 가끔 무지개꽃으로 변해요.</Typography>}
+              ) : <Typography sx={{ fontSize: '0.82rem', color: 'var(--cy-text)', fontFamily: font, mb: '8px' }}>씨앗이 없어요</Typography>}
               <Box component="button" type="button" onClick={onOpenShop}
                 sx={{ mt: '10px', width: '100%', minHeight: 44, borderRadius: '12px', border: 'none', bgcolor: '#5cb85c', color: '#fff', fontFamily: jua, fontSize: '0.95rem', cursor: 'pointer' }}>🛒 상점에서 씨앗 사기</Box>
             </Box>
@@ -562,10 +560,8 @@ export default function GardenDialog({ open, onClose, db, docRef, me, otherName,
                 <Box component="img" src={plantSprite(hp.seed, 3, { gold: hp.mut === 'gold' })} alt="" sx={{ ...PIX, width: 36, height: 48 }} />
                 <Box>
                   <Typography sx={{ fontFamily: jua, fontSize: '1rem', color: 'var(--cy-title)' }}>{hp.mut ? `${MUTS[hp.mut].emoji} ${MUTS[hp.mut].name}` : ''}{hs2.name} 수확!</Typography>
-                  <Typography sx={{ fontSize: '0.74rem', color: 'var(--cy-muted)', fontFamily: font }}>{hp.mut ? `${MUTS[hp.mut].name}꽃은 코인 ×${MUTS[hp.mut].mul} · ` : ''}화분으로 만들면 미니룸에 둘 수 있어요(꽃마다 하나)</Typography>
                 </Box>
               </Box>
-              {pair && <Typography sx={{ mb: '8px', fontSize: '0.76rem', fontWeight: 700, color: '#d6336c', fontFamily: font }}>💞 옆 꽃과 짝꿍이에요! 수확하면 새 품종 씨앗이 생겨요</Typography>}
               <Box sx={{ display: 'flex', gap: '8px' }}>
                 <Box component="button" type="button" onClick={() => doHarvest(picker.i, false)} sx={{ flex: 1, minHeight: 46, borderRadius: '12px', border: 'none', bgcolor: '#f5b83d', color: '#4a2e12', fontFamily: jua, fontSize: '0.92rem', cursor: 'pointer' }}>🪙 +{harvestCoinOf(hp.seed, hp.mut)} 코인 받기</Box>
                 <Box component="button" type="button" disabled={owned.includes(potId(hp.seed))} onClick={() => doHarvest(picker.i, true)} sx={{ flex: 1, minHeight: 46, borderRadius: '12px', border: 'none', bgcolor: owned.includes(potId(hp.seed)) ? 'var(--cy-line)' : '#5cb85c', color: '#fff', fontFamily: jua, fontSize: '0.92rem', cursor: owned.includes(potId(hp.seed)) ? 'default' : 'pointer' }}>{owned.includes(potId(hp.seed)) ? '🪴 화분 있음' : '🪴 화분 만들기'}</Box>
@@ -588,7 +584,6 @@ export default function GardenDialog({ open, onClose, db, docRef, me, otherName,
                   🧑‍🌾 {mine.hands.length + 1}번 정원사 고용 · 🪙 {GARDENER.hire[mine.hands.length]}
                 </Box>
               ) : null}
-              <Typography sx={{ mt: '6px', fontSize: '0.7rem', color: 'var(--cy-muted)', fontFamily: font }}>한 명이 한 줄(3칸)씩 맡아 날마다 물뿌리개로 물 주고 벌레를 잡아요 · 일당 하루 {GARDENER.wage}코인</Typography>
             </Box>
           )}
           {view === 'mine' && (

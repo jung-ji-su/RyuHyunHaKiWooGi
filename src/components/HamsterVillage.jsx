@@ -1729,7 +1729,6 @@ export default function HamsterVillage({ onKitchen = null, onFarm = null, onEgg 
           </>) : (<>
             <Typography sx={{ fontSize: '1.3rem', fontWeight: 800, fontFamily: 'inherit' }}>📳 흔들어요!!</Typography>
             <Typography key={lovePh.n} sx={{ fontSize: '4.5rem', fontWeight: 800, lineHeight: 1.1, fontFamily: 'inherit', color: '#FFB3CF', animation: reduce ? undefined : `${popIn} 0.25s ease-out` }}>{lovePh.n}</Typography>
-            <Typography sx={{ fontSize: '0.8rem', fontWeight: 700, fontFamily: 'inherit' }}>많이 흔들수록 확률 UP (20번 = +5%)</Typography>
             {!reduce && lovePh.n > 0 && <Box key={`h${lovePh.n}`} component="span" sx={{ position: 'absolute', left: `${20 + ((lovePh.n * 37) % 60)}%`, top: '58%', fontSize: '1.6rem', animation: `${floatUp} 0.9s ease-out forwards` }}>💗</Box>}
           </>)}
         </Box>

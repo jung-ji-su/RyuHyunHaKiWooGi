@@ -171,7 +171,6 @@ export default function WalkMap({ open, onClose, me, otherName, myHamster, other
                     sx={{ position: 'absolute', width: hs, height: hs, left: pos.x * mw - hs / 2, top: pos.y * mh - hs, imageRendering: 'pixelated', pointerEvents: 'none', transition: `left ${dur}ms linear, top ${dur}ms linear`, zIndex: 3 }} />
                 )}
               </Box>
-              <Typography sx={{ mt: '10px', fontSize: '0.8rem', color: 'var(--cy-muted)', fontFamily: font, textAlign: 'center' }}>가고 싶은 곳을 누르면 햄찌가 걸어가요. 처음 가 보는 곳은 도장 +{WALK.firstCoin}코인!</Typography>
             </>
           ) : (
             <>

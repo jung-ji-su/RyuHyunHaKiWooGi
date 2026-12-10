@@ -308,7 +308,6 @@ export default function PhotoBooth({ currentUser }) {
         <Button sx={btn(false)} disabled={saving} onClick={retake}>🔁 다시 찍기</Button>
         <Button sx={btn(false)} disabled={saving} onClick={leave}>버리기</Button>
       </Box>
-      <Typography sx={{ fontFamily: font, fontSize: '0.72rem', color: alpha(B.dark, '88') }}>원본 컷은 저장하지 않고 이 합성본만 저장돼요.</Typography>
       {toast && <ToastBar text={toast} onDone={() => setToast('')} />}
     </Box>
   );
@@ -324,7 +323,6 @@ export default function PhotoBooth({ currentUser }) {
           })}
         </Box>
         {pending && <Typography sx={{ fontFamily: font, fontSize: '0.7rem', color: alpha(B.dark, '88'), mt: 0.8 }}>진행 중인 둘이 찍기가 있어서 지금은 혼자 찍기만 가능해요.</Typography>}
-        {mode === 'duo' && !pending && <Typography sx={{ fontFamily: font, fontSize: '0.7rem', color: alpha(B.dark, '88'), mt: 0.8, lineHeight: 1.5 }}>내가 2컷을 찍어 보내면 {partner}가 나머지 2컷을 찍어요. 서로의 컷은 완성될 때까지 보이지 않아요. 프레임은 내가 고른 걸로 정해져요.</Typography>}
       </Box>
       <Box>
         <Typography sx={{ fontFamily: "'Jua',sans-serif", color: B.pants, mb: 1 }}>레이아웃</Typography>
@@ -360,7 +358,6 @@ export default function PhotoBooth({ currentUser }) {
         <Box component="input" value={caption} maxLength={24} onChange={(e) => setCaption(e.target.value)} placeholder="예: 우리 첫 네컷 ♥ (비우면 프레임 기본 문구)"
           sx={{ width: '100%', boxSizing: 'border-box', px: 1.5, py: 1.1, borderRadius: '12px', fontFamily: font, fontSize: '0.9rem', border: `1.5px solid ${alpha(B.pants, '44')}`, bgcolor: 'transparent', color: B.dark, outline: 'none', '&:focus': { borderColor: B.pants } }} />
       </Box>
-      <Typography sx={{ fontFamily: font, fontSize: '0.75rem', color: alpha(B.dark, '99'), lineHeight: 1.6 }}>시작을 누르면 카메라가 켜지고, 3-2-1 뒤에 한 컷씩 모두 4컷을 찍어요.</Typography>
       <Box sx={{ display: 'flex', gap: 1 }}>
         <Button sx={{ ...btn(true), flex: 1 }} onClick={() => { const duo = mode === 'duo' && !pending; setCfg(duo ? { need: 2, role: 'starter' } : { need: 4, role: 'solo' }); setResult(null); setView('shoot'); }}>시작</Button>
         <Button sx={btn(false)} onClick={() => setView('gallery')}>취소</Button>

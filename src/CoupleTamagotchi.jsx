@@ -806,7 +806,6 @@ function PetCard({ user, data, isMe, today, onGoVillage, onVisitVillage, canChee
               {villageDirty > 0 && (
                 <Typography role="status" sx={{ mt: '3px', px: '6px', py: '2px', borderRadius: '8px', bgcolor: alpha('#6D4C41', '18'), fontSize: '0.74rem', lineHeight: 1.45, fontFamily: "'Noto Sans KR',sans-serif", fontWeight: 700, color: '#5D4037' }}>
                   🪰 XP 획득 −{Math.round(xpPenaltyFor(villageDirty) * 100)}%
-                  <Box component="span" sx={{ display: 'block', fontWeight: 400, fontSize: '0.68rem', color: alpha(B.dark, '99') }}>12시간 넘은 똥 때문에 진화가 느려져요 · 치우면 바로 원래대로</Box>
                 </Typography>
               )}
             </Box>

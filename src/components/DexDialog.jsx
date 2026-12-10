@@ -61,7 +61,7 @@ export default function DexDialog({ open, onClose, me, partner, stageName = '햄
         </Box>
         {/* 칭호 */}
         <Box sx={{ px: '14px', pb: '8px' }}>
-          <Typography sx={{ fontSize: '0.76rem', color: 'var(--cy-muted)', fontFamily: font, mb: '4px' }}>내 칭호 {titles.length ? '· 눌러서 프로필에 달기' : '· 분야를 절반 채우면 받아요'}</Typography>
+          <Typography sx={{ fontSize: '0.76rem', color: 'var(--cy-muted)', fontFamily: font, mb: '4px' }}>내 칭호</Typography>
           <Box sx={{ display: 'flex', gap: '6px', overflowX: 'auto', scrollbarWidth: 'none', '&::-webkit-scrollbar': { display: 'none' } }}>
             {titles.length ? titles.map((t) => (
               <Box key={t} component="button" type="button" aria-pressed={cur === t} onClick={() => onTitle(cur === t ? '' : t)}
@@ -110,10 +110,6 @@ export default function DexDialog({ open, onClose, me, partner, stageName = '햄
             )}
             {msg && <Typography role="status" sx={{ mt: '8px', fontSize: '0.82rem', fontFamily: font, color: 'var(--cy-text)', textAlign: 'center' }}>{msg}</Typography>}
           </Box>
-          {cat === 'egg' && <Typography sx={{ fontSize: '0.76rem', color: 'var(--cy-muted)', fontFamily: font, mb: '8px' }}>홈피 어딘가에 숨어 있어요. 찾으면 여기에 기록돼요.</Typography>}
-          {cat === 'flower' && <Typography sx={{ fontSize: '0.76rem', color: 'var(--cy-muted)', fontFamily: font, mb: '8px' }}>🌱 정원에서 피워서 수확한 꽃이에요.</Typography>}
-          {cat === 'rare' && <Typography sx={{ fontSize: '0.76rem', color: 'var(--cy-muted)', fontFamily: font, mb: '8px' }}>✨ 이웃한 두 꽃을 같이 피우면 새 품종 씨앗이 생겨요. 황금꽃·거대꽃은 피는 순간 가끔 나와요(무지개 뜬 날 두 배).</Typography>}
-          {cat === 'fur' && <Typography sx={{ fontSize: '0.76rem', color: 'var(--cy-muted)', fontFamily: font, mb: '8px' }}>우리 두 집 아기 햄찌들의 털색이에요.</Typography>}
           <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: '6px' }}>
             {list.map(cell)}
           </Box>

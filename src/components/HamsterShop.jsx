@@ -3,7 +3,7 @@ import { Box, Typography, Button, Dialog } from '@mui/material';
 import { keyframes } from '@mui/material/styles';
 import { motion, AnimatePresence } from 'framer-motion';
 import { alpha, B } from '../lib/constants';
-import { SHOP_TABS, MAX_EXTRA_PETS, PET_NAME_MAX, coinsOf, ownedOf, petsOf, priceOf, cleanersOf, hamsterCountOf, cleanPetName, purchaseItem, villageOf, LOOK_KINDS, SKIN_OF, skinOf, itemOf, shopItemsFor, onSale, WEAR_PARTS, WEAR_PART_LABEL, outfitOf, babyOutfitOf, outfitKey, putOn, takeOff, cleanOutfit, isBaby } from '../lib/hamsterEconomy';
+import { SHOP_TABS, MAX_EXTRA_PETS, PET_NAME_MAX, coinsOf, ownedOf, petsOf, priceOf, cleanersOf, hamsterCountOf, cleanPetName, purchaseItem, villageOf, LOOK_KINDS, SKIN_OF, skinOf, itemOf, shopItemsFor, onSale, WEAR_PARTS, WEAR_PART_LABEL, outfitOf, babyOutfitOf, outfitKey, putOn, takeOff, cleanOutfit } from '../lib/hamsterEconomy';
 import { SkyArt } from './VillageDecor';
 import { hpVars } from '../lib/hpSkins';
 import { seasonIdOf } from '../lib/seasonEvent';
@@ -161,7 +161,6 @@ export function ShopDialog({ open, onClose, db, docRef, userName, me, today, onP
   const priceFor = (it) => (it.free ? 0 : priceOf(it.id, pets.length, cleaners) ?? 0);
   const vlook = villageOf(me), myOutfit = outfitOf(me), myBaby = babyOutfitOf(me);
   const [wearWho, setWearWho] = useState('me');   // 드레스룸: 내 햄찌 | 아기 햄찌(입양 햄찌들이 같이 입는 아기 옷장)
-  const hasBaby = petsOf(me).some(isBaby);
   // 아이템 하나의 상태 — 타일·팝업이 같은 판단을 쓴다
   const infoOf = (it) => {
     const price = priceFor(it), has = !!it.free || (it.unique && owned.includes(it.id));
@@ -232,7 +231,6 @@ export function ShopDialog({ open, onClose, db, docRef, userName, me, today, onP
                   sx={{ flex: 1, minHeight: 40, borderRadius: '12px', cursor: 'pointer', fontFamily: jua, fontSize: '0.9rem', border: `1.5px solid ${wearWho === k ? B.pants : alpha(B.dark, '1c')}`, bgcolor: wearWho === k ? alpha(B.pants, '18') : B.surface, color: wearWho === k ? B.pants : B.dark }}>{t}</Box>
               ))}
             </Box>
-            {wearWho === 'baby' && <Typography sx={{ fontSize: '0.74rem', color: alpha(B.dark, '99'), fontFamily: font, mb: '6px' }}>{hasBaby ? '입양한 아기 햄찌들이 같이 입어요.' : '입양권으로 아기 햄찌를 데려오면 입혀 줄 수 있어요.'}</Typography>}
             <DressingRoom key={wearWho} me={me} stageName={wearWho === 'baby' ? '아기햄찌' : wearStage} isEgg={wearWho === 'me' && !STAGE_OK.includes(stageName)} owned={owned} coins={coins} myOutfit={wearWho === 'baby' ? myBaby : myOutfit} dead={dead} busy={busy} setBusy={setBusy}
               items={listFor('wear').filter((i) => !!i.baby === (wearWho === 'baby'))} priceFor={priceFor} buyOne={buyOne} onWear={(o, bought) => onWear?.(o, bought, wearWho === 'baby')} />
           </>
@@ -272,7 +270,7 @@ export function ShopDialog({ open, onClose, db, docRef, userName, me, today, onP
               <Typography sx={{ fontFamily: jua, fontSize: '1.25rem', color: B.dark, lineHeight: 1.3 }}>{it.name}</Typography>
               {it.cat === 'wear' && <Typography sx={{ fontSize: '0.72rem', color: alpha(B.dark, '99'), fontFamily: font }}>{WEAR_PART_LABEL[it.part]}</Typography>}
               <Typography sx={{ fontSize: '0.9rem', color: alpha(B.dark, 'cc'), lineHeight: 1.55, fontFamily: font, wordBreak: 'keep-all', mt: '6px', mb: '10px' }}>{it.desc}</Typography>
-              {(it.id === 'ticket' || it.id === 'cleaner') && <Typography sx={{ fontSize: '0.78rem', color: alpha(B.dark, 'aa'), fontFamily: font, mb: '8px' }}>{it.id === 'ticket' ? `가족 햄찌 ${pets.length}/${MAX_EXTRA_PETS}` : `청소부 ${cleaners}/${hamsters} · 똥이 생기는 만큼 치워요`}</Typography>}
+              {(it.id === 'ticket' || it.id === 'cleaner') && <Typography sx={{ fontSize: '0.78rem', color: alpha(B.dark, 'aa'), fontFamily: font, mb: '8px' }}>{it.id === 'ticket' ? `가족 햄찌 ${pets.length}/${MAX_EXTRA_PETS}` : `청소부 ${cleaners}/${hamsters}`}</Typography>}
               {!f.has && !f.state && <Box sx={{ mb: '12px' }}><PriceTag n={f.price} size="1.15rem" /></Box>}
               {!act && !f.state && it.id === 'ticket' && (
                 <Box sx={{ width: '100%', mb: '10px', textAlign: 'left' }}>
@@ -323,13 +321,12 @@ function SeedShop({ me, coins, dead, busy, setBusy, onBuy, onBuyDeco, onBought }
   const buy = async (n) => {
     if (busy || !s) return;
     setBusy(true); setMsg(null);
-    try { const r = await onBuy(s.id, n); if (r.ok) { onBought(r); setMsg({ ok: true, text: `${s.emoji} ${s.name} 씨앗 ${n}개를 샀어요! 햄찌 정원에 심어 보세요` }); } else setMsg({ ok: false, text: SEED_ERR[r.error] ?? '살 수 없어요' }); }
+    try { const r = await onBuy(s.id, n); if (r.ok) { onBought(r); setMsg({ ok: true, text: `${s.emoji} ${s.name} 씨앗 ${n}개를 샀어요!` }); } else setMsg({ ok: false, text: SEED_ERR[r.error] ?? '살 수 없어요' }); }
     catch (e) { console.error('씨앗 구매 오류:', e); setMsg({ ok: false, text: '구매하지 못했어요. 잠시 후 다시 해 주세요' }); }
     setBusy(false);
   };
   return (
     <>
-      <Typography sx={{ fontSize: '0.78rem', color: alpha(B.dark, 'aa'), fontFamily: font, mb: '8px', px: '2px' }}>홈피 도구줄의 🌱 정원에 심고 매일 물을 주면 꽃이 피어요. 수확하면 씨앗값보다 코인을 더 받아요!</Typography>
       <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '8px' }}>
         {SEEDS.filter((x) => !x.hybrid).map((x) => (
           <Box key={x.id} component="button" type="button" onClick={() => { setSel(x.id); setMsg(null); }} aria-pressed={sel === x.id}
@@ -373,7 +370,6 @@ function SeedShop({ me, coins, dead, busy, setBusy, onBuy, onBuyDeco, onBought }
         ); })}
       </Box>
       {msg && !s && <Typography role="status" sx={{ mt: '8px', fontSize: '0.8rem', fontWeight: 700, color: msg.ok ? '#2e7d32' : B.error, fontFamily: font }}>{msg.text}</Typography>}
-      <Typography sx={{ mt: '10px', fontSize: '0.72rem', color: alpha(B.dark, '88'), fontFamily: font }}>💡 하트꽃·햇살선인장·행운딸기·바나몬은 팔지 않아요. 정원에서 짝이 맞는 두 꽃을 나란히 피워 보세요!</Typography>
     </>
   );
 }
@@ -396,7 +392,7 @@ function Tile({ it, stageName, onClick, badge, price, dim, sel, extra, tried = f
 
 // ── 드레스룸: 사기 전에 내 햄찌에게 입혀 본다 ───────────────────────────
 // 미리보기는 화면 안에서만(저장 없음). [이대로 입기]는 산 것만으로 된 옷일 때, 안 산 게 섞이면 [N개 사기] → 확인 팝업 → 하나씩 구매(트랜잭션) 후 그대로 입는다.
-function DressingRoom({ stageName, isEgg, owned, coins, myOutfit, dead, busy, setBusy, items, priceFor, buyOne, onWear }) {
+function DressingRoom({ stageName, owned, coins, myOutfit, dead, busy, setBusy, items, priceFor, buyOne, onWear }) {
   const [trial, setTrial] = useState(myOutfit);
   const [part, setPart] = useState('all');
   const [view, setView] = useState('front');   // front | back | walk
@@ -431,7 +427,7 @@ function DressingRoom({ stageName, isEgg, owned, coins, myOutfit, dead, busy, se
     setBusy(false); setCart(false);
     if (failed.length) { setNote({ ok: false, text: `못 산 것: ${failed.join(', ')}` }); return; }
     const ok = await onWear?.(trial, buyList.map((i) => i.id));
-    setNote({ ok: ok !== false, text: ok !== false ? '구매하고 입었어요! 마을에서 확인해 보세요 🐹' : '구매는 됐어요. 입기는 다시 눌러 주세요' });
+    setNote({ ok: ok !== false, text: ok !== false ? '구매하고 입었어요!' : '구매는 됐어요. 입기는 다시 눌러 주세요' });
   };
   const wearNow = async () => { const ok = await onWear?.(trial); setNote({ ok: ok !== false, text: ok !== false ? '입었어요! 👕' : '저장하지 못했어요. 잠시 뒤 다시 해 주세요' }); };
 
@@ -449,11 +445,10 @@ function DressingRoom({ stageName, isEgg, owned, coins, myOutfit, dead, busy, se
           ))}
         </Box>
         <Typography sx={{ position: 'absolute', top: 10, left: 12, fontFamily: jua, fontSize: '0.86rem', color: B.pants }}>👗 드레스룸</Typography>
-        {isEgg && <Typography sx={{ position: 'absolute', left: 12, bottom: 8, fontSize: '0.68rem', color: alpha(B.dark, 'aa'), fontFamily: font }}>알에서 깨어나면 입혀져요</Typography>}
       </Box>
       {/* 입어 보는 중 */}
       <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: '4px', minHeight: 30, mb: '8px' }}>
-        {worn.length === 0 ? <Typography sx={{ fontSize: '0.78rem', color: alpha(B.dark, '88'), fontFamily: font, lineHeight: '30px' }}>아래에서 눌러 입혀 보세요. 사기 전엔 저장되지 않아요.</Typography>
+        {worn.length === 0 ? <Typography sx={{ fontSize: '0.78rem', color: alpha(B.dark, '88'), fontFamily: font, lineHeight: '30px' }}></Typography>
           : worn.map((id) => { const it = items.find((i) => i.id === id); return it && (
             <Box key={id} component="button" type="button" onClick={() => toggle(it)} aria-label={`${it.name} 벗기`}
               sx={{ minHeight: 30, px: '10px', borderRadius: '999px', cursor: 'pointer', fontFamily: font, fontSize: '0.74rem', fontWeight: 700, border: `1.5px solid ${owned.includes(id) ? alpha(B.pants, '55') : '#FF6B9D'}`, bgcolor: owned.includes(id) ? B.surface : '#FFE3EC', color: B.dark }}>

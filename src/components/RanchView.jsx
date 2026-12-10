@@ -76,7 +76,7 @@ export default function RanchView({ W, db, docRef, me, myData, farm, today, hams
     tended.current = true;
     if (!ranchOf(myData).hands.length) return;
     tendRanch(db, docRef, me, today).then((r) => {
-      if (!r.ok) { if (r.hungry) later(() => say('🤠 목동이 줄 밥이 없었어요. 사료를 사 두거나 창고에 채소를 채워 주세요', 3600), 700); return; }
+      if (!r.ok) { if (r.hungry) later(() => say('🤠 목동이 줄 밥이 없었어요', 3600), 700); return; }
       apply({ ...ranchOf(myData), pens: r.pens, hands: r.hands, feed: r.feed }, r.inv, r.coins);
       const parts = [r.meals ? `밥 ${r.meals}번` : '', r.prods ? `생산물 ${r.prods}개` : ''].filter(Boolean).join(' · ');
       later(() => say(r.worked ? `🤠 목동이 일했어요${parts ? ` — ${parts}` : ''} · 일당 -${r.wage}코인${r.hungry ? ' (밥이 모자란 날도 있었어요)' : ''}` : '🤠 코인이 모자라 목동이 쉬었어요', 3600), 700);
@@ -191,7 +191,7 @@ export default function RanchView({ W, db, docRef, me, myData, farm, today, hams
     const r = await buyAnimal(db, docRef, me, id, today).catch((e) => { console.error(e); return { ok: false }; });
     if (!r.ok) { say(r.error === 'coins' ? '코인이 모자라요' : r.error === 'full' ? '우리가 꽉 찼어요(6칸)' : '사지 못했어요'); return; }
     apply(r.ranch, null, r.coins); const s = animalOf(id);
-    say(`${s.emoji} ${jo(s.baby, '이', '가')} 우리에 들어왔어요! 하루 한 번 밥을 주세요 (${RANCH.starve}일 굶으면 떠나요)`, 3600);
+    say(`${s.emoji} ${jo(s.baby, '이', '가')} 우리에 들어왔어요!`, 3600);
   });
   const bag = () => guard(async () => {
     const r = await buyFeed(db, docRef, me).catch((e) => { console.error(e); return { ok: false }; });
@@ -202,7 +202,7 @@ export default function RanchView({ W, db, docRef, me, myData, farm, today, hams
     const r = await hireHerder(db, docRef, me, today).catch((e) => { console.error(e); return { ok: false }; });
     if (!r.ok) { say(r.error === 'coins' ? '코인이 모자라요' : '더는 고용할 수 없어요'); return; }
     apply(r.ranch, null, r.coins); const n = r.ranch.hands.length;
-    say(`🤠 ${n}번 목동을 고용했어요! ${n === 1 ? '위' : '아래'} 줄 우리 동물들에게 매일 밥을 줘요(사료 먼저, 없으면 창고 채소)`, 3800);
+    say(`🤠 ${n}번 목동을 고용했어요!`, 3800);
   });
 
   // 일하는 몸짓(2026-12-09): 밥 주기 = 붓기(소·염소는 젖 짜기) · 도축·묻기 = 고개 숙여 인사
@@ -280,7 +280,7 @@ export default function RanchView({ W, db, docRef, me, myData, farm, today, hams
                 {Array.from({ length: 6 }, (_, k) => <rect key={k} x={(k * (p.w - 5)) / 5} y="0" width="5" height="14" rx="1" fill="#f3e1c2" stroke="#9c6a3c" strokeWidth="1" />)}
               </svg>
               {rCovered(ranch, i) && <Box aria-hidden="true" sx={{ position: 'absolute', left: p.cx + p.w / 2 - 16, top: p.top + p.h * 0.18, fontSize: '0.66rem', zIndex: 2700, pointerEvents: 'none' }}>🤠</Box>}
-              <Box component="button" type="button" data-pen={i} onClick={() => { if (busyRef.current) return; setConfirm(false); if (!a) { setSel(null); setTab('shop'); say('아래 동물 가게에서 골라 데려와요 🐣'); return; } setSel((x) => (x === i ? null : i)); }}
+              <Box component="button" type="button" data-pen={i} onClick={() => { if (busyRef.current) return; setConfirm(false); if (!a) { setSel(null); setTab('shop'); return; } setSel((x) => (x === i ? null : i)); }}
                 aria-label={a ? `${nameOf(a)} 우리` : '빈 우리'}
                 sx={{ position: 'absolute', left: p.cx - p.w / 2, top: p.top, width: p.w, height: p.h + 14, p: 0, border: sel === i ? '2px dashed #f5b83d' : 'none', borderRadius: '8px', bgcolor: 'transparent', cursor: 'pointer', zIndex: 2600, WebkitTapHighlightColor: 'transparent' }}>
                 <Box component="span" sx={{ position: 'absolute', left: '50%', bottom: -2, translate: '-50% 0', whiteSpace: 'nowrap', px: '6px', py: '1px', borderRadius: '9px', bgcolor: dead ? 'rgba(255,236,236,0.96)' : 'rgba(255,253,244,0.94)', border: `1.5px solid ${dead ? '#e0344b' : '#b08a5a'}`, fontFamily: font, fontSize: '0.6rem', fontWeight: 700, color: dead ? '#b0182c' : '#5a3a20', lineHeight: 1.6 }}>{label}</Box>
@@ -364,7 +364,7 @@ export default function RanchView({ W, db, docRef, me, myData, farm, today, hams
                     <Box component="button" type="button" onClick={() => setConfirm(false)} sx={btn('var(--cy-line)', { flex: 1, color: 'var(--cy-text)' })}>그만두기</Box>
                   </Box>
                 : <Box component="button" type="button" data-butcher onClick={() => setConfirm(true)} disabled={busy} sx={btn('#a0703c', { width: '100%' })}>🔪 도축하기 · {goodOf(animalOf(sa.id).meat).emoji} {goodOf(animalOf(sa.id).meat).name} ×{animalOf(sa.id).meatN}</Box>)}
-              {!isAdult(sa) && fedToday(sa, today) && <Typography sx={{ fontSize: '0.78rem', color: 'var(--cy-text)', fontFamily: font }}>오늘 밥은 먹었어요. 내일 또 주세요!</Typography>}
+              {!isAdult(sa) && fedToday(sa, today) && <Typography sx={{ fontSize: '0.78rem', color: 'var(--cy-text)', fontFamily: font }}>오늘 밥은 먹었어요</Typography>}
             </>
           )}
         </Box>
@@ -391,7 +391,6 @@ export default function RanchView({ W, db, docRef, me, myData, farm, today, hams
       )}
       {tab === 'feed' && (
         <Box sx={{ p: '12px', borderRadius: '14px', border: '1.5px solid var(--cy-line)', bgcolor: 'var(--cy-bar)' }}>
-          <Typography sx={{ fontFamily: font, fontSize: '0.8rem', color: 'var(--cy-text)', mb: '8px' }}>사료 1개 = 밥 한 번. 창고의 채소로도 밥을 줄 수 있어요(텃밭 창고와 같은 창고). 생산물·고기도 그 창고에 쌓여요.</Typography>
           <Box component="button" type="button" data-buy-feed onClick={bag} disabled={busy} sx={btn('#5cb85c', { width: '100%' })}>🌾 사료 {RANCH.bagN}개 사기 · 🪙 {RANCH.bagPrice}</Box>
         </Box>
       )}

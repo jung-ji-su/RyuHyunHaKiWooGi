@@ -137,7 +137,7 @@ export default function FarmDialog({ open, onClose, db, docRef, me, myData, toda
         setHamFx(null);
         if (!r.ok) { fail(r.error === 'noseed' ? '씨앗이 없어요' : '심지 못했어요'); return; }
         apply(r.farm); setAction({ i, kind: 'plant' }); setBubble('영차! 🌱');
-        say(`${vegOf(id).emoji} ${jo(vegOf(id).name, '을', '를')} 심었어요. 하루 한 번 물을 주세요!`);
+        say(`${vegOf(id).emoji} ${jo(vegOf(id).name, '을', '를')} 심었어요`);
         later(() => { setAction(null); setBubble(null); }, 1100);
         goHome(900);
       }).catch((e) => { console.error('심기 오류:', e); fail('심지 못했어요. 잠시 후 다시 해 주세요'); });
@@ -160,7 +160,7 @@ export default function FarmDialog({ open, onClose, db, docRef, me, myData, toda
           if (!r.ok) { fail(r.error === 'done' ? '오늘은 이미 물을 줬어요' : r.error === 'pest' ? '벌레부터 잡아 주세요!' : r.error === 'ripe' ? '벌써 다 익었어요. 수확하세요!' : '물을 주지 못했어요', true); return; }
           apply({ ...farmRef.current, plots: r.plots });
           setBubble(r.ripe ? '다 익었다! 🎉' : r.grew ? '쑥쑥!' : '💧 +1');
-          say(r.ripe ? `${v.emoji} ${jo(v.name, '이', '가')} 다 익었어요! 눌러서 수확하세요` : r.revived ? '시들던 채소가 다시 기운을 차렸어요!' : `물을 줬어요 (${r.plot.pts}/${v.need})${covered(farmRef.current, i) ? '' : ' · 농부를 고용하면 매일 대신 줘요'}`);
+          say(r.ripe ? `${v.emoji} ${jo(v.name, '이', '가')} 다 익었어요!` : r.revived ? '시들던 채소가 다시 기운을 차렸어요!' : `물을 줬어요 (${r.plot.pts}/${v.need})`);
           later(() => setBubble(null), 1100);
           goHome(800, true);
         }, Math.max(0, 1700 - (Date.now() - t0)));
@@ -179,7 +179,7 @@ export default function FarmDialog({ open, onClose, db, docRef, me, myData, toda
           if (!r.ok) { fail(r.error === 'dead' ? '이미 말라 버렸어요…' : '잡지 못했어요'); return; }
           apply({ ...farmRef.current, plots: r.plots });
           const { cx, cy } = spot(i); setPoof({ x: cx, y: cy - ph * 0.5, t: '잡았다!' }); later(() => setPoof(null), 900);
-          setBubble('벌레 잡았다! 🐛'); say('🐛 벌레를 잡았어요. 이제 다시 물을 줄 수 있어요');
+          setBubble('벌레 잡았다! 🐛'); say('🐛 벌레를 잡았어요');
           later(() => setBubble(null), 1000);
           goHome(800);
         }, 900);
@@ -194,7 +194,7 @@ export default function FarmDialog({ open, onClose, db, docRef, me, myData, toda
         later(() => {
           setHamFx(null); setAction(null);
           if (!r.ok) { fail('뽑지 못했어요'); return; }
-          apply(r.farm); setBubble('잘 가… 🥀'); say('말라 버린 채소를 뽑았어요. 다음엔 매일 물을 주세요(농부가 있으면 대신 줘요)');
+          apply(r.farm); setBubble('잘 가… 🥀'); say('말라 버린 채소를 뽑았어요');
           later(() => setBubble(null), 1100);
           goHome(900);
         }, 1100);
@@ -208,7 +208,7 @@ export default function FarmDialog({ open, onClose, db, docRef, me, myData, toda
       setHamFx('hop');
       harvestVeg(db, docRef, me, i).then((r) => {
         setHamFx(null);
-        if (!r.ok) { fail(r.error === 'full' ? `창고에 ${jo(v.name, '이', '가')} 가득해요(최대 ${FARM.invMax}). 먼저 팔아 주세요` : '수확하지 못했어요'); return; }
+        if (!r.ok) { fail(r.error === 'full' ? `창고에 ${jo(v.name, '이', '가')} 가득해요(최대 ${FARM.invMax})` : '수확하지 못했어요'); return; }
         apply(r.farm);
         const { cx, cy } = spot(i); setPoof({ x: cx, y: cy - ph * 0.6, t: `+${r.n}`, icon: v.id }); later(() => setPoof(null), 1100);
         setBubble(`${v.emoji} 수확!`); say(`${v.emoji} ${v.name} ${r.n}개를 창고에 넣었어요`);
@@ -224,7 +224,7 @@ export default function FarmDialog({ open, onClose, db, docRef, me, myData, toda
     if (isVDead(p, today)) return doPull(i);
     if (vPestOf(p, today)) return doCatch(i);
     if (isRipe(p)) return doHarvest(i);
-    if (p.w === today) return say(covered(farm, i) ? '오늘은 이미 물을 줬어요. 농부도 매일 줘요 👩‍🌾' : '오늘은 이미 물을 줬어요. 내일 또 주세요!');
+    if (p.w === today) return say('오늘은 이미 물을 줬어요');
     return doWater(i);
   };
 
@@ -239,7 +239,7 @@ export default function FarmDialog({ open, onClose, db, docRef, me, myData, toda
   });
   const sell = (id, n) => guard(async () => {
     const r = await sellCrop(db, docRef, me, id, n, today).catch((e) => { console.error(e); return { ok: false }; });
-    if (!r.ok) { say(r.error === 'cap' ? `오늘은 더 못 팔아요(하루 ${FARM.sellCap}코인까지). 내일 또 팔아요!` : '팔지 못했어요'); return; }
+    if (!r.ok) { say(r.error === 'cap' ? `오늘은 더 못 팔아요(하루 ${FARM.sellCap}코인까지)` : '팔지 못했어요'); return; }
     apply(r.farm, r.coins); onCoin?.(r.coin); say(`${(vegOf(id) ?? goodOf(id)).emoji} ${r.n}개를 팔아 +${r.coin}코인`);
   });
   const hire = () => guard(async () => {
@@ -247,7 +247,7 @@ export default function FarmDialog({ open, onClose, db, docRef, me, myData, toda
     if (!r.ok) { say(r.error === 'coins' ? '코인이 모자라요' : '더는 고용할 수 없어요'); return; }
     apply(r.farm, r.coins);
     const n = r.farm.hands.length;
-    say(`👩‍🌾 ${n}번 농부를 고용했어요! ${(n - 1) * FARM.perHand + 1}~${Math.min(FARM.plots, n * FARM.perHand)}번 칸에 매일 물을 주고 벌레를 잡아요`, 3800);
+    say(`👩‍🌾 ${n}번 농부를 고용했어요!`, 3800);
   });
 
   // 일하는 몸짓(2026-12-09): 심기 = 괭이질 · 물 = 붓기 · 벌레 = 덮치기 · 뽑기 = 잡아당기기 · 수확 = 번쩍 들기
@@ -417,7 +417,6 @@ export default function FarmDialog({ open, onClose, db, docRef, me, myData, toda
 
           {view === 'sign' && (
             <Box sx={{ mt: '12px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-              <Typography sx={{ fontSize: '0.78rem', color: 'var(--cy-muted)', fontFamily: font }}>표지판을 누르거나 아래에서 바로 골라요.</Typography>
               <Box sx={{ display: 'flex', gap: '8px' }}>
                 <Box component="button" type="button" disabled={busy} onClick={() => travel('flower')} sx={btn('#ff8fb0', { flex: 1 })}>🌷 꽃밭</Box>
                 <Box component="button" type="button" disabled={busy} onClick={() => travel('veg')} sx={btn('#5cb85c', { flex: 1 })}>🥕 텃밭</Box>
@@ -439,7 +438,7 @@ export default function FarmDialog({ open, onClose, db, docRef, me, myData, toda
                     </Box>
                   ))}
                 </Box>
-              ) : <Typography sx={{ fontSize: '0.82rem', color: 'var(--cy-text)', fontFamily: font }}>씨앗이 없어요. 아래 🌱 씨앗 가게에서 사 오세요!</Typography>}
+              ) : <Typography sx={{ fontSize: '0.82rem', color: 'var(--cy-text)', fontFamily: font }}>씨앗이 없어요</Typography>}
               <Box component="button" type="button" onClick={() => { setPicker(null); setTab('seed'); }} sx={btn('#5cb85c', { mt: '10px', width: '100%' })}>🌱 씨앗 가게 보기</Box>
             </Box>
           )}
@@ -454,7 +453,7 @@ export default function FarmDialog({ open, onClose, db, docRef, me, myData, toda
               </Box>
               {tab === 'inv' && (
                 <Box>
-                  <Typography sx={{ fontSize: '0.74rem', color: 'var(--cy-muted)', fontFamily: font, mb: '6px' }}>수확한 채소와 목장의 달걀·우유·고기가 여기 쌓여요. 지금은 팔 수 있고(오늘 {soldToday}/{FARM.sellCap}코인), 곧 지하 주방에서 요리 재료가 돼요.</Typography>
+                  <Typography sx={{ fontSize: '0.74rem', color: 'var(--cy-muted)', fontFamily: font, mb: '6px' }}>오늘 판매 {soldToday}/{FARM.sellCap}코인</Typography>
                   {INV_ITEMS.some((v) => farm.inv[v.id]) ? (
                     <Box sx={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                       {INV_ITEMS.filter((v) => farm.inv[v.id]).map((v) => (
@@ -466,7 +465,7 @@ export default function FarmDialog({ open, onClose, db, docRef, me, myData, toda
                         </Box>
                       ))}
                     </Box>
-                  ) : <Typography sx={{ fontSize: '0.82rem', color: 'var(--cy-text)', fontFamily: font }}>아직 비어 있어요. 다 익은 채소를 눌러 수확하세요!</Typography>}
+                  ) : <Typography sx={{ fontSize: '0.82rem', color: 'var(--cy-text)', fontFamily: font }}>아직 비어 있어요</Typography>}
                 </Box>
               )}
               {tab === 'seed' && (   // 씨앗 가게: 3열 카드, 누르면 1개 사기(가격만 표시)
@@ -484,7 +483,6 @@ export default function FarmDialog({ open, onClose, db, docRef, me, myData, toda
               )}
               {tab === 'hand' && (
                 <Box sx={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                  <Typography sx={{ fontSize: '0.74rem', color: 'var(--cy-muted)', fontFamily: font, lineHeight: 1.55 }}>농부 한 명이 밭 {FARM.perHand}칸에 매일 물을 주고 벌레를 잡아요(심기·수확은 직접). 일당은 일한 날 하루 {FARM.wage}코인, 일할수록 레벨이 올라 모습이 바뀌고 4레벨부터 하루 두 번 물을 줘요.</Typography>
                   {farm.hands.map((h, k) => {
                     const lv = handLevel(h);
                     return (
@@ -499,7 +497,7 @@ export default function FarmDialog({ open, onClose, db, docRef, me, myData, toda
                   })}
                   {hirePrice !== undefined && (farm.hands.length * FARM.perHand < FARM.plots ? (
                     <Box component="button" type="button" data-hire="1" disabled={sending} onClick={hire} sx={btn('#5aa9f0')}>👩‍🌾 {farm.hands.length + 1}번 농부 고용 · {hirePrice ? `${hirePrice}코인` : '첫 농부는 무료!'}</Box>
-                  ) : <Typography sx={{ fontSize: '0.76rem', color: 'var(--cy-muted)', fontFamily: font }}>지금 밭은 농부 {farm.hands.length}명이면 다 돌봐요. 밭이 넓어지면(다음 업데이트) 더 고용할 수 있어요.</Typography>)}
+                  ) : null)}
                 </Box>
               )}
             </Box>

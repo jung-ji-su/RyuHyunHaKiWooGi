@@ -119,7 +119,6 @@ function ProfileEdit({ db, storage, me, prof, mood, startDate, onClose, onSave, 
           <Box component="button" type="button" disabled={busy} onClick={() => setPick(true)} sx={{ ...cyBtn, flex: 1 }}>추억에서 고르기</Box>
           <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => { upload(e.target.files?.[0]); e.target.value = ''; }} />
         </Box>
-        <Typography sx={{ fontFamily: CY_FONT, fontSize: '0.62rem', color: 'var(--cy-muted)', mt: '3px' }}>올린 사진은 사진첩에도 같이 들어가요</Typography>
         <Typography sx={lab}>상태 메시지</Typography>
         <InputBase fullWidth value={msg} onChange={(e) => setMsg(e.target.value)} placeholder="오늘의 한마디(40자)" inputProps={{ maxLength: PROFILE.msgMax, 'aria-label': '상태 메시지' }} sx={cyInput} />
         <Typography sx={lab}>오늘의 기분</Typography>
@@ -129,7 +128,7 @@ function ProfileEdit({ db, storage, me, prof, mood, startDate, onClose, onSave, 
               sx={{ ...cyBtn, px: '4px', bgcolor: md === m.id ? '#ffe3ee' : 'var(--cy-panel)', borderColor: md === m.id ? '#ff4f86' : 'var(--cy-line)', color: 'var(--cy-text)' }}>{m.emoji} {m.label}</Box>
           ))}
         </Box>
-        <Typography sx={lab}>사귄 날 <Box component="span" sx={{ fontWeight: 400, color: 'var(--cy-muted)', fontSize: '0.64rem' }}>(둘이 같이 써요)</Box></Typography>
+        <Typography sx={lab}>사귄 날</Typography>
         <InputBase fullWidth type="date" value={start} onChange={(e) => setStart(e.target.value)} inputProps={{ 'aria-label': '사귄 날', max: new Date().toISOString().slice(0, 10) }} sx={cyInput} />
         {err && <Typography role="alert" sx={{ mt: '8px', fontFamily: CY_FONT, fontSize: '0.74rem', color: '#c0392b' }}>{err}</Typography>}
         <Box sx={{ display: 'flex', gap: '6px', mt: '14px' }}>

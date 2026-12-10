@@ -124,7 +124,7 @@ export default function KitchenDialog({ open, onClose, db, docRef, me, other, my
   const cook = (id) => {
     if (busyRef.current) return;
     const r0 = recipeOf(id);
-    if (!canCook(id, inv)) { say('재료가 모자라요. 빨간 재료를 먼저 구해 와요'); return; }
+    if (!canCook(id, inv)) { say('재료가 모자라요'); return; }
     start();
     walkTo({ x: P.fridge.x - 20, y: P.fridge.y + 6 }, () => {
       setHamFlip(false); setHeld(Object.keys(r0.ing)[0]); setBubble('재료 꺼내기 🧺');
@@ -173,7 +173,7 @@ export default function KitchenDialog({ open, onClose, db, docRef, me, other, my
         apply({ kitchen: { dishes: r.dishes, sent: r.sent } });
         setHearts(true); later(() => setHearts(false), 1600);
         addDoc(collection(db, 'notifications'), { writer: me, type: 'kitchen_gift', content: `${me}의 ${r0.emoji} ${jo(r0.name, "을", "를")} 만들어 보냈어요! 지하 주방에서 먹으면 보너스 코인`, createdAt: serverTimestamp(), isRead: false }).catch((e) => console.error('선물 알림 오류:', e));
-        say(`🎁 ${r0.emoji} ${jo(r0.name, "을", "를")} ${other}에게 보냈어요! ${other}가 먹으면 보너스 코인`, 3400);
+        say(`🎁 ${r0.emoji} ${jo(r0.name, "을", "를")} ${other}에게 보냈어요!`, 3400);
         later(() => { setBubble(null); done(); }, 1400);
       }).catch((e) => { console.error('선물 오류:', e); fail('보내지 못했어요'); });
     });
@@ -182,13 +182,13 @@ export default function KitchenDialog({ open, onClose, db, docRef, me, other, my
   const order = (id) => guard(async () => {
     const r = await setOrder(db, docRef, me, id).catch(() => ({ ok: false }));
     if (!r.ok) { say('바꾸지 못했어요'); return; }
-    apply({ kitchen: { order: r.order } }); say(id ? `⭐ 단골 메뉴: ${recipeOf(id).emoji} ${recipeOf(id).name} — 요리사가 재료가 있으면 이걸 먼저 만들어요` : '단골 메뉴를 지웠어요');
+    apply({ kitchen: { order: r.order } }); say(id ? `⭐ 단골 메뉴: ${recipeOf(id).emoji} ${recipeOf(id).name}` : '단골 메뉴를 지웠어요');
   });
   const hire = () => guard(async () => {
     const r = await hireChef(db, docRef, me, today).catch(() => ({ ok: false }));
     if (!r.ok) { say(r.error === 'coins' ? '코인이 모자라요' : '더는 고용할 수 없어요'); return; }
     apply({ kitchen: { hands: r.hands }, coins: r.coins });
-    say(`👨‍🍳 ${r.hands.length}번 요리사를 고용했어요! 날마다 창고 재료로 한 접시씩 만들어 둬요 (일당 ${KITCHEN.wage}코인)`, 3800);
+    say(`👨‍🍳 ${r.hands.length}번 요리사를 고용했어요!`, 3800);
   });
 
   // 몸짓(2026-12-09): 사다리 = 뒷모습으로 오르내리기 · 요리 = 국자 젓기
@@ -350,8 +350,8 @@ export default function KitchenDialog({ open, onClose, db, docRef, me, other, my
           )}
           {tab === 'dish' && (
             <Box sx={{ display: 'flex', flexDirection: 'column', gap: '7px' }}>
-              <Typography sx={{ fontFamily: font, fontSize: '0.74rem', color: 'var(--cy-muted)' }}>먹으면 요리 값만큼 코인(하루 {KITCHEN.eatCap}접시까지, 오늘 {eatLeft(kit, today)}접시 남음) · {other ?? '상대'}에게 선물하면 {other ?? '상대'}가 먹을 때 ×{KITCHEN.giftBonus} 보너스 (하루 {KITCHEN.sendMax}번, 오늘 {sentToday(kit, today)}번 보냄)</Typography>
-              {!dishIds.length && <Typography sx={{ fontFamily: font, fontSize: '0.84rem', color: 'var(--cy-text)', py: '12px', textAlign: 'center' }}>아직 만든 요리가 없어요. 📖 레시피에서 만들어 봐요!</Typography>}
+              <Typography sx={{ fontFamily: font, fontSize: '0.74rem', color: 'var(--cy-muted)' }}>먹기 {eatLeft(kit, today)}/{KITCHEN.eatCap} · 선물 {sentToday(kit, today)}/{KITCHEN.sendMax}</Typography>
+              {!dishIds.length && <Typography sx={{ fontFamily: font, fontSize: '0.84rem', color: 'var(--cy-text)', py: '12px', textAlign: 'center' }}>아직 만든 요리가 없어요</Typography>}
               {dishIds.map((id) => { const r = recipeOf(id); return (
                 <Box key={id} data-dish={id} sx={{ display: 'flex', alignItems: 'center', gap: '8px', p: '8px', borderRadius: '12px', border: '1.5px solid var(--cy-line)', bgcolor: 'var(--cy-bar)' }}>
                   <Box sx={{ fontSize: 28, lineHeight: 1 }}>{r.emoji}</Box>
@@ -364,7 +364,7 @@ export default function KitchenDialog({ open, onClose, db, docRef, me, other, my
           )}
           {tab === 'gift' && (
             <Box sx={{ display: 'flex', flexDirection: 'column', gap: '7px' }}>
-              <Typography sx={{ fontFamily: font, fontSize: '0.74rem', color: 'var(--cy-muted)' }}>{other ?? '상대'}가 만들어 보낸 요리예요. 먹으면 요리 값 ×{KITCHEN.giftBonus} 코인(하루 {KITCHEN.giftCap}접시까지, 오늘 {giftEatLeft(kit, today)}접시 남음)</Typography>
+              <Typography sx={{ fontFamily: font, fontSize: '0.74rem', color: 'var(--cy-muted)' }}>먹기 {giftEatLeft(kit, today)}/{KITCHEN.giftCap}</Typography>
               {!kit.gifts.length && <Typography sx={{ fontFamily: font, fontSize: '0.84rem', color: 'var(--cy-text)', py: '12px', textAlign: 'center' }}>받은 선물이 없어요 🎁</Typography>}
               {kit.gifts.map((g) => { const r = recipeOf(g.id); return (
                 <Box key={g.k} data-giftdish={g.k} sx={{ display: 'flex', alignItems: 'center', gap: '8px', p: '8px', borderRadius: '12px', border: '1.5px solid #ff7aa8', bgcolor: 'var(--cy-bar)' }}>
@@ -385,7 +385,7 @@ export default function KitchenDialog({ open, onClose, db, docRef, me, other, my
               ); })}
               {kit.order && <Typography sx={{ fontFamily: font, fontSize: '0.74rem', color: 'var(--cy-text)', mb: '6px' }}>⭐ 단골 메뉴: {recipeOf(kit.order).emoji} {recipeOf(kit.order).name}</Typography>}
               {chefPrice({ kitchen: kit }) !== null && <Box component="button" type="button" data-hire-chef onClick={hire} disabled={busy} sx={btn('#e8743b', { width: '100%' })}>👨‍🍳 {kit.hands.length + 1}번 요리사 고용 · 🪙 {chefPrice({ kitchen: kit })}</Box>}
-              <Typography sx={{ mt: '6px', fontSize: '0.7rem', color: 'var(--cy-muted)', fontFamily: font }}>날마다 창고 재료로 한 접시(Lv4부터 두 접시) — 단골 메뉴가 되면 그것, 아니면 만들 수 있는 제일 비싼 요리 · 만든 날만 일당 {KITCHEN.wage}코인 · 🪙 지금 {coins}</Typography>
+              <Typography sx={{ mt: '6px', fontSize: '0.7rem', color: 'var(--cy-muted)', fontFamily: font }}>일당 {KITCHEN.wage}코인 · 🪙 {coins}</Typography>
             </Box>
           )}
         </Box>

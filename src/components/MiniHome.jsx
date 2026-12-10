@@ -126,7 +126,6 @@ export function BgmDialog({ open, onClose, db, docRef, me, myData, onPatch, bgm 
         {msg && <Typography role="status" sx={{ fontFamily: CY_FONT, fontSize: '0.74rem', fontWeight: 700, color: 'var(--cy-sub)', mb: '6px', wordBreak: 'keep-all' }}>{msg}</Typography>}
         {tab === 'list' ? (
           b.list.length ? (<>
-            <Typography sx={{ fontFamily: CY_FONT, fontSize: '0.7rem', color: 'var(--cy-muted)', mb: '2px', wordBreak: 'keep-all' }}>홈피에 들어오면 위에서부터 차례로 나와요(곡마다 30초 미리듣기). 상대가 놀러 오면 이 목록이 나와요.</Typography>
             {b.list.map((s, i) => row(s, (
               <Box sx={{ display: 'flex', gap: '4px' }}>
                 {i > 0 && <Box component="button" type="button" disabled={busy} onClick={() => edit(s.id, 'top')} sx={small}>맨 위로</Box>}
@@ -146,7 +145,7 @@ export function BgmDialog({ open, onClose, db, docRef, me, myData, onPatch, bgm 
               sx={{ flex: 1, height: 40, px: '10px', border: '1px solid var(--cy-line)', borderRadius: '3px', fontFamily: CY_FONT, fontSize: '0.86rem', color: 'var(--cy-text)', bgcolor: 'var(--cy-panel)' }} />
             <Box component="button" type="submit" disabled={searching || !term.trim()} sx={{ ...small, minHeight: 40, px: '14px', bgcolor: 'var(--cy-title)', color: 'var(--cy-on)', borderColor: 'var(--cy-title)' }}>{searching ? '찾는 중' : '검색'}</Box>
           </Box>
-          <Typography sx={{ fontFamily: CY_FONT, fontSize: '0.68rem', color: 'var(--cy-muted)', mb: '4px', wordBreak: 'keep-all' }}>한 곡에 {BGM.price}코인 · 앨범 그림을 누르면 미리 들어 봐요 · 국내 곡 제목이 영어로 나올 수 있어요</Typography>
+          <Typography sx={{ fontFamily: CY_FONT, fontSize: '0.68rem', color: 'var(--cy-muted)', mb: '4px', wordBreak: 'keep-all' }}>한 곡에 {BGM.price}코인</Typography>
           {results === null ? null : !results.length ? <Typography sx={{ py: 2, textAlign: 'center', fontFamily: CY_FONT, fontSize: '0.8rem', color: 'var(--cy-muted)' }}>찾는 곡이 없어요</Typography>
             : results.map((s) => row({ ...s, id: String(s.id) }, owned.has(String(s.id))
               ? <Box sx={{ ...small, display: 'flex', alignItems: 'center', color: 'var(--cy-muted)', cursor: 'default' }}>가진 곡</Box>
@@ -289,7 +288,7 @@ function IlchonNameDialog({ me, current, partner, docRef, onPatch, onClose }) {
           <span>{partner}는 나의</span>
           <InputBase autoFocus value={v} onChange={(e) => setV(e.target.value)} placeholder="일촌" inputProps={{ 'aria-label': '일촌명', maxLength: TEXT_MAX.ilchonName }} sx={{ ...cyInput, width: 120 }} />
         </Box>
-        <Typography sx={{ fontFamily: CY_FONT, fontSize: '0.68rem', color: 'var(--cy-muted)', mt: '6px' }}>내 홈피의 글에 "({partner} {v.trim() || '일촌'})"처럼 붙어요. {TEXT_MAX.ilchonName}자까지.</Typography>
+        <Typography sx={{ fontFamily: CY_FONT, fontSize: '0.68rem', color: 'var(--cy-muted)', mt: '6px' }}>{TEXT_MAX.ilchonName}자까지</Typography>
         <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: '6px', mt: '12px' }}>
           <Box component="button" type="button" onClick={onClose} sx={{ ...cyBtn, minHeight: 44 }}>취소</Box>
           <Box component="button" type="submit" disabled={busy} sx={{ ...cyBtn, minHeight: 44, bgcolor: 'var(--cy-title)', color: 'var(--cy-on)', borderColor: 'var(--cy-title)' }}>저장</Box>
@@ -346,9 +345,7 @@ export function Guestbook({ db, docRef, me, owner, visiting, myData, ownerData, 
             <Box component="button" type="button" onClick={send} disabled={busy || !text.trim()} sx={{ ...cyBtn, minHeight: 40, px: '16px', bgcolor: 'var(--cy-title)', color: 'var(--cy-on)', borderColor: 'var(--cy-title)' }}>{busy ? '남기는 중' : '확인'}</Box>
           </Box>
         </Box>
-      ) : (
-        <Typography sx={{ fontFamily: CY_FONT, fontSize: '0.7rem', color: 'var(--cy-muted)', mb: '8px', wordBreak: 'keep-all' }}>방명록은 놀러 온 {USERS_OTHER(me)}가 남겨요. 댓글로 답해 주세요 💬</Typography>
-      )}
+      ) : null}
       {list === null ? <Typography sx={{ py: 3, textAlign: 'center', fontFamily: CY_FONT, fontSize: '0.8rem', color: 'var(--cy-muted)' }}>불러오는 중…</Typography>
         : err ? <Typography sx={{ py: 3, textAlign: 'center', fontFamily: CY_FONT, fontSize: '0.8rem', color: '#c0392b' }}>방명록을 못 불러왔어요</Typography>
         : !list.length ? <Typography sx={{ py: 3, textAlign: 'center', fontFamily: CY_FONT, fontSize: '0.8rem', color: 'var(--cy-muted)' }}>아직 방명록이 없어요</Typography>

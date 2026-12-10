@@ -377,7 +377,6 @@ export default function EmotionThermometer({ currentUser }) {
           <Typography sx={{ fontSize: '1.5rem' }}>🔥</Typography>
           <Box>
             <Typography sx={{ fontFamily: jua, fontSize: '0.9rem', color: B.danger }}>{me.streak}일 연속이 끊길 위기!</Typography>
-            <Typography sx={{ fontFamily: font, fontSize: '0.74rem', color: alpha(B.dark, '99') }}>오늘 답하면 {me.streak + 1}일째가 돼요</Typography>
           </Box>
         </Box>
       )}
