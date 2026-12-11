@@ -1348,6 +1348,7 @@ export default function HamsterVillage({ onKitchen = null, onFarm = null, onEgg 
   const canObj = !readOnly && !visiting && !dead && W > 0;
   const objTap = (objId, force = false) => {
     if (!canObj) return;
+    if (canCare) care.onActive?.();   // 내 미니룸에서 뭐라도 한 날 = 연속 방문 인정
     if (objId === 'bed' && breed && !force && !mainAway) { setBedMenu(true); setDuoOpen(false); return; }
     setBedMenu(false);
     if (objId === 'family_frame' && onFamily) { act(objId); onFamily(); return; }   // 가족 액자(2026-12-08): 가계도 창

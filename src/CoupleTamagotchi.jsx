@@ -285,6 +285,14 @@ function makeDefault() {
   };
 }
 
+// 연속 방문(2026-12-11): 앱만 연 날은 세지 않고, 미니룸에서 돌봄·똥 치우기·물건 누르기 등 뭐라도 한 날(streakDate)만 센다.
+// 하루라도 거르면 끊기고 다음에 한 날부터 1일. lastVisitDate(하루 첫 방문 보상·미방문 벌칙·사망 판정)는 예전처럼 앱을 열 때 바뀐다.
+function markStreak(d, today) {
+  const last = d.streakDate ?? null;
+  if (last === today) return d;
+  return { ...d, streak: last === isoAddDays(today, -1) ? (d.streak ?? 0) + 1 : 1, streakDate: today };
+}
+
 // mult: 마을 똥 오염 계수(xpMultOf, 1 = 패널티 없음). 이미 가진 XP를 깎지 않고 "지금 얻는 양"에만 곱한다 → 중복 감점이 생길 수 없다.
 // 응원(상대가 주는 XP)에는 곱하지 않는다 — 상대 기기의 내 마을 상태에 기대지 않게.
 function applyXp(data, base, mult = 1) {
@@ -315,6 +323,9 @@ function evaluateOnLoad(raw, today, isOwner = true) {
   if (d.isDead === undefined) d.isDead = false;
   if (!Array.isArray(d.xpHistory)) d.xpHistory = [];
   if (d.graceDays === undefined) d.graceDays = 0;
+  // 연속 방문 기준일: 예전 데이터엔 없으니 그때까지의 방문일(예전엔 앱을 열면 셌다)로 시작. 어제도 오늘도 아니면 끊긴 것.
+  if (d.streakDate === undefined) d.streakDate = d.lastVisitDate ?? null;
+  if (!d.streakDate || d.streakDate < isoAddDays(today, -1)) d.streak = 0;
 
   // [버그 수정] 기존엔 lastEvalDate(누군가 마지막으로 평가를 실행한 날짜)를 기준으로 삼아서,
   // 커플 중 한쪽만 매일 접속해도 두 사람의 lastEvalDate가 함께 갱신되어 버렸음.
@@ -940,9 +951,7 @@ function useHamsterCare(currentUser) {
         const me = evaluated[currentUser];
         let visitCoin = false;
         if (!me.isDead && me.lastVisitDate !== today) {
-          const prevDay   = isoAddDays(today, -1);
-          const newStreak = me.lastVisitDate === prevDay ? me.streak + 1 : 1;
-          let updated     = { ...me, streak: newStreak, lastVisitDate: today, graceDays: 0, graceFrom: null };
+          let updated     = { ...me, lastVisitDate: today, graceDays: 0, graceFrom: null };   // 연속 방문은 여기서 안 센다(markStreak — 미니룸에서 뭐라도 한 날만)
           // 응원 덕에 버티고 돌아왔다면 그날 한 번 알려준다(유예는 방문과 함께 리셋)
           if (graceOf(me) > 0) updated.graceThanks = { from: me.graceFrom ?? '', days: graceOf(me), date: today };
           const prevStage = updated.stage;
@@ -1045,7 +1054,9 @@ function useHamsterCare(currentUser) {
         coinsEarned = COIN.cleanPoop;
       }
       if (clearVillage) { data.villagePoop = removePoops(data, Date.now(), 'all').vp; villageCleared = true; }
-    }
+    } else return;
+
+    data = markStreak(data, today);   // 여기까지 왔으면 실제로 돌본 것 → 오늘 연속 방문 인정(하루 1번만 +1)
 
     if (data._evolved && data.stage > prevStage) celebrateEvolution(data.stage);
     delete data._evolved;
@@ -1145,6 +1156,16 @@ function useHamsterCare(currentUser) {
     if (g.coins) showCoinGain(g.coins);
     setDoc(docRef, { [currentUser]: { villagePoop: r.vp, poopCoin: g.poopCoin, ...(g.coins ? { coins: increment(g.coins) } : {}) } }, { merge: true })
       .catch((e) => console.error('마을 똥 저장 오류:', e));
+    markActive();
+  };
+  // 미니룸에서 뭐라도 한 날 = 연속 방문 인정(markStreak). 이미 오늘 셌으면 아무것도 안 쓴다. streak·streakDate 두 필드만 쓴다.
+  const markActive = () => {
+    const all = allRef.current; if (!all) return;
+    const me = all[currentUser]; if (!me || me.isDead) return;
+    const m = markStreak(me, today); if (m === me) return;
+    commit({ ...all, [currentUser]: m });
+    setDoc(docRef, { [currentUser]: { streak: m.streak, streakDate: m.streakDate } }, { merge: true })
+      .catch((e) => console.error('연속 방문 저장 오류:', e));
   };
   // 마을 꾸미기 적용/해제(바닥·배경·물건 놓기/치우기). 산 것만 가능(planEquip). 돈과 무관, village 필드만 쓴다.
   const equip = (kind, id) => {
@@ -1165,7 +1186,7 @@ function useHamsterCare(currentUser) {
   };
   // 아기 햄찌 분유 주기(젖병이 있으면 하루 1번, 성장 점수 +1) — 트랜잭션(feedBabies)이 서버 값으로 판정
   const feedBaby = async () => {
-    try { const r = await feedBabies(db, docRef, currentUser, today); if (r.pets) patchMe({ pets: r.pets }); return r; }
+    try { const r = await feedBabies(db, docRef, currentUser, today); if (r.pets) patchMe({ pets: r.pets }); if (r.ok) markActive(); return r; }
     catch (e) { console.error('분유 주기 오류:', e); return { ok: false, error: 'net' }; }
   };
   // 미니룸 꾸미기: 물건을 다른 칸으로 옮기거나 좌우로 뒤집는다(planArrangeFor). 돈과 무관, village 필드만 쓴다. 결과를 돌려줘 화면이 실패 이유를 보여 준다.
@@ -1235,7 +1256,7 @@ function useHamsterCare(currentUser) {
   };
 
   return { allData, loading, loadError, retry, evolved, diaryBonus, coinGain, shakeControls, today, docRef, otherUser,
-    handleAction, handleResetPet, handleRevivePet, handleCheer, cleanVillagePoops, patchMe, equip, wear, feedBaby, arrange, setPhoto, setFrameSide, syncGuest, markSeen, visit, claimXmas, showCoinGain };
+    handleAction, handleResetPet, handleRevivePet, handleCheer, cleanVillagePoops, markActive, patchMe, equip, wear, feedBaby, arrange, setPhoto, setFrameSide, syncGuest, markSeen, visit, claimXmas, showCoinGain };
 }
 
 const CareContext = createContext(null);
@@ -1737,6 +1758,7 @@ export function VillagePage({ currentUser }) {
     data: md, canInteract: !md.isDead && md.todayInteracted !== today,
     feedsLeft: BASE_FEEDS + care.diaryBonus - feedsUsedToday(md, today), snackLeft: BASE_SNACKS + care.diaryBonus - (md.todaySnack ?? 0),
     cardPoop: !md.poopCleaned, onAction: care.handleAction,
+    onActive: care.markActive,
     babyFeedLeft: babiesToFeed(md, today), onFeedBaby: care.feedBaby, babyBtn: ownedOf(md).includes('baby_bottle') && petsOf(md).some(isBaby),
   } : null;
 
