@@ -3,6 +3,7 @@
 // 크기·위치는 px 좌표로 직접(transform: scale 금지). 움직임은 SVG SMIL(움직임 줄이기면 정지).
 import { memo } from 'react';
 import { heartPath, starPath } from '../lib/svgShapes';
+import { xmasGeo, y0Of } from '../lib/seasonGeo';
 
 const hash = (i) => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 
@@ -44,9 +45,7 @@ const Twinkle = ({ reduce, dur = 1.6, begin = 0, children }) => <g>{!reduce && <
 // ── 이벤트별 ──
 function Christmas({ W, s, y0, cy, top, reduce, clear }) {
   const balls = ['#E53950', '#FFD54F', '#4FC3F7', '#E53950', '#FFFFFF'];
-  // 2026-12-10: 모서리 옆 문(옆방 문·농장 문)을 가리지 않게 — 줄은 문 꼭대기(clear) 위로 올리고, 리스는 그 위 틈에 들어가는 크기로 모서리 꼭대기에 건다
-  const sag = Math.max(3, Math.min(7, clear - 10)), gy = Math.max(2, Math.min(y0, clear - sag - 8));
-  const wr = Math.max(4, Math.min(22, W * 0.055, (clear - 3) / 2 / 1.32)), wx = W / 2, wy = Math.min(Math.max(gy + 46, cy * 0.5), clear - wr * 1.32 - 2), k = wr / 22;
+  const { sag, gy, wr, wx, wy } = xmasGeo(W, y0, cy, clear), k = wr / 22;
   return (
     <g>
       {top && <Swag W={W} s={s} y0={gy} n={34} sag={sag} stroke="#2E7D32" width={5} item={(x, y, i) => (i % 3 === 1
@@ -173,7 +172,7 @@ const BY_ID = { christmas: Christmas, seollal: Seollal, valentine: Valentine, wh
 function SeasonDecor({ id, W, H, room, fairy = false, top = true, reduce = false, clear = Infinity }) {   // clear = 모서리 옆 문 꼭대기 y(px). 장식이 그 아래로 내려오지 않게
   const Comp = BY_ID[id];
   if (!Comp || !W || !H || !room) return null;
-  const { cy, s } = room, y0 = cy * 0.07 + (fairy ? 22 : 6);
+  const { cy, s } = room, y0 = y0Of(cy, fairy);
   return (
     <svg aria-hidden="true" width={W} height={H} style={{ position: 'absolute', left: 0, top: 0, zIndex: 2, pointerEvents: 'none', overflow: 'visible' }}>
       <Comp W={W} H={H} s={s} y0={y0} cy={cy} top={top} reduce={reduce} clear={clear} />

@@ -26,7 +26,7 @@ import { awayTo, sendHamster, bringHome, rewardPlay } from './lib/hamsterAway';
 import ArcadeDialog from './components/ArcadeDialog';
 import MiniAlbum from './components/MiniAlbum';
 import MiniProfile from './components/MiniProfile';
-import { planProfile, cleanStart } from './lib/minihomeAlbum';
+import { planProfile, cleanStart, dPlus } from './lib/minihomeAlbum';
 import FamilyTree from './components/FamilyTree';
 import GardenDialog from './components/GardenDialog';
 import FarmDialog from './components/FarmDialog';
@@ -1700,6 +1700,9 @@ export function VillagePage({ currentUser }) {
   // ── 캘린더 연동: 오늘 일정(생일·100일·기념일·데이트·중요)으로 방이 저절로 꾸며진다. 저장 없음, 들어올 때 한 번 읽는다 ──
   const [event, setEvent] = useState(null);
   const [eventHide, setEventHide] = useState(false);
+  // 이스터에그 '기념일 축하'(2026-12-12): 캘린더의 100일·주년·기념일 일정, 또는 사귄 날 기준 100일 단위·같은 날짜(주년)
+  const dn = dPlus(startDate, today);
+  const annivToday = event?.kind === 'hundred' || event?.kind === 'anniv' || (!!dn && dn > 1 && (dn % 100 === 0 || startDate.slice(5) === today.slice(5)));
   const [editTick, setEditTick] = useState(0);   // 미니룸 밖 [🛠 꾸미기] 버튼 → HamsterVillage가 꾸미기 모드를 켜고 끈다
   useEffect(() => {
     let alive = true;
@@ -1880,7 +1883,7 @@ export function VillagePage({ currentUser }) {
             owned={ownedOf(cur.data)} pets={petsOf(cur.data)} poop={cur.data.villagePoop} look={villageOf(cur.data)}
             cleaners={cleanersOf(cur.data)} onPoopClean={visiting ? null : care.cleanVillagePoops}
             outfit={outfitOf(cur.data)} babyOutfit={babyOutfitOf(cur.data)} stages={STAGES} care={visiting ? null : careProps} gifts={gifts} onGift={visiting ? null : openBox} onArrange={visiting ? null : care.arrange} onPhoto={visiting ? null : care.setPhoto} onFrameSide={visiting ? null : care.setFrameSide} music={bgm.playing}
-            guest={roomGuest} mainAway={roomMainAway} event={event} onPlay={roomGuest && !roomGuest.called ? onPlay : null} breed={breedProps} onUnlock={visiting ? null : onUnlock} onArcade={visiting ? null : () => setArcade({ start: null })} onEgg={onEgg} family={famFurs} onFamily={() => setFamOpen(true)} onFarm={visiting ? null : () => setGardenOpen(true)} onKitchen={visiting ? null : () => setKitchenOpen(true)} />
+            guest={roomGuest} mainAway={roomMainAway} event={event} anniv={annivToday} onPlay={roomGuest && !roomGuest.called ? onPlay : null} breed={breedProps} onUnlock={visiting ? null : onUnlock} onArcade={visiting ? null : () => setArcade({ start: null })} onEgg={onEgg} family={famFurs} onFamily={() => setFamOpen(true)} onFarm={visiting ? null : () => setGardenOpen(true)} onKitchen={visiting ? null : () => setKitchenOpen(true)} />
         ) : (
           <Box sx={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', p: 3, textAlign: 'center' }}>
             <Box>

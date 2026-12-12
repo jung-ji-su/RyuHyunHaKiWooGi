@@ -105,3 +105,5 @@ export async function enableSensor() {
   } else { write('on'); bind(); }
 }
 export function disableSensor() { write('off'); unbind(); setState('off'); }
+// 개발 서버에서만: 흔들기 흉내(이스터에그 '어지러워' 확인용)
+if (typeof window !== 'undefined' && import.meta.env?.DEV) window.__fakeShake = (s = 1) => shakeCbs.forEach((f) => f({ dx: 1, dy: 0, s }));

@@ -25,8 +25,19 @@ export const EGGS = [
   { id: 'broke', emoji: '👛', name: '텅 빈 지갑', how: '코인이 0개일 때' },
   { id: 'snug', emoji: '💗', name: '꽁냥꽁냥', how: '햄찌끼리 가까이 있을 때' },
   { id: 'bob', emoji: '🎵', name: '고개 까딱', how: 'BGM을 틀어 두기' },
-  { id: 'yawn', emoji: '🥱', name: '안 자?', how: '밤 12시~새벽 5시에 놀러 오기' },
+  { id: 'yawn', emoji: '🥱', name: '안 자?', how: '밤 12시~새벽 3시에 놀러 오기' },
   { id: 'strike', emoji: '✊', name: '청소부 파업', how: '청소부를 다섯 번 연달아 톡' },
+  // 2차(2026-12-12) — 이미 '비밀 탐정'(전부)을 받은 사람은 그대로, 새 것은 도감만 채운다(추가 보상 없음)
+  { id: 'dizzy', emoji: '💫', name: '어지러워', how: '폰을 세게 흔들기' },
+  { id: 'owl', emoji: '🦉', name: '올빼미', how: '새벽 3~5시에 놀러 오기' },
+  { id: 'full', emoji: '🍚', name: '배불뚝이', how: '밥·간식 버튼을 연달아 다섯 번' },
+  { id: 'tired', emoji: '🥵', name: '쳇바퀴 마라톤', how: '쳇바퀴 타는 햄찌를 계속 톡톡' },
+  { id: 'sleeptalk', emoji: '💤', name: '잠꼬대', how: '잠든 햄찌를 톡' },
+  { id: 'snow', emoji: '❄️', name: '눈 구경', how: '크리스마스에 벽 모서리 리스를 톡' },
+  { id: 'ignore', emoji: '🙈', name: '똥 부자', how: '똥을 다섯 개 넘게 쌓아 두기' },
+  { id: 'five', emoji: '✋', name: '하이파이브', how: '두 햄찌를 동시에 누르기' },
+  { id: 'party', emoji: '🎉', name: '기념일 축하', how: '기념일에 놀러 오기' },
+  { id: 'knock', emoji: '🚪', name: '똑똑 누구세요', how: '햄찌가 집에 들어가 있을 때 집을 톡톡톡' },
 ];
 export const EGG_IDS = EGGS.map((e) => e.id);
 
