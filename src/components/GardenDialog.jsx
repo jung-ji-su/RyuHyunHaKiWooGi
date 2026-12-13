@@ -18,6 +18,7 @@ import useBuyConfirm from './BuyConfirm';
 import { FIELD, makeField, rowsOf, fieldHR } from '../lib/fieldPaths';
 import { LandLot, BUILD_KF } from './FarmBuild';
 import useFieldHelpers from '../hooks/useFieldHelpers';
+import useWorkFlow, { WORK_SPEED } from '../hooks/useWorkFlow';
 import { LevelChip, LevelUp } from './FarmLevel';
 import { plantSprite, canSprite, pestSprite, guestSprite, fairySprite, scarecrowSprite, signSprite, pinwheelSprite, PLANT_W, PLANT_H } from '../lib/plantSprites';
 import { seasonIdOf } from '../lib/seasonEvent';
@@ -193,7 +194,7 @@ export default function GardenDialog({ open, onClose, db, docRef, me, otherName,
   };
 
   // 길 그물을 따라 여러 점을 차례로 걷는다(두둑을 가로지르지 않는다)
-  const walkPath = (pts, cb, speed = 4.6) => {
+  const walkPath = (pts, cb, speed = WORK_SPEED) => {
     if (!hamster || reduce || !hamRef.current) { if (pts.length) { setHamDur(0); setHam(pts[pts.length - 1]); } cb(); return; }
     let t = 0, prev = hamRef.current;
     setWalking(true);
@@ -205,14 +206,21 @@ export default function GardenDialog({ open, onClose, db, docRef, me, otherName,
     later(() => { setWalking(false); cb(); }, t);
   };
   const walkTo = (i, cb) => { const st = standOf(i); walkPath(routeTo(hamRef.current, st), () => { setHamFlip(st.left); cb(); }); };
-  const goHome = (ms = 900) => later(() => walkPath(routeTo(hamRef.current, home), () => { setHamFlip(false); busyRef.current = false; setBusy(false); }), ms);
-  const start = () => { busyRef.current = true; setBusy(true); setPicker(null); };
-  const fail = (t) => { say(t); setCan(false); setAction(null); setHamFx(null); goHome(300); };
+  const flow = useWorkFlow({ busyRef, setBusy, run: (j) => (j.id ? doPlant(j.i, j.id) : j.pot !== undefined ? doHarvest(j.i, j.pot) : onPlot(j.i)), goHome: () => idleHome() });
+  const rest = (ms = 900) => later(() => flow.end(), ms);   // 일이 끝나도 그 자리에 머문다(줄 선 칸이 있으면 바로 다음 일)
+  const idleHome = () => {   // 한동안 아무 일이 없을 때만 집으로
+    const h = hamRef.current;
+    if (!h || Math.hypot(h.x - home.x, h.y - home.y) < 4) return;
+    flow.begin();
+    walkPath(routeTo(hamRef.current, home), () => { setHamFlip(false); flow.end(true); });
+  };
+  const start = () => flow.begin();
+  const fail = (t) => { say(t); setCan(false); setAction(null); setHamFx(null); rest(300); };
   // 땅 넓히기(1.0.264): 햄찌가 터로 내려가 괭이질 → 흙이 튀고 말뚝이 흔들림 → 새 화단 세 개가 톡톡 솟는다
   const doLand = () => {
     if (busyRef.current) return;
     const n0 = mine.plots.length, ly = lotTop + W * LOT * 0.8;
-    start();
+    start(); setPicker(null);
     walkPath([...routeTo(hamRef.current, { x: W * 0.045, y: ly }), { x: W * 0.16, y: ly }], () => {
       setHamFlip(false); setHamFx('bob'); setDig(true); setBubble('영차! 영차!');
       const t0 = Date.now();
@@ -223,7 +231,7 @@ export default function GardenDialog({ open, onClose, db, docRef, me, otherName,
           patchMine(r.garden, { coins: r.coins }); setFresh(n0); setHamFx('hop'); setBubble('넓어졌다! 🎉');
           say(`🌷 꽃밭이 ${r.garden.plots.length}칸이 됐어요`);
           later(() => { setFresh(null); setBubble(null); setHamFx(null); }, 1600);
-          goHome(1300);
+          rest(1300);
         }, Math.max(0, 1600 - (Date.now() - t0)));
       }).catch((e) => { console.error('땅 넓히기 오류:', e); setDig(false); setBubble(null); fail('넓히지 못했어요. 잠시 후 다시 해 주세요'); });
     });
@@ -262,7 +270,7 @@ export default function GardenDialog({ open, onClose, db, docRef, me, otherName,
             }, 900);
           }
           later(() => setBubble(null), 1200);
-          goHome(r.fairy ? 2400 : 900);
+          rest(r.fairy ? 2400 : 900);
         }, Math.max(0, (scary ? 1500 : 1300) - (Date.now() - t0)));
       }).catch((e) => { console.error('물주기 오류:', e); fail('물을 주지 못했어요. 잠시 후 다시 해 주세요'); });
     });
@@ -283,7 +291,7 @@ export default function GardenDialog({ open, onClose, db, docRef, me, otherName,
           setBubble(pest.kind === 'bug' ? '벌레 잡았다! 🐛' : '잡초 뽑았다! 🌿');
           say(`${pest.kind === 'bug' ? '🐛 벌레를 잡았어요' : '🌿 잡초를 뽑았어요'}${r.coin ? ' +1코인' : ''}`);
           later(() => setBubble(null), 1100);
-          goHome(800);
+          rest(800);
         }, 900);
       }).catch((e) => { console.error('벌레 잡기 오류:', e); fail('잡지 못했어요. 잠시 후 다시 해 주세요'); });
     });
@@ -299,12 +307,14 @@ export default function GardenDialog({ open, onClose, db, docRef, me, otherName,
           patchMine(r.garden);
           setBubble('잘 가… 🥀'); say('시든 꽃을 뽑았어요');
           later(() => setBubble(null), 1200);
-          goHome(900);
+          rest(900);
         }, 1100);
       }).catch((e) => { console.error('뽑기 오류:', e); fail('뽑지 못했어요. 잠시 후 다시 해 주세요'); });
     });
   };
   const doPlant = (i, id) => {
+    setPicker(null);
+    if (busyRef.current) { flow.enqueue({ i, id }); return; }
     start();
     walkTo(i, () => {
       setHamFx('bob');
@@ -315,11 +325,13 @@ export default function GardenDialog({ open, onClose, db, docRef, me, otherName,
         if (r.morph) { setBubble('어?! 무지개빛…! 🌈'); say(`🌈 무지개가 뜬 날이라 ${seedOf(id).name} 씨앗이 무지개꽃 씨앗으로 변했어요!`, 3600); }
         else { setBubble('영차! 🌱'); say(`${seedOf(id).emoji} ${seedOf(id).name} 씨앗을 심었어요`); }
         later(() => { setAction(null); setBubble(null); }, 1100);
-        goHome(900);
+        rest(900);
       }).catch((e) => { console.error('심기 오류:', e); setHamFx(null); fail('심지 못했어요. 잠시 후 다시 해 주세요'); });
     });
   };
   const doHarvest = (i, pot) => {
+    setPicker(null);
+    if (busyRef.current) { flow.enqueue({ i, pot }); return; }
     const p = garden.plots[i], s = seedOf(p.seed);
     start();
     walkTo(i, () => {
@@ -338,7 +350,7 @@ export default function GardenDialog({ open, onClose, db, docRef, me, otherName,
         const extra = r.got.map((x) => (x.hybrid ? `💞 새 품종 ${seedOf(x.id).name} 씨앗이 생겼어요!` : `🌱 옆 꽃에서 ${seedOf(x.id).name} 씨앗이 날아왔어요`)).join(' ');
         say(`${head}${extra ? ` · ${extra}` : ''}`, extra ? 4600 : 3200);
         later(() => setBubble(null), 1300);
-        goHome(1000);
+        rest(1000);
       }).catch((e) => { console.error('수확 오류:', e); setHamFx(null); fail('수확하지 못했어요. 잠시 후 다시 해 주세요'); });
     });
   };
@@ -358,14 +370,14 @@ export default function GardenDialog({ open, onClose, db, docRef, me, otherName,
   // 농장 길(2026-12-09): 오른쪽 길을 따라 갈림길로 — 햄찌가 화면 밖으로 걸어 나간 뒤 넘어간다
   const goPath = () => {
     if (busyRef.current || !onPath) return;
-    start();
+    start(); setPicker(null);
     const done = () => { busyRef.current = false; setBusy(false); onPath(); };
     if (!hamster || !ham || reduce) { done(); return; }
     walkPath([...routeTo(hamRef.current, { x: W * 0.955, y: W * TOPY }), { x: W + 24, y: W * TOPY }], done, 3.2);
   };
   const onPlot = (i) => {
-    if (busyRef.current) return undefined;
     const p = garden.plots[i], st = stageOf(p), pest = pestOf(p, today, scare), dead = isDead(p, today, scare), mineV = view === 'mine';
+    if (busyRef.current && !(mineV && (!p || (!dead && !pest && st === 3)))) { flow.enqueue({ i }); return undefined; }   // 일하는 중에 누른 칸은 줄을 세워 차례로(심기·수확 고르기 창은 바로 연다)
     if (!p) { if (!mineV) return say('빈 화단이에요'); setPicker((x) => (x?.i === i && x.type === 'seed' ? null : { type: 'seed', i })); return undefined; }
     if (dead) return mineV ? doPull(i) : say('시들어 버렸어요…');
     if (pest) return doCatch(i, pest);
@@ -492,7 +504,8 @@ export default function GardenDialog({ open, onClose, db, docRef, me, otherName,
                     )}
                     {st === 3 && !dead && !pest && !reduce && <Box aria-hidden="true" sx={{ position: 'absolute', left: cx + w * 0.3, top: cy - h * 0.95, fontSize: '0.8rem', animation: 'gdFloat 2.4s ease-out infinite', animationDelay: `${i * 0.6}s`, zIndex: 900, pointerEvents: 'none' }}>{gold ? '💛' : '✨'}</Box>}
                     {act === 'fairy' && !reduce && <Box aria-hidden="true" sx={{ position: 'absolute', left: cx - 8, top: cy - h * 0.8, fontSize: '1.1rem', animation: 'gdFloat 1.2s ease-out 1', zIndex: 960, pointerEvents: 'none' }}>✨</Box>}
-                    <Box component="button" type="button" onClick={() => onPlot(i)} aria-label={p ? `${s.name} ${dead ? '죽음' : STAGE_NAMES[Math.max(0, st)]}${pest ? (pest.kind === 'bug' ? ' 벌레 있음' : ' 잡초 있음') : ''}${dry ? ' (시듦)' : ''}` : '빈 화단'}
+                    {flow.queued.includes(i) && <Box aria-hidden="true" data-queued={i} sx={{ position: 'absolute', left: cx - 7, top: bedY - 16, zIndex: 2500, fontSize: '0.8rem', color: '#f5b83d', textShadow: '0 0 3px #fff, 0 0 3px #fff', animation: reduce ? 'none' : 'gdAlert .8s ease-in-out infinite', pointerEvents: 'none' }}>▼</Box>}
+                    <Box component="button" type="button" data-plot={i} onClick={() => onPlot(i)} aria-label={p ? `${s.name} ${dead ? '죽음' : STAGE_NAMES[Math.max(0, st)]}${pest ? (pest.kind === 'bug' ? ' 벌레 있음' : ' 잡초 있음') : ''}${dry ? ' (시듦)' : ''}` : '빈 화단'}
                       data-plot={i} sx={{ position: 'absolute', left: cx - bedW / 2, top: cy - ph * 0.8, width: bedW, height: bot + 9 - (cy - ph * 0.8), p: 0, border: 'none', bgcolor: 'transparent', cursor: 'pointer', zIndex: 1000, WebkitTapHighlightColor: 'transparent' }}>
                       <Box component="span" sx={{ position: 'absolute', left: '50%', bottom: 0, translate: '-50% 0', whiteSpace: 'nowrap', px: '6px', py: '1px', borderRadius: '9px', bgcolor: pest || dead ? 'rgba(255,236,236,0.96)' : 'rgba(255,253,244,0.94)', border: `1.5px solid ${pest || dead ? '#e0344b' : dry ? '#c98b2a' : '#b08a5a'}`, fontFamily: font, fontSize: '0.62rem', fontWeight: 700, color: pest || dead ? '#b0182c' : '#5a3a20', lineHeight: 1.6 }}>{label}</Box>
                     </Box>

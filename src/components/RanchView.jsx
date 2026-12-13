@@ -15,6 +15,7 @@ import { animalSprite, tombSprite, farmerSprite, cropIcon, pathGround, ANI_W, AN
 import useActFrame from '../hooks/useActFrame';
 import { walkDirOf, walkPoseOf, walkBackOf } from '../lib/walkDir';
 import useFieldHelpers from '../hooks/useFieldHelpers';
+import useWorkFlow, { WORK_SPEED } from '../hooks/useWorkFlow';
 import { LevelChip, LevelUp, LockTag } from './FarmLevel';
 import { LOCKED_IMG } from '../lib/farmSprites';
 import SceneSeason from './SceneSeason';
@@ -124,21 +125,28 @@ export default function RanchView({ W, db, docRef, me, myData, farm, today, hams
     jobsOf: (h) => ranch.pens.map((a, i) => (a && rCovered(ranch, i) && Math.floor(i / RANCH.perHand) === h && !isStarved(a, today) ? i : -1)).filter((i) => i >= 0) });
 
   // ── 햄찌 걷기 ──
-  const walkPath = (pts, cb, speed = 4.4) => {
+  const walkPath = (pts, cb, speed = WORK_SPEED) => {
     if (!hamster || reduce || !hamRef.current) { if (pts.length) { setHamDur(0); setHam(pts[pts.length - 1]); } cb(); return; }
     let t = 0, prev = hamRef.current;
     setWalking(true);
     pts.forEach((p) => { const d = Math.round(Math.hypot(p.x - prev.x, p.y - prev.y) * speed) + 60, from = prev; later(() => { if (Math.abs(p.x - from.x) > 1) setHamFlip(p.x < from.x); setHamDir(walkDirOf(from, p)); setHamDur(d); setHam(p); }, t); t += d; prev = p; });
     later(() => { setWalking(false); cb(); }, t);
   };
-  const start = () => { busyRef.current = true; setBusy(true); };
-  const done = () => { busyRef.current = false; setBusy(false); };
-  const goHome = (ms = 800) => later(() => walkPath(routeTo(hamRef.current, home), () => { setHamFlip(false); setPail(false); done(); }), ms);
-  const fail = (t) => { say(t); setHamFx(null); setBubble(null); setPail(false); goHome(300); };
+  const flow = useWorkFlow({ busyRef, setBusy, run: (j) => doFeed(j.i, j.food), goHome: () => idleHome() });
+  const start = () => flow.begin();
+  const done = () => flow.end();
+  const rest = (ms = 800) => later(() => flow.end(), ms);   // 일이 끝나도 그 자리에 머문다(줄 선 우리가 있으면 바로 다음 밥)
+  const idleHome = () => {   // 한동안 아무 일이 없을 때만 집으로(양동이도 내려놓는다)
+    const h = hamRef.current;
+    if (!h || Math.hypot(h.x - home.x, h.y - home.y) < 4) { setPail(false); return; }
+    flow.begin();
+    walkPath(routeTo(hamRef.current, home), () => { setHamFlip(false); setPail(false); flow.end(true); });
+  };
+  const fail = (t) => { say(t); setHamFx(null); setBubble(null); setPail(false); rest(300); };
   const soulUp = (a, x, y) => { const id = ++soulId.current; setSouls((s) => [...s, { id, ani: a.id, adult: isAdult(a), x, y }]); later(() => setSouls((s) => s.filter((q) => q.id !== id)), 3400); };
 
   const doFeed = (i, food) => {
-    if (busyRef.current) return;
+    if (busyRef.current) { flow.enqueue({ i, food }); return; }   // 일하는 중에 고른 밥은 줄을 세워 차례로
     const a = ranch.pens[i];
     start(); setPail(true);
     walkPath(routeTo(hamRef.current, standOf(i)), () => {
@@ -155,7 +163,7 @@ export default function RanchView({ W, db, docRef, me, myData, farm, today, hams
           setBubble(r.grew ? '다 컸다! 🎉' : g ? `${g.emoji} 득템!` : '잘 먹네 💕');
           say(r.grew ? `🎉 ${animalOf(a.id).baby}가 다 자라 ${jo(animalOf(a.id).name, '이', '가')} 됐어요! 이제 ${goodOf(animalOf(a.id).prod).name}도 줘요` : g ? `${g.emoji} ${g.name} 1개가 창고에 들어갔어요` : `${animalOf(a.id).emoji} 배부르게 먹었어요 (${Math.min(r.animal.n, animalOf(a.id).grow)}/${animalOf(a.id).grow})`);
           later(() => setBubble(null), 1100);
-          goHome(900);
+          rest(900);
         }, 1400);
       }).catch((e) => { console.error('밥 주기 오류:', e); setEating((x) => ({ ...x, [a.k]: false })); fail('밥을 주지 못했어요. 잠시 후 다시 해 주세요'); });
     });
@@ -163,7 +171,7 @@ export default function RanchView({ W, db, docRef, me, myData, farm, today, hams
   const doButcher = (i) => {
     if (busyRef.current) return;
     const a = ranch.pens[i], at = pos[a.k] ?? { x: pen(i).cx, y: pen(i).top + pen(i).h * 0.7 };
-    start(); setConfirm(false); setSel(null);
+    start(); setPail(false); setConfirm(false); setSel(null);
     walkPath(routeTo(hamRef.current, standOf(i)), () => {
       setHamFx('bob'); setBubble('고마웠어… 🙏');
       butcherAnimal(db, docRef, me, i, today).then((r) => {
@@ -176,7 +184,7 @@ export default function RanchView({ W, db, docRef, me, myData, farm, today, hams
           later(() => { setPoof({ x: at.x, y: at.y - 10, icon: r.meat, t: `+${r.n}` }); later(() => setPoof(null), 1200); }, 500);
           say(`👼 ${animalOf(a.id).name}의 영혼이 하늘나라로… ${g.emoji} ${g.name} ${r.n}개가 창고에 들어갔어요`, 3800);
           later(() => setBubble(null), 1600);
-          goHome(1800);
+          rest(1800);
         }, 900);
       }).catch((e) => { console.error('도축 오류:', e); fail('하지 못했어요. 잠시 후 다시 해 주세요'); });
     });
@@ -184,7 +192,7 @@ export default function RanchView({ W, db, docRef, me, myData, farm, today, hams
   const doBury = (i) => {
     if (busyRef.current) return;
     const a = ranch.pens[i], p = pen(i);
-    start(); setSel(null);
+    start(); setPail(false); setSel(null);
     walkPath(routeTo(hamRef.current, standOf(i)), () => {
       setHamFx('bob'); setBubble('잘 가… 🌼');
       buryAnimal(db, docRef, me, i, today).then((r) => {
@@ -194,7 +202,7 @@ export default function RanchView({ W, db, docRef, me, myData, farm, today, hams
           soulUp(a, p.cx, p.top + p.h * 0.7); apply(r.ranch);
           say(`👼 ${jo(animalOf(a.id).name, '이', '가')} 하늘나라로 갔어요. 다음엔 꼭 밥을 챙겨 줘요`, 3600);
           later(() => setBubble(null), 1600);
-          goHome(1800);
+          rest(1800);
         }, 900);
       }).catch((e) => { console.error('묻기 오류:', e); fail('묻어 주지 못했어요'); });
     });
@@ -226,7 +234,7 @@ export default function RanchView({ W, db, docRef, me, myData, farm, today, hams
           apply(r.ranch, null, r.coins); setFresh(n0); setBubble('넓어졌다! 🎉');
           say(`🐄 우리가 ${r.ranch.pens.length}칸이 됐어요`);
           later(() => { setFresh(null); setBubble(null); }, 1600);
-          goHome(1300);
+          rest(1300);
         }, Math.max(0, 1600 - (Date.now() - t0)));
       }).catch((e) => { console.error('땅 넓히기 오류:', e); setDig(false); setBubble(null); fail('넓히지 못했어요. 잠시 후 다시 해 주세요'); });
     });
@@ -245,7 +253,7 @@ export default function RanchView({ W, db, docRef, me, myData, farm, today, hams
           apply(r.ranch, null, r.coins); setBuild({ b, fx: 'pop' }); setBubble(`${BUILDINGS[b].name} 완성! 🎉`);
           say(`${BUILDINGS[b].emoji} ${BUILDINGS[b].name} Lv${r.ranch[b]} · ${capOf(r.ranch, b)}마리`);
           later(() => { setBuild(null); setBubble(null); }, 1500);
-          goHome(1200);
+          rest(1200);
         }, Math.max(0, 1600 - (Date.now() - t0)));
       }).catch((e) => { console.error('건물 오류:', e); setBuild(null); setBubble(null); fail('올리지 못했어요. 잠시 후 다시 해 주세요'); });
     });
@@ -332,7 +340,8 @@ export default function RanchView({ W, db, docRef, me, myData, farm, today, hams
                 {Array.from({ length: 6 }, (_, k) => <rect key={k} x={(k * (p.w - 5)) / 5} y="0" width="5" height="14" rx="1" fill="#f3e1c2" stroke="#9c6a3c" strokeWidth="1" />)}
               </svg>
               {rCovered(ranch, i) && <Box aria-hidden="true" sx={{ position: 'absolute', left: p.cx + p.w / 2 - 16, top: p.top + p.h * 0.18, fontSize: '0.66rem', zIndex: 2700, pointerEvents: 'none' }}>🤠</Box>}
-              <Box component="button" type="button" data-pen={i} onClick={() => { if (busyRef.current) return; setConfirm(false); if (!a) { setSel(null); setTab('shop'); return; } setSel((x) => (x === i ? null : i)); }}
+              {flow.queued.includes(i) && <Box aria-hidden="true" data-queued={i} sx={{ position: 'absolute', left: p.cx - 7, top: p.top - 6, zIndex: 2700, fontSize: '0.8rem', color: '#f5b83d', textShadow: '0 0 3px #fff, 0 0 3px #fff', pointerEvents: 'none' }}>▼</Box>}
+              <Box component="button" type="button" data-pen={i} onClick={() => { setConfirm(false); if (!a) { setSel(null); setTab('shop'); return; } setSel((x) => (x === i ? null : i)); }}
                 aria-label={a ? `${nameOf(a)} 우리` : '빈 우리'}
                 sx={{ position: 'absolute', left: p.cx - p.w / 2, top: p.top, width: p.w, height: p.h + 14, p: 0, border: sel === i ? '2px dashed #f5b83d' : 'none', borderRadius: '8px', bgcolor: 'transparent', cursor: 'pointer', zIndex: 2600, WebkitTapHighlightColor: 'transparent' }}>
                 <Box component="span" sx={{ position: 'absolute', left: '50%', bottom: -2, translate: '-50% 0', whiteSpace: 'nowrap', px: '6px', py: '1px', borderRadius: '9px', bgcolor: dead ? 'rgba(255,236,236,0.96)' : 'rgba(255,253,244,0.94)', border: `1.5px solid ${dead ? '#e0344b' : '#b08a5a'}`, fontFamily: font, fontSize: '0.6rem', fontWeight: 700, color: dead ? '#b0182c' : '#5a3a20', lineHeight: 1.6 }}>{label}</Box>
@@ -404,9 +413,9 @@ export default function RanchView({ W, db, docRef, me, myData, farm, today, hams
             <>
               {!fedToday(sa, today) && (
                 <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: '6px', mb: '8px' }}>
-                  <Box component="button" type="button" data-feed="feed" disabled={busy || ranch.feed < 1} onClick={() => doFeed(sel, 'feed')} sx={btn(ranch.feed ? '#5cb85c' : 'var(--cy-line)', { px: '10px', minHeight: 40, fontSize: '0.82rem' })}>🌾 사료 ×{ranch.feed}</Box>
+                  <Box component="button" type="button" data-feed="feed" disabled={ranch.feed < 1} onClick={() => doFeed(sel, 'feed')} sx={btn(ranch.feed ? '#5cb85c' : 'var(--cy-line)', { px: '10px', minHeight: 40, fontSize: '0.82rem' })}>🌾 사료 ×{ranch.feed}</Box>
                   {vegHave.map((v) => (
-                    <Box key={v.id} component="button" type="button" data-feed={v.id} disabled={busy} onClick={() => doFeed(sel, v.id)} sx={btn('#f5b83d', { px: '8px', minHeight: 40, fontSize: '0.8rem', color: '#4a2e12', display: 'flex', alignItems: 'center', gap: '3px' })}>
+                    <Box key={v.id} component="button" type="button" data-feed={v.id} onClick={() => doFeed(sel, v.id)} sx={btn('#f5b83d', { px: '8px', minHeight: 40, fontSize: '0.8rem', color: '#4a2e12', display: 'flex', alignItems: 'center', gap: '3px' })}>
                       <Box component="img" src={cropIcon(v.id)} alt="" sx={{ ...PIX, width: 20, height: 20 }} />×{inv[v.id]}
                     </Box>
                   ))}

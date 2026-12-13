@@ -16,6 +16,7 @@ import { canSprite, pestSprite } from '../lib/plantSprites';
 import { FIELD, makeField, rowsOf, fieldHR } from '../lib/fieldPaths';
 import { Building, BuildFx, LandLot, BUILD_KF } from './FarmBuild';
 import useFieldHelpers from '../hooks/useFieldHelpers';
+import useWorkFlow, { WORK_SPEED } from '../hooks/useWorkFlow';
 import RanchView from './RanchView';
 import CrossroadView from './CrossroadView';
 import SceneSeason from './SceneSeason';
@@ -56,12 +57,12 @@ export default function FarmDialog({ open, onClose, db, docRef, me, myData, toda
   const [coins, setCoins] = useState(() => Number(myData?.coins) || 0);
   const [W, setW] = useState(0), [boxEl, setBoxEl] = useState(null);
   const [ham, setHam] = useState(null), [hamDur, setHamDur] = useState(0), [hamFlip, setHamFlip] = useState(false), [walking, setWalking] = useState(false), [hamDir, setHamDir] = useState('f');
-  const [hamFx, setHamFx] = useState(null), [bubble, setBubble] = useState(null), [can, setCan] = useState(false), [action, setAction] = useState(null), [poof, setPoof] = useState(null);
+  const [hamFx, setHamFx] = useState(null), [bubble, setBubble] = useState(null), [can, setCanState] = useState(false), [action, setAction] = useState(null), [poof, setPoof] = useState(null);
   const [busy, setBusy] = useState(false), [toast, setToast] = useState(null), [picker, setPicker] = useState(null), [tab, setTab] = useState('inv');
   const [tick, setTick] = useState(0), [handTip, setHandTip] = useState(null);
   const [dig, setDig] = useState(false), [fresh, setFresh] = useState(null), [shed, setShed] = useState(null);   // 땅 파는 중 · 새로 생긴 칸 시작 번호 · 창고 공사('busy'|'pop')
   const [fullEl, setFullEl] = useState(null), [full, setFull] = useState({ w: 0, h: 0 });   // 갈림길은 화면 전체 크기
-  const timers = useRef([]), busyRef = useRef(false), hamRef = useRef(null), farmRef = useRef(farm), tended = useRef(false);
+  const timers = useRef([]), busyRef = useRef(false), canRef = useRef(null), hamRef = useRef(null), farmRef = useRef(farm), tended = useRef(false);
   const nRows = farm.plots.length / FARM.cols, lotStep = nextLand(farm, 'farm'), lotTop = W * fieldHR(nRows);
   const H = Math.round(W * (view === 'veg' ? fieldHR(nRows) + (lotStep ? LOT : 0) : SR));
   const pw = Math.round(W * PLW), ph = Math.round((pw * VEG_H) / VEG_W), hs = Math.round(W * 0.15), bedW = Math.round(W * BEDW), bedImgH = Math.round((bedW * BED_H) / BED_W), bedTopH = Math.round((bedW * BED_TOP) / BED_W), fs = Math.round(W * 0.14);
@@ -71,6 +72,7 @@ export default function FarmDialog({ open, onClose, db, docRef, me, myData, toda
   const shedAt = { x: W * 0.86, y: W * TOPY };   // 창고 앞(길 위)
   useEffect(() => { hamRef.current = ham; farmRef.current = farm; });
 
+  const putCan = (v) => { canRef.current = v; setCanState(v); };   // 물뿌리개 상태는 ref로도 들고 있는다(줄 선 일이 옛 화면 값을 읽지 않게)
   const later = (fn, ms) => { const id = setTimeout(fn, ms); timers.current.push(id); return id; };
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
   useEffect(() => { const el = boxEl; if (!el) return undefined; const set = () => setW(Math.round(el.clientWidth)); set(); const ro = new ResizeObserver(set); ro.observe(el); return () => ro.disconnect(); }, [boxEl]);
@@ -78,6 +80,7 @@ export default function FarmDialog({ open, onClose, db, docRef, me, myData, toda
   useEffect(() => { if (W && !busyRef.current) { setHamDur(0); setHam(home); } }, [W, home]);   // 크기·장소를 안 뒤에 햄찌 자리를 잡는다
   useEffect(() => { if (reduce) return undefined; const id = setInterval(() => { if (!document.hidden) setTick((t) => t + 1); }, 260); return () => clearInterval(id); }, [reduce]);
 
+  const flow = useWorkFlow({ busyRef, setBusy, run: (j) => (j.id ? doPlant(j.i, j.id) : onPlot(j.i)), goHome: () => idleHome() });
   const say = (t, ms = 3000) => { setToast(t); later(() => setToast(null), ms); };
   const apply = (f, c) => { setFarm(f); if (c !== undefined) setCoins(c); onPatch?.({ farm: f, ...(c !== undefined ? { coins: c } : {}) }); };
 
@@ -99,7 +102,7 @@ export default function FarmDialog({ open, onClose, db, docRef, me, myData, toda
   const hands = useFieldHelpers({ active: view === 'veg', W, n: farm.hands.length, field, reduce,
     jobsOf: (h) => farm.plots.map((p, i) => (p && covered(farm, i) && Math.floor(i / FARM.perHand) === h && !isRipe(p) && !isVDead(p, today) ? i : -1)).filter((i) => i >= 0) });
 
-  const walkPath = (pts, cb, speed = 4.2) => {   // 여러 점을 차례로 걷는다
+  const walkPath = (pts, cb, speed = WORK_SPEED) => {   // 여러 점을 차례로 걷는다
     if (!hamster || reduce || !hamRef.current) { if (pts.length) { setHamDur(0); setHam(pts[pts.length - 1]); } cb(); return; }
     let t = 0, prev = hamRef.current;
     setWalking(true);
@@ -112,23 +115,24 @@ export default function FarmDialog({ open, onClose, db, docRef, me, myData, toda
   };
   const walkTo = (i, cb) => {
     const st = standOf(i);
-    walkPath(routeTo(hamRef.current, st), () => { setHamFlip(st.left); cb(); }, 4.6);
+    walkPath(routeTo(hamRef.current, st), () => { setHamFlip(st.left); cb(); });
   };
-  const goHome = (ms = 900, viaTub = false) => later(() => {
-    const done = () => { busyRef.current = false; setBusy(false); };
-    const toHome = () => walkPath(routeTo(hamRef.current, home), () => { setHamFlip(false); done(); }, 4.6);
-    if (!viaTub) { toHome(); return; }
-    walkPath(routeTo(hamRef.current, tub), () => {   // 물뿌리개를 물통에 걸어 두고
-      setHamFlip(true); setCan('put'); later(() => { setCan(null); toHome(); }, 420);
-    }, 4.6);
-  }, ms);
-  const start = () => { busyRef.current = true; setBusy(true); setPicker(null); };
-  const fail = (t, viaTub = false) => { say(t); setCan(viaTub ? 'carry' : null); setAction(null); setHamFx(null); setBubble(null); goHome(300, viaTub); };
+  const rest = (ms = 900) => later(() => flow.end(), ms);   // 일이 끝나도 그 자리에 머문다(줄 선 칸이 있으면 바로 다음 일)
+  const idleHome = () => {   // 한동안 아무 일이 없을 때만 집으로(물뿌리개를 들고 있으면 물통에 걸어 두고)
+    const h = hamRef.current, carry = canRef.current === 'carry';
+    if (!h || (!carry && Math.hypot(h.x - home.x, h.y - home.y) < 4)) return;
+    flow.begin();
+    const toHome = () => walkPath(routeTo(hamRef.current, home), () => { setHamFlip(false); flow.end(true); });
+    if (!carry) { toHome(); return; }
+    walkPath(routeTo(hamRef.current, tub), () => { setHamFlip(true); putCan('put'); later(() => { putCan(null); toHome(); }, 420); });
+  };
+  const start = (water = false) => { flow.begin(); if (!water && canRef.current) putCan(null); };
+  const fail = (t) => { say(t); if (canRef.current === 'pour') putCan('carry'); setAction(null); setHamFx(null); setBubble(null); rest(300); };
 
   // ── 이동(갈림길 ↔ 텃밭 ↔ 꽃밭) ──
   const travel = (to) => {
     if (busyRef.current) return;
-    start();
+    start(); setPicker(null);
     const sign = view === 'sign';
     const route = sign
       ? (to === 'flower' ? [{ x: -W * 0.06, y: H * 0.66 }] : to === 'veg' ? [{ x: W * 0.5, y: H * 0.66 }, { x: W * 1.06, y: H * 0.3 }] : [])
@@ -143,6 +147,8 @@ export default function FarmDialog({ open, onClose, db, docRef, me, myData, toda
 
   // ── 텃밭 동작 ──
   const doPlant = (i, id) => {
+    setPicker(null);
+    if (busyRef.current) { flow.enqueue({ i, id }); return; }
     start();
     walkTo(i, () => {
       setHamFx('bob');
@@ -152,35 +158,34 @@ export default function FarmDialog({ open, onClose, db, docRef, me, myData, toda
         apply(r.farm); setAction({ i, kind: 'plant' }); setBubble('영차! 🌱');
         say(`${vegOf(id).emoji} ${jo(vegOf(id).name, '을', '를')} 심었어요`);
         later(() => { setAction(null); setBubble(null); }, 1100);
-        goHome(900);
+        rest(900);
       }).catch((e) => { console.error('심기 오류:', e); fail('심지 못했어요. 잠시 후 다시 해 주세요'); });
     });
   };
   const doWater = (i) => {
-    const p = farm.plots[i], v = vegOf(p.veg);
-    start();
+    const p = farmRef.current.plots[i], v = vegOf(p.veg);
+    start(true);
     // 물통으로 가서 물뿌리개를 들고 → 두둑 사이 길로 칸 옆까지 → 기울여 붓기 → 물통에 걸어 두고 집으로
-    walkPath(routeTo(hamRef.current, tub), () => {
-      setHamFlip(true); setCan('fill'); setBubble('물 담는 중…');
-      later(() => {
-        setBubble(null); setCan('carry');
-        walkTo(i, () => {
-      setCan('pour'); setHamFx('bob'); setAction({ i, kind: 'water' });
+    const go = () => walkTo(i, () => {
+      putCan('pour'); setHamFx('bob'); setAction({ i, kind: 'water' });
       const t0 = Date.now();
       waterVeg(db, docRef, me, i, today).then((r) => {
         later(() => {
-          setCan('carry'); setHamFx(null); setAction(null);
-          if (!r.ok) { fail(r.error === 'done' ? '오늘은 이미 물을 줬어요' : r.error === 'pest' ? '벌레부터 잡아 주세요!' : r.error === 'ripe' ? '벌써 다 익었어요. 수확하세요!' : '물을 주지 못했어요', true); return; }
+          putCan('carry'); setHamFx(null); setAction(null);
+          if (!r.ok) { fail(r.error === 'done' ? '오늘은 이미 물을 줬어요' : r.error === 'pest' ? '벌레부터 잡아 주세요!' : r.error === 'ripe' ? '벌써 다 익었어요. 수확하세요!' : '물을 주지 못했어요'); return; }
           apply({ ...farmRef.current, plots: r.plots });
           setBubble(r.ripe ? '다 익었다! 🎉' : r.grew ? '쑥쑥!' : '💧 +1');
           say(r.ripe ? `${v.emoji} ${jo(v.name, '이', '가')} 다 익었어요!` : r.revived ? '시들던 채소가 다시 기운을 차렸어요!' : `물을 줬어요 (${r.plot.pts}/${v.need})`);
           later(() => setBubble(null), 1100);
-          goHome(800, true);
+          rest(800);
         }, Math.max(0, 1700 - (Date.now() - t0)));
-      }).catch((e) => { console.error('물주기 오류:', e); fail('물을 주지 못했어요. 잠시 후 다시 해 주세요', true); });
-        });
-      }, 650);
-    }, 4.6);
+      }).catch((e) => { console.error('물주기 오류:', e); fail('물을 주지 못했어요. 잠시 후 다시 해 주세요'); });
+    });
+    if (canRef.current === 'carry') { go(); return; }   // 물뿌리개를 이미 들고 있으면 물통에 안 들르고 바로
+    walkPath(routeTo(hamRef.current, tub), () => {
+      setHamFlip(true); putCan('fill'); setBubble('물 담는 중…');
+      later(() => { setBubble(null); putCan('carry'); go(); }, 650);
+    });
   };
   const doCatch = (i) => {
     start();
@@ -194,7 +199,7 @@ export default function FarmDialog({ open, onClose, db, docRef, me, myData, toda
           const { cx, cy } = spot(i); setPoof({ x: cx, y: cy - ph * 0.5, t: '잡았다!' }); later(() => setPoof(null), 900);
           setBubble('벌레 잡았다! 🐛'); say('🐛 벌레를 잡았어요');
           later(() => setBubble(null), 1000);
-          goHome(800);
+          rest(800);
         }, 900);
       }).catch((e) => { console.error('벌레 잡기 오류:', e); fail('잡지 못했어요'); });
     });
@@ -209,13 +214,13 @@ export default function FarmDialog({ open, onClose, db, docRef, me, myData, toda
           if (!r.ok) { fail('뽑지 못했어요'); return; }
           apply(r.farm); setBubble('잘 가… 🥀'); say('말라 버린 채소를 뽑았어요');
           later(() => setBubble(null), 1100);
-          goHome(900);
+          rest(900);
         }, 1100);
       }).catch((e) => { console.error('뽑기 오류:', e); fail('뽑지 못했어요'); });
     });
   };
   const doHarvest = (i) => {
-    const v = vegOf(farm.plots[i].veg);
+    const v = vegOf(farmRef.current.plots[i].veg);
     start();
     walkTo(i, () => {
       setHamFx('hop');
@@ -226,7 +231,7 @@ export default function FarmDialog({ open, onClose, db, docRef, me, myData, toda
         const { cx, cy } = spot(i); setPoof({ x: cx, y: cy - ph * 0.6, t: `+${r.n}`, icon: v.id }); later(() => setPoof(null), 1100);
         setBubble(`${v.emoji} 수확!`); say(`${v.emoji} ${v.name} ${r.n}개를 창고에 넣었어요`);
         later(() => setBubble(null), 1200);
-        goHome(1000);
+        rest(1000);
       }).catch((e) => { console.error('수확 오류:', e); fail('수확하지 못했어요'); });
     });
   };
@@ -234,7 +239,7 @@ export default function FarmDialog({ open, onClose, db, docRef, me, myData, toda
   const doLand = () => {
     if (busyRef.current) return;
     const n0 = farm.plots.length, ly = lotTop + W * LOT * 0.8;
-    start();
+    start(); setPicker(null);
     walkPath([...routeTo(hamRef.current, { x: W * 0.045, y: ly }), { x: W * 0.16, y: ly }], () => {
       setHamFlip(false); setHamFx('bob'); setDig(true); setBubble('영차! 영차!');
       const t0 = Date.now();
@@ -245,7 +250,7 @@ export default function FarmDialog({ open, onClose, db, docRef, me, myData, toda
           apply(r.farm, r.coins); setFresh(n0); setHamFx('hop'); setBubble('넓어졌다! 🎉');
           say(`🌱 텃밭이 ${r.farm.plots.length}칸이 됐어요`);
           later(() => { setFresh(null); setBubble(null); setHamFx(null); }, 1600);
-          goHome(1300);
+          rest(1300);
         }, Math.max(0, 1600 - (Date.now() - t0)));
       }).catch((e) => { console.error('땅 넓히기 오류:', e); setDig(false); fail('넓히지 못했어요. 잠시 후 다시 해 주세요'); });
     });
@@ -253,7 +258,7 @@ export default function FarmDialog({ open, onClose, db, docRef, me, myData, toda
   // ── 창고 올리기: 햄찌가 창고 앞에서 뚝딱뚝딱 → 창고가 흔들리다 통 커진다 ──
   const doStore = () => {
     if (busyRef.current) return;
-    start();
+    start(); setPicker(null);
     walkPath(routeTo(hamRef.current, { x: shedAt.x - W * 0.12, y: shedAt.y }), () => {
       setHamFlip(false); setHamFx('bob'); setShed('busy'); setBubble('뚝딱뚝딱!');
       const t0 = Date.now();
@@ -264,15 +269,15 @@ export default function FarmDialog({ open, onClose, db, docRef, me, myData, toda
           apply(r.farm, r.coins); setShed('pop'); setHamFx('hop'); setBubble('창고가 커졌다! 📦');
           say(`📦 창고 Lv${r.farm.store + 1} · 종류마다 ${invCap(r.farm)}개`);
           later(() => { setShed(null); setBubble(null); setHamFx(null); }, 1500);
-          goHome(1200);
+          rest(1200);
         }, Math.max(0, 1600 - (Date.now() - t0)));
       }).catch((e) => { console.error('창고 오류:', e); setShed(null); fail('올리지 못했어요. 잠시 후 다시 해 주세요'); });
     });
   };
   const onPlot = (i) => {
-    if (busyRef.current) return undefined;
-    const p = farm.plots[i];
+    const p = farmRef.current.plots[i];
     if (!p) { setPicker((x) => (x?.i === i ? null : { i })); return undefined; }
+    if (busyRef.current) { flow.enqueue({ i }); return undefined; }   // 일하는 중에 누른 칸은 줄을 세워 차례로
     if (isVDead(p, today)) return doPull(i);
     if (vPestOf(p, today)) return doCatch(i);
     if (isRipe(p)) return doHarvest(i);
@@ -417,6 +422,7 @@ export default function FarmDialog({ open, onClose, db, docRef, me, myData, toda
                       </>
                     )}
                     {st === 3 && !reduce && <Box aria-hidden="true" sx={{ position: 'absolute', left: cx + pw * 0.3, top: cy - ph * 0.85, fontSize: '0.8rem', animation: 'fmFloat 2.4s ease-out infinite', animationDelay: `${i * 0.6}s`, zIndex: 2400, pointerEvents: 'none' }}>✨</Box>}
+                    {flow.queued.includes(i) && <Box aria-hidden="true" data-queued={i} sx={{ position: 'absolute', left: cx - 7, top: by - 16, zIndex: 2500, fontSize: '0.8rem', color: '#f5b83d', textShadow: '0 0 3px #fff, 0 0 3px #fff', animation: reduce ? 'none' : 'fmAlert .8s ease-in-out infinite', pointerEvents: 'none' }}>▼</Box>}
                     <Box component="button" type="button" data-plot={i} onClick={() => onPlot(i)} aria-label={p ? `${v.name} ${dead ? '죽음' : VSTAGES[Math.max(0, st)]}${pest ? ' 벌레 있음' : ''}${dry ? ' (시듦)' : ''}` : '빈 밭'}
                       sx={{ position: 'absolute', left: cx - bedW / 2, top: cy - ph * 0.8, width: bedW, height: bot + 9 - (cy - ph * 0.8), p: 0, border: 'none', bgcolor: 'transparent', cursor: 'pointer', zIndex: 2600, WebkitTapHighlightColor: 'transparent' }}>
                       <Box component="span" sx={{ position: 'absolute', left: '50%', bottom: 0, translate: '-50% 0', whiteSpace: 'nowrap', px: '6px', py: '1px', borderRadius: '9px', bgcolor: pest || dead ? 'rgba(255,236,236,0.96)' : 'rgba(255,253,244,0.94)', border: `1.5px solid ${pest || dead ? '#e0344b' : dry ? '#c98b2a' : '#b08a5a'}`, fontFamily: font, fontSize: '0.6rem', fontWeight: 700, color: pest || dead ? '#b0182c' : '#5a3a20', lineHeight: 1.5 }}>{label}</Box>
