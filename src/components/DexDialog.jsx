@@ -29,7 +29,7 @@ function Cell({ found, label, children }) {
   );
 }
 
-export default function DexDialog({ open, onClose, me, partner, stageName = '햄찌', onClaim, onTitle }) {
+export default function DexDialog({ open, onClose, me, partner, stageName = '햄찌', onClaim, onTitle, embed = false }) {
   const [cat, setCat] = useState('wear');
   const [busy, setBusy] = useState(false), [msg, setMsg] = useState(null);
   const list = dexList(cat), found = new Set(dexFound(cat, me, partner)), pr = dexProgress(cat, me, partner);
@@ -62,13 +62,8 @@ export default function DexDialog({ open, onClose, me, partner, stageName = '햄
       : <Cell key={id} found={false} label="???"><Box sx={{ fontSize: '1.9rem' }}>🥚</Box></Cell>;
   };
   const info = DEX_CATS.find((c) => c.id === cat);
-  return (
-    <Dialog open={open} onClose={onClose} fullScreen PaperProps={{ className: 'cy-pop', sx: { backgroundImage: 'none' } }}>
-      <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%', pt: 'calc(env(safe-area-inset-top) + 10px)', boxSizing: 'border-box' }}>
-        <Box sx={{ display: 'flex', alignItems: 'center', px: '14px', pb: '6px' }}>
-          <Typography sx={{ flex: 1, fontFamily: jua, fontSize: '1.2rem', color: 'var(--cy-title)' }}>📖 햄찌 도감</Typography>
-          <Box component="button" type="button" onClick={onClose} aria-label="닫기" sx={{ width: 44, height: 44, borderRadius: '50%', border: 'none', bgcolor: 'transparent', color: 'var(--cy-text)', fontSize: '1.4rem', cursor: 'pointer' }}>✕</Box>
-        </Box>
+  const body = (
+      <>
         {/* 칭호 */}
         <Box sx={{ px: '14px', pb: '8px' }}>
           <Typography sx={{ fontSize: '0.76rem', color: 'var(--cy-muted)', fontFamily: font, mb: '4px' }}>내 칭호</Typography>
@@ -130,6 +125,17 @@ export default function DexDialog({ open, onClose, me, partner, stageName = '햄
           )}
           <Typography sx={{ mt: '12px', fontSize: '0.74rem', color: 'var(--cy-muted)', fontFamily: font, textAlign: 'center' }}>모든 분야({DEX_CATS.length}개)를 채우면 👑 전설의 수집가 + 황금 햄찌 트로피(+{MASTER.coin}코인)</Typography>
         </Box>
+      </>
+  );
+  if (embed) return body;   // 기타 창(EtcDialog)의 탭 안에 들어갈 때
+  return (
+    <Dialog open={open} onClose={onClose} fullScreen PaperProps={{ className: 'cy-pop', sx: { backgroundImage: 'none' } }}>
+      <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%', pt: 'calc(env(safe-area-inset-top) + 10px)', boxSizing: 'border-box' }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', px: '14px', pb: '6px' }}>
+          <Typography sx={{ flex: 1, fontFamily: jua, fontSize: '1.2rem', color: 'var(--cy-title)' }}>📖 햄찌 도감</Typography>
+          <Box component="button" type="button" onClick={onClose} aria-label="닫기" sx={{ width: 44, height: 44, borderRadius: '50%', border: 'none', bgcolor: 'transparent', color: 'var(--cy-text)', fontSize: '1.4rem', cursor: 'pointer' }}>✕</Box>
+        </Box>
+        {body}
       </Box>
     </Dialog>
   );

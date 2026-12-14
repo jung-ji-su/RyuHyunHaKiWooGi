@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo, useId, useRef, createContext, useContext 
 import { hpVars, marksOf } from './lib/hpSkins';
 import { seasonIdOf } from './lib/seasonEvent';
 import { useNavigate, useLocation, Outlet } from 'react-router-dom';
-import { Box, Typography, Stack, Paper, Button, Chip, Dialog } from '@mui/material';
+import { Box, Typography, Stack, Paper, Button, Chip, Dialog, Menu, MenuItem } from '@mui/material';
 import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
 import PetsIcon from '@mui/icons-material/Pets';
 import CelebrationIcon from '@mui/icons-material/Celebration';
@@ -35,6 +35,7 @@ import PetAura from './components/PetAura';
 import WalkMap from './components/WalkMap';
 import DexDialog from './components/DexDialog';
 import MissionDialog from './components/MissionDialog';
+import EtcDialog from './components/EtcDialog';
 import MissionReward from './components/MissionReward';
 import { claimMission, readyChains, missionOf } from './lib/missions';
 import { askRecount, syncStats, togetherDue, markTogether, RECOUNT_EVENT } from './lib/missionStat';
@@ -1645,10 +1646,10 @@ export function VillagePage({ currentUser }) {
   const [kitchenOpen, setKitchenOpen] = useState(false);   // 지하 주방(2026-12-09, 농장 3단계)
   const [farmView, setFarmView] = useState(null);   // 농장(2026-12-09): null | 'sign' | 'veg'
   // 산책 마을(2026-12-09) — 도구줄 🗺️. 기념사진은 내 사진첩으로(uploadAlbumPhoto), 코인·도장은 recordWalk 트랜잭션
-  const [walkOpen, setWalkOpen] = useState(false);
   // 도감(2026-12-09) — 도구줄 📖. 이스터에그가 일어나면 처음 한 번만 dex.eggs에 기록(arrayUnion)
-  const [dexOpen, setDexOpen] = useState(false), [eggToast, setEggToast] = useState(null);
-  const [missionOpen, setMissionOpen] = useState(false);   // 미션·가방(2026-12-14) — 도구줄 🎯
+  const [eggToast, setEggToast] = useState(null);
+  // 도구줄 정리(2026-12-14): [코인] [🎒 가방] [기타] — 기타 창 탭 = 미션·도감·산책·가계도. etc = 열린 탭 id(null = 닫힘)
+  const [bagOpen, setBagOpen] = useState(false), [etc, setEtc] = useState(null), [visitMenu, setVisitMenu] = useState(null);
   const eggSeen = useRef(new Set());
   const onEgg = (id) => {
     if (!md || eggSeen.current.has(id)) return;
@@ -1670,6 +1671,8 @@ export function VillagePage({ currentUser }) {
     care.patchMe({ dex: { ...(md.dex ?? {}), title: t } });
   };
   const dexReady = !!md && claimable(md, otherData).length > 0;
+  const missionReady = !!md && readyChains(md, today).length > 0;
+  const canWalk = !!md && !myAway && !md.isDead && (md.stage ?? 0) > 0;   // 산책·햄찌 데리고 가기 공통 조건
   const walkStageOf = (d) => STAGES[Math.max(1, Math.min(d?.stage ?? 1, STAGES.length - 1))].name;
   // pose(2026-12-09): 장소별 몸짓(climb·hoe·pour·pounce·tug·hold·stir·milk 등) — 주면 그 그림, 없으면 예전처럼 서기/걷기
   const walkHamsterOf = (d) => (d ? (f, pose = null, back = false) => { const nm = walkStageOf(d), o = outfitOf(d); if (pose) { const u = poseSprite(nm, pose, f ?? 0, { outfit: o, fur: null, back }); if (u) return u; } return f == null ? (dressedSprite(nm, o) || stageSprite(nm)) : (dressedSprite(nm, o, back, f) || walkSprite(nm, back, f)); } : null);
@@ -1836,12 +1839,18 @@ export function VillagePage({ currentUser }) {
             {visiting ? '🌊 ' : ''}TODAY <Box component="span" sx={{ color: '#e5432f' }}>{vis.today}</Box> <Box component="span" sx={{ color: 'var(--cy-muted)' }}>|</Box> TOTAL <Box component="span" sx={{ color: 'var(--cy-text)' }}>{vis.total}</Box>
           </Typography>
         </Box>
-        <Button onClick={toggle} disabled={(visiting && partner?.state === 'loading') || awayBusy}
+        <Button onClick={(e) => (!visiting && canWalk ? setVisitMenu(e.currentTarget) : toggle())} disabled={(visiting && partner?.state === 'loading') || awayBusy}
           sx={{ minHeight: 40, px: '10px', flexShrink: 0, borderRadius: '6px', fontFamily: CY_FONT, fontWeight: 800, fontSize: '0.78rem', whiteSpace: 'nowrap',
             color: 'var(--cy-title)', bgcolor: 'var(--cy-panel)', border: '1px solid var(--cy-line)', boxShadow: '1px 1px 0 var(--cy-dot)',
             '&:hover': { bgcolor: 'var(--cy-panel)' } }}>
           {visiting ? (myAway === otherUser ? '🐹 데리고 내 홈피로' : '🏠 내 홈피로') : `🌊 ${otherUser} 홈피`}
         </Button>
+        {/* 놀러 가기 두 가지(2026-12-14 도구줄의 '보내기'를 여기로 합침): 그냥 구경 / 내 햄찌 데리고 */}
+        <Menu anchorEl={visitMenu} open={!!visitMenu} onClose={() => setVisitMenu(null)} anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }} transformOrigin={{ vertical: 'top', horizontal: 'right' }}
+          slotProps={{ paper: { sx: { borderRadius: '12px', mt: '4px' } } }}>
+          <MenuItem onClick={() => { setVisitMenu(null); toggle(); }} sx={{ minHeight: 48, fontFamily: CY_FONT, fontWeight: 800, fontSize: '0.88rem' }}>🌊 구경하러 가기</MenuItem>
+          <MenuItem onClick={() => { setVisitMenu(null); sendMine(); }} sx={{ minHeight: 48, fontFamily: CY_FONT, fontWeight: 800, fontSize: '0.88rem', color: '#C2185B' }}>🐹 내 햄찌 데리고 가기</MenuItem>
+        </Menu>
       </Box>
 
       {/* 창 + 오른쪽 메뉴 탭(싸이월드처럼 창 밖에 붙은 세로 탭: 홈 / 방명록) */}
@@ -1853,26 +1862,10 @@ export function VillagePage({ currentUser }) {
       {tab === 'home' && !visiting && md && (
         <Box sx={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0, minHeight: 44, overflowX: 'auto', scrollbarWidth: 'none', '&::-webkit-scrollbar': { display: 'none' } }}>
           <Box sx={{ flexShrink: 0, borderRadius: '999px', bgcolor: alpha(B.cream, 'f0') }}><CoinPill coins={coinsOf(md)} gain={care.coinGain} onClick={() => setShopOpen(true)} /></Box>
-          <Box component="button" type="button" aria-label="드레스룸 열기" onClick={() => setShopOpen('wear')}
-            sx={{ flexShrink: 0, width: 44, height: 44, p: 0, borderRadius: '50%', border: `1.5px solid ${alpha(B.pants, '55')}`, bgcolor: alpha(B.cream, 'f0'), fontSize: '1.2rem', lineHeight: 1, cursor: 'pointer' }}>👗</Box>
-          {!myAway && !md.isDead && (md.stage ?? 0) > 0 && (
-            <Box component="button" type="button" onClick={sendMine} disabled={awayBusy} aria-label={`${otherUser}집에 햄찌 보내기`}
-              sx={{ flexShrink: 0, height: 40, px: '10px', borderRadius: '999px', border: `1.5px solid ${alpha('#FF6B9D', '88')}`, bgcolor: alpha(B.cream, 'f0'), color: '#C2185B', fontFamily: "'Noto Sans KR',sans-serif", fontSize: '0.74rem', fontWeight: 800, lineHeight: 1, cursor: 'pointer', whiteSpace: 'nowrap' }}>🐹 {otherUser}집에 보내기</Box>
-          )}
-          {!myAway && !md.isDead && (md.stage ?? 0) > 0 && (
-            <Box component="button" type="button" aria-label="햄찌 산책 마을" onClick={() => setWalkOpen(true)}
-              sx={{ flexShrink: 0, width: 44, height: 44, p: 0, borderRadius: '50%', border: `1.5px solid ${alpha(B.pants, '55')}`, bgcolor: alpha(B.cream, 'f0'), fontSize: '1.2rem', lineHeight: 1, cursor: 'pointer' }}>🗺️</Box>
-          )}
-          <Box component="button" type="button" aria-label={dexReady ? '햄찌 도감 — 받을 보상 있음' : '햄찌 도감'} onClick={() => setDexOpen(true)}
-            sx={{ position: 'relative', flexShrink: 0, width: 44, height: 44, p: 0, borderRadius: '50%', border: `1.5px solid ${alpha(B.pants, '55')}`, bgcolor: alpha(B.cream, 'f0'), fontSize: '1.2rem', lineHeight: 1, cursor: 'pointer' }}>📖
-            {dexReady && <Box component="span" sx={{ position: 'absolute', top: 0, right: 0, width: 11, height: 11, borderRadius: '50%', bgcolor: '#FF5C8A', border: '2px solid #fff' }} />}
+          <Box component="button" type="button" onClick={() => setBagOpen(true)} sx={{ position: 'relative', flexShrink: 0, height: 44, px: '12px', borderRadius: '999px', border: `1.5px solid ${alpha(B.pants, '55')}`, bgcolor: alpha(B.cream, 'f0'), color: B.dark, fontFamily: "'Noto Sans KR',sans-serif", fontSize: '0.8rem', fontWeight: 800, lineHeight: 1, cursor: 'pointer', whiteSpace: 'nowrap' }}>🎒 가방</Box>
+          <Box component="button" type="button" aria-label={dexReady || missionReady ? '기타 — 받을 보상 있음' : '기타'} onClick={() => setEtc(missionReady || !dexReady ? 'mission' : 'dex')} sx={{ position: 'relative', flexShrink: 0, height: 44, px: '12px', borderRadius: '999px', border: `1.5px solid ${alpha(B.pants, '55')}`, bgcolor: alpha(B.cream, 'f0'), color: B.dark, fontFamily: "'Noto Sans KR',sans-serif", fontSize: '0.8rem', fontWeight: 800, lineHeight: 1, cursor: 'pointer', whiteSpace: 'nowrap' }}>☰ 기타
+            {(dexReady || missionReady) && <Box component="span" sx={{ position: 'absolute', top: 0, right: 0, width: 11, height: 11, borderRadius: '50%', bgcolor: '#FF5C8A', border: '2px solid #fff' }} />}
           </Box>
-          <Box component="button" type="button" aria-label="미션" onClick={() => setMissionOpen(true)}
-            sx={{ flexShrink: 0, width: 44, height: 44, p: 0, borderRadius: '50%', border: `1.5px solid ${alpha(B.pants, '55')}`, bgcolor: alpha(B.cream, 'f0'), fontSize: '1.2rem', lineHeight: 1, cursor: 'pointer' }}>🎯</Box>
-          <Box component="button" type="button" aria-label="햄찌 정원" onClick={() => setGardenOpen(true)}
-            sx={{ flexShrink: 0, width: 44, height: 44, p: 0, borderRadius: '50%', border: `1.5px solid ${alpha(B.pants, '55')}`, bgcolor: alpha(B.cream, 'f0'), fontSize: '1.2rem', lineHeight: 1, cursor: 'pointer' }}>🌱</Box>
-          <Box component="button" type="button" aria-label="우리 햄찌 가계도" onClick={() => setFamOpen(true)}
-            sx={{ flexShrink: 0, width: 44, height: 44, p: 0, borderRadius: '50%', border: `1.5px solid ${alpha(B.pants, '55')}`, bgcolor: alpha(B.cream, 'f0'), fontSize: '1.2rem', lineHeight: 1, cursor: 'pointer' }}>🌳</Box>
           <Box sx={{ flex: 1 }} />
           {cur?.state === 'ready' && (
             <Box component="button" type="button" onClick={() => setEditTick((n) => n + 1)}
@@ -2009,10 +2002,14 @@ export function VillagePage({ currentUser }) {
           <Button onClick={saveBabyName} disabled={nameBusy || !nameInput.trim()} sx={{ flex: 2, minHeight: 44, borderRadius: '12px', fontFamily: "'Jua',sans-serif", color: '#fff', bgcolor: '#FF6B9D', '&:hover': { bgcolor: '#E0558A' }, '&.Mui-disabled': { color: '#fff', opacity: 0.5 } }}>이름 짓기</Button>
         </Box>
       </Dialog>
-      {missionOpen && md && <MissionDialog open={missionOpen} onClose={() => setMissionOpen(false)} me={md} today={today} stageName={walkStageOf(md)} onWear={(o) => care.wear(o)} />}
-      {dexOpen && md && <DexDialog open={dexOpen} onClose={() => setDexOpen(false)} me={md} partner={otherData} stageName={walkStageOf(md)} onClaim={onDexClaim} onTitle={onDexTitle} />}
+      {bagOpen && md && <MissionDialog open={bagOpen} view="bag" onClose={() => setBagOpen(false)} me={md} today={today} stageName={walkStageOf(md)} onWear={(o) => care.wear(o)} />}
+      {etc && md && <EtcDialog open={!!etc} tab={etc} onTab={setEtc} onClose={() => setEtc(null)} tabs={[
+        { id: 'mission', label: '🎯 미션', dot: missionReady, node: <MissionDialog embed me={md} today={today} stageName={walkStageOf(md)} /> },
+        { id: 'dex', label: '📖 도감', dot: dexReady, node: <DexDialog embed me={md} partner={otherData} stageName={walkStageOf(md)} onClaim={onDexClaim} onTitle={onDexTitle} /> },
+        ...(canWalk ? [{ id: 'walk', label: '🗺️ 산책', node: <WalkMap embed me={md} otherName={otherUser} myHamster={walkHamsterOf(md)} otherHamster={walkHamsterOf(walkOther)} today={today} onArrive={onWalkArrive} onPhoto={onWalkPhoto} onOpenAlbum={() => { setEtc(null); setTab('album'); }} /> }] : []),
+        { id: 'family', label: '🌳 가계도', node: <FamilyTree embed a={{ name: currentUser, data: md }} b={otherData ? { name: otherUser, data: otherData } : null} stages={STAGES} /> },
+      ]} />}
       {eggToast && <Box role="status" sx={{ position: 'fixed', left: 0, right: 0, mx: 'auto', width: 'fit-content', maxWidth: 'calc(100% - 32px)', bottom: 'calc(env(safe-area-inset-bottom) + 96px)', px: '16px', py: '10px', borderRadius: '16px', bgcolor: 'rgba(40,30,20,0.9)', color: '#fff', fontFamily: "'Noto Sans KR',sans-serif", fontSize: '0.84rem', fontWeight: 700, zIndex: 1400, textAlign: 'center' }}>{eggToast}</Box>}
-      {walkOpen && md && <WalkMap open={walkOpen} onClose={() => setWalkOpen(false)} me={md} otherName={otherUser} myHamster={walkHamsterOf(md)} otherHamster={walkHamsterOf(walkOther)} today={today} onArrive={onWalkArrive} onPhoto={onWalkPhoto} onOpenAlbum={() => { setWalkOpen(false); setTab('album'); }} />}
       {gardenOpen && md && <GardenDialog open={gardenOpen} onClose={() => setGardenOpen(false)} db={db} docRef={care.docRef} me={currentUser} otherName={otherUser} myData={md} today={today}
         hamster={!md.isDead && (md.stage ?? 0) > 0 && !myAway ? walkHamsterOf(md) : null} onPatch={care.patchMe} onCoin={care.showCoinGain}
         loadOther={async () => { const snap = await getDoc(doc(db, 'couple_tamagotchi', COUPLE_ID)); return (snap.exists() ? snap.data() : {})[otherUser] ?? null; }}

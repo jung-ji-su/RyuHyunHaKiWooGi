@@ -62,48 +62,47 @@ function ChainCard({ c, me, today, stageName }) {
   );
 }
 
-export default function MissionDialog({ open, onClose, me, today, stageName = '햄찌', onWear }) {
-  const [tab, setTab] = useState('mission'), [busy, setBusy] = useState(false);
+export default function MissionDialog({ open, onClose, me, today, stageName = '햄찌', onWear, view = 'mission', embed = false }) {
+  const [busy, setBusy] = useState(false);
   const owned = ownedOf(me), bag = MISSION_ITEM_IDS.filter((id) => owned.includes(id)), outfit = outfitOf(me);
   const worn = new Set(Object.values(outfit));
   const toggle = async (id) => {
     if (busy) return; setBusy(true);
     try { await onWear(worn.has(id) ? takeOff(outfit, id) : putOn(outfit, id)); } finally { setBusy(false); }
   };
-  const tabSx = (on) => ({ flex: 1, minHeight: 42, borderRadius: '12px', cursor: 'pointer', fontFamily: font, fontSize: '0.86rem', fontWeight: 700, border: `1.5px solid ${on ? 'var(--cy-title)' : 'var(--cy-line)'}`, bgcolor: on ? 'var(--cy-bar)' : 'transparent', color: on ? 'var(--cy-title)' : 'var(--cy-text)' });
+  const body = (
+    <Box sx={{ flex: 1, minHeight: 0, overflowY: 'auto', px: '14px', pb: 'calc(env(safe-area-inset-bottom) + 16px)' }}>
+      {view === 'mission' ? FAMILIES.map((f) => (
+        <Box key={f.id} sx={{ mb: '6px' }}>
+          <Typography sx={{ fontFamily: jua, fontSize: '0.92rem', color: 'var(--cy-title)', m: '4px 2px 6px' }}>{f.emoji} {f.name}</Typography>
+          {CHAINS.filter((c) => c.fam === f.id).map((c) => <ChainCard key={c.id} c={c} me={me} today={today} stageName={stageName} />)}
+        </Box>
+      )) : bag.length ? (
+        <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '8px' }}>
+          {bag.map((id) => {
+            const it = itemOf(id), t = tierOfItem(id), on = worn.has(id);
+            return (
+              <Box key={id} component="button" type="button" aria-pressed={on} disabled={busy} onClick={() => toggle(id)} aria-label={`${it.name}, ${TIERS[t].name}${on ? ', 입는 중' : ''}`}
+                sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '4px', p: '8px 4px', borderRadius: '14px', cursor: 'pointer', border: `2px solid ${on ? TIERS[t].c : 'var(--cy-line)'}`, bgcolor: on ? 'var(--cy-bar)' : 'transparent', fontFamily: font }}>
+                <RewardIcon id={id} stageName={stageName} size={76} />
+                <Typography sx={{ fontFamily: font, fontSize: '0.74rem', fontWeight: 700, color: 'var(--cy-text)', width: '100%', textAlign: 'center', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{it.name}</Typography>
+                <Typography sx={{ fontFamily: font, fontSize: '0.66rem', fontWeight: 700, color: on ? 'var(--cy-title)' : TIERS[t].c }}>{on ? '입는 중' : TIERS[t].name}</Typography>
+              </Box>
+            );
+          })}
+        </Box>
+      ) : <Typography sx={{ mt: '40px', textAlign: 'center', fontFamily: font, fontSize: '0.86rem', color: 'var(--cy-muted)' }}>아직 비어 있어요</Typography>}
+    </Box>
+  );
+  if (embed) return body;   // 기타 창(EtcDialog)의 탭 안에 들어갈 때
   return (
     <Dialog open={open} onClose={onClose} fullScreen PaperProps={{ className: 'cy-pop', sx: { backgroundImage: 'none' } }}>
       <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%', pt: 'calc(env(safe-area-inset-top) + 10px)', boxSizing: 'border-box' }}>
-        <Box sx={{ display: 'flex', alignItems: 'center', px: '14px', pb: '6px' }}>
-          <Typography sx={{ flex: 1, fontFamily: jua, fontSize: '1.2rem', color: 'var(--cy-title)' }}>🎯 미션</Typography>
+        <Box sx={{ display: 'flex', alignItems: 'center', px: '14px', pb: '10px' }}>
+          <Typography sx={{ flex: 1, fontFamily: jua, fontSize: '1.2rem', color: 'var(--cy-title)' }}>{view === 'bag' ? `🎒 가방 ${bag.length}/${MISSION_ITEM_IDS.length}` : '🎯 미션'}</Typography>
           <Box component="button" type="button" onClick={onClose} aria-label="닫기" sx={{ width: 44, height: 44, borderRadius: '50%', border: 'none', bgcolor: 'transparent', color: 'var(--cy-text)', fontSize: '1.4rem', cursor: 'pointer' }}>✕</Box>
         </Box>
-        <Box sx={{ display: 'flex', gap: '8px', px: '14px', pb: '10px' }}>
-          <Box component="button" type="button" aria-pressed={tab === 'mission'} onClick={() => setTab('mission')} sx={tabSx(tab === 'mission')}>🎯 미션</Box>
-          <Box component="button" type="button" aria-pressed={tab === 'bag'} onClick={() => setTab('bag')} sx={tabSx(tab === 'bag')}>🎒 가방 {bag.length}/{MISSION_ITEM_IDS.length}</Box>
-        </Box>
-        <Box sx={{ flex: 1, minHeight: 0, overflowY: 'auto', px: '14px', pb: 'calc(env(safe-area-inset-bottom) + 16px)' }}>
-          {tab === 'mission' ? FAMILIES.map((f) => (
-            <Box key={f.id} sx={{ mb: '6px' }}>
-              <Typography sx={{ fontFamily: jua, fontSize: '0.92rem', color: 'var(--cy-title)', m: '4px 2px 6px' }}>{f.emoji} {f.name}</Typography>
-              {CHAINS.filter((c) => c.fam === f.id).map((c) => <ChainCard key={c.id} c={c} me={me} today={today} stageName={stageName} />)}
-            </Box>
-          )) : bag.length ? (
-            <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '8px' }}>
-              {bag.map((id) => {
-                const it = itemOf(id), t = tierOfItem(id), on = worn.has(id);
-                return (
-                  <Box key={id} component="button" type="button" aria-pressed={on} disabled={busy} onClick={() => toggle(id)} aria-label={`${it.name}, ${TIERS[t].name}${on ? ', 입는 중' : ''}`}
-                    sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '4px', p: '8px 4px', borderRadius: '14px', cursor: 'pointer', border: `2px solid ${on ? TIERS[t].c : 'var(--cy-line)'}`, bgcolor: on ? 'var(--cy-bar)' : 'transparent', fontFamily: font }}>
-                    <RewardIcon id={id} stageName={stageName} size={76} />
-                    <Typography sx={{ fontFamily: font, fontSize: '0.74rem', fontWeight: 700, color: 'var(--cy-text)', width: '100%', textAlign: 'center', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{it.name}</Typography>
-                    <Typography sx={{ fontFamily: font, fontSize: '0.66rem', fontWeight: 700, color: on ? 'var(--cy-title)' : TIERS[t].c }}>{on ? '입는 중' : TIERS[t].name}</Typography>
-                  </Box>
-                );
-              })}
-            </Box>
-          ) : <Typography sx={{ mt: '40px', textAlign: 'center', fontFamily: font, fontSize: '0.86rem', color: 'var(--cy-muted)' }}>아직 비어 있어요</Typography>}
-        </Box>
+        {body}
       </Box>
     </Dialog>
   );

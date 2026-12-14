@@ -79,7 +79,7 @@ async function makePhoto(place, imgs, today) {
   return new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('사진 만들기 실패'))), 'image/jpeg', 0.9));
 }
 
-export default function WalkMap({ open, onClose, me, otherName, myHamster, otherHamster, today, onArrive, onPhoto, onOpenAlbum }) {
+export default function WalkMap({ open, onClose, me, otherName, myHamster, otherHamster, today, onArrive, onPhoto, onOpenAlbum, embed = false }) {
   const reduce = reduceMotion();
   const [together, setTogether] = useState(true);
   const [place, setPlace] = useState(null);
@@ -124,14 +124,15 @@ export default function WalkMap({ open, onClose, me, otherName, myHamster, other
   const road = (p) => `M${HOME.x * mw} ${HOME.y * mh} Q${((HOME.x + p.x) / 2 + (p.x < 0.5 ? -0.08 : 0.08)) * mw} ${((HOME.y + p.y) / 2) * mh} ${p.x * mw} ${p.y * mh}`;
   const hamUrl = walking ? myHamster(frame) : myHamster(null);
 
-  return (
-    <Dialog open={open} onClose={onClose} fullScreen PaperProps={{ className: 'cy-pop', sx: { backgroundImage: 'none' } }}>
-      <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%', pt: 'calc(env(safe-area-inset-top) + 10px)', boxSizing: 'border-box' }}>
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: '8px', px: '14px', pb: '8px' }}>
+  const head = (
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: '8px', px: '14px', pb: '8px' }}>
           {place && <Box component="button" type="button" onClick={back} aria-label="지도로 돌아가기" sx={{ width: 44, height: 44, borderRadius: '50%', border: '1.5px solid var(--cy-line)', bgcolor: 'var(--cy-bar)', color: 'var(--cy-text)', fontSize: '1rem', cursor: 'pointer' }}>◀</Box>}
           <Typography sx={{ flex: 1, fontFamily: jua, fontSize: '1.2rem', color: 'var(--cy-title)' }}>{place ? `${place.emoji} ${place.name}` : '🗺️ 햄찌 산책 마을'}</Typography>
-          <Box component="button" type="button" onClick={onClose} aria-label="닫기" sx={{ width: 44, height: 44, borderRadius: '50%', border: 'none', bgcolor: 'transparent', color: 'var(--cy-text)', fontSize: '1.4rem', cursor: 'pointer' }}>✕</Box>
+          {!embed && <Box component="button" type="button" onClick={onClose} aria-label="닫기" sx={{ width: 44, height: 44, borderRadius: '50%', border: 'none', bgcolor: 'transparent', color: 'var(--cy-text)', fontSize: '1.4rem', cursor: 'pointer' }}>✕</Box>}
         </Box>
+  );
+  const body = (
+      <>
         <Box sx={{ flex: 1, minHeight: 0, overflowY: 'auto', px: '14px', pb: 'calc(env(safe-area-inset-bottom) + 16px)' }}>
           {!place ? (
             <>
@@ -188,6 +189,14 @@ export default function WalkMap({ open, onClose, me, otherName, myHamster, other
         {toast && (
           <Box role="status" sx={{ position: 'fixed', left: 0, right: 0, mx: 'auto', width: 'fit-content', bottom: 'calc(env(safe-area-inset-bottom) + 90px)', px: '16px', py: '10px', borderRadius: '999px', bgcolor: 'rgba(40,30,20,0.88)', color: '#fff', fontFamily: font, fontSize: '0.86rem', fontWeight: 700, zIndex: 5, whiteSpace: 'nowrap' }}>{toast}</Box>
         )}
+      </>
+  );
+  if (embed) return <>{place && head}{body}</>;   // 기타 창(EtcDialog)의 탭 안: 지도에선 제목줄 없이, 장소 안에선 ◀만
+  return (
+    <Dialog open={open} onClose={onClose} fullScreen PaperProps={{ className: 'cy-pop', sx: { backgroundImage: 'none' } }}>
+      <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%', pt: 'calc(env(safe-area-inset-top) + 10px)', boxSizing: 'border-box' }}>
+        {head}
+        {body}
       </Box>
     </Dialog>
   );

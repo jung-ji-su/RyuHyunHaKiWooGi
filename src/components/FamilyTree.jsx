@@ -62,15 +62,16 @@ function KidCard({ p, home, mainStage, stages, outfit, i }) {
   );
 }
 
-export default function FamilyTree({ open, onClose, a, b, stages }) {
+const SHEET = { borderRadius: '20px', bgcolor: '#fff8f1', backgroundImage: 'radial-gradient(#f6e3d6 1px, transparent 1px)', backgroundSize: '14px 14px' };
+
+export default function FamilyTree({ open, onClose, a, b, stages, embed = false }) {
   // a, b = { name, data } (a = 지금 보는 홈피 주인)
   const list = [a, b].filter((x) => x?.data);
   const born = list.flatMap((x) => petsOf(x.data).filter((p) => p.born).map((p) => ({ p, home: x.name, x }))).sort((m, n) => String(m.p.adoptedAt).localeCompare(String(n.p.adoptedAt)));
   const adopted = list.flatMap((x) => petsOf(x.data).filter((p) => !p.born).map((p) => ({ p, home: x.name, x })));
   const card = (k, i) => <KidCard key={k.p.id} p={k.p} home={k.home} mainStage={k.x.data.stage ?? 0} stages={stages} outfit={babyOutfitOf(k.x.data)} i={i} />;
-  return (
-    <Dialog open={open} onClose={onClose} fullWidth maxWidth="xs" PaperProps={{ sx: { borderRadius: '20px', bgcolor: '#fff8f1', backgroundImage: 'radial-gradient(#f6e3d6 1px, transparent 1px)', backgroundSize: '14px 14px', maxHeight: '88vh' } }}>
-      <Box sx={{ p: 2, overflowY: 'auto' }}>
+  const body = (
+      <>
         <Typography sx={{ fontFamily: FONT, fontWeight: 800, fontSize: '1.05rem', color: '#4a3228', textAlign: 'center', mb: 1.5 }}>🌳 우리 햄찌 가계도</Typography>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.8 }}>
           <ParentCard name={a?.name} data={a?.data} stages={stages} />
@@ -93,6 +94,17 @@ export default function FamilyTree({ open, onClose, a, b, stages }) {
           <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 1 }}>{adopted.map(card)}</Box>
         </>}
         <Typography sx={{ fontFamily: FONT, fontSize: '0.62rem', color: '#a08f86', textAlign: 'center', mt: 1.4 }}>아기는 들어온 날마다 +1, 분유를 먹으면 +1점씩 자라요 · 갓난이 → 꼬마(3) → 어린이(7) → 청소년(14) → 어른(28)</Typography>
+      </>
+  );
+  if (embed) return (   // 기타 창(EtcDialog)의 탭 안에 들어갈 때 — 액자 종이 느낌은 그대로
+    <Box sx={{ flex: 1, minHeight: 0, overflowY: 'auto', px: '14px', pb: 'calc(env(safe-area-inset-bottom) + 16px)' }}>
+      <Box sx={{ p: 2, ...SHEET }}>{body}</Box>
+    </Box>
+  );
+  return (
+    <Dialog open={open} onClose={onClose} fullWidth maxWidth="xs" PaperProps={{ sx: { ...SHEET, maxHeight: '88vh' } }}>
+      <Box sx={{ p: 2, overflowY: 'auto' }}>
+        {body}
         <Button fullWidth onClick={onClose} sx={{ mt: 1.2, fontFamily: FONT, borderRadius: '12px', minHeight: 44, color: '#4a3228', bgcolor: '#fde3ea', '&:hover': { bgcolor: '#f9d2de' } }}>닫기</Button>
       </Box>
     </Dialog>
