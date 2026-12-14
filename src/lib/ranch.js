@@ -38,7 +38,8 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const nat = (v) => Math.max(0, Math.floor(Number(v) || 0));
 const cleanPen = (a) => {
   if (!a || !animalOf(a.id) || !DAY.test(a.at)) return null;
-  return { id: a.id, k: typeof a.k === 'string' ? a.k.slice(0, 12) : '', at: a.at, fed: DAY.test(a.fed) ? a.fed : a.at, n: nat(a.n) };
+  const help = typeof a.hb === 'string' && a.hb && DAY.test(a.hd) ? { hb: a.hb.slice(0, 12), hd: a.hd, ha: nat(a.ha) } : {};   // 상대가 준 밥(누가·날·시각)
+  return { id: a.id, k: typeof a.k === 'string' ? a.k.slice(0, 12) : '', at: a.at, fed: DAY.test(a.fed) ? a.fed : a.at, n: nat(a.n), ...help };
 };
 export const ranchOf = (u) => {
   const r = u?.ranch ?? {}, raw = Array.isArray(r.pens) ? r.pens : [], land = landOf(r.land, 'ranch');
@@ -166,6 +167,23 @@ export function planTendRanch(u, today) {
   if (!worked && !broke.size) return { ok: false, error: 'idle', hungry };
   return { ok: true, pens, hands, feed, inv, wage, meals, prods, hungry, broke: broke.size > 0, worked, xp: r.xp + meals, got, bought, feedCost: bought * RANCH.bagPrice };
 }
+// 상대 목장 보기(2026-12-14): 주인이 아직 안 연 날의 목동 정산까지 반영한 모습(순수 계산, 저장 안 함)
+export const ranchView = (u, today) => { const r = ranchOf(u), t = planTendRanch(u, today); return t.ok ? { ...r, pens: t.pens, hands: t.hands, feed: t.feed, xp: t.xp } : r; };
+// 상대 동물 밥 주기(무료): 내 사료·코인·채소도, 주인의 사료도 안 쓴다. 주인이 직접 준 것처럼 밥 횟수·생산물·경험치가 주인에게.
+// 살았는지·오늘 먹었는지는 목동 정산까지 반영한 모습(ranchView)으로 판단하고, 그 동물 칸만 바꾼다(다른 칸·사료·목동은 주인이 열 때 정산).
+export function planHelpFeed(u, i, today, by, now = 0) {
+  const r = ranchOf(u), f = farmOf(u), a = ranchView(u, today).pens[i];
+  if (!a || !DAY.test(today) || !by) return { ok: false, error: 'empty' };
+  if (isStarved(a, today)) return { ok: false, error: 'dead' };
+  if (fedToday(a, today)) return { ok: false, error: 'done' };
+  const inv = { ...f.inv }, { na, prod, pn, grew } = eat(a, today, inv, invCap(f), bonusOf(r, a.id));
+  const pens = [...r.pens]; pens[i] = { ...na, hb: by, hd: today, ha: nat(now) };
+  const got = grew ? { ...r.got, [a.id]: (r.got[a.id] ?? 0) + 1 } : r.got;
+  return { ok: true, prod, pn, grew, animal: pens[i], pens, inv, xp: r.xp + 1, got };
+}
+// 주인이 볼 "상대가 밥 줬어요": seen(ms) 이후 상대가 준 밥 수
+export const helpsSince = (r, me, seen) => r.pens.filter((a) => a?.hb && a.hb !== me && a.ha > seen).length;
+
 // 땅 넓히기(우리 한 줄 3칸) · 건물 올리기
 export function planLandRanch(u) {
   const r = ranchOf(u), x = planLand(r, 'ranch', u?.coins);
@@ -200,4 +218,11 @@ export const tendRanch = (db, docRef, me, today) => run(db, docRef, me, (u) => p
   (p) => ({ [`${me}.ranch.pens`]: p.pens, [`${me}.ranch.hands`]: p.hands, [`${me}.ranch.feed`]: p.feed, [`${me}.ranch.xp`]: p.xp, [`${me}.ranch.got`]: p.got, [`${me}.farm.inv`]: p.inv, ...(p.wage + p.feedCost ? { [`${me}.coins`]: increment(-(p.wage + p.feedCost)) } : {}) }));
 export const buyRanchLand = (db, docRef, me) => run(db, docRef, me, (u) => planLandRanch(u), (p) => ({ ...R(me, p), [`${me}.coins`]: increment(-p.price) }));
 export const buildUp = (db, docRef, me, b) => run(db, docRef, me, (u) => planBuild(u, b), (p) => ({ [`${me}.ranch.${b}`]: p.ranch[b], [`${me}.coins`]: increment(-p.price) }));
+// 상대 동물 밥 주기: 상대 문서의 ranch.pens·ranch.xp·ranch.got(+생산물이면 farm.inv)만. 내 문서 무변화
+export const helpFeed = (db, docRef, owner, me, i, today) => runTransaction(db, async (tx) => {
+  const u = await readUser(tx, docRef, owner), p = planHelpFeed(u, i, today, me, Date.now());
+  if (!p.ok) return p;
+  tx.update(docRef, { [`${owner}.ranch.pens`]: p.pens, [`${owner}.ranch.xp`]: p.xp, [`${owner}.ranch.got`]: p.got, ...(p.pn ? { [`${owner}.farm.inv`]: p.inv } : {}) });
+  return p;
+});
 export { handLevel };

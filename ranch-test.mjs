@@ -1,5 +1,5 @@
 // 햄찌 목장 순수 판정 테스트 — node ranch-test.mjs (1.0.254)
-import { ANIMALS, RANCH, ranchOf, planBuyAnimal, planBuyFeed, planFeed, planButcher, planBury, planHireHerder, planTendRanch, hungryDays, isStarved, isAdult, lifeLeft } from './src/lib/ranch.js';
+import { ANIMALS, RANCH, ranchOf, planBuyAnimal, planBuyFeed, planFeed, planButcher, planBury, planHireHerder, planTendRanch, planHelpFeed, ranchView, helpsSince, hungryDays, isStarved, isAdult, lifeLeft } from './src/lib/ranch.js';
 import { GOODS, goodOf, farmOf, sellOf, planSell, addDays } from './src/lib/farm.js';
 let bad = 0; const ck = (name, ok, info = '') => { console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${ok ? '' : ' ' + info}`); if (!ok) bad++; };
 const T = '2026-12-10';
@@ -58,5 +58,32 @@ r = planFeed({ ranch: { pens: [ani('chicken', { n: 4 })], feed: 1, coop: 3 }, fa
 r = planFeed({ ranch: { pens: [ani('chicken', { n: 4 })], feed: 1, coop: 3 }, farm: { inv: { egg: 98 } } }, 0, 'feed', T1); ck('창고 한도에서 멈춤(99)', r.pn === 1 && r.inv.egg === 99);
 r = planFeed({ ranch: { pens: [ani('cow', { n: 6 })], feed: 1, coop: 3 }, farm: { inv: {} } }, 0, 'feed', T1); ck('닭장은 소에게 영향 없음', r.pn === 1);
 r = planFeed({ ranch: { pens: [ani('cow', { n: 6 })], feed: 1, barn: 3 }, farm: { inv: {} } }, 0, 'feed', T1); ck('외양간 Lv3 소 2번째 우유 2', r.pn === 2);
+
+// 상대 동물 밥 주기(무료, 2026-12-14)
+{
+  const D = '2026-12-14', Y = addDays(D, -1), D2 = addDays(D, -2), D4 = addDays(D, -4);
+  const own = { coins: 5, ranch: { pens: [ani('chicken', { n: 3, fed: Y }), ani('cow', { k: 'c2', fed: D2 }), null], feed: 0, xp: 7 }, farm: { inv: { carrot: 2 } } };
+  let h = planHelpFeed(own, 0, D, '지수', 111);
+  ck('도와주기: 사료·채소·코인 안 씀, 다 큰 닭이면 달걀이 주인 창고로', h.ok && h.inv.carrot === 2 && h.inv.egg === 1 && h.pn === 1 && h.xp === 8 && !('feed' in h) && !('coins' in h));
+  ck('도와주기: 먹은 날·횟수·누가 기록, 다른 칸 그대로', h.animal.fed === D && h.animal.n === 4 && h.animal.hb === '지수' && h.animal.hd === D && h.animal.ha === 111 && JSON.stringify(h.pens[1]) === JSON.stringify(ranchOf(own).pens[1]));
+  const after = { ...own, ranch: { ...own.ranch, pens: h.pens, xp: h.xp }, farm: { inv: h.inv } };
+  ck('같은 날 다시: 도와주기도 주인 밥도 done(이중 처리 없음)', planHelpFeed(after, 0, D, '지수').error === 'done' && planFeed({ ...after, ranch: { ...after.ranch, feed: 3 } }, 0, 'feed', D).error === 'done');
+  ck('주인이 먼저 줬으면 도와주기 done', planHelpFeed({ ranch: { pens: [ani('chicken', { fed: D })] } }, 0, D, '지수').error === 'done');
+  ck('2일 굶은 소 → 살림(남은 날 다시 3)', (() => { const x = planHelpFeed(own, 1, D, '지수'); return x.ok && lifeLeft(x.animal, D) === 3 && lifeLeft(x.animal, addDays(D, 2)) === 1; })());
+  ck('이미 3일 굶은 동물·빈 칸은 못 줌', planHelpFeed({ ranch: { pens: [ani('cow', { fed: addDays(D, -3) })] } }, 0, D, '지수').error === 'dead' && planHelpFeed(own, 2, D, '지수').error === 'empty');
+  ck('cleanPen이 누가 줬는지 기억, 주인이 다음 날 줘도 hd는 그날로 남음', ranchOf(after).pens[0].hb === '지수' && planFeed({ ...after, ranch: { ...after.ranch, feed: 1 } }, 0, 'feed', addDays(D, 1)).animal.hd === D);
+  ck('helpsSince: 상대가 준 것만, seen 이후만', helpsSince(ranchOf(after), '현하', 0) === 1 && helpsSince(ranchOf(after), '현하', 111) === 0 && helpsSince(ranchOf(after), '지수', 0) === 0);
+  // 목동이 있는데 주인이 며칠 안 열었음: 저장값은 4일 굶음(죽음)이지만 목동 정산을 반영하면 살아 있음
+  const herd = { coins: 100, ranch: { pens: [ani('chicken', { at: D4, fed: D4 })], feed: 10, hands: [{ days: 0, from: D4, paid: D4 }] } };
+  const v = ranchView(herd, D);
+  ck('ranchView: 목동 정산 반영(오늘 먹음), 저장값은 그대로', fedToday0(v.pens[0], D) && isStarved(ranchOf(herd).pens[0], D));
+  ck('목동이 오늘 줄 동물이면 도와주기 done', planHelpFeed(herd, 0, D, '지수').error === 'done');
+  const herd2 = { coins: 0, ranch: { pens: [ani('chicken', { at: D4, fed: D2 })], feed: 0, hands: [{ days: 0, from: D4, paid: D4 }] } };
+  ck('목동이 코인 없어 쉬면 도와주기 가능', planHelpFeed(herd2, 0, D, '지수').ok);
+  // 도와준 뒤 주인이 열 때 목동 정산: 그 동물은 오늘 건너뜀(두 번 안 먹음)
+  const hp = planHelpFeed(herd2, 0, D, '지수'), t = planTendRanch({ ...herd2, coins: 100, ranch: { ...herd2.ranch, pens: hp.pens } }, D);
+  ck('도와준 뒤 목동 정산은 그 동물을 오늘 다시 안 먹임', t.ok ? t.pens[0].n === hp.animal.n : true);
+}
+function fedToday0(a, d) { return !!a && a.fed === d; }
 console.log(`\n${bad ? `${bad} FAIL` : 'ALL PASS'}`);
 process.exit(bad ? 1 : 0);

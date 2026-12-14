@@ -7,7 +7,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Box, Typography, Dialog } from '@mui/material';
 import {
   VEGGIES, GOODS, goodOf, FARM, lvOf, HIRE, VSTAGES, vegOf, farmOf, vStageOf, isRipe, vPestOf, isVDry, isVDead, lifeOf, covered, handLevel, handRate, nextLevelIn, HAND_LOOKS, sellOf,
-  buyVegSeed, plantVeg, waterVeg, catchVegPest, pullVeg, harvestVeg, sellCrop, hireHand, tendFarm, buyFarmLand, upgradeStore, nextLand, STORE, invCap, maxHandsOf,
+  buyVegSeed, plantVeg, waterVeg, catchVegPest, pullVeg, harvestVeg, sellCrop, hireHand, tendFarm, planTend, buyFarmLand, upgradeStore, nextLand, STORE, invCap, maxHandsOf,
 } from '../lib/farm';
 import { vegSprite, cropIcon, farmerSprite, soilBed, pathGround, waterTubSprite, VEG_W, VEG_H, BED_W, BED_H, BED_TOP } from '../lib/farmSprites';
 import useActFrame from '../hooks/useActFrame';
@@ -50,7 +50,8 @@ const KF = {
 const INV_ITEMS = [...VEGGIES, ...GOODS];   // 창고: 채소 + 목장 생산물·고기
 const jo = (w, a, b) => { const c = w.charCodeAt(w.length - 1) - 0xac00; return w + (c >= 0 && c <= 11171 && c % 28 ? a : b); };   // 받침 따라 을/를·이/가
 
-export default function FarmDialog({ open, onClose, db, docRef, me, myData, today, hamster, onPatch, onCoin, view: view0 = 'sign', onFlower }) {
+// otherName·loadOther(2026-12-14): 텃밭·목장 위 [내 ○○ | 상대 ○○] 탭. 상대 텃밭은 보기만, 상대 목장은 밥 주기(무료)만.
+export default function FarmDialog({ open, onClose, db, docRef, me, myData, today, hamster, onPatch, onCoin, view: view0 = 'sign', onFlower, otherName = null, loadOther = null }) {
   const reduce = reduceMotion();
   const [view, setView] = useState(view0);
   const [farm, setFarm] = useState(() => farmOf(myData));
@@ -63,7 +64,14 @@ export default function FarmDialog({ open, onClose, db, docRef, me, myData, toda
   const [dig, setDig] = useState(false), [fresh, setFresh] = useState(null), [shed, setShed] = useState(null);   // 땅 파는 중 · 새로 생긴 칸 시작 번호 · 창고 공사('busy'|'pop')
   const [fullEl, setFullEl] = useState(null), [full, setFull] = useState({ w: 0, h: 0 });   // 갈림길은 화면 전체 크기
   const timers = useRef([]), busyRef = useRef(false), canRef = useRef(null), hamRef = useRef(null), farmRef = useRef(farm), tended = useRef(false);
-  const nRows = farm.plots.length / FARM.cols, lotStep = nextLand(farm, 'farm'), lotTop = W * fieldHR(nRows);
+  const [who, setWho] = useState('mine'), [otherD, setOtherD] = useState(null);   // 상대 농장 구경: 열 때 읽은 상대 데이터
+  const visit = who === 'other' && !!otherD;
+  const vf = useMemo(() => {   // 화면에 그릴 텃밭(상대 것이면 상대가 아직 안 연 날의 농부 정산까지 반영 — 저장은 안 함)
+    if (!visit) return farm;
+    const f = farmOf(otherD), t = planTend(otherD, today);
+    return t.ok ? { ...f, plots: t.plots, hands: t.hands } : f;
+  }, [visit, farm, otherD, today]);
+  const nRows = vf.plots.length / FARM.cols, lotStep = visit ? null : nextLand(farm, 'farm'), lotTop = W * fieldHR(nRows);
   const H = Math.round(W * (view === 'veg' ? fieldHR(nRows) + (lotStep ? LOT : 0) : SR));
   const pw = Math.round(W * PLW), ph = Math.round((pw * VEG_H) / VEG_W), hs = Math.round(W * 0.15), bedW = Math.round(W * BEDW), bedImgH = Math.round((bedW * BED_H) / BED_W), bedTopH = Math.round((bedW * BED_TOP) / BED_W), fs = Math.round(W * 0.14);
   const home = useMemo(() => (view === 'veg' ? { x: W * 0.09, y: W * TOPY } : { x: W * 0.12, y: H * 0.66 }), [W, H, view]);
@@ -99,8 +107,8 @@ export default function FarmDialog({ open, onClose, db, docRef, me, myData, toda
   }, []);   // eslint-disable-line react-hooks/exhaustive-deps -- 처음 열 때 한 번
 
   // 농부 연출: 길 따라 텃밭 구석구석 돌아다니다 맡은 칸에 물 주기(그림만 — 실제 물은 정산에서)
-  const hands = useFieldHelpers({ active: view === 'veg', W, n: farm.hands.length, field, reduce,
-    jobsOf: (h) => farm.plots.map((p, i) => (p && covered(farm, i) && Math.floor(i / FARM.perHand) === h && !isRipe(p) && !isVDead(p, today) ? i : -1)).filter((i) => i >= 0) });
+  const hands = useFieldHelpers({ active: view === 'veg', W, n: vf.hands.length, field, reduce,
+    jobsOf: (h) => vf.plots.map((p, i) => (p && covered(vf, i) && Math.floor(i / FARM.perHand) === h && !isRipe(p) && !isVDead(p, today) ? i : -1)).filter((i) => i >= 0) });
 
   const walkPath = (pts, cb, speed = WORK_SPEED) => {   // 여러 점을 차례로 걷는다
     if (!hamster || reduce || !hamRef.current) { if (pts.length) { setHamDur(0); setHam(pts[pts.length - 1]); } cb(); return; }
@@ -141,8 +149,18 @@ export default function FarmDialog({ open, onClose, db, docRef, me, myData, toda
     walkPath(route, () => {
       busyRef.current = false; setBusy(false);
       if (to === 'flower') { onFlower?.(); return; }
-      setPicker(null); setView(sign ? to : 'sign');
+      setPicker(null); setWho('mine'); setView(sign ? to : 'sign');
     }, 3.2);
+  };
+
+  // ── 내 것 / 상대 것 탭 ──
+  const switchWho = async (v) => {
+    if (busyRef.current || v === who) return;
+    setPicker(null);
+    if (v === 'other') {
+      try { const d = await loadOther(); setOtherD(d ?? {}); } catch (e) { console.error('상대 농장 불러오기 오류:', e); say('불러오지 못했어요'); return; }
+    }
+    setWho(v); setHamDur(0); setHam(home); putCan(null); setBubble(null);
   };
 
   // ── 텃밭 동작 ──
@@ -351,10 +369,20 @@ export default function FarmDialog({ open, onClose, db, docRef, me, myData, toda
           <Box component="button" type="button" onClick={() => { if (!busyRef.current) onClose(); }} aria-label="집으로" sx={{ minWidth: 44, height: 44, borderRadius: '12px', border: '1.5px solid var(--cy-line)', bgcolor: 'var(--cy-bar)', color: 'var(--cy-text)', fontFamily: jua, fontSize: '0.85rem', cursor: 'pointer', px: '8px' }}>🏠 집으로</Box>
         </Box>
         <Box sx={{ flex: 1, minHeight: 0, overflowY: 'auto', px: '14px', pb: 'calc(env(safe-area-inset-bottom) + 16px)' }}>
+          {otherName && loadOther && (view === 'veg' || view === 'ranch') && (
+            <Box role="tablist" sx={{ display: 'flex', gap: '6px', mb: '8px' }}>
+              {[['mine', view === 'veg' ? '🏡 내 텃밭' : '🏡 내 목장'], ['other', view === 'veg' ? `🥕 ${otherName} 텃밭` : `🐄 ${otherName} 목장`]].map(([k, t]) => (
+                <Box key={k} component="button" type="button" role="tab" data-who={k} aria-selected={who === k} onClick={() => switchWho(k)} disabled={busy}
+                  sx={{ flex: 1, minHeight: 40, borderRadius: '12px', cursor: 'pointer', fontFamily: jua, fontSize: '0.9rem', border: `1.5px solid ${who === k ? 'var(--cy-title)' : 'var(--cy-line)'}`, bgcolor: who === k ? 'var(--cy-title)' : 'var(--cy-bar)', color: who === k ? 'var(--cy-on, #fff)' : 'var(--cy-text)' }}>{t}</Box>
+              ))}
+            </Box>
+          )}
           <Box ref={setBoxEl} sx={{ width: '100%' }}>
           {W > 0 && view === 'ranch' && (
-            <RanchView W={W} db={db} docRef={docRef} me={me} myData={myData} farm={farm} today={today} hamster={hamster} onBack={() => { setPicker(null); setView('sign'); }}
-              onPatch={(x) => { if (x.coins !== undefined) setCoins(x.coins); if (x.farm) setFarm(x.farm); onPatch?.(x); }} />
+            visit
+              ? <RanchView key="other" W={W} db={db} docRef={docRef} me={otherName} myData={otherD} farm={farmOf(otherD)} today={today} hamster={hamster} guest={me} onBack={() => { setWho('mine'); setView('sign'); }} />
+              : <RanchView key="mine" W={W} db={db} docRef={docRef} me={me} myData={myData} farm={farm} today={today} hamster={hamster} onBack={() => { setPicker(null); setView('sign'); }}
+                onPatch={(x) => { if (x.coins !== undefined) setCoins(x.coins); if (x.farm) setFarm(x.farm); onPatch?.(x); }} />
           )}
           {W > 0 && view === 'veg' && (
             <Box data-farm-scene="veg" sx={{ position: 'relative', width: W, height: H, borderRadius: '16px', overflow: 'hidden', border: '3px solid var(--cy-line)', boxSizing: 'border-box' }}>
@@ -380,22 +408,22 @@ export default function FarmDialog({ open, onClose, db, docRef, me, myData, toda
               </Box>
               <Box component="button" type="button" data-back="sign" onClick={() => travel('sign')} disabled={busy}
                 sx={{ position: 'absolute', left: 6, top: 6, minHeight: 34, px: '8px', borderRadius: '10px', border: '1.5px solid #b08a5a', bgcolor: 'rgba(255,253,244,0.95)', fontFamily: font, fontSize: '0.7rem', fontWeight: 700, color: '#5a3a20', cursor: 'pointer', zIndex: 3000 }}>← 🪧 갈림길</Box>
-              <Building kind="store" lv={farm.store + 1} x={shedAt.x} bottom={shedAt.y - 6} w={W * 0.15} busy={shed === 'busy'} pop={shed === 'pop'} reduce={reduce} label={`창고 Lv${farm.store + 1}`} onTap={() => { if (!busyRef.current) setTab('inv'); }} />
+              <Building kind="store" lv={vf.store + 1} x={shedAt.x} bottom={shedAt.y - 6} w={W * 0.15} busy={shed === 'busy'} pop={shed === 'pop'} reduce={reduce} label={`창고 Lv${vf.store + 1}`} onTap={() => { if (!busyRef.current && !visit) setTab('inv'); }} />
               {shed && <BuildFx x={shedAt.x} y={shedAt.y - W * 0.08} done={shed === 'pop'} reduce={reduce} />}
               {lotStep && <LandLot W={W} top={lotTop} h={W * LOT} step={lotStep} locked={lvOf(farm.xp) < lotStep.lv} digging={dig} reduce={reduce} disabled={busy}
                 onTap={() => confirmBuy('땅 넓히기', lotStep.price, doLand)} />}
-              <Box sx={{ position: 'absolute', right: 8, top: 8, px: '8px', py: '2px', borderRadius: '8px', bgcolor: '#fffdf4', border: '2px solid #b08a5a', fontFamily: jua, fontSize: '0.78rem', color: '#6b4429', zIndex: 3000 }}>🥕 {me}의 텃밭</Box>
+              <Box sx={{ position: 'absolute', right: 8, top: 8, px: '8px', py: '2px', borderRadius: '8px', bgcolor: '#fffdf4', border: '2px solid #b08a5a', fontFamily: jua, fontSize: '0.78rem', color: '#6b4429', zIndex: 3000 }}>🥕 {visit ? otherName : me}의 텃밭</Box>
 
-              {farm.plots.map((p, i) => {
+              {vf.plots.map((p, i) => {
                 const { cx, cy } = spot(i), st = vStageOf(p), pest = vPestOf(p, today), dead = isVDead(p, today), dry = !dead && (isVDry(p, today) || (!!pest && pest.age >= 1)), life = lifeOf(p, today);
-                const act = action?.i === i ? action.kind : null, v = p && vegOf(p.veg), hasHand = covered(farm, i);
+                const act = action?.i === i ? action.kind : null, v = p && vegOf(p.veg), hasHand = covered(vf, i);
                 const anim = reduce ? 'none' : act === 'water' ? 'fmWiggle .5s 3' : act === 'plant' ? 'fmPop .45s ease-out' : act === 'catch' ? 'fmWiggle .25s 3' : act === 'pull' ? 'fmWiggle .2s 5' : st === 3 ? `fmSway ${2.2 + i * 0.3}s ease-in-out infinite` : 'none';
                 const wet = !!p && !dead && (p.w === today || p.fw === today), parched = dead || (!!p && dry);
                 const by = cy - (bedImgH * 9) / 22, bot = by + bedImgH;
-                const label = !p ? '＋ 심기'
-                  : dead ? '💀 말라 버렸어요 · 뽑기'
-                  : pest ? `🐛 잡아 줘! ${'♥'.repeat(life)}${'♡'.repeat(3 - life)}`
-                  : st === 3 ? `${v.emoji} 수확!`
+                const label = !p ? (visit ? '' : '＋ 심기')
+                  : dead ? (visit ? '💀 말라 버렸어요' : '💀 말라 버렸어요 · 뽑기')
+                  : pest ? `🐛 ${visit ? '' : '잡아 줘! '}${'♥'.repeat(life)}${'♡'.repeat(3 - life)}`
+                  : st === 3 ? `${v.emoji} ${visit ? '다 익었어요' : '수확!'}`
                   : `${v.emoji} ${Math.min(p.pts, v.need)}/${v.need}${dry ? ' 🥀' : ''}${p.w === today ? ' 💧' : ''}`;
                 return (
                   <Box key={i}>
@@ -423,9 +451,9 @@ export default function FarmDialog({ open, onClose, db, docRef, me, myData, toda
                     )}
                     {st === 3 && !reduce && <Box aria-hidden="true" sx={{ position: 'absolute', left: cx + pw * 0.3, top: cy - ph * 0.85, fontSize: '0.8rem', animation: 'fmFloat 2.4s ease-out infinite', animationDelay: `${i * 0.6}s`, zIndex: 2400, pointerEvents: 'none' }}>✨</Box>}
                     {flow.queued.includes(i) && <Box aria-hidden="true" data-queued={i} sx={{ position: 'absolute', left: cx - 7, top: by - 16, zIndex: 2500, fontSize: '0.8rem', color: '#f5b83d', textShadow: '0 0 3px #fff, 0 0 3px #fff', animation: reduce ? 'none' : 'fmAlert .8s ease-in-out infinite', pointerEvents: 'none' }}>▼</Box>}
-                    <Box component="button" type="button" data-plot={i} onClick={() => onPlot(i)} aria-label={p ? `${v.name} ${dead ? '죽음' : VSTAGES[Math.max(0, st)]}${pest ? ' 벌레 있음' : ''}${dry ? ' (시듦)' : ''}` : '빈 밭'}
+                    <Box component="button" type="button" data-plot={i} onClick={() => { if (!visit) onPlot(i); }} disabled={visit} aria-label={p ? `${v.name} ${dead ? '죽음' : VSTAGES[Math.max(0, st)]}${pest ? ' 벌레 있음' : ''}${dry ? ' (시듦)' : ''}` : '빈 밭'}
                       sx={{ position: 'absolute', left: cx - bedW / 2, top: cy - ph * 0.8, width: bedW, height: bot + 9 - (cy - ph * 0.8), p: 0, border: 'none', bgcolor: 'transparent', cursor: 'pointer', zIndex: 2600, WebkitTapHighlightColor: 'transparent' }}>
-                      <Box component="span" sx={{ position: 'absolute', left: '50%', bottom: 0, translate: '-50% 0', whiteSpace: 'nowrap', px: '6px', py: '1px', borderRadius: '9px', bgcolor: pest || dead ? 'rgba(255,236,236,0.96)' : 'rgba(255,253,244,0.94)', border: `1.5px solid ${pest || dead ? '#e0344b' : dry ? '#c98b2a' : '#b08a5a'}`, fontFamily: font, fontSize: '0.6rem', fontWeight: 700, color: pest || dead ? '#b0182c' : '#5a3a20', lineHeight: 1.5 }}>{label}</Box>
+                      {label && <Box component="span" sx={{ position: 'absolute', left: '50%', bottom: 0, translate: '-50% 0', whiteSpace: 'nowrap', px: '6px', py: '1px', borderRadius: '9px', bgcolor: pest || dead ? 'rgba(255,236,236,0.96)' : 'rgba(255,253,244,0.94)', border: `1.5px solid ${pest || dead ? '#e0344b' : dry ? '#c98b2a' : '#b08a5a'}`, fontFamily: font, fontSize: '0.6rem', fontWeight: 700, color: pest || dead ? '#b0182c' : '#5a3a20', lineHeight: 1.5 }}>{label}</Box>}
                     </Box>
                   </Box>
                 );
@@ -433,12 +461,12 @@ export default function FarmDialog({ open, onClose, db, docRef, me, myData, toda
 
               {/* 농부들 */}
               {hands.map((h, k) => {
-                const lv = handLevel(farm.hands[k]), fr = h.mode === 'walk' || h.mode === 'water' ? tick : 0;
+                const lv = handLevel(vf.hands[k]), fr = h.mode === 'walk' || h.mode === 'water' ? tick : 0;
                 return (
                   <Box key={k} component="button" type="button" data-hand={k} onClick={() => { setHandTip(k); later(() => setHandTip((x) => (x === k ? null : x)), 2600); }} aria-label={`${k + 1}번 농부`}
                     sx={{ position: 'absolute', left: h.x - fs / 2, top: h.y - fs * 0.85, width: fs, height: fs * 0.85, p: 0, border: 'none', bgcolor: 'transparent', cursor: 'pointer', transition: `left ${h.dur}ms linear, top ${h.dur}ms linear`, zIndex: Math.round(h.y) + 1, WebkitTapHighlightColor: 'transparent' }}>
                     <Box component="img" src={farmerSprite(lv, h.mode === 'walk' ? 'walk' : h.mode === 'water' ? 'water' : 'idle', fr)} alt="" sx={{ ...PIX, width: '100%', height: '100%', transform: h.flip ? 'scaleX(-1)' : 'none' }} />
-                    {handTip === k && <Box component="span" sx={{ position: 'absolute', left: '50%', bottom: '100%', translate: '-50% 0', whiteSpace: 'nowrap', px: '7px', py: '2px', borderRadius: '9px', bgcolor: '#fff', border: '2px solid #3a2618', fontFamily: jua, fontSize: '0.72rem', color: '#3a2618' }}>Lv{lv} {HAND_LOOKS[lv]}{lv < 5 ? ` · ${nextLevelIn(farm.hands[k])}일 뒤 레벨업` : ''}</Box>}
+                    {handTip === k && <Box component="span" sx={{ position: 'absolute', left: '50%', bottom: '100%', translate: '-50% 0', whiteSpace: 'nowrap', px: '7px', py: '2px', borderRadius: '9px', bgcolor: '#fff', border: '2px solid #3a2618', fontFamily: jua, fontSize: '0.72rem', color: '#3a2618' }}>Lv{lv} {HAND_LOOKS[lv]}{lv < 5 ? ` · ${nextLevelIn(vf.hands[k])}일 뒤 레벨업` : ''}</Box>}
                     {h.mode === 'water' && !reduce && <Box component="span" aria-hidden="true" sx={{ position: 'absolute', right: h.flip ? 'auto' : -4, left: h.flip ? -4 : 'auto', top: 0, fontSize: '0.7rem', animation: 'fmFloat 1.2s ease-out infinite' }}>💧</Box>}
                   </Box>
                 );
@@ -450,12 +478,12 @@ export default function FarmDialog({ open, onClose, db, docRef, me, myData, toda
                 </Box>
               )}
               {hamEl}
-              <LevelChip xp={farm.xp} />
-              <LevelUp xp={farm.xp} reduce={reduce} items={(lv) => VEGGIES.filter((v) => v.lv === lv).map((v) => ({ id: v.id, src: vegSprite(v.id, 3), w: 33, h: 44 }))} />
+              <LevelChip xp={vf.xp} />
+              {!visit && <LevelUp xp={farm.xp} reduce={reduce} items={(lv) => VEGGIES.filter((v) => v.lv === lv).map((v) => ({ id: v.id, src: vegSprite(v.id, 3), w: 33, h: 44 }))} />}
             </Box>
           )}</Box>
 
-          {view === 'veg' && picker && (
+          {view === 'veg' && picker && !visit && (
             <Box sx={{ mt: '10px', p: '12px', borderRadius: '14px', border: '1.5px solid var(--cy-line)', bgcolor: 'var(--cy-bar)' }}>
               <Typography sx={{ fontFamily: jua, fontSize: '0.95rem', color: 'var(--cy-title)', mb: '8px' }}>무엇을 심을까요?</Typography>
               {seedsHave.length ? (
@@ -473,7 +501,7 @@ export default function FarmDialog({ open, onClose, db, docRef, me, myData, toda
             </Box>
           )}
 
-          {view === 'veg' && (
+          {view === 'veg' && !visit && (
             <Box sx={{ mt: '12px' }}>
               <Box role="tablist" sx={{ display: 'flex', gap: '6px', mb: '8px' }}>
                 {[['inv', '📦 창고'], ['seed', '🌱 씨앗 가게'], ['hand', `👩‍🌾 농부 ${farm.hands.length}/${maxHandsOf(farm)}`]].map(([k, t]) => (

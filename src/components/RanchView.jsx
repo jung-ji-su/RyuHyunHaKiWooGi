@@ -8,6 +8,7 @@ import { Box, Typography } from '@mui/material';
 import {
   ANIMALS, RANCH, HERDER_LOOKS, animalOf, ranchOf, hungryDays, isStarved, isAdult, fedToday, lifeLeft, rCovered,
   buyAnimal, buyFeed, feedAnimal, butcherAnimal, buryAnimal, hireHerder, tendRanch, buyRanchLand, buildUp, BUILDINGS, capOf, countIn, maxHerders,
+  ranchView, helpFeed, helpsSince,
 } from '../lib/ranch';
 import { VEGGIES, handLevel, nextLevelIn, goodOf, lvOf, nextLand } from '../lib/farm';
 import { Building, BuildFx, LandLot, BUILD_KF } from './FarmBuild';
@@ -44,10 +45,11 @@ const reduceMotion = () => typeof window !== 'undefined' && window.matchMedia?.(
 const jo = (w, a, b) => { const c = w.charCodeAt(w.length - 1) - 0xac00; return w + (c >= 0 && c <= 11171 && c % 28 ? a : b); };
 const nameOf = (a) => { const s = animalOf(a.id); return isAdult(a) ? s.name : s.baby; };
 
-export default function RanchView({ W, db, docRef, me, myData, farm, today, hamster, onPatch, onBack }) {
+// guest(2026-12-14) = 상대 목장 구경 중인 내 이름. 그때 me·myData는 목장 주인(상대). 할 수 있는 건 밥 주기(무료, helpFeed)뿐.
+export default function RanchView({ W, db, docRef, me, myData, farm, today, hamster, onPatch, onBack, guest = null }) {
   const reduce = reduceMotion();
-  const [ranch, setRanch] = useState(() => ranchOf(myData));
-  const nRows = ranch.pens.length / RANCH.cols, lotStep = nextLand(ranch, 'ranch'), lotTop = W * (HR + (nRows - 2) * RSTEP);
+  const [ranch, setRanch] = useState(() => (guest ? ranchView(myData, today) : ranchOf(myData)));
+  const nRows = ranch.pens.length / RANCH.cols, lotStep = guest ? null : nextLand(ranch, 'ranch'), lotTop = W * (HR + (nRows - 2) * RSTEP);
   const H = Math.round(lotTop + (lotStep ? W * LOT : 0));
   const [dig, setDig] = useState(false), [fresh, setFresh] = useState(null), [build, setBuild] = useState(null);   // 땅 파는 중 · 새 우리 시작 번호 · 공사 { b, fx: 'busy'|'pop' }
   const [inv, setInv] = useState(() => farm.inv);
@@ -84,16 +86,22 @@ export default function RanchView({ W, db, docRef, me, myData, farm, today, hams
     onPatch?.({ ...(r ? { ranch: r } : {}), ...(invN ? { farm: { ...farm, inv: invN } } : {}), ...(c !== undefined ? { coins: c } : {}) });
   };
 
-  // 처음 들어올 때 목동 정산
+  // 처음 들어올 때 목동 정산(+ 상대가 밥 준 동물이 있으면 알려 줌)
   useEffect(() => {
-    if (tended.current) return;
+    if (tended.current || guest) return;
     tended.current = true;
-    if (!ranchOf(myData).hands.length) return;
+    const seenKey = `ranchHelpSeen.${me}`, seen = Number(localStorage.getItem(seenKey)) || 0, r0 = ranchOf(myData), helped = helpsSince(r0, me, seen);
+    if (helped) {
+      const who = r0.pens.find((a) => a?.hb && a.hb !== me && a.ha > seen).hb;
+      later(() => say(`💕 ${jo(who, '이', '가')} ${helped}마리에게 밥을 줬어요`, 3200), 500);
+      try { localStorage.setItem(seenKey, String(Date.now())); } catch { /* 저장 못 해도 다음에 한 번 더 뜰 뿐 */ }
+    }
+    if (!r0.hands.length) return;
     tendRanch(db, docRef, me, today).then((r) => {
-      if (!r.ok) { if (r.hungry) later(() => say('🤠 목동이 줄 밥이 없었어요', 3600), 700); return; }
+      if (!r.ok) { if (r.hungry) later(() => say('🤠 목동이 줄 밥이 없었어요', 3600), helped ? 3800 : 700); return; }
       apply({ ...ranchOf(myData), pens: r.pens, hands: r.hands, feed: r.feed, xp: r.xp }, r.inv, r.coins);
       const parts = [r.meals ? `밥 ${r.meals}번` : '', r.prods ? `생산물 ${r.prods}개` : ''].filter(Boolean).join(' · ');
-      later(() => say(r.worked ? `🤠 목동이 일했어요${parts ? ` — ${parts}` : ''} · 일당 -${r.wage}코인${r.bought ? ` · 🌾 사료 ${r.bought}봉지 -${r.feedCost}코인` : ''}${r.hungry ? ' (밥이 모자란 날도 있었어요)' : ''}` : '🤠 코인이 모자라 목동이 쉬었어요', 3600), 700);
+      later(() => say(r.worked ? `🤠 목동이 일했어요${parts ? ` — ${parts}` : ''} · 일당 -${r.wage}코인${r.bought ? ` · 🌾 사료 ${r.bought}봉지 -${r.feedCost}코인` : ''}${r.hungry ? ' (밥이 모자란 날도 있었어요)' : ''}` : '🤠 코인이 모자라 목동이 쉬었어요', 3600), helped ? 3800 : 700);
     }).catch((e) => console.error('목동 정산 오류:', e));
   }, []);   // eslint-disable-line react-hooks/exhaustive-deps -- 처음 한 번
 
@@ -151,17 +159,18 @@ export default function RanchView({ W, db, docRef, me, myData, farm, today, hams
     start(); setPail(true);
     walkPath(routeTo(hamRef.current, standOf(i)), () => {
       setMilkNow(isAdult(a) && (a.id === 'cow' || a.id === 'goat'));   // 다 큰 소·염소는 밥 주며 젖 짜기
-      setHamFlip(false); setHamFx('bob'); setBubble(food === 'feed' ? '냠냠 먹어~ 🌾' : `${VEGGIES.find((v) => v.id === food)?.emoji ?? ''} 먹어 봐!`);
+      setHamFlip(false); setHamFx('bob'); setBubble(food === 'feed' || food === 'help' ? '냠냠 먹어~ 🌾' : `${VEGGIES.find((v) => v.id === food)?.emoji ?? ''} 먹어 봐!`);
       setEating((e) => ({ ...e, [a.k]: true }));
-      feedAnimal(db, docRef, me, i, food, today).then((r) => {
+      (guest ? helpFeed(db, docRef, me, guest, i, today) : feedAnimal(db, docRef, me, i, food, today)).then((r) => {
         later(() => {
           setHamFx(null); setEating((e) => ({ ...e, [a.k]: false }));
-          if (!r.ok) { fail(r.error === 'done' ? '오늘은 벌써 먹었어요' : r.error === 'nofood' ? '먹이가 없어요' : '밥을 주지 못했어요'); return; }
-          apply(r.ranch, r.inv);
+          if (!r.ok) { fail(r.error === 'done' ? '오늘은 벌써 먹었어요' : r.error === 'nofood' ? '먹이가 없어요' : r.error === 'dead' ? '이미 하늘나라로 갔어요…' : '밥을 주지 못했어요'); return; }
+          if (guest) setRanch((x) => ({ ...x, pens: x.pens.map((q, k) => (k === i ? r.animal : q)), xp: x.xp + 1 }));
+          else apply(r.ranch, r.inv);
           const p = pen(i), g = r.prod && goodOf(r.prod);
           if (g) { setPoof({ x: p.cx, y: p.top + p.h * 0.3, icon: r.prod, t: `+${r.pn}` }); later(() => setPoof(null), 1200); }
           setBubble(r.grew ? '다 컸다! 🎉' : g ? `${g.emoji} 득템!` : '잘 먹네 💕');
-          say(r.grew ? `🎉 ${animalOf(a.id).baby}가 다 자라 ${jo(animalOf(a.id).name, '이', '가')} 됐어요! 이제 ${goodOf(animalOf(a.id).prod).name}도 줘요` : g ? `${g.emoji} ${g.name} ${r.pn}개가 창고에 들어갔어요` : `${animalOf(a.id).emoji} 배부르게 먹었어요 (${Math.min(r.animal.n, animalOf(a.id).grow)}/${animalOf(a.id).grow})`);
+          say(r.grew ? `🎉 ${animalOf(a.id).baby}가 다 자라 ${jo(animalOf(a.id).name, '이', '가')} 됐어요! 이제 ${goodOf(animalOf(a.id).prod).name}도 줘요` : g ? `${g.emoji} ${g.name} ${r.pn}개가 ${guest ? `${me}의 ` : ''}창고에 들어갔어요` : `${animalOf(a.id).emoji} 배부르게 먹었어요 (${Math.min(r.animal.n, animalOf(a.id).grow)}/${animalOf(a.id).grow})`);
           later(() => setBubble(null), 1100);
           rest(900);
         }, 1400);
@@ -306,19 +315,19 @@ export default function RanchView({ W, db, docRef, me, myData, farm, today, hams
             );
           })}
         </svg>
-        {Object.keys(BLD).map((b) => <Building key={b} kind={b} lv={ranch[b]} x={W * BLD[b].x} bottom={W * BLD[b].bottom} w={W * BLD[b].w} busy={build?.b === b && build.fx === 'busy'} pop={build?.b === b && build.fx === 'pop'} reduce={reduce} label={`${BUILDINGS[b].name} Lv${ranch[b]}`} onTap={() => { if (!busyRef.current) { setSel(null); setTab('build'); } }} />)}
+        {Object.keys(BLD).map((b) => <Building key={b} kind={b} lv={ranch[b]} x={W * BLD[b].x} bottom={W * BLD[b].bottom} w={W * BLD[b].w} busy={build?.b === b && build.fx === 'busy'} pop={build?.b === b && build.fx === 'pop'} reduce={reduce} label={`${BUILDINGS[b].name} Lv${ranch[b]}`} onTap={() => { if (!busyRef.current && !guest) { setSel(null); setTab('build'); } }} />)}
         {build && <BuildFx x={W * BLD[build.b].x} y={W * (BLD[build.b].bottom - 0.06)} done={build.fx === 'pop'} reduce={reduce} />}
-        {lotStep && <LandLot W={W} top={lotTop} h={W * LOT} step={lotStep} locked={lvOf(ranch.xp) < lotStep.lv} digging={dig} reduce={reduce} disabled={busy} onTap={() => confirmBuy('땅 넓히기', lotStep.price, doLand)} />}
+        {lotStep && !guest && <LandLot W={W} top={lotTop} h={W * LOT} step={lotStep} locked={lvOf(ranch.xp) < lotStep.lv} digging={dig} reduce={reduce} disabled={busy} onTap={() => confirmBuy('땅 넓히기', lotStep.price, doLand)} />}
         <Box component="button" type="button" data-back="sign" onClick={() => { if (!busyRef.current) onBack(); }} disabled={busy}
           sx={{ position: 'absolute', left: 6, top: 6, minHeight: 34, px: '8px', borderRadius: '10px', border: '1.5px solid #b08a5a', bgcolor: 'rgba(255,253,244,0.95)', fontFamily: font, fontSize: '0.7rem', fontWeight: 700, color: '#5a3a20', cursor: 'pointer', zIndex: 3000 }}>← 🪧 갈림길</Box>
-        <Box sx={{ position: 'absolute', right: 8, top: 8, px: '8px', py: '2px', borderRadius: '8px', bgcolor: '#fffdf4', border: '2px solid #b08a5a', fontFamily: jua, fontSize: '0.78rem', color: '#6b4429', zIndex: 3000 }}>🐄 {me}의 목장 · 🌾{ranch.feed}</Box>
+        <Box sx={{ position: 'absolute', right: 8, top: 8, px: '8px', py: '2px', borderRadius: '8px', bgcolor: '#fffdf4', border: '2px solid #b08a5a', fontFamily: jua, fontSize: '0.78rem', color: '#6b4429', zIndex: 3000 }}>🐄 {me}의 목장{guest ? '' : ` · 🌾${ranch.feed}`}</Box>
 
         {/* 우리마다: 동물 · 묘비 · 배고파요 · 앞 울타리 · 누르기 */}
         {ranch.pens.map((a, i) => {
           const p = pen(i), dead = isStarved(a, today), hd = hungryDays(a, today), left = lifeLeft(a, today), at = a && pos[a.k];
           const ad = isAdult(a), eat = a && eating[a.k], walkingA = at?.mode === 'walk';
           const sprite = a && !dead ? animalSprite(a.id, ad, eat ? 'eat' : walkingA ? 'walk' : 'idle', eat || walkingA ? tick : 0) : null;
-          const label = !a ? '＋ 비었어요' : dead ? '💀 떠났어요 · 묻어 주기' : `${animalOf(a.id).emoji} ${nameOf(a)}${ad ? '' : ` ${Math.min(a.n, animalOf(a.id).grow)}/${animalOf(a.id).grow}`}${fedToday(a, today) ? ' 😋' : ''}`;
+          const label = !a ? (guest ? '' : '＋ 비었어요') : dead ? (guest ? '💀 떠났어요' : '💀 떠났어요 · 묻어 주기') : `${animalOf(a.id).emoji} ${nameOf(a)}${ad ? '' : ` ${Math.min(a.n, animalOf(a.id).grow)}/${animalOf(a.id).grow}`}${fedToday(a, today) ? ' 😋' : ''}`;
           return (
             <Box key={i}>
               {dead && <Box component="img" src={tombSprite()} alt="" sx={{ ...PIX, position: 'absolute', left: p.cx - as * 0.33, top: p.top + p.h * 0.42, width: as * 0.66, height: as * 0.72, zIndex: Math.round(p.top + p.h) }} />}
@@ -341,10 +350,10 @@ export default function RanchView({ W, db, docRef, me, myData, farm, today, hams
               </svg>
               {rCovered(ranch, i) && <Box aria-hidden="true" sx={{ position: 'absolute', left: p.cx + p.w / 2 - 16, top: p.top + p.h * 0.18, fontSize: '0.66rem', zIndex: 2700, pointerEvents: 'none' }}>🤠</Box>}
               {flow.queued.includes(i) && <Box aria-hidden="true" data-queued={i} sx={{ position: 'absolute', left: p.cx - 7, top: p.top - 6, zIndex: 2700, fontSize: '0.8rem', color: '#f5b83d', textShadow: '0 0 3px #fff, 0 0 3px #fff', pointerEvents: 'none' }}>▼</Box>}
-              <Box component="button" type="button" data-pen={i} onClick={() => { setConfirm(false); if (!a) { setSel(null); setTab('shop'); return; } setSel((x) => (x === i ? null : i)); }}
+              <Box component="button" type="button" data-pen={i} onClick={() => { setConfirm(false); if (!a) { setSel(null); if (!guest) setTab('shop'); return; } setSel((x) => (x === i ? null : i)); }}
                 aria-label={a ? `${nameOf(a)} 우리` : '빈 우리'}
                 sx={{ position: 'absolute', left: p.cx - p.w / 2, top: p.top, width: p.w, height: p.h + 14, p: 0, border: sel === i ? '2px dashed #f5b83d' : 'none', borderRadius: '8px', bgcolor: 'transparent', cursor: 'pointer', zIndex: 2600, WebkitTapHighlightColor: 'transparent' }}>
-                <Box component="span" sx={{ position: 'absolute', left: '50%', bottom: -2, translate: '-50% 0', whiteSpace: 'nowrap', px: '6px', py: '1px', borderRadius: '9px', bgcolor: dead ? 'rgba(255,236,236,0.96)' : 'rgba(255,253,244,0.94)', border: `1.5px solid ${dead ? '#e0344b' : '#b08a5a'}`, fontFamily: font, fontSize: '0.6rem', fontWeight: 700, color: dead ? '#b0182c' : '#5a3a20', lineHeight: 1.6 }}>{label}</Box>
+                {label && <Box component="span" sx={{ position: 'absolute', left: '50%', bottom: -2, translate: '-50% 0', whiteSpace: 'nowrap', px: '6px', py: '1px', borderRadius: '9px', bgcolor: dead ? 'rgba(255,236,236,0.96)' : 'rgba(255,253,244,0.94)', border: `1.5px solid ${dead ? '#e0344b' : '#b08a5a'}`, fontFamily: font, fontSize: '0.6rem', fontWeight: 700, color: dead ? '#b0182c' : '#5a3a20', lineHeight: 1.6 }}>{label}</Box>}
               </Box>
             </Box>
           );
@@ -391,7 +400,7 @@ export default function RanchView({ W, db, docRef, me, myData, farm, today, hams
           </Box>
         )}
         <LevelChip xp={ranch.xp} at={{ left: W * 0.53, top: W * 0.14 }} />
-        <LevelUp xp={ranch.xp} reduce={reduce} items={(lv) => ANIMALS.filter((x) => x.lv === lv).map((x) => ({ id: x.id, src: animalSprite(x.id, true), w: 50, h: 40 }))} />
+        {!guest && <LevelUp xp={ranch.xp} reduce={reduce} items={(lv) => ANIMALS.filter((x) => x.lv === lv).map((x) => ({ id: x.id, src: animalSprite(x.id, true), w: 50, h: 40 }))} />}
       </Box>
 
       {/* 고른 동물 */}
@@ -403,11 +412,13 @@ export default function RanchView({ W, db, docRef, me, myData, farm, today, hams
               <Typography sx={{ fontFamily: jua, fontSize: '1rem', color: 'var(--cy-title)' }}>{animalOf(sa.id).emoji} {nameOf(sa)}</Typography>
               <Typography sx={{ fontSize: '0.74rem', color: 'var(--cy-muted)', fontFamily: font }}>
                 {isStarved(sa, today) ? `${RANCH.starve}일을 굶어 하늘나라로 갔어요…`
-                  : `${isAdult(sa) ? `다 컸어요 · 밥 먹을 때 ${goodOf(animalOf(sa.id).prod).emoji} ${goodOf(animalOf(sa.id).prod).name}${animalOf(sa.id).every > 1 ? `(${animalOf(sa.id).every}번에 한 번)` : ''}` : `자라는 중 ${sa.n}/${animalOf(sa.id).grow}`} · ${fedToday(sa, today) ? '오늘 먹었어요 😋' : hungryDays(sa, today) ? `${hungryDays(sa, today)}일 굶음 · ${lifeLeft(sa, today)}일 뒤 떠나요` : '아직 배불러요'}`}
+                  : `${isAdult(sa) ? `다 컸어요 · 밥 먹을 때 ${goodOf(animalOf(sa.id).prod).emoji} ${goodOf(animalOf(sa.id).prod).name}${animalOf(sa.id).every > 1 ? `(${animalOf(sa.id).every}번에 한 번)` : ''}` : `자라는 중 ${sa.n}/${animalOf(sa.id).grow}`} · ${fedToday(sa, today) ? (sa.hb && sa.hd === today ? `오늘 ${jo(sa.hb, '이', '가')} 줬어요 😋` : '오늘 먹었어요 😋') : hungryDays(sa, today) ? `${hungryDays(sa, today)}일 굶음 · ${lifeLeft(sa, today)}일 뒤 떠나요` : '아직 배불러요'}`}
               </Typography>
             </Box>
           </Box>
-          {isStarved(sa, today) ? (
+          {guest ? (!isStarved(sa, today) && !fedToday(sa, today) && (
+            <Box component="button" type="button" data-feed="help" onClick={() => doFeed(sel, 'help')} sx={btn('#5cb85c', { width: '100%' })}>🌾 밥 주기</Box>
+          )) : isStarved(sa, today) ? (
             <Box component="button" type="button" data-bury onClick={() => doBury(sel)} disabled={busy} sx={btn('#8a8a96', { width: '100%' })}>🌼 묻어 주기</Box>
           ) : (
             <>
@@ -433,6 +444,7 @@ export default function RanchView({ W, db, docRef, me, myData, farm, today, hams
         </Box>
       )}
 
+      {!guest && <>
       <Box role="tablist" sx={{ display: 'flex', gap: '6px', mt: '10px', mb: '8px' }}>
         {[['shop', '🐣 가게'], ['feed', `🌾 ${ranch.feed}`], ['hand', `🤠 ${ranch.hands.length}/${maxHerders(ranch)}`], ['build', '🏠 건물']].map(([k, t]) => (
           <Box key={k} component="button" type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
@@ -483,6 +495,7 @@ export default function RanchView({ W, db, docRef, me, myData, farm, today, hams
           ); })}
         </Box>
       )}
+      </>}
       {toast && (
         <Box role="status" sx={{ position: 'fixed', left: 12, right: 12, mx: 'auto', width: 'fit-content', maxWidth: 'calc(100% - 24px)', bottom: 'calc(env(safe-area-inset-bottom) + 24px)', px: '16px', py: '10px', borderRadius: '14px', bgcolor: 'rgba(40,28,20,0.92)', color: '#fff', fontFamily: font, fontSize: '0.84rem', fontWeight: 700, zIndex: 1400, textAlign: 'center' }}>{toast}</Box>
       )}
