@@ -1327,6 +1327,7 @@ function flare(out, r, [col, hem]) {   // 치마: 허리부터 아래로 갈수�
 }
 function backLayer(id, st, back, base) {   // 망토·날개 — 앞모습이면 몸 뒤, 뒷모습이면 몸 위
   const L = new S(40, 40), cx = 16 + OX, ny = st.neck + OY, sp = rowSpan(base, st.neck) ?? [10, 22], footY = 30 + OY;
+  if (MBACK[id]) { MBACK[id](L, st, back, base); return L.outline(C.ink); }   // 미션 보상(아래 '미션 보상 옷')
   if (id === 'w_wings') {
     const wx = back ? 3.5 : (sp[1] - sp[0]) / 2 + 2.4;
     for (const d of [-1, 1]) { L.ell(cx + d * wx, ny + 0.5, 4.2, 5.2, '#ffffff'); L.ell(cx + d * (wx + 2.4), ny - 2.5, 2.2, 2.4, '#ffffff'); }
@@ -1387,6 +1388,131 @@ function dressed(name, o, back, eyes = null) {
   if (o.hand && HAND[o.hand]) { const L = new S(40, 40); HAND[o.hand](L, st.hand[0] + OX, st.hand[1] + OY); out.blit(L.outline(C.ink)); }
   return out;
 }
+// ── 미션 보상 옷(2026-12-14, lib/missions.js) — 상점에서 안 판다. 등급(일반·고급·희귀·전설)이 오를수록 화려하게. 움직임은 components/MissionFx.jsx(CSS)가 얹는다
+function starAt(L, x, y, r, c, core = null) {   // 도트 별: r 1 = 십자, 2 = 큰 별(대각 끝 포함)
+  x = Math.round(x); y = Math.round(y);
+  for (let i = -r; i <= r; i++) { L.set(x + i, y, c); L.set(x, y + i, c); }
+  if (r >= 2) L.px([[x - 1, y - 1], [x + 1, y - 1], [x - 1, y + 1], [x + 1, y + 1]], c);
+  if (core) L.set(x, y, core);
+}
+const GOLD = '#f5c518', GOLD_L = '#fff3a0', GOLD_D = '#c99a0e';
+Object.assign(HATS, {
+  w_m_clock: (L, cx, b, hw, back) => {   // 알람 시계: 빨간 몸통 + 종 두 개 + 다리
+    L.ell(cx, b - 4.2, 4.4, 4.2, '#e8504a').ell(cx - 3.6, b - 8.4, 1.9, 1.5, GOLD).ell(cx + 3.6, b - 8.4, 1.9, 1.5, GOLD).rect(Math.round(cx) - 1, b - 9, 2, 1, '#8a8a8a');
+    L.px([[cx - 3, b], [cx + 3, b]], '#6b4a2b');
+    if (!back) { L.ell(cx, b - 4.2, 3.1, 2.9, '#fffaf0'); L.px([[cx, b - 6], [cx, b - 5], [cx, b - 4], [cx + 1, b - 4]], '#2b2b2b').px([[cx - 2, b - 4], [cx + 2, b - 4], [cx, b - 2]], '#c9b8a6'); L.set(cx - 2, b - 7, '#ffb3a8'); }
+    else L.set(cx, b - 4, '#b83b37');
+  },
+  w_m_starcrown: (L, cx, b, hw) => {   // 영원의 별 왕관: 금 띠 + 별 셋 + 후광
+    const x0 = Math.round(cx - hw + 1), w = Math.round(hw * 2 - 1);
+    L.rect(x0, b - 2, w, 3, GOLD).rect(x0, b - 2, w, 1, GOLD_L);
+    for (let x = x0 + 1; x < x0 + w - 1; x += 3) L.set(x, b - 1, ['#ff5c8a', '#6ec6ff', '#b28dff'][((x - x0) / 3) % 3 | 0]);
+    starAt(L, cx, b - 7, 4, GOLD, '#ffffff'); L.px([[cx - 1, b - 8], [cx + 1, b - 6], [cx - 1, b - 6], [cx + 1, b - 8]], GOLD_L); L.px([[cx - 2, b - 9], [cx + 2, b - 9], [cx - 2, b - 5], [cx + 2, b - 5]], GOLD);
+    starAt(L, x0, b - 4, 2, GOLD, GOLD_L); starAt(L, x0 + w - 1, b - 4, 2, GOLD, GOLD_L);
+  },
+  w_m_carrothat: (L, cx, b, hw) => {   // 당근 모자: 거꾸로 선 당근 + 잎
+    const h = 8;
+    for (let y = b; y > b - h; y--) { const half = (hw - 0.5) * ((y - (b - h)) / h) + 0.6; L.rect(Math.round(cx - half), y, Math.max(1, Math.round(half * 2)), 1, (b - y) % 3 === 1 ? '#d9701c' : '#f08a2c'); }
+    L.px([[cx - 2, b - 2], [cx + 1, b - 5]], '#ffb066');
+    L.line(cx, b - h, cx - 3, b - h - 3, '#4f9a45').line(cx, b - h, cx + 3, b - h - 3, '#4f9a45').line(cx, b - h, cx, b - h - 4, '#6cc24a').set(cx - 1, b - h - 2, '#6cc24a');
+  },
+  w_m_bunny: (L, cx, b, hw, back) => {   // 토끼 모자: 하얀 두건 + 쫑긋한 두 귀(오른쪽은 살짝 접힘)
+    dome(L, cx, b, hw + 0.4, 3, '#f7f2ee');
+    L.ell(cx - 3, b - 7.5, 1.8, 4.6, '#f7f2ee').ell(cx + 3.6, b - 6.8, 1.8, 3.8, '#f7f2ee').ell(cx + 5.2, b - 10.2, 1.6, 1.4, '#f7f2ee');
+    if (!back) L.ell(cx - 3, b - 7.3, 0.7, 3.3, '#f6b6cc').ell(cx + 3.6, b - 6.6, 0.7, 2.6, '#f6b6cc');
+    L.only('#f7f2ee', (x, y) => y === b, '#e3dcd4');
+  },
+  w_m_goldstraw: (L, cx, b, hw) => {   // 황금 밀짚모자: 넓은 챙 + 빨간 띠 + 반짝 짜임
+    L.rect(Math.round(cx - hw - 3), b - 1, Math.round(hw * 2 + 7), 2, '#f2c230');
+    dome(L, cx, b - 1, hw - 0.5, 4.5, '#f2c230');
+    L.only('#f2c230', (x, y) => (x + y) % 3 === 0, '#d9a514');
+    L.rect(Math.round(cx - hw + 0.5), b - 3, Math.round(hw * 2 - 1), 1, '#d33b3b');
+    L.px([[cx - 2, b - 5], [cx + 3, b - 4], [Math.round(cx - hw - 2), b - 1]], GOLD_L);
+  },
+  w_m_harvestcrown: (L, cx, b, hw) => {   // 풍년의 왕관: 황금 이삭 띠 + 당근·토마토·옥수수 + 가운데 큰 이삭
+    const x0 = Math.round(cx - hw + 1), w = Math.round(hw * 2 - 1);
+    L.rect(x0, b - 2, w, 3, '#d9a514').rect(x0, b - 2, w, 1, GOLD);
+    for (let i = 0; i < 5; i++) { const x = x0 + Math.round((i * (w - 1)) / 4), h = i === 2 ? 8 : i % 2 ? 4 : 6; L.line(x, b - 2, x, b - 2 - h, '#c99a0e'); for (let j = 1; j < h; j += 2) L.px([[x - 1, b - 2 - j], [x + 1, b - 3 - j]], GOLD); L.set(x, b - 3 - h, GOLD_L); }
+    L.ell(x0 + 1.5, b - 3.5, 1.5, 1.5, '#e8384f').set(x0 + 1, b - 5, '#4f9a45');   // 토마토
+    L.rect(x0 + w - 3, b - 5, 2, 3, '#f08a2c').set(x0 + w - 2, b - 6, '#4f9a45');   // 당근
+    L.px([[cx - 1, b - 1], [cx + 1, b - 1]], '#ffffff').set(cx, b - 1, '#e8384f');
+  },
+  w_m_sprout: (L, cx, b, hw) => {   // 새싹 머리띠
+    arc(L, cx, b, hw, 3.2, '#8fd07a');
+    const tx = Math.round(cx), ty = b - 3;
+    L.line(tx, ty, tx, ty - 3, '#4f9a45').ell(tx - 2.2, ty - 4, 2.2, 1.3, '#6cc24a').ell(tx + 2.2, ty - 4.8, 2.2, 1.3, '#6cc24a').px([[tx - 3, ty - 4], [tx + 3, ty - 5]], '#a6e08f');
+  },
+  w_m_chick: (L, cx, b, hw, back) => {   // 병아리 모자: 동그란 병아리가 앉아 있다
+    L.ell(cx, b - 2.6, 4, 3, '#ffd84d').ell(cx + 1, b - 6.6, 2.7, 2.5, '#ffd84d').px([[cx + 1, b - 9], [cx, b - 10]], '#f5b800');
+    L.ell(cx - 2.6, b - 2.4, 1.8, 1.2, '#f5c518');
+    if (!back) { L.set(cx + 2, b - 7, '#2b2b2b').px([[cx + 3, b - 6], [cx + 4, b - 6]], '#f08a2c'); L.set(cx + 2, b - 5, '#ffb3a8'); }
+  },
+  w_m_chef: (L, cx, b, hw) => {   // 요리사 모자
+    L.rect(Math.round(cx - hw + 1), b - 2, Math.round(hw * 2 - 1), 3, '#ffffff').rect(Math.round(cx - hw + 1), b, Math.round(hw * 2 - 1), 1, '#e3e6ea');
+    L.ell(cx - 3, b - 5.5, 3.2, 3, '#ffffff').ell(cx + 3, b - 5.5, 3.2, 3, '#ffffff').ell(cx, b - 8, 3.6, 3.3, '#ffffff');
+    L.px([[cx - 4, b - 4], [cx + 2, b - 4], [cx - 1, b - 7]], '#e3e6ea');
+  },
+  w_m_hardhat: (L, cx, b, hw) => {   // 공사 안전모
+    dome(L, cx, b, hw + 0.3, 4.6, GOLD); L.rect(Math.round(cx - hw - 1.5), b, Math.round(hw * 2 + 4), 1, GOLD_D);
+    L.rect(Math.round(cx) - 1, b - 4, 2, 4, '#e0ac0a'); L.set(cx - 3, b - 3, GOLD_L);
+  },
+  w_m_detective: (L, cx, b, hw, back) => {   // 탐정 모자: 체크 무늬 + 앞뒤 챙 + 위 끈 리본
+    dome(L, cx, b, hw + 0.4, 4.6, '#a07a4e');
+    L.only('#a07a4e', (x, y) => x % 3 === 0 || y % 3 === 0, '#7a5a36');
+    L.rect(Math.round(cx - hw - (back ? 0 : 2)), b, Math.round(hw * 2 + 2), 1, '#8a6a42');
+    L.ell(cx - 1.5, b - 5.4, 1.3, 1, '#5a3a26').ell(cx + 1.5, b - 5.4, 1.3, 1, '#5a3a26');
+  },
+});
+Object.assign(CLOTH, {
+  w_m_moonpj: (x, y, r) => (r.part === 'top' && y === r.y0 ? '#5b6bc9' : (x * 5 + y * 3) % 11 === 0 ? '#ffe680' : (x * 3 + y * 7) % 13 === 0 ? '#ffffff' : r.part === 'bot' && y === r.y1 ? '#5b6bc9' : r.part === 'top' && x === r.cx && y % 2 === 0 ? '#ffe680' : '#2f3f8f'),
+  w_m_carrotsuit: (x, y, r) => (r.part === 'top' && y === r.y0 ? '#6cc24a' : (y - r.y0) % 3 === 2 ? '#d9701c' : (x + y) % 9 === 0 ? '#ffb066' : '#f08a2c'),
+  w_m_petal: (x, y, r) => (r.part === 'top' && y === r.y0 ? '#ffffff' : (x * 2 + y * 3) % 7 === 0 ? '#ffe4ef' : (x + y) % 4 === 0 ? '#f28bb5' : '#f7a8c8'),
+  w_m_cow: (x, y, r) => (r.part === 'top' && y === r.y0 && Math.abs(x - r.cx) <= 1 ? GOLD : ((x >> 1) * 7 + (y >> 1) * 5) % 9 < 2 ? '#2b2b2b' : '#f5f5f5'),
+  w_m_apron: (x, y, r) => (Math.abs(x - r.cx) <= 3 ? (y === r.y0 + 3 && Math.abs(x - r.cx) <= 1 ? '#b83b37' : (x + y) % 2 ? '#ffffff' : '#e86a64') : null),
+  w_m_wizard: (x, y, r) => (r.part === 'bot' && y === r.y1 ? GOLD : r.part === 'top' && y === r.y0 ? GOLD : (x * 5 + y * 3) % 13 === 0 ? '#ffe680' : (x * 7 + y) % 17 === 0 ? '#ffffff' : '#6a3fc4'),
+});
+Object.assign(FLARE, { w_m_petal: ['#f7a8c8', '#ffffff'], w_m_wizard: ['#5a32ad', GOLD], w_m_carrotsuit: ['#f08a2c', null] });
+Object.assign(HAND, {
+  w_m_ladle: (L, x, y) => { L.line(x, y + 1, x + 1, y - 6, GOLD_D); L.ell(x + 2, y - 8, 2.3, 1.8, GOLD); L.rect(x + 1, y - 8, 3, 1, GOLD_L); },
+  w_m_hammer: (L, x, y) => { L.line(x, y + 1, x, y - 6, '#9c6a3c'); L.rect(x - 3, y - 9, 7, 3, '#8a8f99').rect(x - 3, y - 9, 7, 1, '#c3c8d0').set(x + 3, y - 7, '#6b7079'); },
+  w_m_magnifier: (L, x, y) => { L.line(x, y + 1, x + 1, y - 3, '#6b4a2b'); L.ell(x + 2.5, y - 7, 3.2, 3.2, GOLD_D); L.ell(x + 2.5, y - 7, 2.2, 2.2, '#bfe8ff'); L.px([[x + 2, y - 8], [x + 1, y - 7]], '#ffffff'); },
+});
+Object.assign(SHOES, {
+  w_m_goldboots: (L, x, y, rx, ry) => { L.rect(Math.round(x - rx + 0.5), Math.round(y - 3), Math.round(rx * 2), 3, GOLD); L.ell(x + 0.3, y, rx + 0.4, ry + 0.1, GOLD); L.only(GOLD, (xx, yy) => yy >= Math.round(y + ry - 0.5), GOLD_D); L.set(Math.round(x - rx + 1), Math.round(y - 2), '#ffffff'); },
+});
+// 등에 거는 것: 망토 모양(capeAt)을 깔고 무늬로 다시 칠한다 / 날개는 따로
+function capeAt(L, st, back, base, col, wide = 0) {   // wide: 앞모습에서 몸 옆으로 더 펄럭이게(아래로 갈수록 넓게)
+  const cx = 16 + OX, ny = st.neck + OY, footY = 30 + OY;
+  for (let y = ny; y < footY; y++) { const half = back ? 4 + (y - ny) * (0.32 + wide * 0.05) : (rowSpan(base, Math.min(31, y - OY))?.[1] ?? 22) - 16 + 2.6 + wide + (y - ny) * (0.1 + wide * 0.12); L.rect(Math.round(cx - half), y, Math.round(half * 2), 1, col); }
+  return { cx, ny, footY };
+}
+const recolor = (L, col, fn) => { for (let y = 0; y < L.h; y++) for (let x = 0; x < L.w; x++) if (L.get(x, y) === col) { const c = fn(x, y); if (c !== undefined) L.set(x, y, c); } };
+const MBACK = {
+  w_m_meteor: (L, st, back, base) => {   // 별똥별 망토: 남색 밤하늘 + 별 + 비스듬한 꼬리
+    const { cx, ny } = capeAt(L, st, back, base, '#3b2a7a', 1);
+    recolor(L, '#3b2a7a', (x, y) => ((x * 5 + y * 3) % 11 === 0 ? '#ffe680' : (x * 3 + y * 7) % 17 === 0 ? '#ffffff' : y > ny + 1 && (x - cx) - (y - ny) * 0.6 > -1.2 && (x - cx) - (y - ny) * 0.6 < 0.4 ? '#9fd3ff' : y % 4 === 0 && x % 2 ? '#33236b' : undefined));
+    if (back) { L.rect(cx - 3, ny, 7, 1, GOLD); starAt(L, cx + 2, ny + 3, 1, '#ffffff', '#ffe680'); }
+  },
+  w_m_fleece: (L, st, back, base) => {   // 황금 양털 망토: 가장자리가 몽글몽글
+    const { cx, ny } = capeAt(L, st, back, base, '#f2c230', 1);
+    const edge = []; for (let y = 0; y < L.h; y++) for (let x = 0; x < L.w; x++) if (L.get(x, y) === '#f2c230' && (!L.get(x - 1, y) || !L.get(x + 1, y) || !L.get(x, y + 1))) edge.push([x, y]);
+    edge.forEach(([x, y], i) => { if (i % 2 === 0) L.ell(x + 0.5, y + 0.5, 1.5, 1.4, '#f2c230'); });
+    recolor(L, '#f2c230', (x, y) => ((x + y * 2) % 5 === 0 ? '#fff3a0' : (x * 2 + y) % 7 === 0 ? '#d9a514' : undefined));
+    if (back) L.rect(cx - 3, ny, 7, 1, '#ffffff');
+  },
+  w_m_ghost: (L, st, back, base) => {   // 비밀의 유령 망토: 연한 하늘색, 밑단이 물결, 앞에서 보면 양옆에 유령 얼굴
+    const { cx, ny, footY } = capeAt(L, st, back, base, '#e8f4ff', 2);
+    if (!back) { L.ell(cx, ny - 6, 10, 8.5, '#e8f4ff'); for (const [dx, dy, r] of [[-12, 2, 1.6], [12, -1, 1.4], [-13, -5, 1], [13, 5, 1.1]]) L.ell(cx + dx, ny + dy, r, r, '#e8f4ff'); }   // 앞: 머리 뒤 두건 + 둥둥 떠다니는 넋
+    for (let x = 0; x < L.w; x++) for (let y = footY - 3; y < footY; y++) if (L.get(x, y) === '#e8f4ff' && (y - (footY - 3)) > [0, 1, 2, 1][x % 4]) L.set(x, y, 0);
+    recolor(L, '#e8f4ff', (x, y) => ((x + y) % 5 === 0 ? '#cfe8ff' : (x * 3 + y) % 11 === 0 ? '#ffffff' : undefined));
+    if (back) { L.ell(cx - 2, ny + 6, 1, 1.3, '#5a6a8a').ell(cx + 2, ny + 6, 1, 1.3, '#5a6a8a').ell(cx, ny + 9, 1.2, 0.9, '#5a6a8a'); }
+  },
+  w_m_butterfly: (L, st, back, base) => {   // 나비 날개: 위 큰 날개 + 아래 작은 날개, 무지갯빛 무늬
+    const sp = rowSpan(base, st.neck) ?? [10, 22], cx = 16 + OX, ny = st.neck + OY, wx = back ? 4 : (sp[1] - sp[0]) / 2 + 3;
+    for (const d of [-1, 1]) { L.ell(cx + d * wx, ny - 1.5, 4.6, 4.4, '#8ad1ff'); L.ell(cx + d * (wx - 0.5), ny + 4.5, 3.2, 3, '#c7a3ff'); L.ell(cx + d * (wx + 1), ny - 2.5, 1.7, 1.6, '#ffffff'); L.ell(cx + d * (wx - 0.5), ny + 4.5, 1.3, 1.2, '#ffd84d'); }
+    L.only('#8ad1ff', (x, y) => (x + y) % 4 === 0, '#5fb6f0');
+  },
+};
 const okey = (o) => ['head', 'eyes', 'face', 'top', 'bottom', 'suit', 'shoes', 'hand', 'back'].map((p) => o?.[p] ?? '').join(',');
 export const hasOutfit = (o) => !!o && Object.values(o).some(Boolean);
 // 옷 입은 그림(40×40). frame = null이면 서 있는 그림, 0~3이면 걷기 프레임. 옷이 없으면 null(부르는 쪽이 원래 그림을 쓴다).
@@ -1395,7 +1521,9 @@ export const dressedSprite = (name, outfit, back = false, frame = null, eyes = n
 // 가구 속 작은 햄찌(소파·침대·욕조…)용 요약: 모자 색·가발 여부·안경·옷 색
 const TONE = { w_cap: '#3f6fc6', w_ribbon: '#f26b9a', w_beanie: '#e0553f', w_santa: '#d33b3b', w_flower: '#f7a8c8', w_frog: '#6cc24a', w_wig_blonde: '#f4d06f', w_wig_twin: '#f58cc0', w_wig_afro: '#5a3a26', w_crown: '#f5c518',
   w_tee: '#3d5a9e', w_hoodie: '#a98ad8', w_hawaii: '#2fa7a0', w_xmas_sweater: '#c8463c', w_prison: '#4a4a4a', w_lingerie: '#f6c6d8', w_santa_suit: '#d33b3b', w_police: '#2c3e78', w_fire: '#d9a441', w_tux: '#2a2a32', w_hanbok: '#f7d65a', w_princess: '#f7a8c8',
-  w_drag: '#b28dff', w_disco: '#c9cfe0', w_drag_wig: '#ff6fb5', w_tiara: '#f5c518', w_babyhat: '#ffd6e7', w_bib: '#ffffff', w_onesie: '#ffe58a' };
+  w_drag: '#b28dff', w_disco: '#c9cfe0', w_drag_wig: '#ff6fb5', w_tiara: '#f5c518', w_babyhat: '#ffd6e7', w_bib: '#ffffff', w_onesie: '#ffe58a',
+  w_m_clock: '#e8504a', w_m_starcrown: '#f5c518', w_m_carrothat: '#f08a2c', w_m_bunny: '#f7f2ee', w_m_goldstraw: '#f2c230', w_m_harvestcrown: '#f5c518', w_m_sprout: '#6cc24a', w_m_chick: '#ffd84d', w_m_chef: '#ffffff', w_m_hardhat: '#f5c518', w_m_detective: '#a07a4e',
+  w_m_moonpj: '#2f3f8f', w_m_carrotsuit: '#f08a2c', w_m_petal: '#f7a8c8', w_m_cow: '#f5f5f5', w_m_apron: '#e86a64', w_m_wizard: '#6a3fc4' };
 function miniOf(o) {
   if (!hasOutfit(o)) return null;
   const cloth = TONE[o.suit ?? o.top];
@@ -1412,7 +1540,7 @@ function acc(s, p, cx, top, eyes) {
   }
   if (m.eyes === 'w_sunglass' || m.eyes === 'w_heartglass') s.px(eyes.map(([x, y]) => [x, y]), m.eyes === 'w_sunglass' ? '#1e1e24' : '#ff5c8a');
 }
-export const WEAR_ART_IDS = new Set([...Object.keys(HATS), ...Object.keys(WIG), ...Object.keys(CLOTH), ...Object.keys(SHOES), ...Object.keys(HAND), 'w_sunglass', 'w_heartglass', 'w_roundglass', 'w_rainbow_glass', 'w_pacifier', 'w_wings', 'w_cape', 'w_rainbow_cape']);   // economy-test: 상점의 옷마다 그림이 있는지
+export const WEAR_ART_IDS = new Set([...Object.keys(HATS), ...Object.keys(WIG), ...Object.keys(CLOTH), ...Object.keys(SHOES), ...Object.keys(HAND), 'w_sunglass', 'w_heartglass', 'w_roundglass', 'w_rainbow_glass', 'w_pacifier', 'w_wings', 'w_cape', 'w_rainbow_cape', ...Object.keys(MBACK)]);   // economy-test: 상점의 옷마다 그림이 있는지
 
 // 오락실 게임 그림(2026-12-08, components/ArcadeDialog.jsx): 해바라기씨·황금씨·돌·하트·해바라기
 export const gameSprite = (kind) => toUrl(`game:${kind}`, () => {

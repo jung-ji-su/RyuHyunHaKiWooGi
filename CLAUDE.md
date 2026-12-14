@@ -693,3 +693,10 @@
 - 일하는 중(걷는 중 포함)에 누른 칸은 줄을 세워 차례로 한다(칸마다 하나, 칸 위 ▼ 표시). 실행 땐 그 순간의 최신 화면 함수로 다시 판정 — 할 일이 없어진 칸(이미 물 줌 등)은 건너뛴다. 심기·수확 고르기 창은 바쁠 때도 바로 열리고, 고른 씨앗·수확은 줄에 선다. 목장은 일하는 중에도 우리를 고르고 밥 버튼을 누를 수 있다(도축·묻기는 그대로 막힘).
 - 텃밭 물뿌리개를 이미 들고 있으면 물통에 안 들르고 바로 다음 칸. 물 아닌 일을 시작하면 물뿌리개를 내려놓는다(그림에서 사라짐).
 - 하네스(가짜 firestore, 402×874, chrome-devtools 앞 화면)로 연속 누르기·이동 중 누르기·6초 뒤 복귀·프레임당 튐(최대 약 20px) 확인. **실기기 확인 못 함.**
+
+## 미션 · 보상 옷 · 가방 (2026-12-14, `lib/missions.js`·`components/MissionDialog.jsx`·`MissionReward.jsx`·`MissionFx.jsx`)
+- 계열(chain)마다 한 번에 한 단계만 열린다. 지금 단계를 깨면 보상 옷이 `ownedItems`에 들어오고 다음 단계가 열린다. 목표 숫자는 `CHAINS`의 `n`만 고치면 된다. 진행도는 지금 데이터에서 계산(이미 쌓인 기록도 처음 열 때 반영): 연속 출석 = `streak`(streakDate가 어제보다 이전이면 0, 깬 단계는 유지) · 수확 = `farm.got` 합 · 꽃 = `garden.bloomed` 합 · 동물 = `ranch.got` 합 · 요리 = `kitchen.cooked` 합 · 농장 넓히기 = 땅(3곳)+창고+닭장·외양간(기본 1층 제외) · 이스터에그 = `dex.eggs` 수.
+- 저장 `<유저>.mission = { step: {계열: 깬 단계 수} }`(MONEY_KEYS). 받기는 `claimMission` 트랜잭션(서버 문서로 다시 판정, 같은 단계 두 번 불가). 자동: `CareLayout`의 `useMissionWatch`가 내 데이터가 바뀔 때마다(1.2초 뒤) 받을 수 있는 계열을 하나씩 받고, 팝업(`MissionReward`, zIndex 3000)을 줄 세운다 — 처음 열 때 여러 개가 쌓여 있으면 팝업이 연달아 뜬다.
+- 보상 옷 25종은 `SHOP_ITEMS`의 `missionOnly: true`(상점·도감 옷장·관리자 가격표에서 제외, 구매 거부). 그림은 `pixelSprites.js` '미션 보상 옷'(HATS/CLOTH/HAND/SHOES에 Object.assign, 등에 거는 것은 `MBACK`). 등급 1 일반·2 고급·3 희귀·4 전설: 미니룸 햄찌·가방·팝업에 `MissionFx`(고급 반짝임, 희귀 + 떠오르는 입자, 전설 + 빛 번짐, 팝업은 회전 빛줄기). 가방 = 도구줄 🎯 → [가방], 눌러서 입기/벗기. 드레스룸에도 '보유'로 보인다.
+- 이번엔 출석·농장(수확·꽃·동물·요리·넓히기)·이스터에그. 일촌평·방명록·사진·캘린더·커플 계열은 같은 틀(CHAINS에 추가 + 옷 그림)로 이어서.
+- 검증: `node mission-test.mjs` ALL PASS(17), dex·farm·farm4·ranch·garden·kitchen·price·village-actions 테스트 통과, eslint 18 그대로, 하네스(가짜 firestore, 402×874)로 미션 창·가방 입기·팝업 줄(7개 연속)·미니룸 장식 확인. economy-test(에뮬레이터)는 안 돌림. **실기기 확인 못 함.**

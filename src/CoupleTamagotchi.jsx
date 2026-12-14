@@ -34,6 +34,10 @@ import KitchenDialog from './components/KitchenDialog';
 import PetAura from './components/PetAura';
 import WalkMap from './components/WalkMap';
 import DexDialog from './components/DexDialog';
+import MissionDialog from './components/MissionDialog';
+import MissionReward from './components/MissionReward';
+import { claimMission, readyChains, missionOf } from './lib/missions';
+import { putOn } from './lib/hamsterEconomy';
 import { claimDex, planEgg, claimable, EGGS, titlesOf } from './lib/dex';
 import { recordWalk } from './lib/hamsterWalk';
 import { uploadAlbumPhoto } from './lib/albumUpload';
@@ -60,6 +64,8 @@ const MONEY_KEYS = ['coins', 'ownedItems', 'pets', 'petsRemoved', 'villagePoop',
   'walk',
   // 도감(lib/dex.js): dex(이스터에그 발견·받은 보상·칭호)
   'dex',
+  // 미션(lib/missions.js, 2026-12-14): mission(계열마다 깬 단계, 트랜잭션으로만)
+  'mission',
   // 농장 갈림길(lib/crossroad.js, 2026-12-10): road(오늘 줍기·길손 선물·상인 구매·배달 기록)
   'road',
   // 프로필(lib/minihomeAlbum.js, 2026-12-09): 프로필 그림·상태 메시지·오늘의 기분
@@ -1316,12 +1322,40 @@ function EvolutionLayer({ evolved }) {
 }
 
 // /tamagotchi 와 /village 를 감싸는 레이아웃 라우트 — 두 화면이 하나의 돌봄 상태를 공유한다
+// 미션(2026-12-14, lib/missions.js): 내 데이터가 바뀔 때마다(수확·출석·이스터에그…) 깬 단계가 있으면 바로 받는다 — 한 번에 하나씩,
+// 받을 때마다 팝업이 줄을 선다. 서버 트랜잭션(claimMission)이 다시 판정하므로 화면 값이 낡아도 두 번 받지 않는다.
+function useMissionWatch(care, currentUser) {
+  const [queue, setQueue] = useState([]), [tick, setTick] = useState(0);
+  const busy = useRef(false), tried = useRef(new Set()), careRef = useRef(care);
+  useEffect(() => { careRef.current = care; });
+  const me = care.allData?.[currentUser];
+  const first = me ? readyChains(me, care.today)[0] : null;
+  const key = first ? `${first}:${missionOf(me).step[first]}` : '';
+  useEffect(() => {
+    if (!key || busy.current || tried.current.has(key)) return;
+    busy.current = true; tried.current.add(key);
+    setTimeout(async () => {   // 방금 한 행동(수확 연출 등)이 먼저 보이게 조금 기다린다
+      const c = careRef.current;
+      try {
+        const r = await claimMission(db, c.docRef, currentUser, first, c.today);
+        if (r.ok) { c.patchMe({ mission: r.mission, ownedItems: r.ownedItems }); setQueue((q) => [...q, r]); }
+      } catch (e) { console.error('미션 보상 오류:', e); }
+      busy.current = false; setTick((n) => n + 1);
+    }, 1200);
+  }, [key, tick, first, currentUser]);
+  return [queue[0] ?? null, () => setQueue((q) => q.slice(1))];
+}
+
 export function CareLayout({ currentUser }) {
   const care = useHamsterCare(currentUser);
+  const [reward, nextReward] = useMissionWatch(care, currentUser);
+  const me = care.allData?.[currentUser];
   return (
     <CareContext.Provider value={care}>
       <EvolutionLayer evolved={care.evolved} />
       <Outlet />
+      <MissionReward r={reward} stageName={STAGES[Math.max(1, Math.min(me?.stage ?? 1, STAGES.length - 1))].name}
+        onWear={(id) => care.wear(putOn(outfitOf(care.allData?.[currentUser]), id))} onClose={nextReward} />
     </CareContext.Provider>
   );
 }
@@ -1595,6 +1629,7 @@ export function VillagePage({ currentUser }) {
   const [walkOpen, setWalkOpen] = useState(false);
   // 도감(2026-12-09) — 도구줄 📖. 이스터에그가 일어나면 처음 한 번만 dex.eggs에 기록(arrayUnion)
   const [dexOpen, setDexOpen] = useState(false), [eggToast, setEggToast] = useState(null);
+  const [missionOpen, setMissionOpen] = useState(false);   // 미션·가방(2026-12-14) — 도구줄 🎯
   const eggSeen = useRef(new Set());
   const onEgg = (id) => {
     if (!md || eggSeen.current.has(id)) return;
@@ -1811,6 +1846,8 @@ export function VillagePage({ currentUser }) {
             sx={{ position: 'relative', flexShrink: 0, width: 44, height: 44, p: 0, borderRadius: '50%', border: `1.5px solid ${alpha(B.pants, '55')}`, bgcolor: alpha(B.cream, 'f0'), fontSize: '1.2rem', lineHeight: 1, cursor: 'pointer' }}>📖
             {dexReady && <Box component="span" sx={{ position: 'absolute', top: 0, right: 0, width: 11, height: 11, borderRadius: '50%', bgcolor: '#FF5C8A', border: '2px solid #fff' }} />}
           </Box>
+          <Box component="button" type="button" aria-label="미션" onClick={() => setMissionOpen(true)}
+            sx={{ flexShrink: 0, width: 44, height: 44, p: 0, borderRadius: '50%', border: `1.5px solid ${alpha(B.pants, '55')}`, bgcolor: alpha(B.cream, 'f0'), fontSize: '1.2rem', lineHeight: 1, cursor: 'pointer' }}>🎯</Box>
           <Box component="button" type="button" aria-label="햄찌 정원" onClick={() => setGardenOpen(true)}
             sx={{ flexShrink: 0, width: 44, height: 44, p: 0, borderRadius: '50%', border: `1.5px solid ${alpha(B.pants, '55')}`, bgcolor: alpha(B.cream, 'f0'), fontSize: '1.2rem', lineHeight: 1, cursor: 'pointer' }}>🌱</Box>
           <Box component="button" type="button" aria-label="우리 햄찌 가계도" onClick={() => setFamOpen(true)}
@@ -1951,6 +1988,7 @@ export function VillagePage({ currentUser }) {
           <Button onClick={saveBabyName} disabled={nameBusy || !nameInput.trim()} sx={{ flex: 2, minHeight: 44, borderRadius: '12px', fontFamily: "'Jua',sans-serif", color: '#fff', bgcolor: '#FF6B9D', '&:hover': { bgcolor: '#E0558A' }, '&.Mui-disabled': { color: '#fff', opacity: 0.5 } }}>이름 짓기</Button>
         </Box>
       </Dialog>
+      {missionOpen && md && <MissionDialog open={missionOpen} onClose={() => setMissionOpen(false)} me={md} today={today} stageName={walkStageOf(md)} onWear={(o) => care.wear(o)} />}
       {dexOpen && md && <DexDialog open={dexOpen} onClose={() => setDexOpen(false)} me={md} partner={otherData} stageName={walkStageOf(md)} onClaim={onDexClaim} onTitle={onDexTitle} />}
       {eggToast && <Box role="status" sx={{ position: 'fixed', left: 0, right: 0, mx: 'auto', width: 'fit-content', maxWidth: 'calc(100% - 32px)', bottom: 'calc(env(safe-area-inset-bottom) + 96px)', px: '16px', py: '10px', borderRadius: '16px', bgcolor: 'rgba(40,30,20,0.9)', color: '#fff', fontFamily: "'Noto Sans KR',sans-serif", fontSize: '0.84rem', fontWeight: 700, zIndex: 1400, textAlign: 'center' }}>{eggToast}</Box>}
       {walkOpen && md && <WalkMap open={walkOpen} onClose={() => setWalkOpen(false)} me={md} otherName={otherUser} myHamster={walkHamsterOf(md)} otherHamster={walkHamsterOf(walkOther)} today={today} onArrive={onWalkArrive} onPhoto={onWalkPhoto} onOpenAlbum={() => { setWalkOpen(false); setTab('album'); }} />}

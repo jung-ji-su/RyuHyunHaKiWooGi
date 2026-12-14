@@ -14,6 +14,8 @@ import { OBJECT_ART } from './villageObjectArt';
 import PixelObj from './PixelObject';
 import { furOf } from '../lib/hamsterFur';
 import { splitRooms, cellXY, flipOf, dirOf, CELLS, gridItemsOf } from '../lib/villageGrid';
+import MissionFx from './MissionFx';
+import { fxOfOutfit } from '../lib/missions';
 import { stageSprite, eggSprite, objSprite, walkSprite, cleanerSprite, broomSprite, dressedSprite, poseSprite, POSES, PIXEL_IMG, hasDir, baseDir, DIR_NAMES } from '../lib/pixelSprites';
 import { pickPose, moodsOf, POSE_PLAN, ONCE } from '../lib/hamsterMood';
 import SpeechBubbleBody from './SpeechBubble';
@@ -933,6 +935,7 @@ function Hamster({ eggCb = null, fur = null, ent, st, size: size0, tint, p, L, d
   const eggPoseK = eggK ? EGG_POSE[eggK] ?? null : null;   // 이스터에그 중 몸짓 그림(쳇바퀴 마라톤 = 뻗기, 똑똑 = 깜짝)
   const posePx = L.room && !broom && !egg && !dead && (poseK || moveK || eggPoseK) ? poseSprite(stage.name, poseK ?? eggPoseK ?? moveK, poseK ? pframe : eggPoseK ? (eggPoseK === 'surprise' ? 1 : 0) : frame, { outfit, fur, eyes, back: p.dir === 'bd' }) : null;
   const shownPx = posePx || stagePx;
+  const fx = fxOfOutfit(L.room && !broom && !egg && !dead && !reduce && !p.hidden && shownPx ? outfit : null);   // 미션 보상 옷 등급 장식(고급 이상)
   const eggPx = L.room && egg ? eggSprite(ent.main ? st.level >= 3 : false) : null;
   const pw = (broom || dressPx) && L.room ? size * 40 / 32 : size, ph = dressPx ? size * 40 / 32 : broom && L.room ? size * 34 / 32 : size;   // 청소부 그림은 빗자루까지 40×34
   const DANCE_ANIM = { spin: `${dSpin} 0.76s ease-in-out infinite`, wiggle: `${dWiggle} 0.38s ease-in-out infinite`, jump: `${dJump} 0.76s ease-out infinite`, squat: `${dSquat} 0.5s ease-in-out infinite`, slide: `${dSlide} 0.4s ease-in-out infinite` };
@@ -964,6 +967,7 @@ function Hamster({ eggCb = null, fur = null, ent, st, size: size0, tint, p, L, d
                 // 투명 컷아웃이라 마스크는 필요 없다. 그림자와 살짝 낮춘 채도로 풍경에 붙인다.
                 sx={{ width: pw, height: ph, objectFit: 'contain', display: 'block', ml: `${dressPx ? (SZ - pw) / 2 : (SZ - pw) / 2 + (pw - size) / 2}px`, mt: `${SZ - ph}px`, userSelect: 'none', filter: tint, pointerEvents: 'none', imageRendering: stagePx ? 'pixelated' : 'auto', WebkitBoxReflect: shine && stagePx ? REFLECT : undefined }} />
             : <Box component="span" sx={{ display: 'block', textAlign: 'center', fontSize: size * 0.9, lineHeight: 1 }}>{stage.emoji}</Box>)}
+          {fx.tier >= 2 && <MissionFx tier={fx.tier} color={fx.color} layer="both" box={[dressPx ? (SZ - pw) / 2 : (SZ - size) / 2, SZ - ph, dressPx ? pw : size, ph]} />}
           {poseK && !reduce && !p.hidden && (() => {   // 몸짓 말: 자기 Zzz · 하품 · 응가 뿌직/슥슥 · 씨앗 냠 · 깜짝 ! · 물 꿀꺽
             const t = poseK === 'sleep' ? 'z Z z' : poseK === 'yawn' && pframe >= 1 ? '하암~' : poseK === 'poop' ? (pframe >= 6 ? '슥슥' : pframe >= 4 ? '뿌직!' : pframe >= 1 ? '끄응…' : null) : poseK === 'cheek' ? (pframe >= 2 ? '냠냠' : null) : poseK === 'surprise' ? '!' : poseK === 'drink' && pframe % 2 ? '꿀꺽' : poseK === 'shake' ? '푸르르' : null;
             return t ? <Box component="span" sx={{ position: 'absolute', left: '50%', bottom: size * 0.98, translate: '-50% 0', transform: `scaleX(${p.flip || 1})`, whiteSpace: 'nowrap', fontFamily: "'Jua',sans-serif", fontSize: Math.max(11, size * 0.2), color: poseK === 'surprise' ? '#e0344b' : poseK === 'sleep' ? '#5891c6' : '#5a3a20', textShadow: '0 0 3px #fff, 0 0 3px #fff', pointerEvents: 'none' }}>{t}</Box> : null;

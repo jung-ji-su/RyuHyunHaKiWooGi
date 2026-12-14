@@ -196,6 +196,32 @@ export const SHOP_ITEMS = [
   { id: 'ticket', cat: 'family', name: '입양권', desc: '아기 햄찌를 가족으로 맞아요. 이름을 지어 주면 성별은 랜덤! 매일 들어오면(젖병이 있으면 분유까지) 무럭무럭 자라요.', unique: false },
   // 정원 화분(2026-12-09) — 상점에서 안 판다(gardenOnly). 정원에서 꽃을 수확할 때 코인 대신 화분을 고르면 생긴다. 꽃마다 하나
   ...POT_SEEDS.map((s) => ({ id: `pot_${s}`, cat: 'object', name: `${seedOf(s)?.name ?? s} 화분`, desc: `${seedOf(s)?.emoji ?? '🌸'} 정원에서 직접 키운 ${seedOf(s)?.name ?? '꽃'}. 햄찌가 가끔 꽃 향기를 맡으러 와요.`, price: 0, unique: true, slot: true, gardenOnly: true })),
+  // 미션 보상(2026-12-14, lib/missions.js) — 상점에서 안 판다(missionOnly). 미션을 깨면 ownedItems에 들어온다
+  { id: 'w_m_clock', cat: 'wear', part: 'head', name: '알람 시계 모자', desc: '따르릉! 7일 동안 한 번도 안 늦은 햄찌의 시계 모자.', price: 0, unique: true, tone: '#e8504a', missionOnly: true },
+  { id: 'w_m_moonpj', cat: 'wear', part: 'suit', name: '달빛 파자마', desc: '달과 별이 수놓인 남색 파자마. 한 달 개근 기념.', price: 0, unique: true, tone: '#2f3f8f', missionOnly: true },
+  { id: 'w_m_meteor', cat: 'wear', part: 'back', name: '별똥별 망토', desc: '밤하늘을 가르는 별똥별 꼬리가 달린 망토.', price: 0, unique: true, tone: '#3b2a7a', missionOnly: true },
+  { id: 'w_m_starcrown', cat: 'wear', part: 'head', name: '영원의 별 왕관', desc: '1년 내내 함께한 햄찌에게만 빛나는 별의 왕관.', price: 0, unique: true, tone: '#ffd84d', missionOnly: true },
+  { id: 'w_m_carrothat', cat: 'wear', part: 'head', name: '당근 모자', desc: '머리 위에 쏙, 잎사귀 달린 당근 모자.', price: 0, unique: true, tone: '#f08a2c', missionOnly: true },
+  { id: 'w_m_bunny', cat: 'wear', part: 'head', name: '토끼 모자', desc: '당근 좋아하는 토끼 귀가 쫑긋.', price: 0, unique: true, tone: '#f7f2ee', missionOnly: true },
+  { id: 'w_m_carrotsuit', cat: 'wear', part: 'suit', name: '당근 옷', desc: '통째로 당근이 된 햄찌. 잎사귀 모자까지.', price: 0, unique: true, tone: '#f08a2c', missionOnly: true },
+  { id: 'w_m_goldstraw', cat: 'wear', part: 'head', name: '황금 밀짚모자', desc: '200번 수확한 농부만 쓰는 황금빛 밀짚모자.', price: 0, unique: true, tone: '#f2c230', missionOnly: true },
+  { id: 'w_m_harvestcrown', cat: 'wear', part: 'head', name: '풍년의 왕관', desc: '황금 이삭과 채소로 엮은 풍년의 왕관.', price: 0, unique: true, tone: '#f5c518', missionOnly: true },
+  { id: 'w_m_sprout', cat: 'wear', part: 'head', name: '새싹 머리띠', desc: '머리에서 새싹이 쏙 돋았어요.', price: 0, unique: true, tone: '#6cc24a', missionOnly: true },
+  { id: 'w_m_petal', cat: 'wear', part: 'suit', name: '꽃잎 드레스', desc: '꽃잎을 겹겹이 두른 분홍 드레스.', price: 0, unique: true, tone: '#f7a8c8', missionOnly: true },
+  { id: 'w_m_butterfly', cat: 'wear', part: 'back', name: '나비 날개', desc: '팔랑팔랑 무지갯빛 나비 날개.', price: 0, unique: true, tone: '#8ad1ff', missionOnly: true },
+  { id: 'w_m_chick', cat: 'wear', part: 'head', name: '병아리 모자', desc: '삐약! 머리 위에 병아리가 앉았어요.', price: 0, unique: true, tone: '#ffd84d', missionOnly: true },
+  { id: 'w_m_cow', cat: 'wear', part: 'suit', name: '젖소 옷', desc: '얼룩덜룩 젖소 무늬 옷과 방울.', price: 0, unique: true, tone: '#f5f5f5', missionOnly: true },
+  { id: 'w_m_fleece', cat: 'wear', part: 'back', name: '황금 양털 망토', desc: '복슬복슬 황금 양털로 짠 망토.', price: 0, unique: true, tone: '#f2c230', missionOnly: true },
+  { id: 'w_m_chef', cat: 'wear', part: 'head', name: '요리사 모자', desc: '높이 솟은 하얀 요리사 모자.', price: 0, unique: true, tone: '#ffffff', missionOnly: true },
+  { id: 'w_m_apron', cat: 'wear', part: 'top', name: '셰프 앞치마', desc: '소스 자국이 훈장인 빨간 체크 앞치마.', price: 0, unique: true, tone: '#d9534f', missionOnly: true },
+  { id: 'w_m_ladle', cat: 'wear', part: 'hand', name: '황금 국자', desc: '어떤 요리든 맛있어지는 황금 국자.', price: 0, unique: true, tone: '#f5c518', missionOnly: true },
+  { id: 'w_m_hardhat', cat: 'wear', part: 'head', name: '공사 안전모', desc: '땅 넓히기 첫 삽! 노란 안전모.', price: 0, unique: true, tone: '#f5c518', missionOnly: true },
+  { id: 'w_m_hammer', cat: 'wear', part: 'hand', name: '뚝딱 망치', desc: '뭐든 뚝딱 짓는 큼직한 망치.', price: 0, unique: true, tone: '#9c6a3c', missionOnly: true },
+  { id: 'w_m_goldboots', cat: 'wear', part: 'shoes', name: '황금 장화', desc: '농장을 다 넓힌 햄찌의 번쩍이는 장화.', price: 0, unique: true, tone: '#f2c230', missionOnly: true },
+  { id: 'w_m_detective', cat: 'wear', part: 'head', name: '탐정 모자', desc: '체크무늬 탐정 모자. 수상한 냄새가 나요.', price: 0, unique: true, tone: '#a07a4e', missionOnly: true },
+  { id: 'w_m_magnifier', cat: 'wear', part: 'hand', name: '돋보기', desc: '숨은 비밀도 크게 보이는 돋보기.', price: 0, unique: true, tone: '#8fd3ff', missionOnly: true },
+  { id: 'w_m_wizard', cat: 'wear', part: 'suit', name: '마법사 로브', desc: '별이 반짝이는 보라 마법사 로브.', price: 0, unique: true, tone: '#6a3fc4', missionOnly: true },
+  { id: 'w_m_ghost', cat: 'wear', part: 'back', name: '비밀의 유령 망토', desc: '모든 비밀을 찾은 햄찌만 두를 수 있는 투명한 유령 망토.', price: 0, unique: true, tone: '#cfe8ff', missionOnly: true },
 ];
 export const SHOP_TABS = [{ id: 'wear', label: '드레스룸' }, { id: 'seed', label: '씨앗' }, { id: 'home', label: '집·바퀴·침대' }, { id: 'object', label: '물건' }, { id: 'wall', label: '벽지' }, { id: 'floor', label: '바닥' }, { id: 'door', label: '문' }, { id: 'bg', label: '배경' }, { id: 'hp', label: '홈피 스킨' }, { id: 'family', label: '가족' }];
 export const itemOf = (id) => SHOP_ITEMS.find((i) => i.id === id);
@@ -230,7 +256,7 @@ export function planWear(u, outfit, baby = false) {
   return { ok: true, outfit: want };
 }
 // 지금 팔고 있나 — retired(상점 정리로 판매 종료, 이미 산 것은 그대로 쓰고 상점에도 '가진 것'으로 보인다) · month(그 달(KST)에만 판매) · season(계절 이벤트 기간에만 판매, lib/seasonEvent.js)
-export const onSale = (it, now = Date.now()) => !!it && !it.retired && !it.dexOnly && !it.gardenOnly && (!it.month || kstYmd(now).m === it.month) && (!it.season || inSeason(it.season, now));
+export const onSale = (it, now = Date.now()) => !!it && !it.retired && !it.dexOnly && !it.gardenOnly && !it.missionOnly && (!it.month || kstYmd(now).m === it.month) && (!it.season || inSeason(it.season, now));
 // 상점 목록: 파는 것 + 이미 가진 것(판매가 끝났어도 놓기/치우기·적용은 해야 하니까)
 export const SKIN_OF = ['house', 'wheel', 'bed'];   // 모양을 바꿀 수 있는 물건
 const skinCatOf = (i) => (i.cat === 'skin' ? i.of : SKIN_OF.includes(i.id) ? i.id : null);

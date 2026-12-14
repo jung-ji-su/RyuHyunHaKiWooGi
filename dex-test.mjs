@@ -7,7 +7,7 @@ import { DIM } from './src/components/villageDecorData.js';
 let fail = 0, n = 0;
 const ck = (name, ok) => { n++; if (!ok) fail++; console.log(`${ok ? 'PASS' : 'FAIL'} ${name}`); };
 const wear = dexList('wear'), deco = dexList('deco');
-ck('옷장 목록 = 판매 중이거나 시즌 옷 전부', wear.length === SHOP_ITEMS.filter((i) => i.cat === 'wear').length && wear.length > 40);
+ck('옷장 목록 = 판매 중이거나 시즌 옷 전부', wear.length === SHOP_ITEMS.filter((i) => i.cat === 'wear' && !i.missionOnly).length && wear.length > 40);
 ck('꾸미기 목록: 판매 끝·황금열쇠·트로피·기본(무료) 제외', !deco.includes('lamp') && !deco.includes('gold_key') && !deco.includes('dex_trophy') && deco.includes('sofa') && deco.includes('house_log') && deco.includes('snowman'));
 ck('털색 9종(크림 제외)·도장 6·이스터에그 20', dexList('fur').length === 9 && !dexList('fur').includes('크림') && dexList('walk').length === 6 && dexList('egg').length === 20);
 const half = Math.ceil(wear.length / 2);
