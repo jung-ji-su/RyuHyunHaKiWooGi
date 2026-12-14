@@ -173,6 +173,7 @@ export default function KitchenDialog({ open, onClose, db, docRef, me, other, my
       giftDish(db, docRef, me, other, id, today).then((r) => {
         if (!r.ok) { fail(r.error === 'limit' ? `선물은 하루 ${KITCHEN.sendMax}번까지예요` : r.error === 'full' ? `${other}의 선물 바구니가 꽉 찼어요` : '보내지 못했어요'); return; }
         apply({ kitchen: { dishes: r.dishes, sent: r.sent } });
+        onPatch?.({ stat: { ...(myData?.stat ?? {}), dishGift: (Number(myData?.stat?.dishGift) || 0) + 1 } });   // 선물 미션(서버는 트랜잭션이 +1)
         setHearts(true); later(() => setHearts(false), 1600);
         addDoc(collection(db, 'notifications'), { writer: me, type: 'kitchen_gift', content: `${me}의 ${r0.emoji} ${jo(r0.name, "을", "를")} 만들어 보냈어요! 지하 주방에서 먹으면 보너스 코인`, createdAt: serverTimestamp(), isRead: false }).catch((e) => console.error('선물 알림 오류:', e));
         say(`🎁 ${r0.emoji} ${jo(r0.name, "을", "를")} ${other}에게 보냈어요!`, 3400);

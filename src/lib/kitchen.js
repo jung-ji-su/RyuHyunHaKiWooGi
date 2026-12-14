@@ -155,7 +155,7 @@ export const eatDish = (db, docRef, me, id, today) => run(db, docRef, me, (u) =>
 export const eatGift = (db, docRef, me, key, today) => run(db, docRef, me, (u) => planEatGift(u, key, today),
   (p) => ({ [`${K(me)}.gifts`]: p.gifts, [`${K(me)}.gate`]: p.gate, ...(p.coin ? { [`${me}.coins`]: increment(p.coin) } : {}) }));
 export const giftDish = (db, docRef, me, other, id, today) => run(db, docRef, me, (u, all) => planGift(u, all[other] ?? null, me, id, today),
-  (p) => ({ [`${K(me)}.dishes`]: p.dishes, [`${K(me)}.sent`]: p.sent, [`${K(other)}.gifts`]: p.gifts }));
+  (p) => ({ [`${K(me)}.dishes`]: p.dishes, [`${K(me)}.sent`]: p.sent, [`${K(other)}.gifts`]: p.gifts, [`${me}.stat.dishGift`]: increment(1) }));   // stat.dishGift = 선물 미션(lib/missionStat.js)
 export const setOrder = (db, docRef, me, id) => run(db, docRef, me, (u) => planOrder(u, id), (p) => ({ [`${K(me)}.order`]: p.order }));
 export const hireChef = (db, docRef, me, today) => run(db, docRef, me, (u) => planHireChef(u, today),
   (p) => ({ [`${K(me)}.hands`]: p.hands, [`${me}.coins`]: increment(-p.price) }));

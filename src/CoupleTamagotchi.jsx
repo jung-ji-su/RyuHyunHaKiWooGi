@@ -37,6 +37,7 @@ import DexDialog from './components/DexDialog';
 import MissionDialog from './components/MissionDialog';
 import MissionReward from './components/MissionReward';
 import { claimMission, readyChains, missionOf } from './lib/missions';
+import { askRecount, syncStats, togetherDue, markTogether, RECOUNT_EVENT } from './lib/missionStat';
 import { putOn } from './lib/hamsterEconomy';
 import { claimDex, planEgg, claimable, EGGS, titlesOf } from './lib/dex';
 import { recordWalk } from './lib/hamsterWalk';
@@ -64,8 +65,8 @@ const MONEY_KEYS = ['coins', 'ownedItems', 'pets', 'petsRemoved', 'villagePoop',
   'walk',
   // 도감(lib/dex.js): dex(이스터에그 발견·받은 보상·칭호)
   'dex',
-  // 미션(lib/missions.js, 2026-12-14): mission(계열마다 깬 단계, 트랜잭션으로만)
-  'mission',
+  // 미션(lib/missions.js, 2026-12-14): mission(계열마다 깬 단계, 트랜잭션으로만)·stat(미니홈피·커플 미션 횟수, lib/missionStat.js)
+  'mission', 'stat',
   // 농장 갈림길(lib/crossroad.js, 2026-12-10): road(오늘 줍기·길손 선물·상인 구매·배달 기록)
   'road',
   // 프로필(lib/minihomeAlbum.js, 2026-12-09): 프로필 그림·상태 메시지·오늘의 기분
@@ -1329,6 +1330,24 @@ function useMissionWatch(care, currentUser) {
   const busy = useRef(false), tried = useRef(new Set()), careRef = useRef(care);
   useEffect(() => { careRef.current = care; });
   const me = care.allData?.[currentUser];
+  const other = USERS.find((x) => x !== currentUser);
+  const loaded = !!me;
+  // 미니홈피·커플 횟수: 들어올 때 한 번 + 글·사진·선물을 남길 때(askRecount) 서버에서 다시 센다
+  useEffect(() => {
+    if (!loaded) return undefined;
+    const run = () => { const c = careRef.current, u = c.allData?.[currentUser]; if (!u) return; syncStats(db, c.docRef, currentUser, other, u).then((up) => { if (up) c.patchMe({ stat: { ...(careRef.current.allData?.[currentUser]?.stat ?? {}), ...up } }); }).catch((e) => console.error('미션 횟수 저장 오류:', e)); };
+    run();
+    window.addEventListener(RECOUNT_EVENT, run);
+    return () => window.removeEventListener(RECOUNT_EVENT, run);
+  }, [loaded, currentUser, other]);
+  // 같은 날 출석: 둘 다 오늘 뭐라도 했으면 하루 1번
+  const due = togetherDue(me, care.allData?.[other], care.today);
+  useEffect(() => {
+    if (!due) return;
+    const c = careRef.current, st = c.allData?.[currentUser]?.stat ?? {};
+    c.patchMe({ stat: { ...st, together: (Number(st.together) || 0) + 1, togetherDay: c.today } });
+    markTogether(db, c.docRef, currentUser, c.today).catch((e) => console.error('같은 날 출석 저장 오류:', e));
+  }, [due, currentUser]);
   const first = me ? readyChains(me, care.today)[0] : null;
   const key = first ? `${first}:${missionOf(me).step[first]}` : '';
   useEffect(() => {
@@ -1662,6 +1681,7 @@ export function VillagePage({ currentUser }) {
   };
   const onWalkPhoto = async (blob, place) => {
     await uploadAlbumPhoto(db, storage, currentUser, currentUser, blob, '', `🐾 ${place.name} 산책 · ${today.replace(/-/g, '.')}`);
+    askRecount();   // 사진 미션
     recordWalk(db, care.docRef, currentUser, place.id, today, true).then((r) => { if (r.ok) care.patchMe({ walk: r.walk }); }).catch((e) => console.error('산책 사진 기록 오류:', e));
   };
   const famOther = visiting ? md : otherData;
@@ -1787,6 +1807,7 @@ export function VillagePage({ currentUser }) {
     const r = await sendVoiceGift(db, storage, care.docRef, { from: currentUser, to: otherUser, blob, mime, dur }, today);
     if (r.ok || r.error === 'done') care.patchMe({ giftSent: { day: today } });
     if (r.ok) {
+      askRecount();   // 선물 미션
       addDoc(collection(db, 'notifications'), { writer: currentUser, type: 'voice_gift', content: `${currentUser}가 마을에 목소리 선물상자를 두고 갔어요 🎁 들어와서 열어 보세요!`, createdAt: serverTimestamp(), isRead: false }).catch((e) => console.error('선물 알림 오류:', e));
       loadGifts();
     }

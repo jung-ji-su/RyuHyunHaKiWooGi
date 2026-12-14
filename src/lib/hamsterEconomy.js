@@ -222,6 +222,27 @@ export const SHOP_ITEMS = [
   { id: 'w_m_magnifier', cat: 'wear', part: 'hand', name: '돋보기', desc: '숨은 비밀도 크게 보이는 돋보기.', price: 0, unique: true, tone: '#8fd3ff', missionOnly: true },
   { id: 'w_m_wizard', cat: 'wear', part: 'suit', name: '마법사 로브', desc: '별이 반짝이는 보라 마법사 로브.', price: 0, unique: true, tone: '#6a3fc4', missionOnly: true },
   { id: 'w_m_ghost', cat: 'wear', part: 'back', name: '비밀의 유령 망토', desc: '모든 비밀을 찾은 햄찌만 두를 수 있는 투명한 유령 망토.', price: 0, unique: true, tone: '#cfe8ff', missionOnly: true },
+  // 미션 보상 2차(2026-12-14): 미니홈피·커플
+  { id: 'w_m_quill', cat: 'wear', part: 'hand', name: '깃털 펜', desc: '일촌평을 쓰는 하얀 깃털 펜.', price: 0, unique: true, tone: '#ffffff', missionOnly: true },
+  { id: 'w_m_postcap', cat: 'wear', part: 'head', name: '우체부 모자', desc: '마음을 배달하는 우체부 모자.', price: 0, unique: true, tone: '#2c4f94', missionOnly: true },
+  { id: 'w_m_letterwings', cat: 'wear', part: 'back', name: '편지 날개', desc: '하트로 봉한 편지들이 날개가 됐어요.', price: 0, unique: true, tone: '#ffffff', missionOnly: true },
+  { id: 'w_m_envelope', cat: 'wear', part: 'hand', name: '하트 편지', desc: '하트 스티커를 붙인 편지 한 통.', price: 0, unique: true, tone: '#ffffff', missionOnly: true },
+  { id: 'w_m_postman', cat: 'wear', part: 'suit', name: '우체부 옷', desc: '금단추가 반짝이는 남색 우체부 옷.', price: 0, unique: true, tone: '#2c4f94', missionOnly: true },
+  { id: 'w_m_cupid', cat: 'wear', part: 'hand', name: '큐피드 활', desc: '쏘면 사랑에 빠지는 황금 활과 하트 화살.', price: 0, unique: true, tone: '#f5c518', missionOnly: true },
+  { id: 'w_m_mailbox', cat: 'wear', part: 'head', name: '하트 우체통 모자', desc: '편지가 넘쳐 하트가 퐁퐁 솟는 빨간 우체통.', price: 0, unique: true, tone: '#e8384f', missionOnly: true },
+  { id: 'w_m_camera', cat: 'wear', part: 'hand', name: '카메라', desc: '추억을 찰칵 담는 카메라.', price: 0, unique: true, tone: '#3a3a40', missionOnly: true },
+  { id: 'w_m_filmglass', cat: 'wear', part: 'eyes', name: '필름 안경', desc: '필름 구멍이 뚫린 네모 안경.', price: 0, unique: true, tone: '#2b2b2b', missionOnly: true },
+  { id: 'w_m_polaroid', cat: 'wear', part: 'back', name: '폴라로이드 날개', desc: '함께 찍은 사진들이 날개처럼 펼쳐져요.', price: 0, unique: true, tone: '#ffffff', missionOnly: true },
+  { id: 'w_m_aurora', cat: 'wear', part: 'back', name: '추억의 오로라', desc: '백 장의 추억이 빛이 되어 흐르는 오로라 망토.', price: 0, unique: true, tone: '#7f9cf5', missionOnly: true },
+  { id: 'w_m_diary', cat: 'wear', part: 'hand', name: '하트 다이어리', desc: '우리 일정을 적는 분홍 다이어리.', price: 0, unique: true, tone: '#f26b9a', missionOnly: true },
+  { id: 'w_m_ddayband', cat: 'wear', part: 'head', name: '디데이 머리띠', desc: '달력 한 장과 하트가 달린 머리띠.', price: 0, unique: true, tone: '#f26b9a', missionOnly: true },
+  { id: 'w_m_constellation', cat: 'wear', part: 'back', name: '별자리 망토', desc: '함께한 날들이 별자리로 이어진 망토.', price: 0, unique: true, tone: '#1f2a5c', missionOnly: true },
+  { id: 'w_m_heartpin', cat: 'wear', part: 'head', name: '하트 핀', desc: '같은 날 같이 들어온 기념 하트 핀.', price: 0, unique: true, tone: '#ff5c8a', missionOnly: true },
+  { id: 'w_m_coupletee', cat: 'wear', part: 'top', name: '커플 티', desc: '가슴에 하트가 콕, 하얀 커플 티.', price: 0, unique: true, tone: '#ffffff', missionOnly: true },
+  { id: 'w_m_heartwings', cat: 'wear', part: 'back', name: '하트 날개', desc: '둘이 함께라 날 수 있는 하트 날개.', price: 0, unique: true, tone: '#ff6b9d', missionOnly: true },
+  { id: 'w_m_veil', cat: 'wear', part: 'head', name: '웨딩 베일', desc: '백 번을 함께한 둘에게 내려오는 레이스 베일.', price: 0, unique: true, tone: '#f6f8ff', missionOnly: true },
+  { id: 'w_m_giftbox', cat: 'wear', part: 'head', name: '선물 상자 모자', desc: '리본 묶은 선물 상자를 머리에 쏙.', price: 0, unique: true, tone: '#7fd3c0', missionOnly: true },
+  { id: 'w_m_ribbondress', cat: 'wear', part: 'suit', name: '리본 드레스', desc: '가슴에 큰 리본이 달린 분홍 드레스.', price: 0, unique: true, tone: '#ffc2d6', missionOnly: true },
 ];
 export const SHOP_TABS = [{ id: 'wear', label: '드레스룸' }, { id: 'seed', label: '씨앗' }, { id: 'home', label: '집·바퀴·침대' }, { id: 'object', label: '물건' }, { id: 'wall', label: '벽지' }, { id: 'floor', label: '바닥' }, { id: 'door', label: '문' }, { id: 'bg', label: '배경' }, { id: 'hp', label: '홈피 스킨' }, { id: 'family', label: '가족' }];
 export const itemOf = (id) => SHOP_ITEMS.find((i) => i.id === id);

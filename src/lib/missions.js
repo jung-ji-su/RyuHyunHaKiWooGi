@@ -2,7 +2,7 @@
 // 계열(chain)마다 한 번에 한 단계만 열린다: 지금 단계를 깨면 그 보상을 받고 다음 단계가 열린다.
 // 목표 숫자는 아래 CHAINS의 goal만 고치면 된다. 진행도는 지금 데이터에서 계산(이미 쌓인 기록도 처음 열 때 반영).
 // 연속 출석이 끊기면 단계는 그대로이고 연속 일수만 0부터 다시 센다.
-// 저장 <유저>.mission = { step: { streak: 2, harvest: 1, ... } } — MONEY_KEYS. 받기는 claimMission 트랜잭션(서버 문서로 다시 판정, 같은 단계 두 번 불가).
+// 저장 <유저>.mission = { step: { streak: 2, harvest: 1, ... } } · <유저>.stat = { ilchon, guest, photo, sched, gift, dishGift, together, togetherDay } — 둘 다 MONEY_KEYS. 받기는 claimMission 트랜잭션(서버 문서로 다시 판정, 같은 단계 두 번 불가).
 import { runTransaction } from 'firebase/firestore';
 import { addDays } from './farm.js';
 import { dexOf } from './dex.js';
@@ -19,6 +19,7 @@ export const TIERS = [
 
 const sum = (o) => Object.values(o && typeof o === 'object' ? o : {}).reduce((a, n) => a + (Number(n) > 0 ? Math.floor(Number(n)) : 0), 0);
 const nat = (v) => (Number(v) > 0 ? Math.floor(Number(v)) : 0);
+const stat = (u, k) => nat(u?.stat?.[k]);   // <유저>.stat — 미니홈피·커플 미션 횟수(lib/missionStat.js)
 // 연속 출석: 마지막으로 센 날(streakDate)이 어제보다 이전이면 끊긴 것 = 0
 export const streakNow = (u, today) => (u?.streakDate && today && u.streakDate >= addDays(today, -1) ? nat(u.streak) : 0);
 
@@ -26,6 +27,8 @@ export const FAMILIES = [
   { id: 'attend', name: '출석', emoji: '📅' },
   { id: 'farm', name: '농장', emoji: '🌾' },
   { id: 'egg', name: '이스터에그', emoji: '🥚' },
+  { id: 'home', name: '미니홈피', emoji: '📝' },
+  { id: 'couple', name: '커플', emoji: '💞' },
 ];
 
 // goal(n) = 목표 문구. item = 보상 옷 id(hamsterEconomy.js SHOP_ITEMS, missionOnly)
@@ -46,6 +49,19 @@ export const CHAINS = [
     steps: [{ n: 1, tier: 1, item: 'w_m_hardhat' }, { n: 5, tier: 2, item: 'w_m_hammer' }, { n: 10, tier: 3, item: 'w_m_goldboots' }] },
   { id: 'egg', fam: 'egg', name: '이스터에그 찾기', unit: '개', goal: (n) => `이스터에그 ${n}개 찾기`, count: (u) => dexOf(u).eggs.length,
     steps: [{ n: 3, tier: 1, item: 'w_m_detective' }, { n: 8, tier: 2, item: 'w_m_magnifier' }, { n: 14, tier: 3, item: 'w_m_wizard' }, { n: 20, tier: 4, item: 'w_m_ghost' }] },
+  // 2차(2026-12-14): 미니홈피·커플. 글·사진·일정·음성 선물 수는 서버에서 세어 stat에 담는다(lib/missionStat.js — 예전 기록도 반영)
+  { id: 'ilchon', fam: 'home', name: '일촌평', unit: '개', goal: (n) => `일촌평 ${n}개 남기기`, count: (u) => stat(u, 'ilchon'),
+    steps: [{ n: 3, tier: 1, item: 'w_m_quill' }, { n: 15, tier: 2, item: 'w_m_postcap' }, { n: 40, tier: 3, item: 'w_m_letterwings' }] },
+  { id: 'guest', fam: 'home', name: '방명록', unit: '개', goal: (n) => `방명록 ${n}개 쓰기`, count: (u) => stat(u, 'guest'),
+    steps: [{ n: 3, tier: 1, item: 'w_m_envelope' }, { n: 15, tier: 2, item: 'w_m_postman' }, { n: 40, tier: 3, item: 'w_m_mailbox' }] },
+  { id: 'photo', fam: 'home', name: '사진 올리기', unit: '장', goal: (n) => `사진첩에 사진 ${n}장 올리기`, count: (u) => stat(u, 'photo'),
+    steps: [{ n: 5, tier: 1, item: 'w_m_camera' }, { n: 20, tier: 2, item: 'w_m_filmglass' }, { n: 50, tier: 3, item: 'w_m_polaroid' }, { n: 100, tier: 4, item: 'w_m_aurora' }] },
+  { id: 'sched', fam: 'couple', name: '캘린더 일정', unit: '개', goal: (n) => `캘린더에 일정 ${n}개 등록하기`, count: (u) => stat(u, 'sched'),
+    steps: [{ n: 5, tier: 1, item: 'w_m_diary' }, { n: 20, tier: 2, item: 'w_m_ddayband' }, { n: 50, tier: 3, item: 'w_m_constellation' }] },
+  { id: 'together', fam: 'couple', name: '같은 날 출석', unit: '일', goal: (n) => `둘 다 같은 날 출석하기 ${n}번`, count: (u) => stat(u, 'together'),
+    steps: [{ n: 3, tier: 1, item: 'w_m_heartpin' }, { n: 14, tier: 2, item: 'w_m_coupletee' }, { n: 50, tier: 3, item: 'w_m_heartwings' }, { n: 100, tier: 4, item: 'w_m_veil' }] },
+  { id: 'gift', fam: 'couple', name: '선물', unit: '번', goal: (n) => `목소리 선물·요리 선물 ${n}번 보내기`, count: (u) => stat(u, 'gift') + stat(u, 'dishGift'),
+    steps: [{ n: 3, tier: 1, item: 'w_m_giftbox' }, { n: 10, tier: 2, item: 'w_m_ribbondress' }, { n: 30, tier: 3, item: 'w_m_cupid' }] },
 ];
 export const chainOf = (id) => CHAINS.find((c) => c.id === id) ?? null;
 // 보상 아이템 → { chain, step, tier }

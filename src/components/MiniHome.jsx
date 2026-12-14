@@ -3,6 +3,7 @@ import { Box, Dialog, InputBase, Typography } from '@mui/material';
 import { httpsCallable } from 'firebase/functions';
 import { addDoc, arrayRemove, arrayUnion, collection, deleteDoc, limit, onSnapshot, orderBy, query, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
 import { functions } from '../firebase';
+import { askRecount } from '../lib/missionStat';
 import { BGM, POST_COIN, TEXT_MAX, REPLIES_MAX, bgmOf, buySong, editBgm, rewardPost, postCoinLeft, ilchonNameOf, cleanText, fmtStamp, minimiOf } from '../lib/minihome';
 import { coinsOf } from '../lib/hamsterEconomy';
 
@@ -205,6 +206,7 @@ export function IlchonStrip({ db, docRef, me, owner, visiting, myData, ownerData
     setBusy(true);
     try {
       await addDoc(collection(db, 'minihome', owner, 'ilchon'), { from: me, text: t, createdAt: serverTimestamp() });
+      askRecount();   // 일촌평 미션
       setText('');
       sendNotif(db, me, 'minihome_ilchon', `${me}가 일촌평을 남겼어요 ✍️ "${t}"`);
       try {
@@ -316,6 +318,7 @@ export function Guestbook({ db, docRef, me, owner, visiting, myData, ownerData, 
     setBusy(true);
     try {
       await addDoc(collection(db, 'minihome', owner, 'guestbook'), { from: me, text: t, stage: myStage?.idx ?? 1, createdAt: serverTimestamp(), replies: [] });
+      askRecount();   // 방명록 미션
       setText('');
       sendNotif(db, me, 'minihome_guest', `${me}가 방명록을 남겼어요 📒 "${t.slice(0, 40)}"`);
       try {

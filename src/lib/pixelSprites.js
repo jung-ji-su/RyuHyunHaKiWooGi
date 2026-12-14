@@ -1341,6 +1341,7 @@ function backLayer(id, st, back, base) {   // 망토·날개 — 앞모습이면
   return L.outline(C.ink);
 }
 function eyeWear(out, id, st) {
+  if (MEYES[id]) { MEYES[id](out, st); return; }   // 미션 보상(아래 '미션 보상 옷 2차')
   const [ey, eh, lx, rx] = st.eye, t = ey - 1 + OY, h = eh + 2, X = (x) => x + OX;
   const fill = { w_sunglass: '#1e1e24', w_heartglass: '#ff5c8a', w_rainbow_glass: '#e8384f' }[id], frame = id === 'w_roundglass' ? '#6b4a2b' : id === 'w_rainbow_glass' ? '#8a5cf0' : fill;
   for (const ex of [lx, rx]) {
@@ -1513,6 +1514,88 @@ const MBACK = {
     L.only('#8ad1ff', (x, y) => (x + y) % 4 === 0, '#5fb6f0');
   },
 };
+// ── 미션 보상 옷 2차(2026-12-14): 미니홈피(일촌평·방명록·사진)·커플(일정·함께 출석·선물)
+Object.assign(HATS, {
+  w_m_postcap: (L, cx, b, hw, back) => {   // 우체부 모자: 남색 + 빨간 띠 + 챙 + 편지 배지
+    dome(L, cx, b, hw + 0.3, 4.4, '#2c4f94'); L.rect(Math.round(cx - hw), b - 1, Math.round(hw * 2 + 1), 1, '#d33b3b');
+    if (!back) { L.rect(Math.round(cx - hw - 1), b, Math.round(hw * 2 + 3), 1, '#1e3a70'); L.rect(cx - 2, b - 4, 4, 3, '#ffffff').px([[cx - 1, b - 3], [cx, b - 3]], '#f26b9a'); }
+  },
+  w_m_heartpin: (L, cx, b, hw) => { heartAt(L, cx + hw - 2.5, b - 4.5, 2.4, '#ff5c8a'); L.px([[Math.round(cx + hw - 4), b - 4]], '#ffc2d6'); heartAt(L, cx + hw - 6.5, b - 2.5, 1.3, '#ffb3cc'); },
+  w_m_ddayband: (L, cx, b, hw, back) => {   // 디데이 머리띠: 하트 두 개 + 가운데 달력 한 장
+    arc(L, cx, b, hw, 3.2, '#f26b9a');
+    heartAt(L, cx - hw + 1.5, b - 6, 1.8, '#ff5c8a'); heartAt(L, cx + hw - 1.5, b - 6, 1.8, '#ff5c8a');
+    if (!back) { L.rect(cx - 2, b - 8, 5, 5, '#ffffff').rect(cx - 2, b - 8, 5, 1, '#e8384f').px([[cx - 1, b - 6], [cx + 1, b - 6], [cx, b - 5]], '#3a2a20'); }
+  },
+  w_m_giftbox: (L, cx, b) => {   // 선물 상자 모자: 민트 상자 + 분홍 리본
+    L.rect(Math.round(cx - 4), b - 6, 9, 6, '#7fd3c0').rect(Math.round(cx - 4), b - 6, 9, 1, '#a8e6d8').rect(Math.round(cx), b - 6, 1, 6, '#ff6b9d').rect(Math.round(cx - 4), b - 4, 9, 1, '#ff6b9d');
+    L.ell(cx - 1.8, b - 8, 2, 1.4, '#ff6b9d').ell(cx + 2.8, b - 8, 2, 1.4, '#ff6b9d').set(cx, b - 8, '#e0447f');
+  },
+  w_m_mailbox: (L, cx, b, hw, back) => {   // 하트 우체통 모자: 둥근 지붕 빨간 우체통 + 금 깃발 + 솟는 하트
+    L.rect(Math.round(cx - 4), b - 6, 9, 6, '#e8384f').ell(cx + 0.5, b - 6, 4.5, 2.4, '#e8384f').rect(Math.round(cx - 4), b - 1, 9, 1, '#b8283a');
+    if (!back) L.rect(cx - 2, b - 5, 5, 1, '#3a2a20').set(cx + 1, b - 6, '#ffffff');
+    L.line(cx + 5, b - 2, cx + 5, b - 8, '#8a8a8a').rect(cx + 6, b - 8, 3, 2, GOLD);
+    heartAt(L, cx - 2, b - 12, 1.6, '#ff5c8a'); heartAt(L, cx + 2, b - 14, 1.1, '#ffb3cc');
+  },
+  w_m_veil: (L, cx, b, hw, back) => {   // 웨딩 베일: 진주 티아라 + 양옆으로 길게 내려오는 레이스 베일(뒤에선 등 전체)
+    const V = '#f6f8ff', VD = '#dfe6f5';
+    if (back) { for (let y = b - 2; y < b + 22; y++) { const half = hw + 1 + (y - b) * 0.25; L.rect(Math.round(cx - half), y, Math.round(half * 2), 1, (y - b) % 4 === 3 ? VD : V); } }
+    else for (const d of [-1, 1]) for (let y = b - 1; y < b + 20; y++) { const x0 = cx + d * (hw + 0.5 + (y - b) * 0.18); L.rect(Math.round(Math.min(x0, x0 + d * 2.6)), y, 3, 1, (y + Math.round(x0)) % 3 === 0 ? VD : V); }
+    arc(L, cx, b, hw, 3, '#e8e8f0');
+    for (let i = -2; i <= 2; i++) { const x = Math.round(cx + i * (hw / 2.6)); L.set(x, b - Math.round(3 - Math.abs(i) * 0.6) - 1, '#ffffff'); }
+    L.set(cx, b - 5, '#ffd1e6').set(cx, b - 6, '#ffffff').px([[cx - 1, b - 5], [cx + 1, b - 5]], '#ffb3d1');
+  },
+});
+Object.assign(CLOTH, {
+  w_m_postman: (x, y, r) => (r.part === 'top' && y === r.y0 ? '#d33b3b' : r.part === 'top' && x === r.cx + 2 && y === r.y0 + 2 ? GOLD : r.part === 'top' && x === r.cx && y % 2 ? GOLD : r.part === 'bot' ? '#22305e' : '#2c4f94'),
+  w_m_ribbondress: (x, y, r) => (r.part === 'top' && y === r.y0 + 1 && Math.abs(x - r.cx) <= 2 ? (x === r.cx ? '#e0447f' : '#ff6b9d') : (x + y) % 6 === 0 ? '#ffffff' : r.part === 'bot' && y === r.y1 ? '#ff6b9d' : '#ffc2d6'),
+  w_m_coupletee: (x, y, r) => { const dx = x - r.cx, dy = y - r.y0 - 2.6; return Math.abs(dx) <= 2.2 && dy > -2 && dy < 2 && ((Math.abs(dx) - 1.1) ** 2 + (dy + 0.6) ** 2 < 1.6 || (dy >= -0.2 && Math.abs(dx) <= 2 - dy)) ? '#ff5c8a' : '#ffffff'; },
+});
+Object.assign(FLARE, { w_m_ribbondress: ['#ffc2d6', '#ffffff'] });
+Object.assign(HAND, {
+  w_m_quill: (L, x, y) => { L.line(x, y + 1, x + 3, y - 8, '#e3dcd4'); L.px([[x + 1, y - 4], [x + 2, y - 6], [x + 3, y - 7], [x + 4, y - 7], [x + 4, y - 9], [x + 2, y - 5]], '#ffffff').set(x + 3, y - 9, '#ffffff'); L.set(x, y + 1, '#3a2a20'); },
+  w_m_envelope: (L, x, y) => { L.rect(x - 2, y - 5, 7, 5, '#ffffff').line(x - 2, y - 5, x + 1, y - 3, '#d9d2c7').line(x + 4, y - 5, x + 1, y - 3, '#d9d2c7'); heartAt(L, x + 1, y - 4, 1, '#ff5c8a'); },
+  w_m_camera: (L, x, y) => { L.rect(x - 3, y - 6, 8, 5, '#3a3a40').rect(x - 2, y - 7, 2, 1, '#3a3a40').rect(x - 3, y - 6, 8, 1, '#5b5b66'); L.ell(x + 1, y - 3.5, 1.8, 1.8, '#9fd3ff'); L.set(x + 1, y - 4, '#ffffff').set(x + 4, y - 6, '#f5c518'); },
+  w_m_diary: (L, x, y) => { L.rect(x - 2, y - 7, 6, 7, '#f26b9a').rect(x - 2, y - 7, 1, 7, '#c94d7a').rect(x - 1, y - 6, 5, 1, '#ffffff'); heartAt(L, x + 1.5, y - 4, 1.2, '#ffffff'); },
+  w_m_cupid: (L, x, y) => {   // 큐피드 활: 금빛 활 + 하트 화살
+    for (let i = -6; i <= 1; i++) L.set(x + 2 - Math.round(Math.sqrt(Math.max(0, 1 - ((i + 2.5) / 4) ** 2)) * 3), y + i, GOLD);
+    L.line(x + 2, y - 6, x + 2, y + 1, '#ffffff'); L.line(x - 3, y - 2, x + 5, y - 2, '#9c6a3c'); heartAt(L, x + 6, y - 3.5, 1.4, '#ff5c8a'); L.px([[x - 3, y - 3], [x - 3, y - 1]], '#ffb3cc');
+  },
+});
+const MEYES = {
+  w_m_filmglass: (out, st) => {   // 필름 안경: 네모난 검은 테 + 하늘색 렌즈 + 위쪽 필름 구멍
+    const [ey, eh, lx, rx] = st.eye, t = ey - 1 + OY, h = eh + 2, X = (x) => x + OX;
+    for (const ex of [lx, rx]) { const x0 = X(ex - 1); out.rect(x0 - 1, t - 1, 6, h + 2, '#2b2b2b').rect(x0, t, 4, h, '#9fd3ff').set(x0, t, '#ffffff'); out.px([[x0, t - 1], [x0 + 2, t - 1]], '#ffffff'); }
+    out.rect(X(lx + 4), t, Math.max(1, rx - lx - 5), 1, '#2b2b2b');
+  },
+};
+function wingPair(L, cx, ny, wx, draw) { for (const d of [-1, 1]) draw(d, cx + d * wx); }
+Object.assign(MBACK, {
+  w_m_letterwings: (L, st, back, base) => {   // 편지 날개: 하트 봉인 편지 두 장씩
+    const sp = rowSpan(base, st.neck) ?? [10, 22], cx = 16 + OX, ny = st.neck + OY, wx = back ? 4 : (sp[1] - sp[0]) / 2 + 3;
+    wingPair(L, cx, ny, wx, (d, x) => { for (const [dx, dy] of [[0, -3], [d * 2, 2]]) { const x0 = Math.round(x + dx - 3), y0 = ny + dy - 2; L.rect(x0, y0, 7, 5, '#ffffff').line(x0, y0, x0 + 3, y0 + 2, '#e3dcd4').line(x0 + 6, y0, x0 + 3, y0 + 2, '#e3dcd4').set(x0 + 3, y0 + 3, '#ff5c8a'); } });
+  },
+  w_m_polaroid: (L, st, back, base) => {   // 폴라로이드 날개: 사진 세 장이 부채꼴로
+    const sp = rowSpan(base, st.neck) ?? [10, 22], cx = 16 + OX, ny = st.neck + OY, wx = back ? 4 : (sp[1] - sp[0]) / 2 + 3, PH = ['#7fc8f8', '#ffb3cc', '#a6e08f'];
+    wingPair(L, cx, ny, wx, (d, x) => [[-5, 0], [-1, 2], [3, 1]].forEach(([dy, dx], i) => { const x0 = Math.round(x + d * dx - 2.5), y0 = ny + dy - 2; L.rect(x0, y0, 6, 6, '#ffffff').rect(x0 + 1, y0 + 1, 4, 3, PH[i]).set(x0 + 1, y0 + 1, '#ffffff'); }));
+  },
+  w_m_heartwings: (L, st, back, base) => {   // 하트 날개
+    const sp = rowSpan(base, st.neck) ?? [10, 22], cx = 16 + OX, ny = st.neck + OY, wx = back ? 4.5 : (sp[1] - sp[0]) / 2 + 3.5;
+    wingPair(L, cx, ny, wx, (d, x) => { heartAt(L, x, ny - 7, 4.4, '#ff6b9d'); heartAt(L, x + d * 1.5, ny + 1, 2.8, '#ffb3cc'); L.set(Math.round(x - d), ny - 5, '#ffffff'); });
+    L.only('#ff6b9d', (x, y) => (x + y) % 5 === 0, '#ff8fb8');
+  },
+  w_m_constellation: (L, st, back, base) => {   // 별자리 망토: 남색 밤하늘 + 이어진 별
+    const { cx, ny } = capeAt(L, st, back, base, '#1f2a5c', 1);
+    recolor(L, '#1f2a5c', (x, y) => ((x * 7 + y * 3) % 19 === 0 ? '#ffe680' : (x * 3 + y * 5) % 23 === 0 ? '#ffffff' : undefined));
+    if (back) { const pts = [[cx - 3, ny + 3], [cx + 1, ny + 5], [cx - 1, ny + 9], [cx + 4, ny + 11]]; pts.slice(1).forEach((p, i) => L.line(pts[i][0], pts[i][1], p[0], p[1], '#5b6bc9')); pts.forEach(([x, y]) => starAt(L, x, y, 1, '#ffe680', '#ffffff')); L.rect(cx - 3, ny, 7, 1, '#c9cfe0'); }
+  },
+  w_m_aurora: (L, st, back, base) => {   // 추억의 오로라: 넓게 펄럭이는 오로라 빛 망토 + 별
+    const { cx, ny, footY } = capeAt(L, st, back, base, '#4fd1b0', 2);
+    const AU = ['#4fd1b0', '#5ec8e8', '#7f9cf5', '#b28dff', '#f59ad0'];
+    recolor(L, '#4fd1b0', (x, y) => ((x * 5 + y * 3) % 17 === 0 ? '#ffffff' : AU[Math.min(4, Math.floor(((y - ny) / Math.max(1, footY - ny)) * 5 + Math.sin(x * 0.7) * 0.6 + 0.3))]));
+    if (!back) for (const [dx, dy] of [[-12, -3], [12, -5], [-13, 6], [13, 4]]) starAt(L, cx + dx, ny + dy, 1, '#fff6c8', '#ffffff');
+    else L.rect(cx - 3, ny, 7, 1, '#ffffff');
+  },
+});
 const okey = (o) => ['head', 'eyes', 'face', 'top', 'bottom', 'suit', 'shoes', 'hand', 'back'].map((p) => o?.[p] ?? '').join(',');
 export const hasOutfit = (o) => !!o && Object.values(o).some(Boolean);
 // 옷 입은 그림(40×40). frame = null이면 서 있는 그림, 0~3이면 걷기 프레임. 옷이 없으면 null(부르는 쪽이 원래 그림을 쓴다).
@@ -1540,7 +1623,7 @@ function acc(s, p, cx, top, eyes) {
   }
   if (m.eyes === 'w_sunglass' || m.eyes === 'w_heartglass') s.px(eyes.map(([x, y]) => [x, y]), m.eyes === 'w_sunglass' ? '#1e1e24' : '#ff5c8a');
 }
-export const WEAR_ART_IDS = new Set([...Object.keys(HATS), ...Object.keys(WIG), ...Object.keys(CLOTH), ...Object.keys(SHOES), ...Object.keys(HAND), 'w_sunglass', 'w_heartglass', 'w_roundglass', 'w_rainbow_glass', 'w_pacifier', 'w_wings', 'w_cape', 'w_rainbow_cape', ...Object.keys(MBACK)]);   // economy-test: 상점의 옷마다 그림이 있는지
+export const WEAR_ART_IDS = new Set([...Object.keys(HATS), ...Object.keys(WIG), ...Object.keys(CLOTH), ...Object.keys(SHOES), ...Object.keys(HAND), 'w_sunglass', 'w_heartglass', 'w_roundglass', 'w_rainbow_glass', 'w_pacifier', 'w_wings', 'w_cape', 'w_rainbow_cape', ...Object.keys(MBACK), ...Object.keys(MEYES)]);   // economy-test: 상점의 옷마다 그림이 있는지
 
 // 오락실 게임 그림(2026-12-08, components/ArcadeDialog.jsx): 해바라기씨·황금씨·돌·하트·해바라기
 export const gameSprite = (kind) => toUrl(`game:${kind}`, () => {

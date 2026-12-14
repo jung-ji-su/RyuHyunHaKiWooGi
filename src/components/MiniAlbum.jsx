@@ -1,3 +1,4 @@
+import { askRecount } from '../lib/missionStat';
 import { useEffect, useRef, useState } from 'react';
 import { Box, Dialog, InputBase, Typography } from '@mui/material';
 import { addDoc, arrayRemove, arrayUnion, collection, deleteDoc, doc, limit, onSnapshot, orderBy, query, serverTimestamp, updateDoc } from 'firebase/firestore';
@@ -66,12 +67,12 @@ export default function MiniAlbum({ db, storage, me, owner, visiting }) {
     }
     setBusy(false);
     setMsg(ok === list.length ? `사진 ${ok}장을 올렸어요` : `${list.length}장 중 ${ok}장만 올렸어요`);
-    if (ok) addPhoto({ folderName: selName });
+    if (ok) { addPhoto({ folderName: selName }); askRecount(); }   // 사진 미션
   };
   const fromPool = async (url) => {
     setPick(false);
     if (!httpsOk(url)) return;
-    try { await addDoc(collection(db, 'minihome', owner, 'photos'), { url, folder: sel, caption: '', by: me, createdAt: serverTimestamp(), comments: [] }); setMsg('추억 사진을 담았어요'); addPhoto({ folderName: selName }); }
+    try { await addDoc(collection(db, 'minihome', owner, 'photos'), { url, folder: sel, caption: '', by: me, createdAt: serverTimestamp(), comments: [] }); setMsg('추억 사진을 담았어요'); askRecount(); addPhoto({ folderName: selName }); }
     catch (e) { console.error('사진 담기 오류:', e); setMsg('담지 못했어요'); }
   };
 
