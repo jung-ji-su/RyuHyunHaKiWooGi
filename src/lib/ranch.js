@@ -23,12 +23,14 @@ export const animalOf = (id) => ANIMALS.find((a) => a.id === id) ?? null;
 export const RANCH = { pens: 6, cols: 3, bagN: 5, bagPrice: 10, feedMax: 99, starve: 3, hire: [60, 130, 200, 280], perHand: 3, wage: 3, maxScan: 30 };
 // 건물(농장 4단계, 1.0.264): 닭장 = 닭·오리, 외양간 = 돼지·양·염소·소를 몇 마리까지 키우나. Lv1 → 3마리, 올리려면 목장 레벨 + 코인.
 // 이미 키우는 동물은 그대로 두고 새로 사기만 막는다. 저장 ranch.coop·ranch.barn(1~3, 없으면 1)
+// bonus(2026-12-14): 그 건물 동물의 생산물이 bonus 번째마다 하나 더(Lv2 = 3번에 한 번, Lv3 = 2번에 한 번)
 export const BUILDINGS = {
-  coop: { name: '닭장', emoji: '🐔', steps: [{ cap: 3 }, { cap: 6, price: 200, lv: 2 }, { cap: 9, price: 450, lv: 4 }] },
-  barn: { name: '외양간', emoji: '🐄', steps: [{ cap: 3 }, { cap: 6, price: 300, lv: 3 }, { cap: 9, price: 650, lv: 5 }] },
+  coop: { name: '닭장', emoji: '🐔', steps: [{ cap: 3 }, { cap: 6, price: 200, lv: 2, bonus: 3 }, { cap: 9, price: 450, lv: 4, bonus: 2 }] },
+  barn: { name: '외양간', emoji: '🐄', steps: [{ cap: 3 }, { cap: 6, price: 300, lv: 3, bonus: 3 }, { cap: 9, price: 650, lv: 5, bonus: 2 }] },
 };
 export const houseOf = (id) => (id === 'chicken' || id === 'duck' ? 'coop' : 'barn');
 export const capOf = (r, b) => BUILDINGS[b].steps[r[b] - 1].cap;
+export const bonusOf = (r, id) => { const b = houseOf(id); return BUILDINGS[b].steps[r[b] - 1].bonus ?? 0; };
 export const countIn = (r, b) => r.pens.filter((a) => a && houseOf(a.id) === b).length;   // 묘비도 자리를 차지한다(묻어 주면 빈다)
 export const HERDER_LOOKS = ['', '새내기 목동', '밀짚모자 목동', '멜빵바지 목동', '척척 목동', '황금 목동'];
 
@@ -60,12 +62,15 @@ export const herderOfPen = (i) => Math.floor(i / RANCH.perHand);
 export const rCovered = (r, i) => herderOfPen(i) < r.hands.length;
 export const maxHerders = (r) => r.pens.length / RANCH.perHand;
 
-// 먹이기 공통: 밥 횟수 +1, 다 큰 동물이면 every 번에 한 번 생산물
-const eat = (a, d, inv, cap) => {
+// 먹이기 공통: 밥 횟수 +1, 다 큰 동물이면 every 번에 한 번 생산물(건물 bonus 번째마다 +1). pn = 들어간 개수
+const eat = (a, d, inv, cap, bonus = 0) => {
   const s = animalOf(a.id), adult = isAdult(a), na = { ...a, fed: d, n: a.n + 1 };
-  let prod = null;
-  if (adult && (a.n - s.grow) % s.every === 0 && (inv[s.prod] ?? 0) < cap) { inv[s.prod] = (inv[s.prod] ?? 0) + 1; prod = s.prod; }
-  return { na, prod, grew: !adult && isAdult(na) };
+  let prod = null, pn = 0;
+  if (adult && (a.n - s.grow) % s.every === 0 && (inv[s.prod] ?? 0) < cap) {
+    const k = (a.n - s.grow) / s.every + 1, want = bonus && k % bonus === 0 ? 2 : 1;
+    pn = Math.min(want, cap - (inv[s.prod] ?? 0)); inv[s.prod] = (inv[s.prod] ?? 0) + pn; prod = s.prod;
+  }
+  return { na, prod, pn, grew: !adult && isAdult(na) };
 };
 // 먹이: 'feed'(사료) 또는 창고의 채소 id. 목동은 사료 먼저, 없으면 제일 싼 채소
 const cheapestVeg = (inv) => VEG_IDS.filter((id) => inv[id] > 0).sort((a, b) => sellOf(a) - sellOf(b))[0] ?? null;
@@ -97,10 +102,10 @@ export function planFeed(u, i, food, today) {
   let feed = r.feed; const inv = { ...f.inv };
   if (food === 'feed') { if (feed < 1) return { ok: false, error: 'nofood' }; feed--; }
   else { if (!VEG_IDS.includes(food) || !(inv[food] > 0)) return { ok: false, error: 'nofood' }; inv[food]--; if (!inv[food]) delete inv[food]; }
-  const { na, prod, grew } = eat(a, today, inv, invCap(f));
+  const { na, prod, pn, grew } = eat(a, today, inv, invCap(f), bonusOf(r, a.id));
   const pens = [...r.pens]; pens[i] = na;
   const got = grew ? { ...r.got, [a.id]: (r.got[a.id] ?? 0) + 1 } : r.got;
-  return { ok: true, prod, grew, first: grew && !r.got[a.id], animal: na, ranch: { ...r, pens, feed, xp: r.xp + 1, got }, inv };
+  return { ok: true, prod, pn, grew, first: grew && !r.got[a.id], animal: na, ranch: { ...r, pens, feed, xp: r.xp + 1, got }, inv };
 }
 export function planButcher(u, i, today) {
   const r = ranchOf(u), f = farmOf(u), a = r.pens[i];
@@ -127,10 +132,11 @@ export function planHireHerder(u, today = '') {
   return { ok: true, price, ranch: { ...r, hands: [...r.hands, { days: 0, from: DAY.test(today) ? today : '' }] } };
 }
 // 목동 정산: 하루씩 — 맡은 우리의 산(굶어 죽지 않은) 동물 중 그날 아직 안 먹은 동물에게 밥. 밥이 하나라도 들어간 날만 일당.
+// 밥 = 사료 → (사료가 없으면) 코인으로 사료 한 봉지 사기 → (코인도 모자라면) 창고의 제일 싼 채소. bought = 산 봉지 수
 export function planTendRanch(u, today) {
   const r = ranchOf(u), f = farmOf(u);
   if (!DAY.test(today) || !r.hands.length) return { ok: false, error: 'none' };
-  let coins = Number(u?.coins) || 0, feed = r.feed, wage = 0, meals = 0, prods = 0, worked = 0, hungry = 0;
+  let coins = Number(u?.coins) || 0, feed = r.feed, wage = 0, meals = 0, prods = 0, worked = 0, hungry = 0, bought = 0;
   const pens = r.pens.map((a) => (a ? { ...a } : null)), hands = r.hands.map((h) => ({ ...h })), inv = { ...f.inv }, broke = new Set(), got = { ...r.got }, cap = invCap(f);
   const start = addDays(today, -(RANCH.maxScan - 1));
   for (let k = 0; k < RANCH.maxScan; k++) {
@@ -144,20 +150,21 @@ export function planTendRanch(u, today) {
         mine.push(i);
       }
       if (!mine.length) return;
-      if (feed < 1 && !cheapestVeg(inv)) { hungry++; return; }
       const fresh = h.paid !== d;
       if (fresh && coins < RANCH.wage) { broke.add(hi); return; }
+      if (feed < 1 && coins - (fresh ? RANCH.wage : 0) < RANCH.bagPrice && !cheapestVeg(inv)) { hungry++; return; }
       if (fresh) { coins -= RANCH.wage; wage += RANCH.wage; h.paid = d; h.days++; }
       worked++;
       for (const i of mine) {
+        if (feed < 1 && coins >= RANCH.bagPrice) { coins -= RANCH.bagPrice; feed += RANCH.bagN; bought++; }
         if (feed > 0) feed--;
         else { const v = cheapestVeg(inv); if (!v) { hungry++; break; } inv[v]--; if (!inv[v]) delete inv[v]; }
-        const e = eat(pens[i], d, inv, cap); pens[i] = e.na; meals++; if (e.prod) prods++; if (e.grew) got[e.na.id] = (got[e.na.id] ?? 0) + 1;
+        const e = eat(pens[i], d, inv, cap, bonusOf(r, pens[i].id)); pens[i] = e.na; meals++; prods += e.pn; if (e.grew) got[e.na.id] = (got[e.na.id] ?? 0) + 1;
       }
     });
   }
   if (!worked && !broke.size) return { ok: false, error: 'idle', hungry };
-  return { ok: true, pens, hands, feed, inv, wage, meals, prods, hungry, broke: broke.size > 0, worked, xp: r.xp + meals, got };
+  return { ok: true, pens, hands, feed, inv, wage, meals, prods, hungry, broke: broke.size > 0, worked, xp: r.xp + meals, got, bought, feedCost: bought * RANCH.bagPrice };
 }
 // 땅 넓히기(우리 한 줄 3칸) · 건물 올리기
 export function planLandRanch(u) {
@@ -180,7 +187,7 @@ const run = (db, docRef, me, plan, write) => runTransaction(db, async (tx) => {
   const u = await readUser(tx, docRef, me), p = plan(u);
   if (!p.ok) return p;
   tx.update(docRef, write(p));
-  return { ...p, coins: (Number(u?.coins) || 0) - (p.price ?? 0) - (p.wage ?? 0) };
+  return { ...p, coins: (Number(u?.coins) || 0) - (p.price ?? 0) - (p.wage ?? 0) - (p.feedCost ?? 0) };
 });
 const R = (me, p) => ({ [`${me}.ranch`]: p.ranch });
 export const buyAnimal = (db, docRef, me, id, today) => run(db, docRef, me, (u) => planBuyAnimal(u, id, today), (p) => ({ ...R(me, p), [`${me}.coins`]: increment(-p.price) }));
@@ -190,7 +197,7 @@ export const butcherAnimal = (db, docRef, me, i, today) => run(db, docRef, me, (
 export const buryAnimal = (db, docRef, me, i, today) => run(db, docRef, me, (u) => planBury(u, i, today), (p) => R(me, p));
 export const hireHerder = (db, docRef, me, today) => run(db, docRef, me, (u) => planHireHerder(u, today), (p) => ({ ...R(me, p), [`${me}.coins`]: increment(-p.price) }));
 export const tendRanch = (db, docRef, me, today) => run(db, docRef, me, (u) => planTendRanch(u, today),
-  (p) => ({ [`${me}.ranch.pens`]: p.pens, [`${me}.ranch.hands`]: p.hands, [`${me}.ranch.feed`]: p.feed, [`${me}.ranch.xp`]: p.xp, [`${me}.ranch.got`]: p.got, [`${me}.farm.inv`]: p.inv, ...(p.wage ? { [`${me}.coins`]: increment(-p.wage) } : {}) }));
+  (p) => ({ [`${me}.ranch.pens`]: p.pens, [`${me}.ranch.hands`]: p.hands, [`${me}.ranch.feed`]: p.feed, [`${me}.ranch.xp`]: p.xp, [`${me}.ranch.got`]: p.got, [`${me}.farm.inv`]: p.inv, ...(p.wage + p.feedCost ? { [`${me}.coins`]: increment(-(p.wage + p.feedCost)) } : {}) }));
 export const buyRanchLand = (db, docRef, me) => run(db, docRef, me, (u) => planLandRanch(u), (p) => ({ ...R(me, p), [`${me}.coins`]: increment(-p.price) }));
 export const buildUp = (db, docRef, me, b) => run(db, docRef, me, (u) => planBuild(u, b), (p) => ({ [`${me}.ranch.${b}`]: p.ranch[b], [`${me}.coins`]: increment(-p.price) }));
 export { handLevel };

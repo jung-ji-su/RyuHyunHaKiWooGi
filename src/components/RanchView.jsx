@@ -93,7 +93,7 @@ export default function RanchView({ W, db, docRef, me, myData, farm, today, hams
       if (!r.ok) { if (r.hungry) later(() => say('🤠 목동이 줄 밥이 없었어요', 3600), 700); return; }
       apply({ ...ranchOf(myData), pens: r.pens, hands: r.hands, feed: r.feed, xp: r.xp }, r.inv, r.coins);
       const parts = [r.meals ? `밥 ${r.meals}번` : '', r.prods ? `생산물 ${r.prods}개` : ''].filter(Boolean).join(' · ');
-      later(() => say(r.worked ? `🤠 목동이 일했어요${parts ? ` — ${parts}` : ''} · 일당 -${r.wage}코인${r.hungry ? ' (밥이 모자란 날도 있었어요)' : ''}` : '🤠 코인이 모자라 목동이 쉬었어요', 3600), 700);
+      later(() => say(r.worked ? `🤠 목동이 일했어요${parts ? ` — ${parts}` : ''} · 일당 -${r.wage}코인${r.bought ? ` · 🌾 사료 ${r.bought}봉지 -${r.feedCost}코인` : ''}${r.hungry ? ' (밥이 모자란 날도 있었어요)' : ''}` : '🤠 코인이 모자라 목동이 쉬었어요', 3600), 700);
     }).catch((e) => console.error('목동 정산 오류:', e));
   }, []);   // eslint-disable-line react-hooks/exhaustive-deps -- 처음 한 번
 
@@ -159,9 +159,9 @@ export default function RanchView({ W, db, docRef, me, myData, farm, today, hams
           if (!r.ok) { fail(r.error === 'done' ? '오늘은 벌써 먹었어요' : r.error === 'nofood' ? '먹이가 없어요' : '밥을 주지 못했어요'); return; }
           apply(r.ranch, r.inv);
           const p = pen(i), g = r.prod && goodOf(r.prod);
-          if (g) { setPoof({ x: p.cx, y: p.top + p.h * 0.3, icon: r.prod, t: '+1' }); later(() => setPoof(null), 1200); }
+          if (g) { setPoof({ x: p.cx, y: p.top + p.h * 0.3, icon: r.prod, t: `+${r.pn}` }); later(() => setPoof(null), 1200); }
           setBubble(r.grew ? '다 컸다! 🎉' : g ? `${g.emoji} 득템!` : '잘 먹네 💕');
-          say(r.grew ? `🎉 ${animalOf(a.id).baby}가 다 자라 ${jo(animalOf(a.id).name, '이', '가')} 됐어요! 이제 ${goodOf(animalOf(a.id).prod).name}도 줘요` : g ? `${g.emoji} ${g.name} 1개가 창고에 들어갔어요` : `${animalOf(a.id).emoji} 배부르게 먹었어요 (${Math.min(r.animal.n, animalOf(a.id).grow)}/${animalOf(a.id).grow})`);
+          say(r.grew ? `🎉 ${animalOf(a.id).baby}가 다 자라 ${jo(animalOf(a.id).name, '이', '가')} 됐어요! 이제 ${goodOf(animalOf(a.id).prod).name}도 줘요` : g ? `${g.emoji} ${g.name} ${r.pn}개가 창고에 들어갔어요` : `${animalOf(a.id).emoji} 배부르게 먹었어요 (${Math.min(r.animal.n, animalOf(a.id).grow)}/${animalOf(a.id).grow})`);
           later(() => setBubble(null), 1100);
           rest(900);
         }, 1400);

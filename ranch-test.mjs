@@ -34,6 +34,7 @@ ck('아기는 도축 불가', planButcher({ ranch: { pens: [ani('cow')] } }, 0, 
 r = planButcher({ ranch: { pens: [ani('cow', { n: 5 })] }, farm: { inv: { beef: 1 } } }, 0, T); ck('소 도축 → 소고기 3, 칸 비움', r.ok && r.inv.beef === 4 && r.ranch.pens[0] === null);
 ck('죽은 동물은 도축 대신 묻기', planButcher({ ranch: { pens: [ani('cow', { n: 5 })] } }, 0, T3).error === 'dead' && planBury({ ranch: { pens: [ani('cow')] } }, 0, T3).ok && planBury({ ranch: { pens: [ani('cow')] } }, 0, T).error === 'alive');
 // 팔기(창고 공용)
+ck('달걀·오리알: 사료 한 끼(2)+목동 몫(1)보다 확실히 남고, 우유보다는 적게', sellOf('egg') - 2 - 1 >= 3 && sellOf('duck_egg') > sellOf('egg') && sellOf('duck_egg') < sellOf('milk'));
 ck('목장 물건도 창고에서 팔림(80%)', sellOf('beef') === Math.round(56 * 0.8) && planSell({ farm: { inv: { egg: 3 } } }, 'egg', 3, T).coin === 3 * sellOf('egg'));
 ck('창고 정리: 목장 물건 유지, 모르는 것 버림', farmOf({ farm: { inv: { milk: 2, junk: 3 } } }).inv.milk === 2 && !farmOf({ farm: { inv: { junk: 3 } } }).inv.junk);
 // 목동
@@ -44,9 +45,18 @@ let t = planTendRanch(u, T);
 ck('목동: 맡은 줄만 날마다 밥(사료 먼저, 그다음 제일 싼 채소), 달걀', t.ok && t.pens[0].fed === T && t.pens[0].n === 5 && t.feed === 1 && t.inv.carrot === 5 && t.inv.egg === 2 && t.pens[3].fed === D0, JSON.stringify(t));
 ck('목동 일당 하루 3 × 2일', t.wage === 6 && t.hands[0].days === 2);
 ck('같은 날 다시 열면 일 없음', planTendRanch({ ...u, coins: 94, ranch: { ...u.ranch, pens: t.pens, hands: t.hands, feed: t.feed }, farm: { inv: t.inv } }, T).error === 'idle');
-t = planTendRanch({ ...u, ranch: { ...u.ranch, feed: 0 } }, T); ck('사료 없으면 채소(당근)부터', t.ok && t.inv.carrot === 3 && t.inv.cabbage === 5);
-t = planTendRanch({ ...u, ranch: { ...u.ranch, feed: 0 }, farm: { inv: {} } }, T); ck('밥이 아예 없으면 못 주고 일당도 없음', !t.ok && t.hungry > 0);
+t = planTendRanch({ ...u, ranch: { ...u.ranch, feed: 0 } }, T); ck('사료 없으면 목동이 코인으로 한 봉지 사서 먹임(채소 그대로)', t.ok && t.bought === 1 && t.feed === 3 && t.feedCost === 10 && t.inv.carrot === 5 && t.wage === 6, JSON.stringify(t));
+t = planTendRanch({ ...u, coins: 8, ranch: { ...u.ranch, feed: 0 } }, T); ck('코인이 사료값보다 모자라면 채소(당근)부터', t.ok && !t.bought && t.inv.carrot === 3 && t.inv.cabbage === 5 && t.wage === 6, JSON.stringify(t));
+t = planTendRanch({ ...u, coins: 2, ranch: { ...u.ranch, feed: 0 } }, T); ck('일당도 모자라면 쉼(사료도 안 삼)', t.broke && !t.worked && !t.bought && !t.feedCost, JSON.stringify(t));
+t = planTendRanch({ ...u, coins: 12, ranch: { ...u.ranch, feed: 0 }, farm: { inv: {} } }, T); ck('밥도 없고 사료 살 코인도 없으면 못 주고 일당도 없음', !t.ok && t.hungry > 0, JSON.stringify(t));
 t = planTendRanch({ ...u, ranch: { ...u.ranch, pens: [ani('chicken', { at: addDays(T, -5), fed: addDays(T, -5) })] } }, T);
 ck('이미 굶어 죽은 동물에겐 목동도 밥을 못 줌', !t.ok);
+// 닭장·외양간 생산 보너스(Lv2 = 3번째마다, Lv3 = 2번째마다 하나 더)
+const eggs = (coop, days) => { let pens = [ani('chicken', { n: 3, fed: D0 })], inv = {}; for (let k = 0; k < days; k++) { const d = addDays(D0, k + 1), x = planFeed({ ranch: { pens, feed: 9, coop }, farm: { inv } }, 0, 'feed', d); pens = x.ranch.pens; inv = x.inv; } return inv.egg; };
+ck('닭장 Lv1 6일 = 달걀 6, Lv2 = 8, Lv3 = 9', eggs(1, 6) === 6 && eggs(2, 6) === 8 && eggs(3, 6) === 9, [eggs(1, 6), eggs(2, 6), eggs(3, 6)].join());
+r = planFeed({ ranch: { pens: [ani('chicken', { n: 4 })], feed: 1, coop: 3 }, farm: { inv: {} } }, 0, 'feed', T1); ck('보너스 날엔 pn 2', r.prod === 'egg' && r.pn === 2 && r.inv.egg === 2);
+r = planFeed({ ranch: { pens: [ani('chicken', { n: 4 })], feed: 1, coop: 3 }, farm: { inv: { egg: 98 } } }, 0, 'feed', T1); ck('창고 한도에서 멈춤(99)', r.pn === 1 && r.inv.egg === 99);
+r = planFeed({ ranch: { pens: [ani('cow', { n: 6 })], feed: 1, coop: 3 }, farm: { inv: {} } }, 0, 'feed', T1); ck('닭장은 소에게 영향 없음', r.pn === 1);
+r = planFeed({ ranch: { pens: [ani('cow', { n: 6 })], feed: 1, barn: 3 }, farm: { inv: {} } }, 0, 'feed', T1); ck('외양간 Lv3 소 2번째 우유 2', r.pn === 2);
 console.log(`\n${bad ? `${bad} FAIL` : 'ALL PASS'}`);
 process.exit(bad ? 1 : 0);

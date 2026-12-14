@@ -33,8 +33,9 @@ export const VEGGIES = [
 export const VEG_IDS = VEGGIES.map((v) => v.id);
 export const vegOf = (id) => VEGGIES.find((v) => v.id === id) ?? null;
 // 목장 생산물·고기(1.0.254) — 창고(farm.inv)에 채소와 같이 쌓인다. value = 재료 값(팔 때 80%)
+// sell = 팔 때 값을 따로 정한 것(2026-12-14: 달걀·오리알은 사료 한 끼 2코인보다 확실히 남게. 요리·배달 값은 value 그대로)
 export const GOODS = [
-  { id: 'egg', name: '달걀', emoji: '🥚', value: 5 }, { id: 'duck_egg', name: '오리알', emoji: '🥚', value: 6 },
+  { id: 'egg', name: '달걀', emoji: '🥚', value: 5, sell: 6 }, { id: 'duck_egg', name: '오리알', emoji: '🥚', value: 6, sell: 7 },
   { id: 'milk', name: '우유', emoji: '🥛', value: 10 }, { id: 'goat_milk', name: '산양유', emoji: '🍼', value: 8 },
   { id: 'wool', name: '양털', emoji: '🧶', value: 12 }, { id: 'truffle', name: '송로버섯', emoji: '🍄', value: 22 },
   { id: 'chicken_meat', name: '닭고기', emoji: '🍗', value: 36, meat: true }, { id: 'duck_meat', name: '오리고기', emoji: '🍗', value: 42, meat: true },
@@ -46,7 +47,7 @@ export const INV_IDS = [...VEG_IDS, ...GOODS.map((g) => g.id)];
 export const itemOf = (id) => vegOf(id) ?? goodOf(id);
 // 재료 값(요리 3단계에도 쓴다) = (씨앗값 + 물 횟수 × 3) ÷ 수확 개수(목장 물건은 정해진 값). 팔 때는 그 80%
 export const valueOf = (id) => { const v = vegOf(id); if (v) return Math.max(1, Math.round((basePrice(v) + v.need * 3) / v.yield)); return goodOf(id)?.value ?? 0; };
-export const sellOf = (id) => Math.max(1, Math.round(valueOf(id) * 0.8));
+export const sellOf = (id) => goodOf(id)?.sell ?? Math.max(1, Math.round(valueOf(id) * 0.8));
 export const FARM = { plots: 9, cols: 3, seedMax: 30, dryDays: 2, deadDays: 4, pestDead: 3, perHand: 3, wage: 3, sellCap: 80, maxScan: 30 };
 export const HIRE = [0, 50, 120, 200, 300];   // n번째 농부 고용비(4·5번은 땅을 넓혀 4·5줄이 생겼을 때)
 // 땅 넓히기·창고(농장 4단계, 1.0.264) — 한 번에 한 줄(3칸)씩. 값은 일부러 비싸게(농장 수입이 이미 기존 경제보다 커서).
