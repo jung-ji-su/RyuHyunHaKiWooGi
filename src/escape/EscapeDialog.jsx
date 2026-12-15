@@ -255,11 +255,16 @@ export default function EscapeDialog({ open, onClose, theme, initial, owner = '�
         {/* 확대 화면 */}
         {zoom && (
           <Box sx={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 'calc(78px + env(safe-area-inset-bottom))', zIndex: 15, bgcolor: '#030202', backgroundImage: 'radial-gradient(ellipse at 50% 45%, rgba(70,40,28,.35) 0%, rgba(20,10,8,.2) 45%, #000 85%), repeating-linear-gradient(17deg, rgba(255,255,255,.018) 0 2px, transparent 2px 5px)', display: 'flex', flexDirection: 'column', pt: 'calc(env(safe-area-inset-top) + 4px)', animation: reduce ? undefined : 'escFade .18s ease-out' }}>
-            <Box sx={{ display: 'flex', justifyContent: 'flex-end', px: '8px', height: 48, flexShrink: 0 }}>
-              <Box component="button" type="button" onClick={() => setZoom(null)} aria-label="닫기" sx={{ width: 48, height: 48, border: 'none', bgcolor: 'transparent', color: T.text, fontSize: '1.5rem', cursor: 'pointer' }}>✕</Box>
-            </Box>
+            <Box sx={{ height: 12, flexShrink: 0 }} />
             <Box key={`${zoom.obj ?? zoom.item}`} sx={{ flex: 1, minHeight: 0, overflowY: 'auto', px: '16px', pb: '18px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
               {Zoom ? <Zoom api={api} /> : zoom.item ? <theme.ItemView api={api} id={zoom.item} /> : null}
+            </Box>
+            {/* 뒤로(닫기): 왼쪽 아래, 엄지가 닿는 자리에 크게(2026-12-16 사용자 요청) */}
+            <Box sx={{ position: 'relative', zIndex: 1, display: 'flex', px: '14px', pb: '12px', flexShrink: 0 }}>
+              <Box component="button" type="button" onClick={() => setZoom(null)} aria-label="뒤로"
+                sx={{ display: 'flex', alignItems: 'center', gap: '8px', height: 56, minWidth: 128, px: '20px', borderRadius: '28px', border: '2px solid #4a3530', bgcolor: 'rgba(30,18,16,.92)', color: T.text, fontWeight: 700, fontSize: '1.1rem', cursor: 'pointer', boxShadow: '0 4px 0 rgba(0,0,0,.5)', WebkitTapHighlightColor: 'transparent', '&:active': { transform: 'translateY(2px)', boxShadow: '0 2px 0 rgba(0,0,0,.5)' } }}>
+                <Box component="span" aria-hidden="true" sx={{ fontSize: '1.3rem', lineHeight: 1 }}>◀</Box>뒤로
+              </Box>
             </Box>
             <Box aria-hidden="true" sx={{ position: 'absolute', inset: 0, pointerEvents: 'none', boxShadow: 'inset 0 0 90px 30px rgba(0,0,0,.85)', background: 'linear-gradient(180deg, rgba(0,0,0,.35), transparent 22%, transparent 78%, rgba(30,0,0,.4))' }} />
           </Box>
