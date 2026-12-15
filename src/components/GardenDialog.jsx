@@ -3,7 +3,7 @@
 // 정원 손님(나비·꿀벌·달팽이, 식인괴물꽃이 가끔 꿀꺽) · 요정(둘이 같은 날 물 주면 가끔) · 허수아비(계절 모자)·팻말·바람개비 · 상대가 해 준 일 팝업.
 // 규칙·저장은 lib/garden.js(트랜잭션), 그림은 lib/plantSprites.js(→ plantArt.js).
 // 위치는 left/top px(transform으로 옮기지 않는다 — iPhone 순간이동 전례). 흔들기·통통·회전은 그림 안쪽 장식 transform만. 움직임 줄이기면 걷기·흔들기·손님 없음.
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Box, Typography, Dialog } from '@mui/material';
 import {
   SEEDS, GARDEN, MUTS, GUESTS, WEATHER, seedOf, gardenOf, stageOf, isDry, isDead, pestOf, hpOf, scareOf, wateredBy, waterersToday, harvestCoinOf, potId,
@@ -53,6 +53,71 @@ const FALL = { christmas: '❄', spring: '🌸', valentine: '💗', whiteday: '�
 const RAINBOW = ['#ff5a5a', '#ff9f3a', '#ffd23f', '#5cc85c', '#4fa3ff', '#a06cff'];
 const pick1 = (a) => a[Math.floor(Math.random() * a.length)];
 
+// 날개 퍼덕·하트꽃 반짝·바나몬 꿈틀·벌레 꿈틀·정원사 걸음 공용 박자(220ms). 예전엔 정원 화면 state라 박자마다 화면 전체를 다시 그려서
+// 햄찌가 걸을 때 프레임이 끊겼다(2026-12-15) → 바뀌는 그림(TickImg)만 구독해서 다시 그린다.
+const tickStore = (() => {
+  let t = 0, id = 0;
+  const subs = new Set();
+  return {
+    get: () => t,
+    sub: (fn) => {
+      subs.add(fn);
+      if (!id) id = setInterval(() => { if (document.hidden) return; t += 1; subs.forEach((f) => f()); }, 220);
+      return () => { subs.delete(fn); if (!subs.size) { clearInterval(id); id = 0; } };
+    },
+  };
+})();
+const noSub = () => () => {};
+const zero = () => 0;
+const useTick = (reduce) => useSyncExternalStore(reduce ? noSub : tickStore.sub, reduce ? zero : tickStore.get);
+// src(t) = 박자 t일 때의 그림 주소
+function TickImg({ src, reduce, ...rest }) { const t = useTick(reduce); return <Box component="img" src={src(t)} alt="" {...rest} />; }
+
+// 정원사들(분홍 두건·꽃모자·초록 앞치마) — 걸음마다 바뀌는 위치를 여기서만 다시 그린다(정원 전체를 다시 그리지 않게)
+function GardenHelpers({ active, W, field, hands, jobsOf, fs, reduce }) {
+  const helpers = useFieldHelpers({ active, W, n: hands.length, field, reduce, jobsOf });
+  const [tip, setTip] = useState(null), tipT = useRef(0);
+  useEffect(() => () => clearTimeout(tipT.current), []);
+  if (!active) return null;
+  return helpers.map((h, k) => {
+    const lv = handLevel(hands[k]), moving = h.mode === 'walk' || h.mode === 'water';
+    return (
+      <Box key={k} component="button" type="button" data-gardener={k} onClick={() => { setTip(k); clearTimeout(tipT.current); tipT.current = setTimeout(() => setTip(null), 2600); }} aria-label={`${k + 1}번 정원사`}
+        sx={{ position: 'absolute', width: fs, height: fs * 0.85, p: 0, border: 'none', bgcolor: 'transparent', cursor: 'pointer', WebkitTapHighlightColor: 'transparent' }}
+        style={{ left: h.x - fs / 2, top: h.y - fs * 0.85, transition: `left ${h.dur}ms linear, top ${h.dur}ms linear`, zIndex: Math.round(h.y) + 1 }}>
+        <TickImg reduce={reduce || !moving} src={(t) => farmerSprite(lv, h.mode === 'walk' ? 'walk' : h.mode === 'water' ? 'water' : 'idle', moving ? t : 0, false, true)} sx={{ ...PIX, width: '100%', height: '100%', transform: h.flip ? 'scaleX(-1)' : 'none' }} />
+        {tip === k && <Box component="span" sx={{ position: 'absolute', left: '50%', bottom: '100%', translate: '-50% 0', whiteSpace: 'nowrap', px: '7px', py: '2px', borderRadius: '9px', bgcolor: '#fff', border: '2px solid #3a2618', fontFamily: jua, fontSize: '0.72rem', color: '#3a2618' }}>Lv{lv} {GARDENER_LOOKS[lv]}</Box>}
+        {h.mode === 'water' && !reduce && <Box component="span" aria-hidden="true" sx={{ position: 'absolute', right: h.flip ? 'auto' : -4, left: h.flip ? -4 : 'auto', top: 0, fontSize: '0.7rem', animation: 'gdFloat 1.2s ease-out infinite' }}>💧</Box>}
+      </Box>
+    );
+  });
+}
+
+// 햄찌 — 걷기 그림 프레임(140ms)은 여기서만 다시 그린다(정원 전체를 다시 그리지 않게)
+const GardenHam = memo(function GardenHam({ hamster, ham, hs, hamDur, hamFlip, hamFx, walking, pose, hamDir, can, bubble, reduce }) {
+  const frame = useActFrame(walking, pose, reduce);
+  const hamUrl = hamster(walking ? frame % 4 : pose ? frame : null, pose ?? (walking ? walkPoseOf(hamDir) : null), walking && walkBackOf(hamDir));   // 걷는 방향대로 옆·대각선·뒷모습
+  if (!hamUrl) return null;
+  return (
+    <Box data-garden-ham sx={{ position: 'absolute', left: 0, top: 0, width: hs, height: hs, willChange: 'transform', pointerEvents: 'none' }} style={{ transform: `translate3d(${ham.x - hs / 2}px, ${ham.y - hs}px, 0)`, transition: `transform ${hamDur}ms linear`, zIndex: Math.round(ham.y) + 1 }}>
+      <Box sx={{ width: '100%', height: '100%', animation: (hamFx === 'hop' || hamFx === 'scare') && !reduce ? 'gdHop .45s ease-out 2' : hamFx === 'bob' && !reduce ? 'gdBob .3s ease-in-out infinite' : 'none' }}>
+        <Box component="img" src={hamUrl} alt="" sx={{ ...PIX, width: '100%', height: '100%', transform: hamFlip ? 'scaleX(-1)' : 'none' }} />
+      </Box>
+      {can && (
+        <Box sx={{ position: 'absolute', top: hs * 0.32, [hamFlip ? 'right' : 'left']: hs * 0.62, width: hs * 0.6, height: hs * 0.4, scale: hamFlip ? '-1 1' : 'none' }}>
+          <Box sx={{ width: '100%', height: '100%', transformOrigin: '20% 70%', animation: reduce ? 'none' : 'gdTilt .9s ease-in-out infinite' }}><Box component="img" src={canSprite()} alt="" sx={{ ...PIX, width: '100%', height: '100%' }} /></Box>
+          {!reduce && [0, 1, 2, 3].map((k) => (
+            <Box key={k} sx={{ position: 'absolute', top: hs * 0.1, right: -hs * 0.06 - k * 3, width: 4, height: 6, borderRadius: '50% 50% 50% 50% / 60% 60% 40% 40%', bgcolor: '#5aa9f0', animation: `gdDrop .5s linear ${k * 0.12}s infinite` }} />
+          ))}
+        </Box>
+      )}
+      {bubble && (
+        <Box sx={{ position: 'absolute', left: '50%', bottom: hs + 2, translate: '-50% 0', whiteSpace: 'nowrap', px: '8px', py: '2px', borderRadius: '10px', bgcolor: '#fff', border: '2px solid #3a2618', fontFamily: jua, fontSize: '0.8rem', color: '#3a2618' }}>{bubble}</Box>
+      )}
+    </Box>
+  );
+});
+
 export default function GardenDialog({ open, onClose, db, docRef, me, otherName, myData, loadOther, today, hamster, onPatch, onCoin, onOpenShop, onPath = null }) {
   const reduce = reduceMotion();
   const [view, setView] = useState('mine');
@@ -65,8 +130,8 @@ export default function GardenDialog({ open, onClose, db, docRef, me, otherName,
   const [action, setAction] = useState(null), [chomp, setChomp] = useState({}), [poof, setPoof] = useState(null);
   const [busy, setBusy] = useState(false), [toast, setToast] = useState(null), [picker, setPicker] = useState(null), [popup, setPopup] = useState(null);
   const [confirmBuy, buyAsk] = useBuyConfirm(Number(myData?.coins) || 0);
-  const [guests, setGuests] = useState([]), [fairy, setFairy] = useState(null), [tick, setTick] = useState(0), [season] = useState(() => seasonIdOf());
-  const [helperTip, setHelperTip] = useState(null), tended = useRef(false);
+  const [guests, setGuests] = useState([]), [fairy, setFairy] = useState(null), [season] = useState(() => seasonIdOf());
+  const tended = useRef(false);
   const [dig, setDig] = useState(false), [fresh, setFresh] = useState(null);   // 땅 파는 중 · 새로 생긴 칸 시작 번호
   const timers = useRef([]), busyRef = useRef(false), gidRef = useRef(0), plotsRef = useRef([]), hamRef = useRef(null);
   const garden = view === 'mine' ? mine : other ?? gardenOf(null);
@@ -83,8 +148,6 @@ export default function GardenDialog({ open, onClose, db, docRef, me, otherName,
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
   useEffect(() => { const el = boxEl; if (!el) return undefined; const set = () => setW(Math.round(el.clientWidth)); set(); const ro = new ResizeObserver(set); ro.observe(el); return () => ro.disconnect(); }, [boxEl]);
   useEffect(() => { if (W && !busyRef.current) { setHamDur(0); setHam(home); } }, [W, home]);   // eslint-disable-line react-hooks/set-state-in-effect -- 크기를 안 뒤에 햄찌 자리를 잡는다
-  // 날개 퍼덕·하트꽃 반짝·바나몬 꿈틀·벌레 꿈틀 공용 박자
-  useEffect(() => { if (reduce) return undefined; const id = setInterval(() => { if (!document.hidden) setTick((t) => t + 1); }, 220); return () => clearInterval(id); }, [reduce]);
 
   const say = (t, ms = 2800) => { setToast(t); later(() => setToast(null), ms); };
   const patchMine = (ng, extra = {}) => { setMine(ng); onPatch?.({ garden: ng, ...extra }); };
@@ -169,8 +232,7 @@ export default function GardenDialog({ open, onClose, db, docRef, me, otherName,
       later(() => say(r.worked ? `🧑‍🌾 정원사가 일했어요${parts ? ` — ${parts}` : ''} · 일당 -${r.wage}코인${r.broke ? ' (코인이 모자라 쉰 날도 있어요)' : ''}` : '🧑‍🌾 코인이 모자라 정원사가 쉬었어요', 3600), 900);
     }).catch((e) => console.error('정원사 정산 오류:', e));
   }, []);   // eslint-disable-line react-hooks/exhaustive-deps -- 처음 열 때 한 번
-  const helpers = useFieldHelpers({ active: view === 'mine', W, n: mine.hands.length, field, reduce,
-    jobsOf: (h) => mine.plots.map((p, i) => (p && gCovered(mine, i) && Math.floor(i / GARDENER.perHand) === h && stageOf(p) < 3 && !isDead(p, today, scareOf(mine)) ? i : -1)).filter((i) => i >= 0) });
+  const jobsOf = (h) => mine.plots.map((p, i) => (p && gCovered(mine, i) && Math.floor(i / GARDENER.perHand) === h && stageOf(p) < 3 && !isDead(p, today, scareOf(mine)) ? i : -1)).filter((i) => i >= 0);
   const hire = async () => {
     if (busyRef.current) return;
     busyRef.current = true; setBusy(true);
@@ -393,8 +455,6 @@ export default function GardenDialog({ open, onClose, db, docRef, me, otherName,
 
   // 일하는 몸짓(2026-12-09): 심기 = 괭이질 · 물 = 붓기 · 벌레·잡초 = 덮치기 · 뽑기 = 잡아당기기 · 수확 = 번쩍 들기 · 식인꽃 = 깜짝
   const pose = walking ? null : hamFx === 'scare' ? 'surprise' : action?.kind === 'catch' ? 'pounce' : action?.kind === 'pull' ? 'tug' : can || action?.kind === 'water' ? 'pour' : hamFx === 'hop' ? 'hold' : hamFx === 'bob' ? 'hoe' : null;
-  const frame = useActFrame(walking, pose, reduce);
-  const hamUrl = hamster ? hamster(walking ? frame % 4 : pose ? frame : null, pose ?? (walking ? walkPoseOf(hamDir) : null), walking && walkBackOf(hamDir)) : null;   // 걷는 방향대로 옆·대각선·뒷모습
   const seedsHave = SEEDS.filter((s) => mine.seeds[s.id] > 0);
   const hp = picker?.type === 'harvest' ? garden.plots[picker.i] : null, hs2 = hp && seedOf(hp.seed);
   const hat = HATS[season] ?? 'straw', fall = FALL[season], decoY = W * 0.27;
@@ -467,7 +527,7 @@ export default function GardenDialog({ open, onClose, db, docRef, me, otherName,
                 const { cx, cy } = spot(i), st = stageOf(p), pest = pestOf(p, today, scare), dead = isDead(p, today, scare), life = hpOf(p, today, scare);
                 const dry = isDry(p, today) || (!!pest && pest.age >= 1), gold = p?.mut === 'gold' && st === 3 && !dead, giant = p?.mut === 'giant' && st === 3;
                 const act = action?.i === i ? action.kind : null, k = giant ? 1.35 : 1, w = Math.round(pw * k), h = Math.round(ph * k);
-                const fr = p?.seed === 'monster' && st === 3 ? (chomp[i] ?? 0) : Math.floor(tick / 3) % 2;
+                const frOf = (t) => (p?.seed === 'monster' && st === 3 ? (chomp[i] ?? 0) : Math.floor(t / 3) % 2), ticks = st === 3 && (p?.seed === 'heartbloom' || p?.seed === 'bananamon');
                 const anim = reduce ? 'none' : act === 'water' ? (p?.seed === 'monster' && st >= 2 ? 'gdWiggle .18s 6' : 'gdWiggle .5s 2') : act === 'plant' || act === 'fairy' ? 'gdPop .45s ease-out' : act === 'catch' ? 'gdWiggle .25s 3' : act === 'pull' ? 'gdWiggle .2s 5' : dead ? 'none' : pest ? 'gdDie 1.4s ease-in-out infinite' : st === 3 ? `gdSway ${2.4 + i * 0.3}s ease-in-out infinite` : 'none';
                 const by = waterersToday(p, today), s = p && seedOf(p.seed);
                 const label = !p ? (view === 'mine' ? '＋ 심기' : '빈 화단')
@@ -488,7 +548,7 @@ export default function GardenDialog({ open, onClose, db, docRef, me, otherName,
                     {p && (
                       <Box sx={{ position: 'absolute', left: cx - w / 2, top: cy + bedTopH * 0.18 - h, width: w, height: h, zIndex: Math.round(cy), pointerEvents: 'none' }}>
                         <Box sx={{ width: '100%', height: '100%', transformOrigin: '50% 100%', animation: anim }}>
-                          <Box component="img" src={plantSprite(p.seed, st, { dry: !dead && dry, dead, gold, frame: fr })} alt="" sx={{ ...PIX, width: '100%', height: '100%', animation: gold && !reduce ? 'gdGlow 1.6s ease-in-out infinite' : 'none', filter: gold && reduce ? 'drop-shadow(0 0 4px #ffd23f)' : undefined }} />
+                          <TickImg reduce={reduce || !ticks} src={(t) => plantSprite(p.seed, st, { dry: !dead && dry, dead, gold, frame: frOf(t) })} sx={{ ...PIX, width: '100%', height: '100%', animation: gold && !reduce ? 'gdGlow 1.6s ease-in-out infinite' : 'none', filter: gold && reduce ? 'drop-shadow(0 0 4px #ffd23f)' : undefined }} />
                         </Box>
                       </Box>
                     )}
@@ -496,7 +556,7 @@ export default function GardenDialog({ open, onClose, db, docRef, me, otherName,
                       <>
                         <Box sx={{ position: 'absolute', left: pest.kind === 'bug' ? cx - 13 : cx - w * 0.62, top: pest.kind === 'bug' ? cy - h * (st >= 2 ? 0.55 : 0.3) : cy - 26, width: pest.kind === 'bug' ? 26 : 30, height: pest.kind === 'bug' ? 15 : 30, zIndex: Math.round(cy) + 2, pointerEvents: 'none' }}>
                           <Box sx={{ width: '100%', height: '100%', animation: reduce ? 'none' : pest.kind === 'bug' ? 'gdCrawl 2.4s linear infinite' : 'gdSway 1.1s ease-in-out infinite', transformOrigin: '50% 100%' }}>
-                            <Box component="img" src={pestSprite(pest.kind, Math.floor(tick / 2))} alt="" sx={{ ...PIX, width: '100%', height: '100%' }} />
+                            <TickImg reduce={reduce} src={(t) => pestSprite(pest.kind, Math.floor(t / 2))} sx={{ ...PIX, width: '100%', height: '100%' }} />
                           </Box>
                         </Box>
                         <Box aria-hidden="true" sx={{ position: 'absolute', left: cx + w * 0.22, top: cy - h * (st >= 2 ? 1 : 0.55) - 6, zIndex: 950, fontFamily: jua, fontSize: '1.1rem', color: '#e0344b', textShadow: '0 0 3px #fff, 0 0 3px #fff', animation: reduce ? 'none' : 'gdAlert .8s ease-in-out infinite', pointerEvents: 'none' }}>!</Box>
@@ -524,13 +584,14 @@ export default function GardenDialog({ open, onClose, db, docRef, me, otherName,
               {/* 손님 · 요정 · 펑 */}
               {guests.map((g) => (
                 <Box key={g.id} component="button" type="button" aria-label={`${GUESTS[g.kind].name} 잡기`} onClick={() => tapGuest(g)} data-guest={g.kind}
-                  sx={{ position: 'absolute', left: g.x - 22, top: g.y - 22, width: 44, height: 44, p: 0, border: 'none', bgcolor: 'transparent', cursor: 'pointer', transition: `left ${g.dur}ms ease-in-out, top ${g.dur}ms ease-in-out`, zIndex: g.kind === 'snail' ? 990 : 1500, WebkitTapHighlightColor: 'transparent' }}>
-                  <Box component="img" src={guestSprite(g.kind, g.kind === 'snail' ? Math.floor(tick / 3) : tick)} alt="" sx={{ ...PIX, position: 'absolute', left: g.kind === 'snail' ? 1 : 4, top: g.kind === 'snail' ? 16 : 7, width: g.kind === 'snail' ? 42 : 36, height: g.kind === 'snail' ? 27 : 30 }} />
+                  sx={{ position: 'absolute', width: 44, height: 44, p: 0, border: 'none', bgcolor: 'transparent', cursor: 'pointer', zIndex: g.kind === 'snail' ? 990 : 1500, WebkitTapHighlightColor: 'transparent' }}
+                  style={{ left: g.x - 22, top: g.y - 22, transition: `left ${g.dur}ms ease-in-out, top ${g.dur}ms ease-in-out` }}>
+                  <TickImg reduce={reduce} src={(t) => guestSprite(g.kind, g.kind === 'snail' ? Math.floor(t / 3) : t)} sx={{ ...PIX, position: 'absolute', left: g.kind === 'snail' ? 1 : 4, top: g.kind === 'snail' ? 16 : 7, width: g.kind === 'snail' ? 42 : 36, height: g.kind === 'snail' ? 27 : 30 }} />
                 </Box>
               ))}
               {fairy && (
                 <Box aria-hidden="true" sx={{ position: 'absolute', left: fairy.x - 20, top: fairy.y - 24, width: 40, height: 46, transition: `left ${fairy.dur}ms ease-in-out, top ${fairy.dur}ms ease-in-out`, zIndex: 2100, pointerEvents: 'none' }}>
-                  <Box component="img" src={fairySprite(tick)} alt="" sx={{ ...PIX, width: 36, height: 42, filter: 'drop-shadow(0 0 6px #fff7b0)' }} />
+                  <TickImg reduce={reduce} src={(t) => fairySprite(t)} sx={{ ...PIX, width: 36, height: 42, filter: 'drop-shadow(0 0 6px #fff7b0)' }} />
                   {!reduce && <Box sx={{ position: 'absolute', left: -6, top: 26, fontSize: '0.7rem', animation: 'gdTwinkle .5s ease-in-out infinite' }}>✨</Box>}
                 </Box>
               )}
@@ -542,37 +603,10 @@ export default function GardenDialog({ open, onClose, db, docRef, me, otherName,
               )}
 
               {/* 정원사들(분홍 두건·꽃모자·초록 앞치마) */}
-              {view === 'mine' && helpers.map((h, k) => {
-                const lv = handLevel(mine.hands[k]), fr = h.mode === 'walk' || h.mode === 'water' ? tick : 0;
-                return (
-                  <Box key={k} component="button" type="button" data-gardener={k} onClick={() => { setHelperTip(k); later(() => setHelperTip((x) => (x === k ? null : x)), 2600); }} aria-label={`${k + 1}번 정원사`}
-                    sx={{ position: 'absolute', left: h.x - fs / 2, top: h.y - fs * 0.85, width: fs, height: fs * 0.85, p: 0, border: 'none', bgcolor: 'transparent', cursor: 'pointer', transition: `left ${h.dur}ms linear, top ${h.dur}ms linear`, zIndex: Math.round(h.y) + 1, WebkitTapHighlightColor: 'transparent' }}>
-                    <Box component="img" src={farmerSprite(lv, h.mode === 'walk' ? 'walk' : h.mode === 'water' ? 'water' : 'idle', fr, false, true)} alt="" sx={{ ...PIX, width: '100%', height: '100%', transform: h.flip ? 'scaleX(-1)' : 'none' }} />
-                    {helperTip === k && <Box component="span" sx={{ position: 'absolute', left: '50%', bottom: '100%', translate: '-50% 0', whiteSpace: 'nowrap', px: '7px', py: '2px', borderRadius: '9px', bgcolor: '#fff', border: '2px solid #3a2618', fontFamily: jua, fontSize: '0.72rem', color: '#3a2618' }}>Lv{lv} {GARDENER_LOOKS[lv]}</Box>}
-                    {h.mode === 'water' && !reduce && <Box component="span" aria-hidden="true" sx={{ position: 'absolute', right: h.flip ? 'auto' : -4, left: h.flip ? -4 : 'auto', top: 0, fontSize: '0.7rem', animation: 'gdFloat 1.2s ease-out infinite' }}>💧</Box>}
-                  </Box>
-                );
-              })}
+              <GardenHelpers active={view === 'mine'} W={W} field={field} hands={mine.hands} jobsOf={jobsOf} fs={fs} reduce={reduce} />
 
               {/* 햄찌 */}
-              {hamUrl && ham && (
-                <Box data-garden-ham sx={{ position: 'absolute', left: 0, top: 0, width: hs, height: hs, willChange: 'transform', pointerEvents: 'none' }} style={{ transform: `translate3d(${ham.x - hs / 2}px, ${ham.y - hs}px, 0)`, transition: `transform ${hamDur}ms linear`, zIndex: Math.round(ham.y) + 1 }}>
-                  <Box sx={{ width: '100%', height: '100%', animation: (hamFx === 'hop' || hamFx === 'scare') && !reduce ? 'gdHop .45s ease-out 2' : hamFx === 'bob' && !reduce ? 'gdBob .3s ease-in-out infinite' : 'none' }}>
-                    <Box component="img" src={hamUrl} alt="" sx={{ ...PIX, width: '100%', height: '100%', transform: hamFlip ? 'scaleX(-1)' : 'none' }} />
-                  </Box>
-                  {can && (
-                    <Box sx={{ position: 'absolute', top: hs * 0.32, [hamFlip ? 'right' : 'left']: hs * 0.62, width: hs * 0.6, height: hs * 0.4, scale: hamFlip ? '-1 1' : 'none' }}>
-                      <Box sx={{ width: '100%', height: '100%', transformOrigin: '20% 70%', animation: reduce ? 'none' : 'gdTilt .9s ease-in-out infinite' }}><Box component="img" src={canSprite()} alt="" sx={{ ...PIX, width: '100%', height: '100%' }} /></Box>
-                      {!reduce && [0, 1, 2, 3].map((k) => (
-                        <Box key={k} sx={{ position: 'absolute', top: hs * 0.1, right: -hs * 0.06 - k * 3, width: 4, height: 6, borderRadius: '50% 50% 50% 50% / 60% 60% 40% 40%', bgcolor: '#5aa9f0', animation: `gdDrop .5s linear ${k * 0.12}s infinite` }} />
-                      ))}
-                    </Box>
-                  )}
-                  {bubble && (
-                    <Box sx={{ position: 'absolute', left: '50%', bottom: hs + 2, translate: '-50% 0', whiteSpace: 'nowrap', px: '8px', py: '2px', borderRadius: '10px', bgcolor: '#fff', border: '2px solid #3a2618', fontFamily: jua, fontSize: '0.8rem', color: '#3a2618' }}>{bubble}</Box>
-                  )}
-                </Box>
-              )}
+              {hamster && ham && <GardenHam hamster={hamster} ham={ham} hs={hs} hamDur={hamDur} hamFlip={hamFlip} hamFx={hamFx} walking={walking} pose={pose} hamDir={hamDir} can={can} bubble={bubble} reduce={reduce} />}
               {view === 'mine' && <LevelChip xp={mine.xp} />}
               <LevelUp xp={mine.xp} reduce={reduce} items={(lv) => SEEDS.filter((x) => x.lv === lv).map((x) => ({ id: x.id, src: plantSprite(x.id, 3), w: 36, h: 48 }))} />
             </Box>
