@@ -13,7 +13,7 @@ export const okPrice = (n) => Number.isInteger(n) && n >= PRICE_MIN && n <= PRIC
 export const PRICE_GROUPS = [['shop', '상점'], ['veg', '채소 씨앗'], ['flower', '꽃씨'], ['gdeco', '정원 꾸미기'], ['animal', '동물'], ['etc', '기타']];
 const row = (group, key, name, obj, field = 'price') => ({ group, key, name, obj, field, base: obj[field] });
 export const PRICE_ROWS = [
-  ...SHOP_ITEMS.filter((i) => typeof i.price === 'number' && !i.retired && !i.dexOnly && !i.gardenOnly && !i.missionOnly).map((i) => row('shop', `shop:${i.id}`, i.name, i)),
+  ...SHOP_ITEMS.filter((i) => typeof i.price === 'number' && !i.retired && !i.dexOnly && !i.gardenOnly && !i.missionOnly && !i.escapeOnly).map((i) => row('shop', `shop:${i.id}`, i.name, i)),
   ...VEGGIES.map((v) => row('veg', `veg:${v.id}`, `${v.emoji} ${v.name}`, v)),
   ...SEEDS.map((s) => row('flower', `flower:${s.id}`, `${s.emoji} ${s.name}`, s)),
   ...GDECO.map((d) => row('gdeco', `gdeco:${d.id}`, `${d.emoji} ${d.name}`, d)),

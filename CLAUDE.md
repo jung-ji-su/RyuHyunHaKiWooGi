@@ -717,3 +717,17 @@
 - 원인: 걷기 그림 프레임(140ms)·꽃/벌레/손님 박자(220ms, 예전 `tick` state)·정원사 걸음이 전부 GardenDialog state라 그때마다 정원 화면 전체(화단 9칸·라벨·장식, MUI sx 수백 개)를 다시 그렸다(초당 약 11번).
 - 고침: 햄찌는 `GardenHam`(memo, 안에서 `useActFrame`), 박자 그림은 모듈 공용 `tickStore` + `TickImg`(useSyncExternalStore, 구독하는 그림만 다시 그림), 정원사는 `GardenHelpers`(안에서 `useFieldHelpers`·말풍선). 정원사·손님의 움직이는 left/top은 sx 대신 `style`(위치마다 CSS 규칙이 새로 생기지 않게).
 - 측정(운영 빌드 하네스, 402×874, CPU 4배 느리게, 햄찌 걷는 4초): 프레임 136 → 219~227, 끊긴 프레임 35 → 4~6. 텃밭(FarmDialog)·목장(RanchView)·갈림길도 같은 구조(부모 tick + useActFrame)라 끊긴다는 말이 나오면 같은 방법으로. **실기기 확인 못 함.**
+
+## 방탈출 — 공포 테마 (2026-12-15, `src/escape/`, 아직 배포 전)
+- **정답은 코드에 해시로만 있다**(`horror/data.js` ANSWERS, FNV-1a `hashAnswer('horror:'+키+':'+입력)`). 채팅·보고·캡처·문서 어디에도 정답을 적지 말 것(사용자가 직접 푼다). 확인은 "클리어 가능 확인"으로만 보고.
+- 구조: 공용 엔진 `engine.js`(진행 = `{room, inv, docs, flags, left[], hints[]}`, 시간 초과 = 그 방 물건·장치만 처음으로·찾은 쪽지는 유지, 다음 방엔 쪽지만 가져감) + 공용 화면 `EscapeDialog.jsx` + 공용 장치 `widgets.jsx`(숫자 자물쇠·방향 자물쇠·기호 다이얼·키패드·종이) + 테마 폴더(`horror/`: data·scenes·zooms·art·index). 새 테마(미스터리·탐정 …)는 같은 모양의 폴더 하나로.
+- 방 3개: 1 현하의 방 5분·힌트 1 / 2 지하 병실 10분·힌트 2 / 3 의식의 방 15분·힌트 3. 힌트 = 햄찌 탭(또는 오래 막히면 저절로) → 다음 할 물건이 일렁임. 화면 설명 문구 없음, 효과음 없음.
+- 타이머는 방 안(play)이고 화면이 보일 때만 줄어든다(앱을 닫거나 숨기면 멈춤). 진행 저장 `<유저>.escape.horror`(updateDoc 한 필드, 15초마다·숨길 때·바뀐 뒤 0.7초). 진행은 `runRef`가 늘 최신(apply가 바로 넣음) — 확대 화면이 그리는 도중 api.flag를 읽기 때문.
+- 들어가는 곳: 미니룸 첫 방 오른쪽 앞의 낡은 문(`HamsterVillage` escBox/escTap, `onEscape`) → 햄찌가 걸어가 사라짐 → 떨어지는 장면 → 1방. 구경·꾸미기 중엔 없음/안 열림.
+- 보상: 처음 탈출 때만 `claimEscape` 트랜잭션(코인 444 increment + ownedItems에 `badge_horror` + `escapeClear.horror` = 날짜). 다시 깨면 없음. `escape`·`escapeClear`는 MONEY_KEYS.
+- 뱃지 `badge_horror`(SHOP_ITEMS, `escapeOnly` — 상점·가격표·도감 제외): 칸 물건이 아니라 첫 방 왼쪽 벽(0.275W)에 걸린다. 가방(🎒)에서 [벽에 걸기]/[걸림] = `care.equip('object')`(village.off 토글).
+- 검증: `node escape-test.mjs`(엔진, 정답 없음), 하네스로 3방 모두 UI 조작만으로 탈출·엔딩 확인. 미니룸 문 탭 → onEscape, 벽 뱃지 위치 확인. **실기기 확인 못 함.** economy-test(에뮬레이터)는 안 돌림.
+- **2차(2026-12-15, 아직 배포 전)**: 방 3개를 미니룸처럼 비스듬히 내려다보는 입체 방으로 다시 그림(`horror/iso.js` 좌표 도구 + `horror/isoArt.jsx` 상자·조명·곰팡이·핏자국 부품). 장면 물건은 `data-o`로 표시, 누르는 자리(`ROOMS[].objects.rect`)는 그 영역을 재서 맞춘 값 — 그림을 옮기면 rect·at도 같이 고칠 것. **누를 물건에 반짝임·윤곽 금지**(사용자 결정, 확대 화면 줍기 반짝임도 뺌) — 힌트는 햄찌가 그 물건 쪽으로 몇 걸음 가서 떠는 것만. 단서 아닌 물건도 반응(1방 깔개·오르골).
+  - 남은 시간 비율로 `stage` 0~3(핏자국 번짐·모서리 그림자·틈새 눈), 마지막 10초 `LastTen`(어두워지고 붉은 가장자리).
+  - 시간 종료: 저승사자(`Reaper`) → 그 방 처음부터(쪽지 유지) 저장 → 창 닫힘 → 미니룸 메인 햄찌가 엎어짐(`escMood`, `ESC_DOWN_MIN`=3분 또는 누르면 일어남, 기기 localStorage `escDown.<이름>`만, 햄찌 수치 무변화, 문 안 잠김).
+  - 탈출: 흰 빛 → 크레딧(`CREDITS`, 첫 탈출은 건너뛰기 없음) → 탈출 카드 → 미니룸에서 기지개 "…꿈이었나?". 크레딧에도 정답(숫자·시각) 넣지 말 것.

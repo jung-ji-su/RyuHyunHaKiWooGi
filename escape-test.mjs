@@ -1,0 +1,20 @@
+// 방탈출 엔진 점검(정답은 넣지 않는다): node escape-test.mjs
+import { newRun, give, setFlag, resetRoom, nextRoom, planClear, tickLeft, cleanRun } from './src/escape/engine.js';
+import { THEME_ID, ITEMS, ANSWERS, ROOMS, REWARD } from './src/escape/horror/data.js';
+const T = { id: THEME_ID, items: ITEMS, answers: ANSWERS, rooms: ROOMS, reward: REWARD };
+let fail = 0; const check = (n, ok) => { console.log(ok ? 'PASS' : 'FAIL', n); if (!ok) fail++; };
+let r = newRun(T);
+check('새 진행: 1방, 방마다 제한 시간', r.room === 0 && r.left.join() === ROOMS.map((x) => x.time * 1000).join());
+r = give(T, r, 'r1_diary'); r = give(T, r, 'r1_key'); r = setFlag(r, 'r1.drawer');
+check('쪽지는 docs, 물건은 inv', r.docs.includes('r1_diary') && r.inv.includes('r1_key'));
+const t = resetRoom(T, tickLeft(r, 1000));
+check('시간 초과: 그 방 물건·장치는 처음으로, 찾은 쪽지는 그대로', t.docs.includes('r1_diary') && !t.inv.length && !t.flags['r1.drawer'] && t.left[0] === ROOMS[0].time * 1000);
+const n = nextRoom(T, r);
+check('다음 방: 물건은 두고 쪽지만 가져간다', n.room === 1 && !n.inv.length && n.docs.includes('r1_diary'));
+let d = { ...n, room: 2 }; d = nextRoom(T, d);
+check('마지막 방 다음 = 끝', d.done === true);
+check('보상: 처음만 444코인 + 뱃지', planClear(T, {}, '2026-12-15').coin === 444 && planClear(T, {}, 'x').item === 'badge_horror' && !planClear(T, { escapeClear: { horror: '2026-12-15' } }, 'y').first);
+check('저장값이 깨져 있으면 버린다', cleanRun(T, { room: 9 }) === null || cleanRun(T, { room: 9 })?.room < 3);
+check('정답은 해시만(8자리 16진수)', Object.values(ANSWERS).every((h) => /^[0-9a-f]{8}$/.test(h)));
+console.log(fail ? `${fail} FAIL` : 'ALL PASS');
+process.exit(fail ? 1 : 0);

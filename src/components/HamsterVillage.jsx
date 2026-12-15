@@ -27,6 +27,8 @@ import { seasonIdOf } from '../lib/seasonEvent';
 import { DUO } from '../lib/hamsterAway';
 import { onShake, setShakeQuiet, primeShake, shakeQuiet } from '../lib/shakeSensor';
 import { wreathOf } from '../lib/seasonGeo';
+import EscapeDoor from './EscapeDoor';
+import { HorrorBadge } from '../escape/horror/art';
 
 const GUEST_TAG = { emoji: '🧳', label: '놀러 옴', color: '#FF6B9D' };
 const CALL_TAG = { emoji: '💞', label: '불려 옴', color: '#FF6B9D' };   // 섹수하기로 잠깐 불러온 상대 햄찌   // 손님 햄찌 머리 위 표시
@@ -1147,7 +1149,7 @@ function Cloud({ left, top, s }) {
 // fill: 부모(전체 화면 영역)를 가득 채움. readOnly: 구경 모드(조작 없이 말풍선만). visiting: 구경 중 표시(점선 테두리).
 // care: 내 마을에서만 주는 돌봄 정보 {data, canInteract, feedsLeft, snackLeft, cardPoop, onAction(action, opts)}. 보상·한도 계산은 전혀 없고 전부 onAction(공용 handleAction)으로 위임한다. 구경 모드는 null.
 // poop: 저장된 마을 똥(v2 {ts,gen,cln} 또는 옛 {n,at}). cleaners: 청소부 수(처리량). onPoopClean(생성시각[]): 손으로 치우기(내 마을만, 구경 모드는 null).
-export default function HamsterVillage({ onKitchen = null, onFarm = null, onEgg = null, onFamily = null, family = null, onArcade = null, onUnlock = null, editTick = 0, editOutside = false, breed = null, guest = null, mainAway = false, event = null, anniv = false, season: seasonProp, onPlay = null, tod: todProp = null, onFrameSide = null, babyOutfit = null, stages = null, userName, main, stage, owned, pets, fill = false, readOnly = false, visiting = false, poop = null, cleaners = 0, onPoopClean = null, care = null, look = null, gifts = [], onGift = null, onArrange = null, onPhoto = null, music = false, outfit = null }) {
+export default function HamsterVillage({ escMood = null, onEscMoodEnd = null, onEscape = null, onKitchen = null, onFarm = null, onEgg = null, onFamily = null, family = null, onArcade = null, onUnlock = null, editTick = 0, editOutside = false, breed = null, guest = null, mainAway = false, event = null, anniv = false, season: seasonProp, onPlay = null, tod: todProp = null, onFrameSide = null, babyOutfit = null, stages = null, userName, main, stage, owned, pets, fill = false, readOnly = false, visiting = false, poop = null, cleaners = 0, onPoopClean = null, care = null, look = null, gifts = [], onGift = null, onArrange = null, onPhoto = null, music = false, outfit = null }) {
   const ref = useRef(null);
   const [editing, setEditing] = useState(false);    // 꾸미기(배치 편집) 모드
   // 꾸미기 버튼이 미니룸 밖(VillagePage 도구줄)에 있을 때: 누를 때마다 editTick이 올라온다
@@ -1328,6 +1330,7 @@ export default function HamsterVillage({ onKitchen = null, onFarm = null, onEgg 
   const tap = (ent) => {
     if (ent.main && canCare && !dead && pos.main?.mode === 'wheel') { setBubble({ id: ent.id, text: '쳇바퀴 타는 중!' }); return; }
     if (dead && ent.main) { setBubble({ id: ent.id, text: '떠났어요…' }); return; }
+    if (ent.main && downRef.current) { downRef.current = false; onEscMoodEnd?.(); pose('main', 'yawn', { ms: 2600, force: true, onArrive: () => setBubble({ id: 'main', text: '으으…' }) }); return; }   // 방탈출 시간 종료로 엎어진 햄찌: 누르면 일어남
     if (Date.now() - fiveAt.current < 700) return;   // 하이파이브 직후의 탭은 삼킨다
     const pp = pos[ent.id];
     if (L.room && pp?.mode === 'pose' && pp.act === 'sleep') {   // 이스터에그 '잠꼬대': 잠든 햄찌를 톡
@@ -1485,6 +1488,19 @@ export default function HamsterVillage({ onKitchen = null, onFarm = null, onEgg 
     const go = () => { if (done) return; done = true; doorBusy.current = false; onKitchen(); };
     setNotice('🍳 지하 주방으로 내려가요!');
     if (walker && !reduce && exit(walker, spot, go, { sink: true })) setTimeout(go, 9500);   // 방 끝에서 걸어와도 내려갈 시간
+    else setTimeout(go, 250);
+  };
+  // 방탈출 문(2026-12-15): 첫 방 바닥 오른쪽 앞에 혼자 서 있는 낡은 문. 누르면 햄찌가 걸어가 문 너머로 사라지고 방탈출이 열린다
+  const escBox = L.room && W > 0 && view === 0 ? (() => { const w = Math.round(L.sz * 0.72), h = Math.round(L.sz * 1.18), cx = Math.round(W * 0.875), base = Math.round(L.yMax + 2); return { w, h, cx, base, s: L.room.s ?? 0.5 }; })() : null;
+  const escTap = () => {
+    if (editing || doorBusy.current || !escBox) return;
+    if (visiting || readOnly || !onEscape) return;
+    doorBusy.current = true;
+    const spot = { x: escBox.cx - escBox.w * 0.5 - L.sz * 0.55, y: escBox.base - 2 };
+    const walker = ['main', ...ids].find((id) => pos[id] && !pos[id].hidden && (id !== 'main' || (!dead && !egg)) && (hroom[id] ?? 0) === view);
+    let done = false;
+    const go = () => { if (done) return; done = true; doorBusy.current = false; onEscape(); };
+    if (walker && !reduce && exit(walker, spot, go)) setTimeout(go, 4500);
     else setTimeout(go, 250);
   };
   const [doorFx, setDoorFx] = useState(null);       // { k: 'lock' | 'key', n }
@@ -1662,8 +1678,22 @@ export default function HamsterVillage({ onKitchen = null, onFarm = null, onEgg 
     return () => clearInterval(tm);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active, reduce, L.room, W]);
-  const yawned = useRef(false);
   const mainHere = !!pos.main;
+  // 방탈출 뒤: 시간 종료면 바닥에 엎어져 있다가(정한 시간 지나거나 누르면 일어남), 탈출 성공이면 기지개 켜며 깨어난다
+  const downRef = useRef(false);
+  useEffect(() => {
+    if (!escMood || !L.room || !W || !mainHere || dead) return undefined;
+    const left = (escMood.until ?? 0) - Date.now();
+    if (escMood.kind === 'down' && left <= 0) { onEscMoodEnd?.(); return undefined; }
+    let tries = 0, end;
+    const go = () => escMood.kind === 'down'
+      ? pose('main', 'flop', { ms: left, force: true, pull: true, to: { x: W / 2 - L.sz / 2, y: (L.yMin + L.yMax) / 2 }, onArrive: () => { downRef.current = true; } })
+      : pose('main', 'yawn', { ms: 3600, force: true, pull: true, onArrive: () => setBubble({ id: 'main', text: '…꿈이었나?' }) });
+    const t = setInterval(() => { tries += 1; if (go() || tries >= 10) { clearInterval(t); if (escMood.kind === 'down') { downRef.current = true; end = setTimeout(() => { downRef.current = false; onEscMoodEnd?.(); }, left); } else onEscMoodEnd?.(); } }, 600);
+    return () => { clearInterval(t); clearTimeout(end); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [escMood?.n, L.room, W, mainHere, dead]);
+  const yawned = useRef(false);
   useEffect(() => {   // 9. 밤 12시~새벽 3시(KST)에 들어오면 하품하며 "안 자?" · 새벽 3~5시면 눈 비비며 하품(올빼미) (들어올 때 한 번)
     if (yawned.current || !L.room || !W || reduce || !mainHere || egg || dead) return undefined;
     const h = new Date(Date.now() + 9 * 3600e3).getUTCHours();
@@ -1825,6 +1855,12 @@ export default function HamsterVillage({ onKitchen = null, onFarm = null, onEgg 
           </svg>
         </Box>
       )}
+      {escBox && !visiting && !readOnly && onEscape && (   // 방탈출 문: 틈으로 붉은 빛이 새고 핏자국
+        <Box role="button" aria-label="방탈출 문" data-escdoor="1" onClick={(e) => { e.stopPropagation(); if (!editing) escTap(); }}
+          sx={{ position: 'absolute', left: escBox.cx - escBox.w / 2 - 7, top: escBox.base - escBox.w * escBox.s / 2 - escBox.h - 8, width: escBox.w + 19, height: escBox.h + escBox.w * escBox.s + 16, zIndex: Math.round(escBox.base), cursor: editing ? 'default' : 'pointer', pointerEvents: editing ? 'none' : 'auto', WebkitTapHighlightColor: 'transparent' }}>
+          <EscapeDoor w={escBox.w} h={escBox.h} s={escBox.s} reduce={reduce} />
+        </Box>
+      )}
       {L.room && W > 0 && farmBox && !editing && (
         <Box role="button" aria-label="농장으로 가는 문" data-farmdoor="1" onClick={(e) => { e.stopPropagation(); farmTap(); }}
           sx={{ position: 'absolute', left: farmBox.left - 14, top: farmBox.top - 8, width: farmBox.right - farmBox.left + 26, height: Math.max(60, farmBox.bottom - farmBox.top + 14), zIndex: 3, cursor: 'pointer', WebkitTapHighlightColor: 'transparent' }}>
@@ -1855,6 +1891,10 @@ export default function HamsterVillage({ onKitchen = null, onFarm = null, onEgg 
       {room2 && view === 1 && W > 0 && !editing && (
         <Box aria-hidden="true" sx={{ position: 'absolute', top: 8, left: 10, zIndex: 4800, minHeight: 30, display: 'flex', alignItems: 'center', px: '10px', borderRadius: '999px', bgcolor: alpha('#3E2723', 'cc'), color: '#FFE0B2', fontFamily: "'Noto Sans KR',sans-serif", fontSize: '0.76rem', fontWeight: 700, pointerEvents: 'none' }}>🚪 두 번째 방</Box>
       )}
+      {L.room && W > 0 && view === 0 && placed.includes('badge_horror') && (() => {   // 방탈출 보상 벽 장식: 첫 방 왼쪽 벽(작은 그림과 방 문 사이, 액자가 있으면 액자 위에 겹쳐 걸림)
+        const { cy, s: sl } = L.room, cx = W * 0.275, bottom = cy + (W / 2 - cx) * sl, sz = Math.round(Math.min(L.sz * 0.82, bottom * 0.42));
+        return <Box aria-hidden="true" data-wallbadge="1" sx={{ position: 'absolute', left: cx - sz / 2, top: bottom * 0.5 - sz * 0.62, width: sz, zIndex: 2, pointerEvents: 'none' }}><HorrorBadge size={sz} /></Box>;
+      })()}
       {fairy && (   // 별 전구 줄(벽 위쪽, 자동). 밤·저녁엔 전구 둘레가 환해진다(LightLayer)
         <Box component="svg" aria-hidden="true" width={W} height={H} sx={{ position: 'absolute', left: 0, top: 0, zIndex: 2, pointerEvents: 'none', overflow: 'visible' }}>
           <path d={fairy.d} fill="none" stroke="#3f4a3f" strokeWidth="1.5" />

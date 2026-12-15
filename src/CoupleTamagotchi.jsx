@@ -31,6 +31,10 @@ import FamilyTree from './components/FamilyTree';
 import GardenDialog from './components/GardenDialog';
 import FarmDialog from './components/FarmDialog';
 import KitchenDialog from './components/KitchenDialog';
+import EscapeDialog from './escape/EscapeDialog';
+const ESC_DOWN_MIN = 3;   // 방탈출 시간 종료 뒤 햄찌가 엎어져 있는 시간(분)
+import HORROR from './escape/horror';
+import { claimEscape } from './escape/engine';
 import PetAura from './components/PetAura';
 import WalkMap from './components/WalkMap';
 import DexDialog from './components/DexDialog';
@@ -68,6 +72,8 @@ const MONEY_KEYS = ['coins', 'ownedItems', 'pets', 'petsRemoved', 'villagePoop',
   'dex',
   // 미션(lib/missions.js, 2026-12-14): mission(계열마다 깬 단계, 트랜잭션으로만)·stat(미니홈피·커플 미션 횟수, lib/missionStat.js)
   'mission', 'stat',
+  // 방탈출(src/escape, 2026-12-15): escape(테마별 진행 — 방·찾은 쪽지·남은 시간, updateDoc 한 필드)·escapeClear(테마별 처음 탈출한 날, claimEscape 트랜잭션)
+  'escape', 'escapeClear',
   // 농장 갈림길(lib/crossroad.js, 2026-12-10): road(오늘 줍기·길손 선물·상인 구매·배달 기록)
   'road',
   // 프로필(lib/minihomeAlbum.js, 2026-12-09): 프로필 그림·상태 메시지·오늘의 기분
@@ -1643,6 +1649,18 @@ export function VillagePage({ currentUser }) {
   // ── 가족(2026-12-08): 가족 액자 그림 = [방 주인 메인, 상대 메인, 두 집의 태어난 아기들] 털색. 가계도 창은 읽기만 ──
   const [famOpen, setFamOpen] = useState(false);
   const [gardenOpen, setGardenOpen] = useState(false);
+  // 방탈출(2026-12-15) — 미니룸 첫 방 오른쪽 앞의 낡은 문. 진행은 escape.<테마> 한 필드, 보상은 처음 탈출할 때만(claimEscape)
+  const [escOpen, setEscOpen] = useState(false);
+  // 방탈출 뒤 미니룸 햄찌: 시간 종료면 엎어짐(ESC_DOWN_MIN분 또는 누르면 일어남, 문은 안 잠김), 탈출하면 기지개 — 기기에만 기억
+  const [escMood, setEscMood] = useState(() => { try { const u = Number(localStorage.getItem(`escDown.${currentUser}`)); return u > Date.now() ? { kind: 'down', until: u, n: 1 } : null; } catch { return null; } });
+  const escDown = () => { const until = Date.now() + ESC_DOWN_MIN * 60000; try { localStorage.setItem(`escDown.${currentUser}`, String(until)); } catch { /* 저장 못 해도 연출만 */ } setEscMood({ kind: 'down', until, n: Date.now() }); };
+  const escMoodEnd = () => { try { localStorage.removeItem(`escDown.${currentUser}`); } catch { /* 없음 */ } setEscMood(null); };
+  const onEscSave = (r) => { care.patchMe({ escape: { ...(md?.escape ?? {}), [HORROR.id]: r } }); updateDoc(care.docRef, { [`${currentUser}.escape.${HORROR.id}`]: r }).catch(() => {}); };
+  const onEscClear = async () => {
+    const r = await claimEscape(db, care.docRef, currentUser, HORROR, today);
+    if (r.first) { care.patchMe({ coins: r.coins, ownedItems: r.ownedItems, escapeClear: r.escapeClear }); care.showCoinGain(r.coin); }
+    return r;
+  };
   const [kitchenOpen, setKitchenOpen] = useState(false);   // 지하 주방(2026-12-09, 농장 3단계)
   const [farmView, setFarmView] = useState(null);   // 농장(2026-12-09): null | 'sign' | 'veg'
   // 산책 마을(2026-12-09) — 도구줄 🗺️. 기념사진은 내 사진첩으로(uploadAlbumPhoto), 코인·도장은 recordWalk 트랜잭션
@@ -1934,7 +1952,7 @@ export function VillagePage({ currentUser }) {
             owned={ownedOf(cur.data)} pets={petsOf(cur.data)} poop={cur.data.villagePoop} look={villageOf(cur.data)}
             cleaners={cleanersOf(cur.data)} onPoopClean={visiting ? null : care.cleanVillagePoops}
             outfit={outfitOf(cur.data)} babyOutfit={babyOutfitOf(cur.data)} stages={STAGES} care={visiting ? null : careProps} gifts={gifts} onGift={visiting ? null : openBox} onArrange={visiting ? null : care.arrange} onPhoto={visiting ? null : care.setPhoto} onFrameSide={visiting ? null : care.setFrameSide} music={bgm.playing}
-            guest={roomGuest} mainAway={roomMainAway} event={event} anniv={annivToday} onPlay={roomGuest && !roomGuest.called ? onPlay : null} breed={breedProps} onUnlock={visiting ? null : onUnlock} onArcade={visiting ? null : () => setArcade({ start: null })} onEgg={onEgg} family={famFurs} onFamily={() => setFamOpen(true)} onFarm={visiting ? null : () => setGardenOpen(true)} onKitchen={visiting ? null : () => setKitchenOpen(true)} />
+            guest={roomGuest} mainAway={roomMainAway} event={event} anniv={annivToday} onPlay={roomGuest && !roomGuest.called ? onPlay : null} breed={breedProps} onUnlock={visiting ? null : onUnlock} onArcade={visiting ? null : () => setArcade({ start: null })} onEgg={onEgg} family={famFurs} onFamily={() => setFamOpen(true)} onFarm={visiting ? null : () => setGardenOpen(true)} onKitchen={visiting ? null : () => setKitchenOpen(true)} onEscape={visiting ? null : () => setEscOpen(true)} escMood={visiting ? null : escMood} onEscMoodEnd={escMoodEnd} />
         ) : (
           <Box sx={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', p: 3, textAlign: 'center' }}>
             <Box>
@@ -2002,7 +2020,7 @@ export function VillagePage({ currentUser }) {
           <Button onClick={saveBabyName} disabled={nameBusy || !nameInput.trim()} sx={{ flex: 2, minHeight: 44, borderRadius: '12px', fontFamily: "'Jua',sans-serif", color: '#fff', bgcolor: '#FF6B9D', '&:hover': { bgcolor: '#E0558A' }, '&.Mui-disabled': { color: '#fff', opacity: 0.5 } }}>이름 짓기</Button>
         </Box>
       </Dialog>
-      {bagOpen && md && <MissionDialog open={bagOpen} view="bag" onClose={() => setBagOpen(false)} me={md} today={today} stageName={walkStageOf(md)} onWear={(o) => care.wear(o)} />}
+      {bagOpen && md && <MissionDialog open={bagOpen} view="bag" onClose={() => setBagOpen(false)} me={md} today={today} stageName={walkStageOf(md)} onWear={(o) => care.wear(o)} onHang={(id) => care.equip('object', id)} />}
       {etc && md && <EtcDialog open={!!etc} tab={etc} onTab={setEtc} onClose={() => setEtc(null)} tabs={[
         { id: 'mission', label: '🎯 미션', dot: missionReady, node: <MissionDialog embed me={md} today={today} stageName={walkStageOf(md)} /> },
         { id: 'dex', label: '📖 도감', dot: dexReady, node: <DexDialog embed me={md} partner={otherData} stageName={walkStageOf(md)} onClaim={onDexClaim} onTitle={onDexTitle} /> },
@@ -2014,6 +2032,8 @@ export function VillagePage({ currentUser }) {
         hamster={!md.isDead && (md.stage ?? 0) > 0 && !myAway ? walkHamsterOf(md) : null} onPatch={care.patchMe} onCoin={care.showCoinGain}
         loadOther={async () => { const snap = await getDoc(doc(db, 'couple_tamagotchi', COUPLE_ID)); return (snap.exists() ? snap.data() : {})[otherUser] ?? null; }}
         onOpenShop={() => { setGardenOpen(false); setShopOpen('seed'); }} onPath={() => { setGardenOpen(false); setFarmView('sign'); }} />}
+      {escOpen && md && <EscapeDialog open={escOpen} onClose={() => setEscOpen(false)} theme={HORROR} initial={md.escape?.[HORROR.id]} owner={currentUser}
+        hamster={!md.isDead && (md.stage ?? 0) > 0 ? walkHamsterOf(md) : null} onSave={onEscSave} onClear={onEscClear} onDown={escDown} onWake={() => setEscMood({ kind: 'wake', n: Date.now() })} />}
       {kitchenOpen && md && <KitchenDialog open={kitchenOpen} onClose={() => setKitchenOpen(false)} db={db} docRef={care.docRef} me={currentUser} other={otherUser} myData={md} today={today}
         hamster={!md.isDead && (md.stage ?? 0) > 0 && !myAway ? walkHamsterOf(md) : null} onPatch={care.patchMe} onCoin={care.showCoinGain} />}
       {farmView && md && <FarmDialog key={farmView} open={!!farmView} view={farmView} onClose={() => setFarmView(null)} db={db} docRef={care.docRef} me={currentUser} myData={md} today={today}

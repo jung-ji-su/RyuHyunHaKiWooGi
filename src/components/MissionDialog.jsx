@@ -7,6 +7,10 @@ import { itemOf, ownedOf, outfitOf, putOn, takeOff } from '../lib/hamsterEconomy
 import { dressedSprite } from '../lib/pixelSprites';
 import { keyframes } from '@mui/system';
 import MissionFx from './MissionFx';
+import { HorrorBadge } from '../escape/horror/art';
+
+// 벽 장식 보상(방탈출 2026-12-15): 가방에서 미니룸 벽에 걸기/내리기
+const WALL_PRIZES = [{ id: 'badge_horror', Art: HorrorBadge }];
 
 const font = "'Noto Sans KR',sans-serif", jua = "'Jua',sans-serif";
 const sway = keyframes`0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg); }`;
@@ -62,10 +66,12 @@ function ChainCard({ c, me, today, stageName }) {
   );
 }
 
-export default function MissionDialog({ open, onClose, me, today, stageName = '햄찌', onWear, view = 'mission', embed = false }) {
+export default function MissionDialog({ open, onClose, me, today, stageName = '햄찌', onWear, onHang, view = 'mission', embed = false }) {
   const [busy, setBusy] = useState(false);
   const owned = ownedOf(me), bag = MISSION_ITEM_IDS.filter((id) => owned.includes(id)), outfit = outfitOf(me);
   const worn = new Set(Object.values(outfit));
+  const walls = WALL_PRIZES.filter((w) => owned.includes(w.id)), off = me?.village?.off ?? [];
+  const hang = async (id) => { if (busy || !onHang) return; setBusy(true); try { await onHang(id); } finally { setBusy(false); } };
   const toggle = async (id) => {
     if (busy) return; setBusy(true);
     try { await onWear(worn.has(id) ? takeOff(outfit, id) : putOn(outfit, id)); } finally { setBusy(false); }
@@ -77,7 +83,22 @@ export default function MissionDialog({ open, onClose, me, today, stageName = '�
           <Typography sx={{ fontFamily: jua, fontSize: '0.92rem', color: 'var(--cy-title)', m: '4px 2px 6px' }}>{f.emoji} {f.name}</Typography>
           {CHAINS.filter((c) => c.fam === f.id).map((c) => <ChainCard key={c.id} c={c} me={me} today={today} stageName={stageName} />)}
         </Box>
-      )) : bag.length ? (
+      )) : bag.length || walls.length ? (<>
+        {walls.length > 0 && (
+          <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '8px', mb: '12px' }}>
+            {walls.map(({ id, Art }) => {
+              const it = itemOf(id), on = !off.includes(id);
+              return (
+                <Box key={id} component="button" type="button" aria-pressed={on} disabled={busy} onClick={() => hang(id)} aria-label={`${it.name}${on ? ', 걸려 있음' : ''}`} data-wallprize={id}
+                  sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '4px', p: '8px 4px', borderRadius: '14px', cursor: 'pointer', border: `2px solid ${on ? '#b51414' : 'var(--cy-line)'}`, bgcolor: on ? 'var(--cy-bar)' : 'transparent', fontFamily: font }}>
+                  <Box sx={{ height: 76, display: 'flex', alignItems: 'center' }}><Art size={58} /></Box>
+                  <Typography sx={{ fontFamily: font, fontSize: '0.74rem', fontWeight: 700, color: 'var(--cy-text)', width: '100%', textAlign: 'center', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{it.name}</Typography>
+                  <Typography sx={{ fontFamily: font, fontSize: '0.66rem', fontWeight: 700, color: on ? '#b51414' : 'var(--cy-muted)' }}>{on ? '벽에 걸림' : '벽에 걸기'}</Typography>
+                </Box>
+              );
+            })}
+          </Box>
+        )}
         <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '8px' }}>
           {bag.map((id) => {
             const it = itemOf(id), t = tierOfItem(id), on = worn.has(id);
@@ -91,7 +112,7 @@ export default function MissionDialog({ open, onClose, me, today, stageName = '�
             );
           })}
         </Box>
-      ) : <Typography sx={{ mt: '40px', textAlign: 'center', fontFamily: font, fontSize: '0.86rem', color: 'var(--cy-muted)' }}>아직 비어 있어요</Typography>}
+      </>) : <Typography sx={{ mt: '40px', textAlign: 'center', fontFamily: font, fontSize: '0.86rem', color: 'var(--cy-muted)' }}>아직 비어 있어요</Typography>}
     </Box>
   );
   if (embed) return body;   // 기타 창(EtcDialog)의 탭 안에 들어갈 때
