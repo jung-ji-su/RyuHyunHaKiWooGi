@@ -9,6 +9,7 @@ import { newRun, cleanRun, roomOf, has as hasItem, flag as hasFlag, give as give
 import { ESC_KF, font, reduceMotion } from './style';
 import { walkSprite } from '../lib/pixelSprites';
 import useActFrame from '../hooks/useActFrame';
+import { buzz } from './fx';
 
 const KF = {
   ...ESC_KF,
@@ -28,6 +29,9 @@ const KF = {
   '@keyframes escBlurOut': { '0%': { filter: 'blur(0)', opacity: 0 }, '70%': { opacity: 0 }, '100%': { filter: 'blur(6px)', opacity: 1 } },
   '@keyframes escCredits': { '0%': { transform: 'translateY(0)' }, '100%': { transform: 'translateY(-100%)' } },
   '@keyframes escWhite': { '0%': { opacity: 0 }, '20%': { opacity: 1 }, '100%': { opacity: 0 } },
+  '@keyframes escCarry': { '0%,100%': { transform: 'translateY(0)' }, '50%': { transform: 'translateY(-3px)' } },
+  '@keyframes escHeld': { '0%,100%': { boxShadow: '0 0 10px 1px #b51414, 0 6px 0 rgba(0,0,0,.6)' }, '50%': { boxShadow: '0 0 18px 4px #ff3a2a, 0 6px 0 rgba(0,0,0,.6)' } },
+  '@keyframes escHeart': { '0%,100%': { transform: 'scale(1)' }, '12%': { transform: 'scale(1.14)' }, '24%': { transform: 'scale(1)' }, '36%': { transform: 'scale(1.08)' } },
   '@keyframes escLand': { '0%': { transform: 'scale(1.1)' }, '30%': { transform: 'scale(.96) translateY(6px)' }, '100%': { transform: 'scale(1)' } },
 };
 const VW = 360, VH = 480;
@@ -42,6 +46,7 @@ export default function EscapeDialog({ open, onClose, theme, initial, owner = '�
   const room = roomOf(theme, run);
   const [phase, setPhase] = useState(() => (fresh(theme, run) ? 'intro' : 'title'));
   const [zoom, setZoom] = useState(null);           // { obj } | { item }
+  const [peek, setPeek] = useState(null);           // 확대 화면(자물쇠 등) 위에 겹쳐 보는 쪽지·물건 — 닫으면 밑의 장치가 입력하던 그대로 남아 있다
   const [sel, setSel] = useState(null);
   const [scare, setScare] = useState(null), [bugs, setBugs] = useState(null), [quake, setQuake] = useState(0), [toast, setToast] = useState(null);
   const [ham, setHam] = useState(() => ({ ...room.home, flip: false, walk: false, dur: 0 }));
@@ -105,8 +110,17 @@ export default function EscapeDialog({ open, onClose, theme, initial, owner = '�
   };
 
   // ── 물건 누르기 ──
+  const sceneRef = useRef(null);
+  const wobble = (id) => {
+    buzz('tap');
+    if (reduce) return;
+    const el = sceneRef.current?.querySelector(`[data-o="${id}"]`);
+    // 개별 translate 속성은 SVG transform 속성과 겹쳐 쌓인다(자리를 덮어쓰지 않음). 못 하면 흔들림만 빠진다.
+    try { el?.animate?.([{ translate: '0 0' }, { translate: '-1.6px 0' }, { translate: '1.4px 0' }, { translate: '-0.8px 0' }, { translate: '0 0' }], { duration: 280, easing: 'ease-out' }); } catch { /* 없음 */ }
+  };
   const tapObj = (id) => {
     if (phase !== 'play' || ham.walk) return;
+    wobble(id);
     const o = room.objects[id];
     const inst = theme.instant?.[room.id]?.[id];
     walkTo(o.at, () => { if (inst) inst(api); else setZoom({ obj: id }); });
@@ -120,8 +134,8 @@ export default function EscapeDialog({ open, onClose, theme, initial, owner = '�
     useSel: (id) => { if (sel === id) { setSel(null); return true; } return false; },
     check: (key, input) => checkAnswer(theme, key, input),
     scare: doScare, bugs: doBugs, quake: doQuake,
-    read: (id) => setZoom({ item: id }),
-    close: () => setZoom(null),
+    read: (id) => (zoom?.obj ? setPeek(id) : setZoom({ item: id })),
+    close: () => { setPeek(null); setZoom(null); },
   };
 
   // ── 방 넘어가기·시간 초과·엔딩 ──
@@ -131,7 +145,7 @@ export default function EscapeDialog({ open, onClose, theme, initial, owner = '�
   useEffect(() => {
     if (!exited || phase !== 'play' || exitGone.current === run.room) return;
     exitGone.current = run.room;
-    later(() => { setZoom(null); setSel(null); }, 0);
+    later(() => { setZoom(null); setPeek(null); setSel(null); }, 0);
     const last = run.room >= theme.rooms.length - 1;
     const door = Object.entries(room.objects).find(([k]) => ['hatch', 'door'].includes(k))?.[1];
     later(() => walkTo(door?.at ?? room.home, () => setPhase(last ? 'ending' : 'leave')), 300);
@@ -158,7 +172,7 @@ export default function EscapeDialog({ open, onClose, theme, initial, owner = '�
     }
   }, [phase]);   // eslint-disable-line react-hooks/exhaustive-deps
   const timeUp = () => {
-    setZoom(null); setSel(null); setPhase('timeout');
+    setZoom(null); setPeek(null); setSel(null); setPhase('timeout');
     const n0 = resetRoom(theme, runRef.current); onSave?.({ ...n0, left: n0.left });
     if (onDown) { later(() => { const n = resetRoom(theme, runRef.current); leftRef.current = n.left[n.room]; apply(() => n); runRef.current = n; dirty.current = false; ended.current = true; onDown(); onClose?.(); }, reduce ? 1200 : 5600); return; }
     later(() => {
@@ -180,7 +194,7 @@ export default function EscapeDialog({ open, onClose, theme, initial, owner = '�
       sinceSave += dt;
       if (sinceSave > 15000) { sinceSave = 0; save(); }
       const fr = leftRef.current / (theme.rooms[runRef.current.room].time * 1000), st = fr > 0.6 ? 0 : fr > 0.35 ? 1 : fr > 0.15 ? 2 : 3;
-      setStage((v) => (v === st ? v : st));
+      setStage((v) => { if (v === st) return v; if (st > v) { setQuake((n) => n + 1); buzz('bad'); } return st; });
       if (leftRef.current <= 0) { clearInterval(id); timeUp(); }
       else if (Date.now() - lastMove.current > IDLE_MS[runRef.current.room] && !zoom) { lastMove.current = Date.now(); doHint(); }
     }, 250);
@@ -202,13 +216,14 @@ export default function EscapeDialog({ open, onClose, theme, initial, owner = '�
         <Box sx={{ display: 'flex', alignItems: 'center', gap: '8px', height: 48, px: '10px', flexShrink: 0 }}>
           <Box sx={{ flex: 1, minWidth: 0, fontFamily: "'Noto Sans KR',sans-serif", fontWeight: 700, fontSize: '0.82rem', color: T.muted, letterSpacing: '0.06em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{room.no} · {room.name}</Box>
           <Box aria-label={`힌트 ${hl}번 남음`} sx={{ display: 'flex', gap: '2px', fontSize: '0.8rem', opacity: 0.85 }}>{Array.from({ length: room.hints }, (_, i) => <span key={i} style={{ opacity: i < hl ? 1 : 0.2, filter: i < hl ? 'none' : 'grayscale(1)' }}>🕯️</span>)}</Box>
-          <TimerText init={run.left[run.room]} leftRef={leftRef} running={running} accent={T.accent} phase={phase} />
+          <Approach stage={stage} reduce={reduce} running={running} />
+          <TimerText init={run.left[run.room]} leftRef={leftRef} running={running} accent={T.accent} phase={phase} stage={stage} />
           <Box component="button" type="button" onClick={close} aria-label="나가기" sx={{ width: 44, height: 44, border: 'none', bgcolor: 'transparent', color: T.muted, fontSize: '1.3rem', cursor: 'pointer' }}>✕</Box>
         </Box>
         {/* 방 */}
         <Box ref={setStageEl} sx={{ flex: 1, minHeight: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
           <Box key={`q${quake}`} sx={{ position: 'relative', width: box.w, height: box.h, flexShrink: 0, animation: quake && !reduce ? 'escQuake .45s ease-in-out' : undefined }}>
-            <Box sx={{ position: 'absolute', inset: 0, overflow: 'hidden', borderRadius: '4px' }}>
+            <Box ref={sceneRef} sx={{ position: 'absolute', inset: 0, overflow: 'hidden', borderRadius: '4px' }}>
               {sceneEl}
               {/* 깜빡이는 불 */}
               {!reduce && <Box sx={{ position: 'absolute', inset: 0, bgcolor: '#000', pointerEvents: 'none', animation: `escFlicker ${7 + run.room * 1.5}s steps(1) infinite` }} />}
@@ -228,6 +243,11 @@ export default function EscapeDialog({ open, onClose, theme, initial, owner = '�
                   <Box sx={{ width: '100%', height: '100%', animation: pose === 'surprise' && !reduce ? 'escTremble .12s linear infinite' : undefined }}>
                     {hamSrc && <Box component="img" src={hamSrc} alt="" draggable={false} sx={{ width: '100%', height: '100%', imageRendering: 'pixelated', display: 'block', filter: 'brightness(.82) saturate(.85)', ...(ham.flip ? { scale: '-1 1' } : {}) }} />}
                   </Box>
+                  {sel && pose !== 'surprise' && (
+                    <Box aria-hidden="true" sx={{ position: 'absolute', left: '50%', top: '-46%', width: 26, height: 26, ml: '-13px', p: '3px', boxSizing: 'border-box', borderRadius: '50%', bgcolor: 'rgba(12,6,5,.85)', border: `1.5px solid ${T.accent}`, boxShadow: `0 0 8px ${T.accent}`, animation: reduce ? undefined : 'escCarry 1.6s ease-in-out infinite' }}>
+                      <theme.ItemIcon id={sel} />
+                    </Box>
+                  )}
                   {pose === 'surprise' && <Box sx={{ position: 'absolute', left: '50%', top: '-34%', width: 20, ml: '-10px', textAlign: 'center', fontSize: '1rem', color: '#ff4a4a', fontWeight: 900, textShadow: '0 0 6px #000' }}>!</Box>}
                 </Box>
               )}
@@ -245,8 +265,8 @@ export default function EscapeDialog({ open, onClose, theme, initial, owner = '�
             const it = theme.items[id], on = sel === id;
             return (
               <Box key={id} component="button" type="button" aria-label={`${it.name}${on ? ', 고름' : ''}`} aria-pressed={on} data-esc-inv={id}
-                onClick={() => { if (it.doc) { setSel(null); setZoom({ item: id }); return; } if (on) setZoom({ item: id }); else setSel(id); }}
-                sx={{ flexShrink: 0, width: 58, height: 58, p: '6px', boxSizing: 'border-box', borderRadius: '10px', cursor: 'pointer', border: `2px solid ${on ? T.accent : '#3a2a24'}`, bgcolor: on ? 'rgba(181,20,20,.18)' : '#120c0a', boxShadow: on ? `0 0 10px ${T.accent}` : 'none' }}>
+                onClick={() => { buzz('tap'); const view = () => (zoom?.obj ? setPeek(id) : setZoom({ item: id })); if (it.doc) { setSel(null); view(); return; } if (on) view(); else setSel(id); }}
+                sx={{ flexShrink: 0, position: 'relative', top: on ? -7 : 0, width: on ? 64 : 58, height: on ? 64 : 58, p: '6px', boxSizing: 'border-box', borderRadius: '10px', cursor: 'pointer', border: `2px solid ${on ? '#ff5a4a' : '#3a2a24'}`, bgcolor: on ? 'rgba(181,20,20,.28)' : '#120c0a', boxShadow: on ? `0 0 14px 2px ${T.accent}, 0 6px 0 rgba(0,0,0,.6)` : 'none', transition: 'top .15s, width .15s, height .15s', animation: on && !reduce ? 'escHeld 1.4s ease-in-out infinite' : undefined }}>
                 <theme.ItemIcon id={id} />
               </Box>
             );
@@ -261,12 +281,26 @@ export default function EscapeDialog({ open, onClose, theme, initial, owner = '�
             </Box>
             {/* 뒤로(닫기): 왼쪽 아래, 엄지가 닿는 자리에 크게(2026-12-16 사용자 요청) */}
             <Box sx={{ position: 'relative', zIndex: 1, display: 'flex', px: '14px', pb: '12px', flexShrink: 0 }}>
-              <Box component="button" type="button" onClick={() => setZoom(null)} aria-label="뒤로"
+              <Box component="button" type="button" onClick={() => { setPeek(null); setZoom(null); }} aria-label="뒤로"
                 sx={{ display: 'flex', alignItems: 'center', gap: '8px', height: 56, minWidth: 128, px: '20px', borderRadius: '28px', border: '2px solid #4a3530', bgcolor: 'rgba(30,18,16,.92)', color: T.text, fontWeight: 700, fontSize: '1.1rem', cursor: 'pointer', boxShadow: '0 4px 0 rgba(0,0,0,.5)', WebkitTapHighlightColor: 'transparent', '&:active': { transform: 'translateY(2px)', boxShadow: '0 2px 0 rgba(0,0,0,.5)' } }}>
                 <Box component="span" aria-hidden="true" sx={{ fontSize: '1.3rem', lineHeight: 1 }}>◀</Box>뒤로
               </Box>
             </Box>
             <Box aria-hidden="true" sx={{ position: 'absolute', inset: 0, pointerEvents: 'none', boxShadow: 'inset 0 0 90px 30px rgba(0,0,0,.85)', background: 'linear-gradient(180deg, rgba(0,0,0,.35), transparent 22%, transparent 78%, rgba(30,0,0,.4))' }} />
+          </Box>
+        )}
+        {/* 겹쳐 보기: 장치 위에 쪽지·물건을 띄운다(밑의 확대 화면은 그대로 남아 입력하던 값이 지워지지 않는다) */}
+        {peek && (
+          <Box sx={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 'calc(78px + env(safe-area-inset-bottom))', zIndex: 16, bgcolor: 'rgba(3,2,2,.96)', display: 'flex', flexDirection: 'column', pt: 'calc(env(safe-area-inset-top) + 16px)', animation: reduce ? undefined : 'escFade .15s ease-out' }}>
+            <Box key={peek} sx={{ flex: 1, minHeight: 0, overflowY: 'auto', px: '12px', pb: '14px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
+              <theme.ItemView api={api} id={peek} />
+            </Box>
+            <Box sx={{ display: 'flex', px: '14px', pb: '12px', flexShrink: 0 }}>
+              <Box component="button" type="button" onClick={() => setPeek(null)} aria-label="뒤로"
+                sx={{ display: 'flex', alignItems: 'center', gap: '8px', height: 56, minWidth: 128, px: '20px', borderRadius: '28px', border: '2px solid #4a3530', bgcolor: 'rgba(30,18,16,.92)', color: T.text, fontWeight: 700, fontSize: '1.1rem', cursor: 'pointer', boxShadow: '0 4px 0 rgba(0,0,0,.5)', WebkitTapHighlightColor: 'transparent' }}>
+                <Box component="span" aria-hidden="true" sx={{ fontSize: '1.3rem', lineHeight: 1 }}>◀</Box>뒤로
+              </Box>
+            </Box>
           </Box>
         )}
         {/* 주운 물건 */}
@@ -293,13 +327,26 @@ export default function EscapeDialog({ open, onClose, theme, initial, owner = '�
   );
 }
 
+// 남은 시간 옆의 저승사자: 시간이 줄수록(stage 0~3) 한 걸음씩 다가온다 — 시간이 다 되면 그게 온다(ReaperScene)
+function Approach({ stage, reduce, running }) {
+  const h = [14, 18, 23, 28][stage] ?? 14, o = [0.35, 0.55, 0.8, 1][stage] ?? 0.35;
+  return (
+    <Box aria-hidden="true" sx={{ width: 26, height: 30, display: 'flex', alignItems: 'flex-end', justifyContent: 'center', opacity: running ? o : 0.25, transition: 'opacity .6s' }}>
+      <svg viewBox="0 0 20 28" width={h * 0.72} height={h} style={{ display: 'block', transition: 'width .6s, height .6s', filter: stage >= 2 ? 'drop-shadow(0 0 3px rgba(200,20,20,.7))' : undefined, animation: !reduce && stage >= 2 ? 'escTremble .5s linear infinite' : undefined }}>
+        <path d="M10 1 q-8 2 -8 12 v15 h16 v-15 q0 -10 -8 -12z" fill="#2b2124" stroke="#8a2626" strokeWidth="1.2" />
+        <ellipse cx="7.4" cy="11" rx="1.3" ry=".9" fill={stage >= 2 ? '#ff2a2a' : '#9a2a2a'} /><ellipse cx="12.6" cy="11" rx="1.3" ry=".9" fill={stage >= 2 ? '#ff2a2a' : '#9a2a2a'} />
+      </svg>
+    </Box>
+  );
+}
+
 // 남은 시간(자기 혼자 1초마다 다시 그림 — 방 전체는 안 다시 그린다)
-function TimerText({ init, leftRef, running, accent, phase }) {
+function TimerText({ init, leftRef, running, accent, phase, stage = 0 }) {
   const [s, setS] = useState(() => Math.ceil(init / 1000));
   useEffect(() => { const id = setInterval(() => setS(Math.ceil(leftRef.current / 1000)), 250); return () => clearInterval(id); }, [leftRef, phase]);
-  const low = s <= 60;
+  const low = s <= 60 || stage >= 3;
   return (
-    <Box aria-label={`남은 시간 ${fmtLeft(s * 1000)}`} sx={{ minWidth: 62, textAlign: 'right', fontFamily: "'Courier New',monospace", fontWeight: 700, fontSize: '1.05rem', color: low ? accent : '#cfc6bc', textShadow: low ? `0 0 8px ${accent}` : 'none', opacity: running ? 1 : 0.55, animation: low && running ? 'escBlink 1s steps(1) infinite' : undefined }}>
+    <Box aria-label={`남은 시간 ${fmtLeft(s * 1000)}`} sx={{ minWidth: 62, textAlign: 'right', fontFamily: "'Courier New',monospace", fontWeight: 700, fontSize: '1.05rem', color: low ? accent : '#cfc6bc', textShadow: low ? `0 0 8px ${accent}` : 'none', opacity: running ? 1 : 0.55, animation: running ? (low ? 'escBlink 1s steps(1) infinite' : stage >= 2 ? 'escHeart 1.1s ease-in-out infinite' : undefined) : undefined }}>
       {fmtLeft(s * 1000)}
     </Box>
   );

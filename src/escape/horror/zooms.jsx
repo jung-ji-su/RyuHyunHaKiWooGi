@@ -212,7 +212,7 @@ export function R1Dresser({ api }) {
     <Drip x={210} y={30} len={120} w={5} c="#5e0909" />
     <Stain x={232} y={28} r={9} c="#5e0909" />
   </Z>
-    <DigitLock n={3} onTry={(v) => { if (api.check('r1.drawer', v)) { api.set('r1.drawer'); return true; } return false; }} /></Col>;
+    <DigitLock n={3} onTry={(v) => { if (api.check('r1.drawer', v)) { setTimeout(() => api.set('r1.drawer'), 650); return true; } return false; }} /></Col>;
   return (
     <Z>
       <Wall c="#1e1510" y0={-20} y1={60} base={false} />
@@ -698,7 +698,7 @@ export function R2Cabinet({ api }) {
           <Knob x={226} y={118} w={8} h={26} c="#9aa29e" />
         </MedCab>
       </Z>
-      <DigitLock n={4} tone="#8e958f" dark="#3a403c" onTry={(v) => { if (api.check('r2.cabinet', v)) { api.set('r2.cabinet'); return true; } return false; }} />
+      <DigitLock n={4} tone="#8e958f" dark="#3a403c" onTry={(v) => { if (api.check('r2.cabinet', v)) { setTimeout(() => api.set('r2.cabinet'), 650); return true; } return false; }} />
     </Col>
   );
   return (
@@ -1002,6 +1002,11 @@ export function R2Wheelchair({ api }) {
         </g>
         {off && <><ellipse cx="170" cy="86" rx="10" ry="5" fill="#3a0505" /><ellipse cx="170" cy="85" rx="6" ry="2.6" fill="#120000" /><Drip x={170} y={88} len={36} w={4} /></>}
       </Hot>
+      {off && !api.has('r2_band') && <Hot label="작은 팔찌 줍기" onClick={() => { api.give('r2_band'); api.read('r2_band'); }}>
+        <ellipse cx="122" cy="122" rx="20" ry="6" fill="#000" opacity=".45" />
+        <ellipse cx="120" cy="118" rx="18" ry="7" fill="none" stroke="#eef0e8" strokeWidth="5" />
+        <rect x="110" y="110" width="20" height="9" rx="1.5" fill="#fff" stroke="#9aa09a" strokeWidth=".8" /><rect x="113" y="113" width="12" height="1.4" fill="#333" /><circle cx="135" cy="121" r="1.8" fill="#9b0d0d" />
+      </Hot>}
     </Z>
   );
 }
@@ -1381,8 +1386,13 @@ export function R3Web({ api }) {
         <g fill="#e8e8e0" opacity=".5">{Array.from({ length: 18 }, (_, i) => { const a = (i / 18) * Math.PI * 2, r = [40, 62, 86][i % 3]; return <circle key={i} cx={150 + Math.cos(a) * r} cy={130 + Math.sin(a) * r} r="1.2" />; })}</g>
         <ellipse cx="156" cy="146" rx="18" ry="6" fill="#000" opacity=".5" />
         <g transform="translate(150 130)"><circle r="14" fill={`url(#${ballId('#1a1a1a')})`} /><circle cy="-16" r="9" fill={`url(#${ballId('#1a1a1a')})`} /><circle cx="-4" cy="-18" r="2" fill="#c00" /><circle cx="4" cy="-18" r="2" fill="#c00" /><circle cx="-4.6" cy="-18.6" r=".6" fill="#fff" /><circle cx="3.4" cy="-18.6" r=".6" fill="#fff" />{[-1, 1].map((s) => [-10, -3, 4, 11].map((y) => <path key={`${s}${y}`} d={`M${s * 10} ${y} q${s * 20} -16 ${s * 34} ${y * 1.4}`} stroke="#111" strokeWidth="3" fill="none" />))}<path d="M-6 -4 q6 -6 12 0" stroke="#fff" strokeWidth="1" opacity=".25" fill="none" /><path d="M-4 4 l4 4 l4 -4" stroke="#8a1010" strokeWidth="1.4" fill="none" /></g>
-        {/* 거미줄에 싸인 고치 */}
-        <g><ellipse cx="80" cy="200" rx="16" ry="22" fill="#e8e4d8" opacity=".55" />{[-14, -6, 2, 10].map((y) => <path key={y} d={`M64 ${200 + y} q16 6 32 -2`} stroke="#fff" strokeWidth=".8" fill="none" opacity=".5" />)}<path d="M80 178 V150" stroke="#bcbcb4" strokeWidth="1" /></g>
+      </Hot>
+      {/* 거미줄에 싸인 고치 — 뜯으면 쪽지 */}
+      <Hot label="고치 뜯기" onClick={() => { if (!api.has('r3_letter')) { api.give('r3_letter'); api.read('r3_letter'); } else api.bugs('spider'); }}>
+        <path d="M80 178 V150" stroke="#bcbcb4" strokeWidth="1" />
+        {!api.has('r3_letter')
+          ? <g><ellipse cx="80" cy="200" rx="16" ry="22" fill="#e8e4d8" opacity=".55" />{[-14, -6, 2, 10].map((y) => <path key={y} d={`M64 ${200 + y} q16 6 32 -2`} stroke="#fff" strokeWidth=".8" fill="none" opacity=".5" />)}<rect x="74" y="194" width="10" height="7" fill="#e6d9b8" opacity=".5" transform="rotate(-12 79 197)" /></g>
+          : <g opacity=".6"><path d="M66 196 q6 -14 14 -18 q8 6 12 20 q-4 14 -12 20 q-10 -6 -14 -22z" fill="none" stroke="#e8e4d8" strokeWidth="1.2" /><path d="M70 200 l8 6 l-3 8 M88 196 l-6 8" stroke="#e8e4d8" strokeWidth=".8" /></g>}
       </Hot>
     </Z>
   );
@@ -1436,6 +1446,12 @@ export function R1Rug({ api }) {
           </g>
         )}
       </Hot>
+      {up && !api.has('r1_mom') && <Hot label="접힌 편지 줍기" onClick={() => { api.give('r1_mom'); api.read('r1_mom'); }}>
+        <Sheet x={96} y={150} w={64} h={46} c="#e4dcc6" rot={-10}>
+          <path d="M100 156 l28 18 l28 -18" stroke="#8a7a5a" strokeWidth="1.2" fill="none" />
+          <text x="128" y="190" fontSize="9" textAnchor="middle" fill="#5a4a3a" fontFamily={kidFont}>엄마에게</text>
+        </Sheet>
+      </Hot>}
     </Z>
   );
 }

@@ -220,7 +220,8 @@ export const Room1 = memo(function Room1({ run, reduce, look = 190, stage = 0 })
       {stage >= 1 && <Drip x={300} y={110} len={16 + stage * 8} dur={6.5} delay={2} reduce={reduce} />}
       <Deco1 reduce={reduce} stage={stage} />
       <CreepShadow stage={stage} reduce={reduce} />
-      <Lighting id="r1L" lights={[{ x: wx, y: wy, r: 90, k: 1 }, { x: P(110, 110)[0], y: P(110, 110)[1], r: 110, k: 0.75 }, { x: 330, y: 300, r: 60, k: 0.35 }]} dark={0.5} flicker={9} reduce={reduce} />
+      {/* 시선 유도(2026-12-16): 바탕은 더 어둡게 누르고, 단서 물건 쪽에만 흐린 빛 웅덩이(윤곽·반짝임 없이 명암만) */}
+      <Lighting id="r1L" lights={[{ x: wx, y: wy, r: 90, k: 1 }, { x: P(110, 110)[0], y: P(110, 110)[1], r: 100, k: 0.55 }, { x: 140, y: 80, r: 62, k: 0.6 }, { x: 250, y: 115, r: 56, k: 0.5 }, { x: 310, y: 230, r: 58, k: 0.45 }, { x: 140, y: 225, r: 58, k: 0.55 }, { x: 183, y: 414, r: 62, k: 0.5 }]} dark={0.62} flicker={9} reduce={reduce} />
     </svg>
   );
 });
@@ -366,7 +367,7 @@ export const Room2 = memo(function Room2({ run, reduce, stage = 0 }) {
       {stage >= 1 && <Drip x={P(60, 0, 200)[0]} y={P(60, 0, 200)[1]} len={18 + stage * 8} dur={6} delay={1} reduce={reduce} />}
       <Deco2 reduce={reduce} stage={stage} />
       <CreepShadow stage={stage} reduce={reduce} />
-      {!dark && <Lighting id="r2L" lights={[{ x: lamp[0], y: lamp[1] + 90, r: 150, k: 1 }, { x: 60, y: 260, r: 70, k: 0.4 }]} dark={0.5} flicker={5.5} reduce={reduce} />}
+      {!dark && <Lighting id="r2L" lights={[{ x: lamp[0], y: lamp[1] + 90, r: 130, k: 0.9 }, { x: 225, y: 70, r: 50, k: 0.6 }, { x: 222, y: 190, r: 58, k: 0.55 }, { x: 150, y: 150, r: 56, k: 0.5 }, { x: 310, y: 200, r: 60, k: 0.55 }, { x: 100, y: 75, r: 48, k: 0.5 }, { x: 278, y: 310, r: 40, k: 0.5 }]} dark={0.6} flicker={5.5} reduce={reduce} />}
       {dark && <Lighting id="r2D" lights={[{ ...xy(P(0, 141, 180)), r: 50, k: 0.9 }, { ...xy(P(0, 80, 200)), r: 50, k: 0.9 }]} dark={0.82} reduce={reduce} />}
       {dark && <g pointerEvents="none" transform={onLeft(14, 214)}><g fill="#9fe8b0" opacity=".9">{[0, 1, 2, 3, 4].map((i) => <rect key={i} x={4 + i * 9} y="30" width="6" height="6" rx="1.5" />)}</g></g>}
       {dark && <text x="186" y="40" fontSize="11" fill="#b9ffc8" opacity=".95" fontFamily="'Gamja Flower',cursive" textAnchor="middle" transform="rotate(-4 186 40)" style={{ filter: 'drop-shadow(0 0 3px #7dff9a)' }}>거울 속 아이는 늘 반대 손을 들어</text>}
