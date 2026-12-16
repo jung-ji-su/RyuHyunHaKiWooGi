@@ -18,7 +18,7 @@ export function DigitLock({ n = 3, onTry, tone = '#9a8f7a', dark = '#2b2620', op
   const [dirs, setDirs] = useState(() => Array(n).fill(0));
   const [jolt, setJolt] = useState(0), [won, setWon] = useState(false);
   open = open || won;
-  const turn = (i, d) => { if (open) return; buzz('tap'); setV((a) => a.map((x, j) => (j === i ? (x + d + 10) % 10 : x))); setDirs((a) => a.map((x, j) => (j === i ? x + (d > 0 ? 1 : -1) * 1 + 1000 : x))); };
+  const turn = (i, d) => { if (open) return; buzz('tap', 'tick'); setV((a) => a.map((x, j) => (j === i ? (x + d + 10) % 10 : x))); setDirs((a) => a.map((x, j) => (j === i ? x + (d > 0 ? 1 : -1) * 1 + 1000 : x))); };
   const pull = () => { if (open) return; if (onTry(v.join(''))) { setWon(true); buzz('good'); } else { setJolt((j) => j + 1); buzz('bad'); } };
   return (
     <Box sx={{ ...ESC_KF, position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '10px' }}>
@@ -49,7 +49,7 @@ export function DirLock({ len = 5, onTry, open = false }) {
   useEffect(() => () => clearTimeout(t.current), []);
   const press = (d) => {
     if (open) return;
-    buzz('tap'); setPush(d); clearTimeout(t.current); t.current = setTimeout(() => setPush(null), 160);
+    buzz('tap', 'tick'); setPush(d); clearTimeout(t.current); t.current = setTimeout(() => setPush(null), 160);
     const s = [...seq, d];
     if (s.length < len) { setSeq(s); return; }
     if (onTry(s.join(','))) { setSeq(s); setWon(true); buzz('good'); } else { setSeq([]); setJolt((j) => j + 1); buzz('bad'); }
@@ -80,7 +80,7 @@ export function SymbolDials({ symbols, n = 4, onTry, render, open = false, handl
   const reduce = reduceMotion();
   const [v, setV] = useState(() => Array(n).fill(0)), [spin, setSpin] = useState(() => Array(n).fill(0)), [jolt, setJolt] = useState(0), [won, setWon] = useState(false);
   open = open || won;
-  const turn = (i) => { if (open) return; buzz('tap'); setV((a) => a.map((x, j) => (j === i ? (x + 1) % symbols.length : x))); setSpin((a) => a.map((x, j) => (j === i ? x + 1 : x))); };
+  const turn = (i) => { if (open) return; buzz('tap', 'tick'); setV((a) => a.map((x, j) => (j === i ? (x + 1) % symbols.length : x))); setSpin((a) => a.map((x, j) => (j === i ? x + 1 : x))); };
   const pull = () => { if (open) return; if (onTry(v.map((i) => symbols[i]).join(','))) { setWon(true); buzz('good'); } else { setJolt((j) => j + 1); buzz('bad'); } };
   return (
     <Box sx={{ ...ESC_KF, position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '14px' }}>
@@ -108,7 +108,7 @@ export function Keypad({ len = 4, onTry, open = false, disabled = false }) {
   useEffect(() => () => clearTimeout(t.current), []);
   const press = (d) => {
     if (open || disabled) return;
-    buzz('tap');
+    buzz('tap', 'tick');
     if (d === 'C') { setS(''); return; }
     const v = s + d;
     if (v.length < len) { setS(v); return; }

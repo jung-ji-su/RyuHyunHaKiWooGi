@@ -9,7 +9,7 @@ import { newRun, cleanRun, roomOf, has as hasItem, flag as hasFlag, give as give
 import { ESC_KF, font, reduceMotion } from './style';
 import { walkSprite } from '../lib/pixelSprites';
 import useActFrame from '../hooks/useActFrame';
-import { buzz } from './fx';
+import { buzz, sfx, isMuted, setMuted } from './fx';
 
 const KF = {
   ...ESC_KF,
@@ -75,6 +75,13 @@ export default function EscapeDialog({ open, onClose, theme, initial, owner = '�
   useEffect(() => { if (!dirty.current) return undefined; const t = setTimeout(save, 700); return () => clearTimeout(t); }, [run, save]);
 
   const running = open && phase === 'play';
+  const [muted, setMutedS] = useState(isMuted);
+  // 남은 시간이 35% 아래(stage 2~)면 심장 박동 — 마지막 단계는 더 빨리
+  useEffect(() => {
+    if (!running || stage < 2 || muted) return undefined;
+    const id = setInterval(() => { if (!document.hidden) sfx('heart'); }, stage >= 3 ? 720 : 1100);
+    return () => clearInterval(id);
+  }, [running, stage, muted]);
   const close = () => { save(); onClose?.(); };
 
   // ── 연출 ──
@@ -146,6 +153,7 @@ export default function EscapeDialog({ open, onClose, theme, initial, owner = '�
     if (!exited || phase !== 'play' || exitGone.current === run.room) return;
     exitGone.current = run.room;
     later(() => { setZoom(null); setPeek(null); setSel(null); }, 0);
+    later(() => sfx('door'), 250);
     const last = run.room >= theme.rooms.length - 1;
     const door = Object.entries(room.objects).find(([k]) => ['hatch', 'door'].includes(k))?.[1];
     later(() => walkTo(door?.at ?? room.home, () => setPhase(last ? 'ending' : 'leave')), 300);
@@ -172,7 +180,7 @@ export default function EscapeDialog({ open, onClose, theme, initial, owner = '�
     }
   }, [phase]);   // eslint-disable-line react-hooks/exhaustive-deps
   const timeUp = () => {
-    setZoom(null); setPeek(null); setSel(null); setPhase('timeout');
+    sfx('doom'); setZoom(null); setPeek(null); setSel(null); setPhase('timeout');
     const n0 = resetRoom(theme, runRef.current); onSave?.({ ...n0, left: n0.left });
     if (onDown) { later(() => { const n = resetRoom(theme, runRef.current); leftRef.current = n.left[n.room]; apply(() => n); runRef.current = n; dirty.current = false; ended.current = true; onDown(); onClose?.(); }, reduce ? 1200 : 5600); return; }
     later(() => {
@@ -194,7 +202,7 @@ export default function EscapeDialog({ open, onClose, theme, initial, owner = '�
       sinceSave += dt;
       if (sinceSave > 15000) { sinceSave = 0; save(); }
       const fr = leftRef.current / (theme.rooms[runRef.current.room].time * 1000), st = fr > 0.6 ? 0 : fr > 0.35 ? 1 : fr > 0.15 ? 2 : 3;
-      setStage((v) => { if (v === st) return v; if (st > v) { setQuake((n) => n + 1); buzz('bad'); } return st; });
+      setStage((v) => { if (v === st) return v; if (st > v) { setQuake((n) => n + 1); buzz('bad', 'quake'); } return st; });
       if (leftRef.current <= 0) { clearInterval(id); timeUp(); }
       else if (Date.now() - lastMove.current > IDLE_MS[runRef.current.room] && !zoom) { lastMove.current = Date.now(); doHint(); }
     }, 250);
@@ -218,6 +226,7 @@ export default function EscapeDialog({ open, onClose, theme, initial, owner = '�
           <Box aria-label={`힌트 ${hl}번 남음`} sx={{ display: 'flex', gap: '2px', fontSize: '0.8rem', opacity: 0.85 }}>{Array.from({ length: room.hints }, (_, i) => <span key={i} style={{ opacity: i < hl ? 1 : 0.2, filter: i < hl ? 'none' : 'grayscale(1)' }}>🕯️</span>)}</Box>
           <Approach stage={stage} reduce={reduce} running={running} />
           <TimerText init={run.left[run.room]} leftRef={leftRef} running={running} accent={T.accent} phase={phase} stage={stage} />
+          <Box component="button" type="button" onClick={() => { const m = !muted; setMuted(m); setMutedS(m); if (!m) sfx('tap'); }} aria-label={muted ? '소리 켜기' : '소리 끄기'} aria-pressed={!muted} sx={{ width: 36, height: 44, border: 'none', bgcolor: 'transparent', color: T.muted, fontSize: '1.05rem', cursor: 'pointer', opacity: muted ? 0.45 : 0.85, p: 0 }}>{muted ? '🔇' : '🔊'}</Box>
           <Box component="button" type="button" onClick={close} aria-label="나가기" sx={{ width: 44, height: 44, border: 'none', bgcolor: 'transparent', color: T.muted, fontSize: '1.3rem', cursor: 'pointer' }}>✕</Box>
         </Box>
         {/* 방 */}
