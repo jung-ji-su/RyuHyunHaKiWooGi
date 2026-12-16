@@ -11,8 +11,8 @@ import { ROAD, PICKS, visitorFor, visitorOf, questOf, finishQuest, roadOf, merch
 import { farmOf } from '../lib/farm';
 import { cropIcon, vegSprite } from '../lib/farmSprites';
 import { seedOf } from '../lib/garden';
-import useActFrame from '../hooks/useActFrame';
-import { walkDirOf, walkPoseOf, walkBackOf } from '../lib/walkDir';
+import { walkDirOf } from '../lib/walkDir';
+import { TickImg, HamImg } from './TickImg';   // 박자 그림(새·나비·상인·이장님·깃발·길손)·햄찌 프레임만 다시 그린다
 import { todOf } from '../lib/daylight';
 import { seasonIdOf } from '../lib/seasonEvent';
 import SceneSeason from './SceneSeason';
@@ -55,7 +55,7 @@ const PICK_SPOTS = [[0.33, 0.636], [0.2, 0.615], [0.67, 0.555], [0.75, 0.508], [
 export default function CrossroadView({ W, H, db, docRef, me, myData, today, hamster, coins, onPatch, onCoin, onGo, onHome, reduce = false }) {
   const [ham, setHam] = useState(null), [dur, setDur] = useState(0), [flip, setFlip] = useState(false), [walking, setWalking] = useState(false), [hop, setHop] = useState(false), [hamDir, setHamDir] = useState('f');
   const [busy, setBusy] = useState(false), [sheet, setSheet] = useState(null), [floats, setFloats] = useState([]), [iris, setIris] = useState('in');
-  const [drop, setDrop] = useState(null), [vis, setVis] = useState(null), [visPos, setVisPos] = useState(null), [tick, setTick] = useState(0);
+  const [drop, setDrop] = useState(null), [vis, setVis] = useState(null), [visPos, setVisPos] = useState(null);
   const [wig, setWig] = useState(null), [twirl, setTwirl] = useState(false), [scare, setScare] = useState(0), [crow, setCrow] = useState(false), [millFast, setMillFast] = useState(false);
   const [season] = useState(() => seasonIdOf()), xmas = season === 'christmas';
   const [tod, setTod] = useState(() => todOf()), [gbox, setGbox] = useState(null);
@@ -64,7 +64,6 @@ export default function CrossroadView({ W, H, db, docRef, me, myData, today, ham
   useEffect(() => { hamRef.current = ham; visRef.current = vis; dropRef.current = drop; mdRef.current = myData; sheetRef.current = sheet; todRef.current = tod; });
   const later = (fn, ms) => { const id = setTimeout(fn, ms); timers.current.push(id); return id; };
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
-  useEffect(() => { if (reduce) return undefined; const id = setInterval(() => { if (!document.hidden) setTick((t) => t + 1); }, 320); return () => clearInterval(id); }, [reduce]);
 
   useEffect(() => { const id = setInterval(() => setTod(todOf()), 60000); return () => clearInterval(id); }, []);
   const P = (fx, fy) => ({ x: fx * W, y: fy * H });
@@ -238,10 +237,8 @@ export default function CrossroadView({ W, H, db, docRef, me, myData, today, ham
   const cartW = Math.round(34 * k * 0.85), cartH = Math.round(26 * k * 0.85), cart = P(0.4, 0.885);
   const scareAt = P(0.9, 0.435), scW = Math.round(18 * k * 0.8), scH = Math.round(28 * k * 0.8);
   const hub = P(0.17, 0.255 - 1.5 / 291), blade = Math.round(25 * k);
-  const hs = Math.round(W * 0.15), f2 = tick % 2;
+  const hs = Math.round(W * 0.15);
   const pose = walking ? null : hop ? 'hold' : null;
-  const frame = useActFrame(walking, pose, reduce);
-  const hamUrl = hamster ? hamster(walking ? frame % 4 : pose ? frame : null, pose ?? (walking ? walkPoseOf(hamDir) : null), walking && walkBackOf(hamDir)) : null;   // 걷는 방향대로 옆·대각선·뒷모습
   const gw = Math.round(W / 3), gh = Math.round(H / 3);
   const bg = useMemo(() => (W && H ? roadBg(gw, gh, 'day', season) : null), [gw, gh, W, H, season]);
   const anim = (a) => (reduce ? 'none' : a);
@@ -259,7 +256,7 @@ export default function CrossroadView({ W, H, db, docRef, me, myData, today, ham
       ))}
       {!reduce && (
         <Box sx={{ position: 'absolute', left: 0, top: H * 0.19, animation: 'crBirds 16s linear 3s infinite', zIndex: 1 }}>
-          {[[0, 0], [16, -8], [30, 4]].map(([x, y], i) => <Box key={i} component="img" src={birdSprite(f2 + i)} alt="" sx={{ ...PIX, position: 'absolute', left: x, top: y, width: 9 * 2.4, height: 5 * 2.4 }} />)}
+          {[[0, 0], [16, -8], [30, 4]].map(([x, y], i) => <TickImg ms={320} reduce={reduce} key={i} src={(t) => birdSprite(t % 2 + i)} sx={{ ...PIX, position: 'absolute', left: x, top: y, width: 9 * 2.4, height: 5 * 2.4 }} />)}
         </Box>
       )}
       {/* 풍차 날개(누르면 빨리) */}
@@ -272,11 +269,11 @@ export default function CrossroadView({ W, H, db, docRef, me, myData, today, ham
           <Box component="img" src={scarecrowSprite(scare ? 1 : 0, HATS[season])} alt="" sx={{ ...PIX, width: '100%', height: '100%', animation: scare === 2 ? anim('crTwirl 1.2s ease-in-out') : 'none' }} />
         </Box>
       </Box>
-      {crow && <Box component="img" src={birdSprite(f2)} alt="" sx={{ ...PIX, position: 'absolute', left: scareAt.x - 10, top: scareAt.y - scH - 8, width: 9 * 3, height: 5 * 3, zIndex: 3000, animation: anim('crFlyAway 1.6s ease-in forwards') }} />}
+      {crow && <TickImg ms={320} reduce={reduce} src={(t) => birdSprite(t % 2)} sx={{ ...PIX, position: 'absolute', left: scareAt.x - 10, top: scareAt.y - scH - 8, width: 9 * 3, height: 5 * 3, zIndex: 3000, animation: anim('crFlyAway 1.6s ease-in forwards') }} />}
       {/* 나비 */}
       {!reduce && [[0.1, 0.48, 0, 7], [0.6, 0.93, 1, 9], [0.86, 0.62, 2, 8]].map(([x, y, v, s]) => (
         <Box key={v} sx={{ position: 'absolute', left: W * x, top: H * y, zIndex: zOf(H * y) + 200, animation: `crFlut ${s}s ease-in-out infinite`, pointerEvents: 'none' }}>
-          <Box component="img" src={butterflySprite(v, (tick + v) % 2)} alt="" sx={{ ...PIX, width: 9 * 2.6, height: 7 * 2.6 }} />
+          <TickImg ms={320} reduce={reduce} src={(t) => butterflySprite(v, (t + v) % 2)} sx={{ ...PIX, width: 9 * 2.6, height: 7 * 2.6 }} />
         </Box>
       ))}
       {/* 풀포기(바람에 흔들) */}
@@ -287,7 +284,7 @@ export default function CrossroadView({ W, H, db, docRef, me, myData, today, ham
       {merchant && (
         <Box component="button" type="button" data-merchant onClick={() => openAt('merchant', { x: cart.x + cartW + 20, y: cart.y + 6 })} sx={{ ...tapBtn, left: cart.x, top: cart.y - cartH, width: cartW + 22 * k * 0.8, height: cartH, zIndex: zOf(cart.y) }}>
           <Box component="img" src={cartSprite()} alt="" sx={{ ...PIX, position: 'absolute', left: 0, top: 0, width: cartW, height: cartH }} />
-          <Box component="img" src={merchantSprite(tick % 6 < 3 ? 0 : 1)} alt="" sx={{ ...PIX, position: 'absolute', left: cartW - 4, bottom: 0, width: 22 * k * 0.8, height: 24 * k * 0.8 }} />
+          <TickImg ms={320} reduce={reduce} src={(t) => merchantSprite(t % 6 < 3 ? 0 : 1)} sx={{ ...PIX, position: 'absolute', left: cartW - 4, bottom: 0, width: 22 * k * 0.8, height: 24 * k * 0.8 }} />
           <Box sx={{ position: 'absolute', left: cartW * 0.42, top: -18, fontSize: 18, animation: anim('crBob 1.4s ease-in-out infinite') }}>✨</Box>
         </Box>
       )}
@@ -310,7 +307,7 @@ export default function CrossroadView({ W, H, db, docRef, me, myData, today, ham
                   </Box>
                   {xmas && LIGHTS.map((c, j) => <Box key={j} sx={{ position: 'absolute', left: `${12 + j * 17}%`, top: -3, width: 5, height: 5, borderRadius: '50%', bgcolor: c, boxShadow: `0 0 5px ${c}`, border: '1px solid #3a2618', animation: anim(`crTwinkle 1.2s steps(2) ${j * 0.24}s infinite`) }} />)}
                   {fl && (
-                    <Box component="img" src={flagSprite(fl, f2)} alt="" data-flag={`${b.to}:${fl}`} sx={{ ...PIX, position: 'absolute', [b.dir === 'left' ? 'left' : 'right']: 2 * bk, top: -11 * bk, width: 8 * bk, height: 12 * bk, transform: b.dir === 'left' ? 'scaleX(-1)' : 'none' }} />
+                    <TickImg ms={320} reduce={reduce} src={(t) => flagSprite(fl, t % 2)} data-flag={`${b.to}:${fl}`} sx={{ ...PIX, position: 'absolute', [b.dir === 'left' ? 'left' : 'right']: 2 * bk, top: -11 * bk, width: 8 * bk, height: 12 * bk, transform: b.dir === 'left' ? 'scaleX(-1)' : 'none' }} />
                   )}
                 </Box>
               </Box>
@@ -325,7 +322,7 @@ export default function CrossroadView({ W, H, db, docRef, me, myData, today, ham
       </Box>
       {/* 이장님(하루 부탁) */}
       <Box component="button" type="button" data-chief onClick={() => openAt('chief', { x: chief.x - chW * 0.95, y: chief.y + 2 })} aria-label="이장님" sx={{ ...tapBtn, left: chief.x - chW / 2 - 8, top: chief.y - chH - 26, width: chW + 16, height: chH + 26, zIndex: zOf(chief.y) }}>
-        <Box component="img" src={chiefSprite(tick % 4 < 2 ? 0 : 1)} alt="" sx={{ ...PIX, position: 'absolute', left: 8, bottom: 0, width: chW, height: chH, transform: 'scaleX(-1)' }} />
+        <TickImg ms={320} reduce={reduce} src={(t) => chiefSprite(t % 4 < 2 ? 0 : 1)} sx={{ ...PIX, position: 'absolute', left: 8, bottom: 0, width: chW, height: chH, transform: 'scaleX(-1)' }} />
         {!quest.done && <Box component="img" src={bubbleSprite(quest.ready ? 'box' : '!')} alt="" data-bubble={quest.ready ? 'box' : '!'} sx={{ ...PIX, position: 'absolute', left: 8 + chW * 0.55, top: 0, width: 11 * k * 0.75, height: 11 * k * 0.75, animation: anim('crBob 1.2s ease-in-out infinite') }} />}
       </Box>
       {gbox && (
@@ -348,16 +345,16 @@ export default function CrossroadView({ W, H, db, docRef, me, myData, today, ham
       {vis && visPos && (
         <Box component="button" type="button" data-visitor={vis.id} onClick={tapVisitor} sx={{ ...tapBtn, left: visPos.x - 22 * k * 0.45, top: visPos.y - 16 * k * 0.9, width: 22 * k * 0.9, height: 16 * k * 0.9, zIndex: zOf(visPos.y), transition: `left ${visPos.dur}ms linear, top ${visPos.dur}ms linear` }}>
           <Box sx={{ width: '100%', height: '100%', animation: vis.stop ? anim('crHop .4s ease-out 2') : 'none' }}>
-            <Box component="img" src={visitorSprite(vis.id, vis.stop ? 0 : f2)} alt="" sx={{ ...PIX, width: '100%', height: '100%', transform: visPos.left ? 'none' : 'scaleX(-1)' }} />
+            <TickImg ms={320} reduce={reduce} src={(t) => visitorSprite(vis.id, vis.stop ? 0 : t % 2)} sx={{ ...PIX, width: '100%', height: '100%', transform: visPos.left ? 'none' : 'scaleX(-1)' }} />
           </Box>
           {vis.stop && <Box component="img" src={heartSprite()} alt="" sx={{ ...PIX, position: 'absolute', left: '40%', top: -18, width: 7 * 2.6, height: 6 * 2.6, animation: anim('crUp 1.3s ease-out forwards') }} />}
         </Box>
       )}
       {/* 햄찌 */}
-      {hamUrl && ham && (
-        <Box data-farm-ham sx={{ position: 'absolute', left: 0, top: 0, width: hs, height: hs, willChange: 'transform', pointerEvents: 'none' }} style={{ transform: `translate3d(${ham.x - hs / 2}px, ${ham.y - hs}px, 0)`, transition: `transform ${dur}ms linear`, zIndex: zOf(ham.y) + 1 }}>
+      {hamster && ham && (
+        <Box data-farm-ham sx={{ position: 'absolute', width: hs, height: hs, pointerEvents: 'none' }} style={{ left: ham.x - hs / 2, top: ham.y - hs, transition: `left ${dur}ms linear, top ${dur}ms linear`, zIndex: zOf(ham.y) + 1 }}>
           <Box sx={{ width: '100%', height: '100%', animation: hop ? anim('crHop .45s ease-out') : 'none' }}>
-            <Box component="img" src={hamUrl} alt="" sx={{ ...PIX, width: '100%', height: '100%', transform: flip ? 'scaleX(-1)' : 'none' }} />
+            <HamImg hamster={hamster} walking={walking} pose={pose} dir={hamDir} reduce={reduce} sx={{ ...PIX, width: '100%', height: '100%', transform: flip ? 'scaleX(-1)' : 'none' }} />
           </Box>
         </Box>
       )}

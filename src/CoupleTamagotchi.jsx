@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useId, useRef, createContext, useContext } from 'react';
+import { useState, useEffect, useMemo, useId, useRef, createContext, useContext, lazy, Suspense } from 'react';
 import { hpVars, marksOf } from './lib/hpSkins';
 import { seasonIdOf } from './lib/seasonEvent';
 import { useNavigate, useLocation, Outlet } from 'react-router-dom';
@@ -16,29 +16,39 @@ import { applyPoopPenalty, withHealthFloor } from './lib/petDecay';
 import { claimXmasGift, XMAS_GIFT, isGiftDayKST, xmasClaimedToday } from './lib/xmas';
 import { COIN, coinsOf, villagePoopNow, xpMultOf, scaleXp, userPoop, dirtyCount, xpPenaltyFor, removePoops, poopCoinFor, cleanersOf, planEquip, planArrangeFor, planFrameSide, refundOldBgs, villageOf, photoOk, leaveTrace, settleGuest, markGuestSeen, visitSentOf, VISIT } from './lib/hamsterEconomy';
 import { CoinPill, ShopDialog } from './components/HamsterShop';
-import VoiceGiftDialog from './components/VoiceGiftDialog';
 import { GIFT, giftSentOn, sendVoiceGift, openGiftTx } from './lib/voiceGift';
 import HamsterVillage from './components/HamsterVillage';
 import { BgmBar, BgmDialog, IlchonStrip, Guestbook } from './components/MiniHome';
 import { useBgm } from './hooks/useBgm';
 import { playlistOf, visitsOf, countVisit } from './lib/minihome';
 import { awayTo, sendHamster, bringHome, rewardPlay } from './lib/hamsterAway';
-import ArcadeDialog from './components/ArcadeDialog';
-import MiniAlbum from './components/MiniAlbum';
-import MiniProfile from './components/MiniProfile';
 import { planProfile, cleanStart, dPlus } from './lib/minihomeAlbum';
-import FamilyTree from './components/FamilyTree';
-import GardenDialog from './components/GardenDialog';
-import FarmDialog from './components/FarmDialog';
-import KitchenDialog from './components/KitchenDialog';
-import EscapeDialog from './escape/EscapeDialog';
+// 햄찌 화면 첫 로딩을 가볍게(2026-12-16): 열 때만 보이는 창·탭은 따로 불러온다. 화면에 들어오고 몇 초 뒤 조용히 미리 받아 두므로 누를 땐 거의 바로 열린다.
+const LAZY = [];
+const lazyPart = (load) => {
+  LAZY.push(load);
+  const C = lazy(load);
+  return function Part(props) { return <Suspense fallback={null}><C {...props} /></Suspense>; };
+};
+const prefetchParts = () => LAZY.forEach((load) => load().catch(() => { /* 다음에 열 때 다시 받는다 */ }));
+const GardenDialog = lazyPart(() => import('./components/GardenDialog'));
+const FarmDialog = lazyPart(() => import('./components/FarmDialog'));
+const KitchenDialog = lazyPart(() => import('./components/KitchenDialog'));
+const HorrorEscape = lazyPart(() => import('./escape/HorrorEscape'));
+const ArcadeDialog = lazyPart(() => import('./components/ArcadeDialog'));
+const WalkMap = lazyPart(() => import('./components/WalkMap'));
+const DexDialog = lazyPart(() => import('./components/DexDialog'));
+const MissionDialog = lazyPart(() => import('./components/MissionDialog'));
+const FamilyTree = lazyPart(() => import('./components/FamilyTree'));
+const MiniAlbum = lazyPart(() => import('./components/MiniAlbum'));
+const MiniProfile = lazyPart(() => import('./components/MiniProfile'));
+const VoiceGiftDialog = lazyPart(() => import('./components/VoiceGiftDialog'));
+const HORROR_META = { id: HORROR_ID, reward: HORROR_REWARD };   // 보상 트랜잭션(claimEscape)이 보는 것만
+
 const ESC_DOWN_MIN = 3;   // 방탈출 시간 종료 뒤 햄찌가 엎어져 있는 시간(분)
-import HORROR from './escape/horror';
+import { THEME_ID as HORROR_ID, REWARD as HORROR_REWARD } from './escape/horror/data';
 import { claimEscape } from './escape/engine';
 import PetAura from './components/PetAura';
-import WalkMap from './components/WalkMap';
-import DexDialog from './components/DexDialog';
-import MissionDialog from './components/MissionDialog';
 import EtcDialog from './components/EtcDialog';
 import MissionReward from './components/MissionReward';
 import { claimMission, readyChains, missionOf } from './lib/missions';
@@ -950,11 +960,29 @@ function useHamsterCare(currentUser) {
     return () => clearTimeout(t);
   }, [evolved]);
 
+  // 앱을 켜 둔 채 날짜가 바뀌면(자정) 로드 평가(하루 첫 방문·체중·벌칙)를 조용히 다시 돌린다 — 화면은 그대로 두고 값만 바꾼다
+  const loadedDayRef = useRef(today);
+  const silentRef = useRef(false);
+  useEffect(() => {
+    const check = () => {
+      if (document.visibilityState === 'hidden' || retryInFlightRef.current) return;
+      if (toIso() === loadedDayRef.current) return;
+      retryInFlightRef.current = true; silentRef.current = true;
+      setRetryKey((k) => k + 1);
+    };
+    const t = setInterval(check, 60000);
+    document.addEventListener('visibilitychange', check);
+    window.addEventListener('focus', check);
+    return () => { clearInterval(t); document.removeEventListener('visibilitychange', check); window.removeEventListener('focus', check); };
+  }, []);
+
   useEffect(() => {
     const myKey = retryKey;
     activeRetryKeyRef.current = myKey;
+    const silent = silentRef.current; silentRef.current = false;
+    loadedDayRef.current = today;
     (async () => {
-      setLoading(true);
+      if (!silent) setLoading(true);
       setLoadError(false);
       try {
         const snap = await getDoc(docRef);
@@ -1003,7 +1031,8 @@ function useHamsterCare(currentUser) {
       } catch (e) {
         if (activeRetryKeyRef.current !== myKey) return;
         console.error('타마고치 로드 오류:', e);
-        setLoadError(true);
+        if (silent) loadedDayRef.current = '';   // 날짜 넘김 재로드 실패 — 화면은 그대로, 다음 확인 때 다시
+        else setLoadError(true);
       } finally {
         if (activeRetryKeyRef.current === myKey) {
           setLoading(false);
@@ -1376,6 +1405,8 @@ export function CareLayout({ currentUser }) {
   const care = useHamsterCare(currentUser);
   const [reward, nextReward] = useMissionWatch(care, currentUser);
   const me = care.allData?.[currentUser];
+  const ready = !!care.allData;
+  useEffect(() => { if (!ready) return undefined; const t = setTimeout(prefetchParts, 4000); return () => clearTimeout(t); }, [ready]);   // 첫 화면을 다 그린 뒤 창들을 미리 받아 둔다
   return (
     <CareContext.Provider value={care}>
       <EvolutionLayer evolved={care.evolved} />
@@ -1651,13 +1682,21 @@ export function VillagePage({ currentUser }) {
   const [gardenOpen, setGardenOpen] = useState(false);
   // 방탈출(2026-12-15) — 미니룸 첫 방 오른쪽 앞의 낡은 문. 진행은 escape.<테마> 한 필드, 보상은 처음 탈출할 때만(claimEscape)
   const [escOpen, setEscOpen] = useState(false);
+  // 방탈출 동안 홈피 BGM은 멈추고, 나오면 다시 튼다(꺼 둔 사람은 그대로 조용히)
+  const bgmRef = useRef(bgm);
+  useEffect(() => { bgmRef.current = bgm; });
+  useEffect(() => {
+    if (!escOpen) return undefined;
+    bgmRef.current.duck();
+    return () => bgmRef.current.unduck();
+  }, [escOpen]);
   // 방탈출 뒤 미니룸 햄찌: 시간 종료면 엎어짐(ESC_DOWN_MIN분 또는 누르면 일어남, 문은 안 잠김), 탈출하면 기지개 — 기기에만 기억
   const [escMood, setEscMood] = useState(() => { try { const u = Number(localStorage.getItem(`escDown.${currentUser}`)); return u > Date.now() ? { kind: 'down', until: u, n: 1 } : null; } catch { return null; } });
   const escDown = () => { const until = Date.now() + ESC_DOWN_MIN * 60000; try { localStorage.setItem(`escDown.${currentUser}`, String(until)); } catch { /* 저장 못 해도 연출만 */ } setEscMood({ kind: 'down', until, n: Date.now() }); };
   const escMoodEnd = () => { try { localStorage.removeItem(`escDown.${currentUser}`); } catch { /* 없음 */ } setEscMood(null); };
-  const onEscSave = (r) => { care.patchMe({ escape: { ...(md?.escape ?? {}), [HORROR.id]: r } }); updateDoc(care.docRef, { [`${currentUser}.escape.${HORROR.id}`]: r }).catch(() => {}); };
+  const onEscSave = (r) => { care.patchMe({ escape: { ...(md?.escape ?? {}), [HORROR_ID]: r } }); updateDoc(care.docRef, { [`${currentUser}.escape.${HORROR_ID}`]: r }).catch(() => {}); };
   const onEscClear = async () => {
-    const r = await claimEscape(db, care.docRef, currentUser, HORROR, today);
+    const r = await claimEscape(db, care.docRef, currentUser, HORROR_META, today);
     if (r.first) { care.patchMe({ coins: r.coins, ownedItems: r.ownedItems, escapeClear: r.escapeClear }); care.showCoinGain(r.coin); }
     return r;
   };
@@ -2032,7 +2071,7 @@ export function VillagePage({ currentUser }) {
         hamster={!md.isDead && (md.stage ?? 0) > 0 && !myAway ? walkHamsterOf(md) : null} onPatch={care.patchMe} onCoin={care.showCoinGain}
         loadOther={async () => { const snap = await getDoc(doc(db, 'couple_tamagotchi', COUPLE_ID)); return (snap.exists() ? snap.data() : {})[otherUser] ?? null; }}
         onOpenShop={() => { setGardenOpen(false); setShopOpen('seed'); }} onPath={() => { setGardenOpen(false); setFarmView('sign'); }} />}
-      {escOpen && md && <EscapeDialog open={escOpen} onClose={() => setEscOpen(false)} theme={HORROR} initial={md.escape?.[HORROR.id]} owner={currentUser}
+      {escOpen && md && <HorrorEscape open={escOpen} onClose={() => setEscOpen(false)} initial={md.escape?.[HORROR_ID]} owner={currentUser}
         hamster={!md.isDead && (md.stage ?? 0) > 0 ? walkHamsterOf(md) : null} onSave={onEscSave} onClear={onEscClear} onDown={escDown} onWake={() => setEscMood({ kind: 'wake', n: Date.now() })} />}
       {kitchenOpen && md && <KitchenDialog open={kitchenOpen} onClose={() => setKitchenOpen(false)} onEscape={() => { setKitchenOpen(false); setEscOpen(true); }} db={db} docRef={care.docRef} me={currentUser} other={otherUser} myData={md} today={today}
         hamster={!md.isDead && (md.stage ?? 0) > 0 && !myAway ? walkHamsterOf(md) : null} onPatch={care.patchMe} onCoin={care.showCoinGain} />}

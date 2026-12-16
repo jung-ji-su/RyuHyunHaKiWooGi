@@ -3,10 +3,11 @@
 // 정원 손님(나비·꿀벌·달팽이, 식인괴물꽃이 가끔 꿀꺽) · 요정(둘이 같은 날 물 주면 가끔) · 허수아비(계절 모자)·팻말·바람개비 · 상대가 해 준 일 팝업.
 // 규칙·저장은 lib/garden.js(트랜잭션), 그림은 lib/plantSprites.js(→ plantArt.js).
 // 위치는 left/top px(transform으로 옮기지 않는다 — iPhone 순간이동 전례). 흔들기·통통·회전은 그림 안쪽 장식 transform만. 움직임 줄이기면 걷기·흔들기·손님 없음.
-import { memo, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { TickImg } from './TickImg';
 import { Box, Typography, Dialog } from '@mui/material';
 import {
-  SEEDS, GARDEN, MUTS, GUESTS, WEATHER, seedOf, gardenOf, stageOf, isDry, isDead, pestOf, hpOf, scareOf, wateredBy, waterersToday, harvestCoinOf, potId,
+  SEEDS, GARDEN, MUTS, GUESTS, WEATHER, seedOf, gardenOf, stageOf, isDry, isDead, pestOf, hpOf, scareOf, wateredBy, waterersToday, harvestCoinOf, harvestCoinLeft, potId,
   weatherOf, visitsSince, STAGE_NAMES, planWater, plantSeed, waterPlot, harvestPlot, rainGarden, catchPest, pullPlot, catchGuest,
   GARDENER, GARDENER_LOOKS, gCovered, hireGardener, tendGarden, maxGardeners, buyGardenLand,
 } from '../lib/garden';
@@ -53,25 +54,7 @@ const FALL = { christmas: '❄', spring: '🌸', valentine: '💗', whiteday: '�
 const RAINBOW = ['#ff5a5a', '#ff9f3a', '#ffd23f', '#5cc85c', '#4fa3ff', '#a06cff'];
 const pick1 = (a) => a[Math.floor(Math.random() * a.length)];
 
-// 날개 퍼덕·하트꽃 반짝·바나몬 꿈틀·벌레 꿈틀·정원사 걸음 공용 박자(220ms). 예전엔 정원 화면 state라 박자마다 화면 전체를 다시 그려서
-// 햄찌가 걸을 때 프레임이 끊겼다(2026-12-15) → 바뀌는 그림(TickImg)만 구독해서 다시 그린다.
-const tickStore = (() => {
-  let t = 0, id = 0;
-  const subs = new Set();
-  return {
-    get: () => t,
-    sub: (fn) => {
-      subs.add(fn);
-      if (!id) id = setInterval(() => { if (document.hidden) return; t += 1; subs.forEach((f) => f()); }, 220);
-      return () => { subs.delete(fn); if (!subs.size) { clearInterval(id); id = 0; } };
-    },
-  };
-})();
-const noSub = () => () => {};
-const zero = () => 0;
-const useTick = (reduce) => useSyncExternalStore(reduce ? noSub : tickStore.sub, reduce ? zero : tickStore.get);
-// src(t) = 박자 t일 때의 그림 주소
-function TickImg({ src, reduce, ...rest }) { const t = useTick(reduce); return <Box component="img" src={src(t)} alt="" {...rest} />; }
+// 날개 퍼덕·하트꽃 반짝·바나몬 꿈틀·벌레 꿈틀·정원사 걸음 공용 박자(220ms) = TickImg(바뀌는 그림만 다시 그림)
 
 // 정원사들(분홍 두건·꽃모자·초록 앞치마) — 걸음마다 바뀌는 위치를 여기서만 다시 그린다(정원 전체를 다시 그리지 않게)
 function GardenHelpers({ active, W, field, hands, jobsOf, fs, reduce }) {
@@ -99,7 +82,7 @@ const GardenHam = memo(function GardenHam({ hamster, ham, hs, hamDur, hamFlip, h
   const hamUrl = hamster(walking ? frame % 4 : pose ? frame : null, pose ?? (walking ? walkPoseOf(hamDir) : null), walking && walkBackOf(hamDir));   // 걷는 방향대로 옆·대각선·뒷모습
   if (!hamUrl) return null;
   return (
-    <Box data-garden-ham sx={{ position: 'absolute', left: 0, top: 0, width: hs, height: hs, willChange: 'transform', pointerEvents: 'none' }} style={{ transform: `translate3d(${ham.x - hs / 2}px, ${ham.y - hs}px, 0)`, transition: `transform ${hamDur}ms linear`, zIndex: Math.round(ham.y) + 1 }}>
+    <Box data-garden-ham sx={{ position: 'absolute', width: hs, height: hs, pointerEvents: 'none' }} style={{ left: ham.x - hs / 2, top: ham.y - hs, transition: `left ${hamDur}ms linear, top ${hamDur}ms linear`, zIndex: Math.round(ham.y) + 1 }}>
       <Box sx={{ width: '100%', height: '100%', animation: (hamFx === 'hop' || hamFx === 'scare') && !reduce ? 'gdHop .45s ease-out 2' : hamFx === 'bob' && !reduce ? 'gdBob .3s ease-in-out infinite' : 'none' }}>
         <Box component="img" src={hamUrl} alt="" sx={{ ...PIX, width: '100%', height: '100%', transform: hamFlip ? 'scaleX(-1)' : 'none' }} />
       </Box>
@@ -406,9 +389,9 @@ export default function GardenDialog({ open, onClose, db, docRef, me, otherName,
         if (r.coin) onCoin?.(r.coin);
         const m = r.mutKind && MUTS[r.mutKind];
         const { cx, cy } = spot(i);
-        setPoof({ x: cx, y: cy - ph * 0.6, t: pot ? '🪴' : `+${r.coin} 🪙` }); later(() => setPoof(null), 1000);
+        setPoof({ x: cx, y: cy - ph * 0.6, t: pot ? '🪴' : r.coin ? `+${r.coin} 🪙` : s.emoji }); later(() => setPoof(null), 1000);
         setBubble(pot ? '화분에 쏙! 🪴' : r.lucky ? '🍀 행운이다!' : m ? `${m.emoji} 반짝반짝!` : `${s.emoji} 수확!`);
-        const head = pot ? `🪴 ${s.name} 화분을 만들었어요!` : r.lucky ? `🍀 행운! 코인 두 배 +${r.coin}코인` : `${m ? `${m.emoji} ${m.name} ` : s.emoji + ' '}${s.name} 수확! +${r.coin}코인`;
+        const head = pot ? `🪴 ${s.name} 화분을 만들었어요!` : r.lucky ? `🍀 행운! 코인 두 배 +${r.coin}코인` : `${m ? `${m.emoji} ${m.name} ` : s.emoji + ' '}${s.name} 수확!${r.coin ? ` +${r.coin}코인` : ''}${r.capped ? ` (오늘 꽃 코인 ${GARDEN.coinCap} 다 받음)` : ''}`;
         const extra = r.got.map((x) => (x.hybrid ? `💞 새 품종 ${seedOf(x.id).name} 씨앗이 생겼어요!` : `🌱 옆 꽃에서 ${seedOf(x.id).name} 씨앗이 날아왔어요`)).join(' ');
         say(`${head}${extra ? ` · ${extra}` : ''}`, extra ? 4600 : 3200);
         later(() => setBubble(null), 1300);
@@ -641,7 +624,7 @@ export default function GardenDialog({ open, onClose, db, docRef, me, otherName,
                 </Box>
               </Box>
               <Box sx={{ display: 'flex', gap: '8px' }}>
-                <Box component="button" type="button" onClick={() => doHarvest(picker.i, false)} sx={{ flex: 1, minHeight: 46, borderRadius: '12px', border: 'none', bgcolor: '#f5b83d', color: '#4a2e12', fontFamily: jua, fontSize: '0.92rem', cursor: 'pointer' }}>🪙 +{harvestCoinOf(hp.seed, hp.mut)} 코인 받기</Box>
+                <Box component="button" type="button" onClick={() => doHarvest(picker.i, false)} sx={{ flex: 1, minHeight: 46, borderRadius: '12px', border: 'none', bgcolor: '#f5b83d', color: '#4a2e12', fontFamily: jua, fontSize: '0.92rem', cursor: 'pointer' }}>{harvestCoinLeft(mine, today) ? `🪙 +${Math.min(harvestCoinOf(hp.seed, hp.mut), harvestCoinLeft(mine, today))} 코인 받기` : '🌸 수확하기'}</Box>
                 <Box component="button" type="button" disabled={owned.includes(potId(hp.seed))} onClick={() => doHarvest(picker.i, true)} sx={{ flex: 1, minHeight: 46, borderRadius: '12px', border: 'none', bgcolor: owned.includes(potId(hp.seed)) ? 'var(--cy-line)' : '#5cb85c', color: '#fff', fontFamily: jua, fontSize: '0.92rem', cursor: owned.includes(potId(hp.seed)) ? 'default' : 'pointer' }}>{owned.includes(potId(hp.seed)) ? '🪴 화분 있음' : '🪴 화분 만들기'}</Box>
               </Box>
             </Box>
