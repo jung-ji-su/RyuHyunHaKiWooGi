@@ -219,15 +219,20 @@ export default function CoupleDDay() {
           10%  { transform:scale(1.15); }
           20%  { transform:scale(1); }
         }
+        /* (2026-12-17) 글자 간격·그림자를 움직이면 매 프레임 레이아웃·블러 카드 다시 칠하기라 홈이 버벅였다
+           → 글자는 가로로 살짝 늘이기(transform), 빛은 그림자를 미리 칠한 두 겹의 투명도만 바꾼다 */
         @keyframes ddayLabelWave {
-          0%,100% { letter-spacing:2px; opacity:0.85; }
-          50%      { letter-spacing:4px; opacity:1; }
+          0%,100% { transform: scaleX(1); opacity:0.85; }
+          50%      { transform: scaleX(1.12); opacity:1; }
         }
-        @keyframes ddayBorderGlow {
-          0%,100% { box-shadow: 0 8px 32px ${alpha(B.pants, '22')}, 0 2px 8px ${alpha(B.skin, '44')}, inset 0 1px 0 rgba(255,255,255,0.85); }
-          33%     { box-shadow: 0 14px 48px #FF6B9D33, 0 0 30px ${alpha(B.pants, '22')}, 0 0 0 4px #FF6B9D18, inset 0 1px 0 rgba(255,255,255,0.95); }
-          66%     { box-shadow: 0 10px 40px ${alpha(B.accent, '28')}, 0 0 24px ${alpha(B.accent, '18')}, 0 0 0 3px ${alpha(B.accent, '14')}, inset 0 1px 0 rgba(255,255,255,0.88); }
+        @keyframes ddayGlowA { 0%,66%,100% { opacity:0; } 33% { opacity:1; } }
+        @keyframes ddayGlowB { 0%,33%,100% { opacity:0; } 66% { opacity:1; } }
+        .dday-glow { position: relative; margin-bottom: 20px; }
+        .dday-glow::before, .dday-glow::after {
+          content: ""; position: absolute; inset: 0; border-radius: 28px; pointer-events: none; opacity: 0;
         }
+        .dday-glow::before { box-shadow: 0 14px 48px #FF6B9D33, 0 0 30px ${alpha(B.pants, '22')}, 0 0 0 4px #FF6B9D18; animation: ddayGlowA 4s ease-in-out infinite; }
+        .dday-glow::after { box-shadow: 0 10px 40px ${alpha(B.accent, '28')}, 0 0 24px ${alpha(B.accent, '18')}, 0 0 0 3px ${alpha(B.accent, '14')}; animation: ddayGlowB 4s ease-in-out infinite; }
 
         /* 리퀴드 글래스: 카드 자체 파스텔 정체성(크림→핑크→라벤더)을 유지하면서 반투명+블러로 —
            캘린더 카드와 같은 blur 기법이지만 값은 이 카드 고유의 색으로 커스텀 */
@@ -244,8 +249,7 @@ export default function CoupleDDay() {
           flex-direction: column;
           align-items: center;
           justify-content: center;
-          margin-bottom: 20px;
-          animation: ddayBorderGlow 4s ease-in-out infinite;
+          box-shadow: 0 8px 32px ${alpha(B.pants, '22')}, 0 2px 8px ${alpha(B.skin, '44')}, inset 0 1px 0 rgba(255,255,255,0.85);
         }
         /* 실선 테두리 대신, 위치별로 밝기가 다른 그라데이션 링을 오려내는 글래스 하이라이트 */
         .dday-wrap::before {
@@ -434,6 +438,7 @@ export default function CoupleDDay() {
         }
       `}</style>
 
+      <div className="dday-glow">
       <div ref={wrapRef} className="dday-wrap">
         <canvas ref={canvasRef} className="dday-canvas" />
         <div className="dday-shine-overlay" />
@@ -489,6 +494,7 @@ export default function CoupleDDay() {
             </div>
           )}
         </div>
+      </div>
       </div>
     </>
   );

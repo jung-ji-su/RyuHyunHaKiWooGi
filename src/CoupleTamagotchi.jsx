@@ -1986,7 +1986,7 @@ export function VillagePage({ currentUser }) {
         )}
         </Box>
         {cur?.state === 'ready' ? (
-          <HamsterVillage key={view} fill editTick={visiting ? 0 : editTick} editOutside={!visiting} readOnly={visiting} visiting={visiting} userName={who} main={cur.data}
+          <HamsterVillage key={view} paused={gardenOpen || kitchenOpen || !!farmView || escOpen || !!arcade || !!etc || bagOpen || !!shopOpen} fill editTick={visiting ? 0 : editTick} editOutside={!visiting} readOnly={visiting} visiting={visiting} userName={who} main={cur.data}
             stage={STAGES[Math.min(cur.data.stage, STAGES.length - 1)]}
             owned={ownedOf(cur.data)} pets={petsOf(cur.data)} poop={cur.data.villagePoop} look={villageOf(cur.data)}
             cleaners={cleanersOf(cur.data)} onPoopClean={visiting ? null : care.cleanVillagePoops}

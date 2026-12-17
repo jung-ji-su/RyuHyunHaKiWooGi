@@ -52,6 +52,8 @@ export default function GlobalStyle() {
       @keyframes buriPangFly { 0%{opacity:1;transform:translate(-50%,-50%) scale(1);} 100%{opacity:0;transform:translate(calc(-50% + var(--tx)),calc(-50% + var(--ty))) scale(0.2);} }
       @keyframes buri-shake { 0%,100%{transform:translateX(0);} 20%{transform:translateX(-7px) rotate(-2deg);} 40%{transform:translateX(7px) rotate(2deg);} 60%{transform:translateX(-5px) rotate(-1deg);} 80%{transform:translateX(4px) rotate(1deg);} }
       .buri-shake { animation: buri-shake 0.4s ease !important; }
+      /* 그림자는 그대로 두고 크기만 숨쉬기(그림자를 움직이면 매 프레임 다시 칠한다, 2026-12-17) */
+      @keyframes hamPulseLite { 0%,100%{ transform: scale(1); } 50%{ transform: scale(1.06); } }
       @keyframes hamPulse {
         0%,100%{ box-shadow: 0 4px 18px ${alpha(B.pants, '66')}, 0 0 0 0 ${alpha(B.pants, '33')}; transform: scale(1); }
         50%    { box-shadow: 0 6px 24px ${alpha(B.pants, '88')}, 0 0 0 6px transparent; transform: scale(1.06); }
