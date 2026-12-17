@@ -10,8 +10,8 @@ import {
   buyVegSeed, plantVeg, waterVeg, catchVegPest, pullVeg, harvestVeg, sellCrop, hireHand, tendFarm, planTend, buyFarmLand, upgradeStore, nextLand, STORE, invCap, maxHandsOf,
 } from '../lib/farm';
 import { vegSprite, cropIcon, farmerSprite, soilBed, pathGround, waterTubSprite, VEG_W, VEG_H, BED_W, BED_H, BED_TOP } from '../lib/farmSprites';
-import useActFrame from '../hooks/useActFrame';
-import { walkDirOf, walkPoseOf, walkBackOf } from '../lib/walkDir';
+import { walkDirOf } from '../lib/walkDir';
+import { TickImg, HamImg } from './TickImg';
 import { canSprite, pestSprite } from '../lib/plantSprites';
 import { FIELD, makeField, rowsOf, fieldHR } from '../lib/fieldPaths';
 import { Building, BuildFx, LandLot, BUILD_KF } from './FarmBuild';
@@ -51,6 +51,25 @@ const INV_ITEMS = [...VEGGIES, ...GOODS];   // 창고: 채소 + 목장 생산물
 const jo = (w, a, b) => { const c = w.charCodeAt(w.length - 1) - 0xac00; return w + (c >= 0 && c <= 11171 && c % 28 ? a : b); };   // 받침 따라 을/를·이/가
 
 // otherName·loadOther(2026-12-14): 텃밭·목장 위 [내 ○○ | 상대 ○○] 탭. 상대 텃밭은 보기만, 상대 목장은 밥 주기(무료)만.
+// 농부들 — 걸음마다 바뀌는 위치·프레임을 여기서만 다시 그린다(텃밭 전체를 다시 그리지 않게)
+function FarmHelpers({ active, W, field, hands, jobsOf, fs, reduce }) {
+  const helpers = useFieldHelpers({ active, W, n: hands.length, field, reduce, jobsOf });
+  const [tip, setTip] = useState(null), tipT = useRef(0);
+  useEffect(() => () => clearTimeout(tipT.current), []);
+  return helpers.map((h, k) => {
+    const lv = handLevel(hands[k]), moving = h.mode === 'walk' || h.mode === 'water';
+    return (
+      <Box key={k} component="button" type="button" data-hand={k} onClick={() => { setTip(k); clearTimeout(tipT.current); tipT.current = setTimeout(() => setTip(null), 2600); }} aria-label={`${k + 1}번 농부`}
+        sx={{ position: 'absolute', width: fs, height: fs * 0.85, p: 0, border: 'none', bgcolor: 'transparent', cursor: 'pointer', WebkitTapHighlightColor: 'transparent' }}
+        style={{ left: h.x - fs / 2, top: h.y - fs * 0.85, transition: `left ${h.dur}ms linear, top ${h.dur}ms linear`, zIndex: Math.round(h.y) + 1 }}>
+        <TickImg ms={260} reduce={reduce || !moving} src={(t) => farmerSprite(lv, h.mode === 'walk' ? 'walk' : h.mode === 'water' ? 'water' : 'idle', t)} sx={{ ...PIX, width: '100%', height: '100%', transform: h.flip ? 'scaleX(-1)' : 'none' }} />
+        {tip === k && <Box component="span" sx={{ position: 'absolute', left: '50%', bottom: '100%', translate: '-50% 0', whiteSpace: 'nowrap', px: '7px', py: '2px', borderRadius: '9px', bgcolor: '#fff', border: '2px solid #3a2618', fontFamily: jua, fontSize: '0.72rem', color: '#3a2618' }}>Lv{lv} {HAND_LOOKS[lv]}{lv < 5 ? ` · ${nextLevelIn(hands[k])}일 뒤 레벨업` : ''}</Box>}
+        {h.mode === 'water' && !reduce && <Box component="span" aria-hidden="true" sx={{ position: 'absolute', right: h.flip ? 'auto' : -4, left: h.flip ? -4 : 'auto', top: 0, fontSize: '0.7rem', animation: 'fmFloat 1.2s ease-out infinite' }}>💧</Box>}
+      </Box>
+    );
+  });
+}
+
 export default function FarmDialog({ open, onClose, db, docRef, me, myData, today, hamster, onPatch, onCoin, view: view0 = 'sign', onFlower, otherName = null, loadOther = null }) {
   const reduce = reduceMotion();
   const [view, setView] = useState(view0);
@@ -60,7 +79,6 @@ export default function FarmDialog({ open, onClose, db, docRef, me, myData, toda
   const [ham, setHam] = useState(null), [hamDur, setHamDur] = useState(0), [hamFlip, setHamFlip] = useState(false), [walking, setWalking] = useState(false), [hamDir, setHamDir] = useState('f');
   const [hamFx, setHamFx] = useState(null), [bubble, setBubble] = useState(null), [can, setCanState] = useState(false), [action, setAction] = useState(null), [poof, setPoof] = useState(null);
   const [busy, setBusy] = useState(false), [toast, setToast] = useState(null), [picker, setPicker] = useState(null), [tab, setTab] = useState('inv');
-  const [tick, setTick] = useState(0), [handTip, setHandTip] = useState(null);
   const [dig, setDig] = useState(false), [fresh, setFresh] = useState(null), [shed, setShed] = useState(null);   // 땅 파는 중 · 새로 생긴 칸 시작 번호 · 창고 공사('busy'|'pop')
   const [fullEl, setFullEl] = useState(null), [full, setFull] = useState({ w: 0, h: 0 });   // 갈림길은 화면 전체 크기
   const timers = useRef([]), busyRef = useRef(false), canRef = useRef(null), hamRef = useRef(null), farmRef = useRef(farm), tended = useRef(false);
@@ -86,7 +104,6 @@ export default function FarmDialog({ open, onClose, db, docRef, me, myData, toda
   useEffect(() => { const el = boxEl; if (!el) return undefined; const set = () => setW(Math.round(el.clientWidth)); set(); const ro = new ResizeObserver(set); ro.observe(el); return () => ro.disconnect(); }, [boxEl]);
   useEffect(() => { const el = fullEl; if (!el) return undefined; const set = () => setFull({ w: Math.round(el.clientWidth), h: Math.round(el.clientHeight) }); set(); const ro = new ResizeObserver(set); ro.observe(el); return () => ro.disconnect(); }, [fullEl]);
   useEffect(() => { if (W && !busyRef.current) { setHamDur(0); setHam(home); } }, [W, home]);   // 크기·장소를 안 뒤에 햄찌 자리를 잡는다
-  useEffect(() => { if (reduce) return undefined; const id = setInterval(() => { if (!document.hidden) setTick((t) => t + 1); }, 260); return () => clearInterval(id); }, [reduce]);
 
   const flow = useWorkFlow({ busyRef, setBusy, run: (j) => (j.id ? doPlant(j.i, j.id) : onPlot(j.i)), goHome: () => idleHome() });
   const say = (t, ms = 3000) => { setToast(t); later(() => setToast(null), ms); };
@@ -106,9 +123,8 @@ export default function FarmDialog({ open, onClose, db, docRef, me, myData, toda
     }).catch((e) => console.error('농부 정산 오류:', e));
   }, []);   // eslint-disable-line react-hooks/exhaustive-deps -- 처음 열 때 한 번
 
-  // 농부 연출: 길 따라 텃밭 구석구석 돌아다니다 맡은 칸에 물 주기(그림만 — 실제 물은 정산에서)
-  const hands = useFieldHelpers({ active: view === 'veg', W, n: vf.hands.length, field, reduce,
-    jobsOf: (h) => vf.plots.map((p, i) => (p && covered(vf, i) && Math.floor(i / FARM.perHand) === h && !isRipe(p) && !isVDead(p, today) ? i : -1)).filter((i) => i >= 0) });
+  // 농부 연출: 길 따라 텃밭 구석구석 돌아다니다 맡은 칸에 물 주기(그림만 — 실제 물은 정산에서). 걸음은 FarmHelpers 안에서만 다시 그린다.
+  const handJobs = (h) => vf.plots.map((p, i) => (p && covered(vf, i) && Math.floor(i / FARM.perHand) === h && !isRipe(p) && !isVDead(p, today) ? i : -1)).filter((i) => i >= 0);
 
   const walkPath = (pts, cb, speed = WORK_SPEED) => {   // 여러 점을 차례로 걷는다
     if (!hamster || reduce || !hamRef.current) { if (pts.length) { setHamDur(0); setHam(pts[pts.length - 1]); } cb(); return; }
@@ -328,8 +344,6 @@ export default function FarmDialog({ open, onClose, db, docRef, me, myData, toda
 
   // 일하는 몸짓(2026-12-09): 심기 = 괭이질 · 물 = 붓기 · 벌레 = 덮치기 · 뽑기 = 잡아당기기 · 수확 = 번쩍 들기
   const pose = walking ? null : action?.kind === 'catch' ? 'pounce' : action?.kind === 'pull' ? 'tug' : can === 'pour' || action?.kind === 'water' ? 'pour' : hamFx === 'hop' ? 'hold' : hamFx === 'bob' || action?.kind === 'plant' ? 'hoe' : null;
-  const frame = useActFrame(walking, pose, reduce);
-  const hamUrl = hamster ? hamster(walking ? frame % 4 : pose ? frame : null, pose ?? (walking ? walkPoseOf(hamDir) : null), walking && walkBackOf(hamDir)) : null;   // 걷는 방향대로 옆·대각선·뒷모습
   const seedsHave = VEGGIES.filter((v) => farm.seeds[v.id] > 0);
   const soldToday = farm.sold.day === today ? farm.sold.n : 0;
   const hirePrice = HIRE[farm.hands.length];
@@ -337,10 +351,10 @@ export default function FarmDialog({ open, onClose, db, docRef, me, myData, toda
   const btn = (bg, extra = {}) => ({ minHeight: 44, borderRadius: '12px', border: 'none', bgcolor: bg, color: '#fff', fontFamily: jua, fontSize: '0.92rem', cursor: 'pointer', ...extra });
   const header = view === 'veg' ? '🥕 채소 텃밭' : view === 'ranch' ? '🐄 햄찌 목장' : '🪧 농장 갈림길';
 
-  const hamEl = hamUrl && ham && (
-    <Box data-farm-ham sx={{ position: 'absolute', left: 0, top: 0, width: hs, height: hs, willChange: 'transform', pointerEvents: 'none' }} style={{ transform: `translate3d(${ham.x - hs / 2}px, ${ham.y - hs}px, 0)`, transition: `transform ${hamDur}ms linear`, zIndex: Math.round(ham.y) + 1 }}>
+  const hamEl = hamster && ham && (
+    <Box data-farm-ham sx={{ position: 'absolute', width: hs, height: hs, pointerEvents: 'none' }} style={{ left: ham.x - hs / 2, top: ham.y - hs, transition: `left ${hamDur}ms linear, top ${hamDur}ms linear`, zIndex: Math.round(ham.y) + 1 }}>
       <Box sx={{ width: '100%', height: '100%', animation: hamFx === 'hop' && !reduce ? 'fmHop .45s ease-out 2' : hamFx === 'bob' && !reduce ? 'fmBob .3s ease-in-out infinite' : 'none' }}>
-        <Box component="img" src={hamUrl} alt="" sx={{ ...PIX, width: '100%', height: '100%', transform: hamFlip ? 'scaleX(-1)' : 'none' }} />
+        <HamImg hamster={hamster} walking={walking} pose={pose} dir={hamDir} reduce={reduce} sx={{ ...PIX, width: '100%', height: '100%', transform: hamFlip ? 'scaleX(-1)' : 'none' }} />
       </Box>
       {can && (   // 물뿌리개: fill 물통에서 채우기 · carry 들고 걷기 · pour 기울여 붓기 · put 내려놓기
         <Box sx={{ position: 'absolute', top: hs * (can === 'pour' ? 0.32 : 0.46), [hamFlip ? 'right' : 'left']: hs * (can === 'pour' ? 0.62 : 0.5), width: hs * 0.6, height: hs * 0.4, scale: hamFlip ? '-1 1' : 'none', zIndex: 2 }}>
@@ -444,7 +458,7 @@ export default function FarmDialog({ open, onClose, db, docRef, me, myData, toda
                     {p && pest && !dead && (
                       <>
                         <Box sx={{ position: 'absolute', left: cx - 13, top: cy - ph * (st >= 2 ? 0.45 : 0.22), width: 26, height: 15, zIndex: Math.round(cy) + 2, pointerEvents: 'none' }}>
-                          <Box sx={{ width: '100%', height: '100%', animation: reduce ? 'none' : 'fmCrawl 2.4s linear infinite' }}><Box component="img" src={pestSprite('bug', Math.floor(tick / 2))} alt="" sx={{ ...PIX, width: '100%', height: '100%' }} /></Box>
+                          <Box sx={{ width: '100%', height: '100%', animation: reduce ? 'none' : 'fmCrawl 2.4s linear infinite' }}><TickImg ms={260} reduce={reduce} src={(t) => pestSprite('bug', Math.floor(t / 2))} sx={{ ...PIX, width: '100%', height: '100%' }} /></Box>
                         </Box>
                         <Box aria-hidden="true" sx={{ position: 'absolute', left: cx + pw * 0.25, top: cy - ph * (st >= 2 ? 0.85 : 0.5) - 4, zIndex: 2500, fontFamily: jua, fontSize: '1.1rem', color: '#e0344b', textShadow: '0 0 3px #fff, 0 0 3px #fff', animation: reduce ? 'none' : 'fmAlert .8s ease-in-out infinite', pointerEvents: 'none' }}>!</Box>
                       </>
@@ -460,17 +474,7 @@ export default function FarmDialog({ open, onClose, db, docRef, me, myData, toda
               })}
 
               {/* 농부들 */}
-              {hands.map((h, k) => {
-                const lv = handLevel(vf.hands[k]), fr = h.mode === 'walk' || h.mode === 'water' ? tick : 0;
-                return (
-                  <Box key={k} component="button" type="button" data-hand={k} onClick={() => { setHandTip(k); later(() => setHandTip((x) => (x === k ? null : x)), 2600); }} aria-label={`${k + 1}번 농부`}
-                    sx={{ position: 'absolute', left: h.x - fs / 2, top: h.y - fs * 0.85, width: fs, height: fs * 0.85, p: 0, border: 'none', bgcolor: 'transparent', cursor: 'pointer', transition: `left ${h.dur}ms linear, top ${h.dur}ms linear`, zIndex: Math.round(h.y) + 1, WebkitTapHighlightColor: 'transparent' }}>
-                    <Box component="img" src={farmerSprite(lv, h.mode === 'walk' ? 'walk' : h.mode === 'water' ? 'water' : 'idle', fr)} alt="" sx={{ ...PIX, width: '100%', height: '100%', transform: h.flip ? 'scaleX(-1)' : 'none' }} />
-                    {handTip === k && <Box component="span" sx={{ position: 'absolute', left: '50%', bottom: '100%', translate: '-50% 0', whiteSpace: 'nowrap', px: '7px', py: '2px', borderRadius: '9px', bgcolor: '#fff', border: '2px solid #3a2618', fontFamily: jua, fontSize: '0.72rem', color: '#3a2618' }}>Lv{lv} {HAND_LOOKS[lv]}{lv < 5 ? ` · ${nextLevelIn(vf.hands[k])}일 뒤 레벨업` : ''}</Box>}
-                    {h.mode === 'water' && !reduce && <Box component="span" aria-hidden="true" sx={{ position: 'absolute', right: h.flip ? 'auto' : -4, left: h.flip ? -4 : 'auto', top: 0, fontSize: '0.7rem', animation: 'fmFloat 1.2s ease-out infinite' }}>💧</Box>}
-                  </Box>
-                );
-              })}
+              <FarmHelpers active={view === 'veg'} W={W} field={field} hands={vf.hands} jobsOf={handJobs} fs={fs} reduce={reduce} />
               {poof && (
                 <Box aria-hidden="true" sx={{ position: 'absolute', left: poof.x - 40, top: poof.y - 16, width: 80, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '2px', zIndex: 2200, pointerEvents: 'none', animation: reduce ? 'none' : poof.icon ? 'fmFly 1.1s ease-out forwards' : 'fmFloat .9s ease-out forwards' }}>
                   {poof.icon && <Box component="img" src={cropIcon(poof.icon)} alt="" sx={{ ...PIX, width: 28, height: 28 }} />}

@@ -13,6 +13,8 @@ import { farmOf, handLevel, nextLevelIn } from '../lib/farm';
 import { cropIcon, farmerSprite } from '../lib/farmSprites';
 import useActFrame from '../hooks/useActFrame';
 import useBuyConfirm from './BuyConfirm';
+import EscapeDoor from './EscapeDoor';
+import { todOf } from '../lib/daylight';
 
 const font = "'Noto Sans KR',sans-serif", jua = "'Jua',sans-serif";
 const PIX = { display: 'block', imageRendering: 'pixelated', userSelect: 'none', pointerEvents: 'none' };
@@ -31,7 +33,7 @@ const KF = {
 };
 const jo = (w, a, b) => { const c = w.charCodeAt(w.length - 1) - 0xac00; return w + (c >= 0 && c <= 11171 && c % 28 ? a : b); };
 
-export default function KitchenDialog({ open, onClose, db, docRef, me, other, myData, today, hamster, onPatch, onCoin }) {
+export default function KitchenDialog({ open, onClose, db, docRef, me, other, myData, today, hamster, onPatch, onCoin, onEscape = null, tod = null }) {
   const reduce = reduceMotion();
   const [W, setW] = useState(0), [boxEl, setBoxEl] = useState(null);
   const H = Math.round(W * HR), fy = Math.round(H * FLOOR);
@@ -44,6 +46,7 @@ export default function KitchenDialog({ open, onClose, db, docRef, me, other, my
   const [hamFx, setHamFx] = useState(null), [bubble, setBubble] = useState(null), [held, setHeld] = useState(null), [onLadder, setOnLadder] = useState(false);
   const [cooking, setCooking] = useState(false), [table, setTable] = useState(null), [fly, setFly] = useState(null), [hearts, setHearts] = useState(false);
   const [chefs, setChefs] = useState([]), [tick, setTick] = useState(0);
+  const [fridge, setFridge] = useState(null), [hamGone, setHamGone] = useState(false);   // 냉장고: null 닫힘 · 'open' 반찬 · 'door' 밤엔 안쪽에 방탈출 문
   const timers = useRef([]), busyRef = useRef(false), hamRef = useRef(null), tended = useRef(false), entered = useRef(false);
   const hs = Math.round(W * 0.17), fs = Math.round(W * 0.15);
   // 자리(장면 좌표, 발밑 기준)
@@ -122,6 +125,25 @@ export default function KitchenDialog({ open, onClose, db, docRef, me, other, my
     return () => { alive = false; ts.forEach(clearTimeout); };
   }, [kit.hands.length, W, reduce]);   // eslint-disable-line react-hooks/exhaustive-deps -- 자리 계산은 W로 충분
 
+  // 냉장고(2026-12-15): 누르면 햄찌가 가서 연다. 낮엔 재료 칸만 보이고 닫히고, 밤(20~6시)엔 안쪽에 방탈출 문 → 누르면 들어간다
+  const fridgeTap = () => {
+    if (busyRef.current) return;
+    if (fridge) { setFridge(null); return; }
+    const night = (tod ?? todOf()) === 'night' && !!onEscape;
+    start();
+    walkTo({ x: P.fridge.x - W * 0.13, y: P.fridge.y + 6 }, () => {
+      setHamFlip(false); setFridge(night ? 'door' : 'open');
+      if (night) { done(); return; }
+      later(() => { setFridge(null); done(); }, 2200);
+    });
+  };
+  const fridgeDoorTap = () => {
+    if (busyRef.current || fridge !== 'door' || !onEscape) return;
+    start();
+    const go = () => { done(); onEscape(); };
+    if (!hamster || reduce) { later(go, 200); return; }
+    walkTo({ x: P.fridge.x, y: P.fridge.y - 2 }, () => { setHamGone(true); later(go, 650); });
+  };
   const fail = (t) => { say(t); setCooking(false); setHamFx(null); setHeld(null); setBubble(null); done(); };
   const cook = (id) => {
     if (busyRef.current) return;
@@ -248,6 +270,33 @@ export default function KitchenDialog({ open, onClose, db, docRef, me, other, my
         <path d={`M ${P.basket.x - 12} ${P.basket.y - 14} Q ${P.basket.x} ${P.basket.y - 34} ${P.basket.x + 12} ${P.basket.y - 14}`} fill="none" stroke="#8a5a32" strokeWidth="2.5" />
         <rect x={P.basket.x - 3} y={P.basket.y - 15} width="6" height="15" fill="#ff7aa8" />
       </svg>
+      {/* 냉장고 누르기 · 열린 문 */}
+      {(() => {
+        const fx = P.fridge.x - W * 0.08, fw = W * 0.16, ftop = fy - H * 0.42, fh = H * 0.42 + 4;
+        const dw = Math.round(fw * 0.66), dh = Math.round(fh * 0.74);
+        return (
+          <>
+            {fridge && (
+              <Box aria-hidden="true" sx={{ position: 'absolute', left: fx, top: ftop, width: fw, height: fh, zIndex: 2, pointerEvents: 'none', borderRadius: '5px', border: '1.5px solid #3a2618', boxSizing: 'border-box', overflow: 'hidden', animation: reduce ? 'none' : 'ktPop .35s ease-out',
+                background: fridge === 'door' ? 'radial-gradient(ellipse at 50% 70%, #5a0606 0%, #160202 70%)' : 'linear-gradient(#f4fbff, #d6ebfa)' }}>
+                {fridge === 'open' && [0.33, 0.66].map((k) => <Box key={k} sx={{ position: 'absolute', left: 3, right: 3, top: `${k * 100}%`, height: 3, bgcolor: '#a9c6dc' }} />)}
+                {fridge === 'open' && Object.keys(inv).filter((id) => inv[id] > 0).slice(0, 6).map((id, i) => <Box key={id} component="img" src={cropIcon(id)} alt="" sx={{ ...PIX, position: 'absolute', left: `${8 + (i % 2) * 46}%`, top: `${10 + Math.floor(i / 2) * 33}%`, width: fw * 0.36, height: fw * 0.36 }} />)}
+              </Box>
+            )}
+            {fridge && <Box aria-hidden="true" sx={{ position: 'absolute', left: fx + fw - 1, top: ftop - 4, width: W * 0.05, height: fh + 8, zIndex: 2, pointerEvents: 'none', bgcolor: fridge === 'door' ? '#b9cde0' : '#dcefff', border: '1.5px solid #3a2618', borderRadius: '3px 6px 6px 3px', boxSizing: 'border-box', clipPath: 'polygon(0 0, 100% 8%, 100% 92%, 0 100%)' }} />}
+            {fridge === 'door' && (
+              <Box role="button" aria-label="방탈출 문" data-fridgedoor="1" onClick={(e) => { e.stopPropagation(); fridgeDoorTap(); }}
+                sx={{ position: 'absolute', left: fx + (fw - (dw + 19)) / 2, top: ftop + fh - (dh + 16) - 2, width: dw + 19, height: dh + 16, zIndex: 3, cursor: 'pointer', WebkitTapHighlightColor: 'transparent', animation: reduce ? 'none' : 'ktPop .5s ease-out' }}>
+                <EscapeDoor w={dw} h={dh} s={0} reduce={reduce} />
+              </Box>
+            )}
+            {fridge !== 'door' && (
+              <Box role="button" aria-label="냉장고" data-fridge="1" onClick={(e) => { e.stopPropagation(); fridgeTap(); }}
+                sx={{ position: 'absolute', left: fx - 4, top: ftop - 4, width: fw + 8, height: fh + 8, zIndex: 2, cursor: 'pointer', WebkitTapHighlightColor: 'transparent' }} />
+            )}
+          </>
+        );
+      })()}
       {/* 전등 빛 */}
       <Box aria-hidden="true" sx={{ position: 'absolute', left: W * 0.32, top: -H * 0.12, width: W * 0.6, height: H * 0.9, borderRadius: '50%', background: 'radial-gradient(closest-side, rgba(255,233,168,.45), rgba(255,233,168,0))', animation: reduce ? 'none' : 'ktLamp 3s ease-in-out infinite', pointerEvents: 'none' }} />
       <Box aria-hidden="true" sx={{ position: 'absolute', left: W * 0.62 - 9, top: 0, width: 18, height: H * 0.09, transformOrigin: '50% 0', animation: reduce ? 'none' : 'ktSway 4s ease-in-out infinite', pointerEvents: 'none' }}>
@@ -275,7 +324,7 @@ export default function KitchenDialog({ open, onClose, db, docRef, me, other, my
       })}
       {/* 햄찌 */}
       {hamUrl && ham && (
-        <Box data-kitchen-ham sx={{ position: 'absolute', left: ham.x - hs / 2, top: ham.y - hs, width: hs, height: hs, transition: `left ${hamDur}ms linear, top ${hamDur}ms ${onLadder ? 'ease-in-out' : 'linear'}`, zIndex: Math.round(ham.y) + 1, pointerEvents: 'none' }}>
+        <Box data-kitchen-ham sx={{ position: 'absolute', left: ham.x - hs / 2, top: ham.y - hs, width: hs, height: hs, transition: `left ${hamDur}ms linear, top ${hamDur}ms ${onLadder ? 'ease-in-out' : 'linear'}, opacity .5s`, zIndex: Math.round(ham.y) + 1, pointerEvents: 'none', opacity: hamGone ? 0 : 1 }}>
           <Box sx={{ width: '100%', height: '100%', animation: reduce ? 'none' : hamFx === 'bob' ? 'ktBob .28s ease-in-out infinite' : hamFx === 'chew' ? 'ktChew .35s ease-in-out infinite' : 'none', transformOrigin: '50% 100%' }}>
             <Box component="img" src={hamUrl} alt="" sx={{ ...PIX, width: '100%', height: '100%', transform: hamFlip ? 'scaleX(-1)' : 'none' }} />
           </Box>

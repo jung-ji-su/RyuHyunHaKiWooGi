@@ -85,6 +85,16 @@ ck('같은 꽃 화분은 하나만', planHarvest({ ownedItems: ['pot_monster'], 
 ck('네잎클로버 행운 25%: 코인 두 배', planHarvest({ garden: { plots: [bloom('clover')] } }, 0, 0.1, { today: T }).coin === harvestCoinOf('clover') * 2);
 ck('덜 자란 꽃·죽은 꽃 수확 불가', planHarvest({ garden: { plots: [plot('rose')] } }, 0).error === 'not_yet' && planHarvest({ garden: { plots: [{ ...bp, pts: 20 }] } }, 0, 0.9, { today: addDays(T, 4) }).error === 'dead');
 
+// 밸런스(2026-12-16): 교배 품종 수확은 씨앗값 그대로(×1), 꽃 코인 하루 80까지
+ck('교배 품종 수확 = 씨앗값(하트꽃 45·바나몬 60), 기본 꽃은 ×1.6 그대로', harvestCoinOf('heartbloom') === 45 && harvestCoinOf('bananamon') === 60 && harvestCoinOf('rose') === 40 && harvestCoinOf('rainbow') === 80);
+r = planHarvest({ garden: { plots: [bloom('rose')], hc: { day: T, n: 60 } } }, 0, 0.9, { today: T });
+ck('하루 상한: 이미 60 받았으면 장미 40 중 20만, 칸은 비고 기록은 남음', r.ok && r.coin === 20 && r.capped && r.garden.hc.n === 80 && r.garden.plots[0] === null && r.garden.bloomed.rose === 1);
+r = planHarvest({ garden: { plots: [bloom('rose')], hc: { day: T, n: 80 } } }, 0, 0.9, { today: T });
+ck('상한을 채운 뒤엔 0코인으로 수확만(씨앗·경험치는 그대로)', r.ok && r.coin === 0 && r.capped && r.garden.xp > 0);
+r = planHarvest({ garden: { plots: [{ ...bloom('rainbow'), mut: 'gold' }], hc: { day: addDays(T, -1), n: 80 } } }, 0, 0.9, { today: T });
+ck('날이 바뀌면 다시 80(황금 무지개 240 → 80)', r.coin === 80 && r.garden.hc.day === T);
+ck('상한 기록은 gardenOf가 정리', gardenOf({ garden: { hc: { day: 'x', n: -3 } } }).hc.n === 0);
+
 // 손님
 r = planGuest({ coins: 0 }, 'butterfly', T);
 ck('손님: 나비 +2, 꿀벌 +1, 달팽이 = 씨앗', r.ok && r.coin === 2 && planGuest({}, 'bee', T).coin === 1 && SEED_IDS.includes(planGuest({}, 'snail', T, 0.3).seed));

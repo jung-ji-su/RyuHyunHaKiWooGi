@@ -23,3 +23,8 @@ export function shade(hex, k) {
   return `#${((1 << 24) | (f(r) << 16) | (f(g) << 8) | f(b)).toString(16).slice(1)}`;
 }
 
+
+// 확대 화면 입체(zoomKit.jsx): 깊이 1당 화면 이동(오른쪽, 위), 색마다 원기둥·공 명암 그라데이션 id
+export const DX = 0.62, DY = 0.46;
+export const cylId = (c) => `zk-cyl-${c.replace('#', '')}`;
+export const ballId = (c) => `zk-ball-${c.replace('#', '')}`;

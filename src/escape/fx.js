@@ -1,0 +1,68 @@
+// 방탈출 손맛(2026-12-16) — 진동 + 효과음. 누른 그 순간(사용자 동작 안)에 불러야 한다.
+// 안드로이드는 navigator.vibrate, 아이폰(사파리·홈 화면 앱)은 vibrate가 없어서 숨긴 스위치 체크박스를 눌러 시스템 '틱'을 낸다(iOS 18+).
+let lab = null;
+function iosTick() {
+  if (typeof document === 'undefined') return;
+  if (!lab) {
+    lab = document.createElement('label');
+    lab.setAttribute('aria-hidden', 'true');
+    lab.style.cssText = 'position:fixed;left:-200px;top:0;width:1px;height:1px;opacity:0;pointer-events:none;overflow:hidden';
+    const i = document.createElement('input');
+    i.type = 'checkbox'; i.setAttribute('switch', ''); i.tabIndex = -1;
+    lab.appendChild(i); document.body.appendChild(lab);
+  }
+  lab.click();
+}
+
+// ── 효과음: 파일 없이 WebAudio로 합성. 끄기는 기기에 기억(localStorage escMute) ──
+const MUTE_KEY = 'escMute';
+let ac = null;
+export function isMuted() { try { return localStorage.getItem(MUTE_KEY) === '1'; } catch { return false; } }
+export function setMuted(m) { try { localStorage.setItem(MUTE_KEY, m ? '1' : '0'); } catch { /* 저장 못 함 */ } }
+function ctx() {
+  const C = typeof window !== 'undefined' && (window.AudioContext || window.webkitAudioContext);
+  if (!C) return null;
+  if (!ac) ac = new C();
+  if (ac.state === 'suspended') ac.resume();   // 아이폰은 누른 순간 안에서 resume해야 소리가 난다
+  return ac;
+}
+// 짧은 음 하나: 주파수 f→f2, 길이 d초, 세기 v, 파형 type, t초 뒤
+function tone(a, { f, f2 = f, d = 0.1, v = 0.2, type = 'sine', t = 0 }) {
+  const o = a.createOscillator(), g = a.createGain(), s = a.currentTime + t;
+  o.type = type; o.frequency.setValueAtTime(f, s); o.frequency.exponentialRampToValueAtTime(Math.max(f2, 1), s + d);
+  g.gain.setValueAtTime(0.0001, s); g.gain.exponentialRampToValueAtTime(v, s + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, s + d);
+  o.connect(g); g.connect(a.destination); o.start(s); o.stop(s + d + 0.02);
+}
+// 잡음 한 번(문 끼익·바람): 대역 통과 필터를 f→f2로 쓸어 내림
+function noise(a, { d = 0.3, v = 0.2, f = 800, f2 = f, q = 4, t = 0 }) {
+  const n = Math.ceil(a.sampleRate * d), buf = a.createBuffer(1, n, a.sampleRate), ch = buf.getChannelData(0);
+  for (let i = 0; i < n; i++) ch[i] = Math.random() * 2 - 1;
+  const src = a.createBufferSource(), bp = a.createBiquadFilter(), g = a.createGain(), s = a.currentTime + t;
+  src.buffer = buf; bp.type = 'bandpass'; bp.Q.value = q;
+  bp.frequency.setValueAtTime(f, s); bp.frequency.exponentialRampToValueAtTime(Math.max(f2, 1), s + d);
+  g.gain.setValueAtTime(0.0001, s); g.gain.exponentialRampToValueAtTime(v, s + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, s + d);
+  src.connect(bp); bp.connect(g); g.connect(a.destination); src.start(s); src.stop(s + d + 0.02);
+}
+const SFX = {
+  tap: (a) => { tone(a, { f: 190, f2: 110, d: 0.08, v: 0.22, type: 'triangle' }); noise(a, { d: 0.05, v: 0.08, f: 1400, q: 1 }); },   // 나무 톡
+  tick: (a) => { tone(a, { f: 2400, f2: 1800, d: 0.03, v: 0.12, type: 'square' }); tone(a, { f: 900, d: 0.04, v: 0.08, t: 0.012 }); }, // 자물쇠 딸깍
+  bad: (a) => { tone(a, { f: 120, f2: 55, d: 0.32, v: 0.35, type: 'sawtooth' }); tone(a, { f: 127, f2: 58, d: 0.32, v: 0.2, type: 'square' }); }, // 덜컥(틀림)
+  good: (a) => { tone(a, { f: 2600, f2: 2000, d: 0.04, v: 0.16, type: 'square' }); tone(a, { f: 1700, f2: 1300, d: 0.05, v: 0.14, type: 'square', t: 0.09 }); tone(a, { f: 330, f2: 300, d: 0.5, v: 0.12, type: 'triangle', t: 0.16 }); }, // 철컥, 열림
+  quake: (a) => { tone(a, { f: 48, f2: 30, d: 1.1, v: 0.45 }); noise(a, { d: 1, v: 0.12, f: 200, f2: 80, q: 1 }); },   // 쿵 — 방이 이상해짐
+  heart: (a) => { tone(a, { f: 62, f2: 40, d: 0.14, v: 0.4 }); tone(a, { f: 58, f2: 38, d: 0.16, v: 0.3, t: 0.22 }); }, // 두근
+  door: (a) => { noise(a, { d: 0.9, v: 0.16, f: 500, f2: 1300, q: 18 }); noise(a, { d: 0.6, v: 0.1, f: 900, f2: 600, q: 22, t: 0.5 }); }, // 끼이익
+  doom: (a) => { tone(a, { f: 110, f2: 41, d: 1.8, v: 0.35, type: 'sawtooth' }); tone(a, { f: 116, f2: 43, d: 1.8, v: 0.25 }); noise(a, { d: 1.6, v: 0.12, f: 300, f2: 90, q: 2 }); }, // 저승사자
+};
+export function sfx(kind) {
+  if (isMuted() || !SFX[kind]) return;
+  try { const a = ctx(); if (a) SFX[kind](a); } catch { /* 소리 못 내는 기기 */ }
+}
+
+// kind: tap(가볍게) · bad(틀림) · good(맞음). snd = 같이 낼 소리(없으면 kind와 같은 이름)
+export function buzz(kind = 'tap', snd = kind) {
+  sfx(snd);
+  try {
+    if (typeof navigator !== 'undefined' && navigator.vibrate) { navigator.vibrate({ tap: 8, bad: [40, 50, 40], good: [15, 40, 70] }[kind] ?? 8); return; }
+    iosTick();
+  } catch { /* 진동 못 하는 기기 */ }
+}

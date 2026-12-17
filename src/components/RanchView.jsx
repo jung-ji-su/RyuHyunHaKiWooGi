@@ -13,8 +13,8 @@ import {
 import { VEGGIES, handLevel, nextLevelIn, goodOf, lvOf, nextLand } from '../lib/farm';
 import { Building, BuildFx, LandLot, BUILD_KF } from './FarmBuild';
 import { animalSprite, tombSprite, farmerSprite, cropIcon, pathGround, ANI_W, ANI_H } from '../lib/farmSprites';
-import useActFrame from '../hooks/useActFrame';
-import { walkDirOf, walkPoseOf, walkBackOf } from '../lib/walkDir';
+import { walkDirOf } from '../lib/walkDir';
+import { TickImg, HamImg } from './TickImg';
 import useFieldHelpers from '../hooks/useFieldHelpers';
 import useWorkFlow, { WORK_SPEED } from '../hooks/useWorkFlow';
 import { LevelChip, LevelUp, LockTag } from './FarmLevel';
@@ -45,6 +45,70 @@ const reduceMotion = () => typeof window !== 'undefined' && window.matchMedia?.(
 const jo = (w, a, b) => { const c = w.charCodeAt(w.length - 1) - 0xac00; return w + (c >= 0 && c <= 11171 && c % 28 ? a : b); };
 const nameOf = (a) => { const s = animalOf(a.id); return isAdult(a) ? s.name : s.baby; };
 
+// 동물들 — 걸음·프레임이 바뀔 때 목장 전체가 아니라 이 층만 다시 그린다. posRef = 지금 목적지(도축 영혼 자리용)
+function RanchAnimals({ W, pens, penKey, pen, today, eating, as, reduce, posRef }) {
+  const [pos, setPos] = useState({});
+  useEffect(() => { posRef.current = pos; });
+  useEffect(() => {
+    if (!W) return undefined;
+    const spotIn = (i) => { const p = pen(i); return { x: p.cx - p.w * 0.34 + Math.random() * p.w * 0.68, y: p.top + p.h * 0.45 + Math.random() * p.h * 0.45 }; };
+    const init = {};
+    pens.forEach((a, i) => { if (a && !isStarved(a, today)) init[a.k] = { ...spotIn(i), dur: 0, flip: Math.random() < 0.5, mode: 'idle' }; });
+    setPos(init);   // eslint-disable-line react-hooks/set-state-in-effect -- 우리 구성이 바뀌면 자리를 새로 잡는다
+    if (reduce) return undefined;
+    let alive = true; const ts = [];
+    const move = (a, i) => {
+      ts.push(setTimeout(() => {
+        if (!alive) return;
+        if (!document.hidden) {
+          const to = spotIn(i);
+          setPos((ps) => { const cur = ps[a.k]; if (!cur) return ps; const d = Math.round(Math.hypot(to.x - cur.x, to.y - cur.y) * 18) + 300; ts.push(setTimeout(() => { if (alive) setPos((q) => (q[a.k] ? { ...q, [a.k]: { ...q[a.k], mode: 'idle' } } : q)); }, d)); return { ...ps, [a.k]: { ...to, dur: d, flip: to.x < cur.x, mode: 'walk' } }; });
+        }
+        move(a, i);
+      }, 1800 + Math.random() * 3200));
+    };
+    pens.forEach((a, i) => { if (a && !isStarved(a, today)) move(a, i); });
+    return () => { alive = false; ts.forEach(clearTimeout); };
+  }, [penKey, W, reduce]);   // eslint-disable-line react-hooks/exhaustive-deps -- 우리 구성이 바뀔 때만
+  return pens.map((a) => {
+    const at = a && pos[a.k];
+    if (!at || isStarved(a, today)) return null;
+    const hd = hungryDays(a, today), left = lifeLeft(a, today), ad = isAdult(a), eat = eating[a.k], walkingA = at.mode === 'walk';
+    return (
+      <Box key={a.k} sx={{ position: 'absolute', width: as, height: (as * ANI_H) / ANI_W, pointerEvents: 'none' }}
+        style={{ left: at.x - as / 2, top: at.y - (as * ANI_H) / ANI_W, transition: `left ${at.dur}ms linear, top ${at.dur}ms linear`, zIndex: Math.round(at.y) }}>
+        <Box sx={{ width: '100%', height: '100%', animation: reduce ? 'none' : hd >= 2 ? 'rnShake .6s ease-in-out infinite' : 'none' }}>
+          <TickImg ms={260} reduce={reduce || !(eat || walkingA)} src={(t) => animalSprite(a.id, ad, eat ? 'eat' : walkingA ? 'walk' : 'idle', t)} sx={{ ...PIX, width: '100%', height: '100%', transform: at.flip ? 'scaleX(-1)' : 'none', filter: hd >= 2 ? 'saturate(.6)' : 'none' }} />
+        </Box>
+        {!fedToday(a, today) && hd >= 1 && (
+          <Box component="span" sx={{ position: 'absolute', left: '50%', bottom: '100%', translate: '-50% 0', whiteSpace: 'nowrap', px: '6px', py: '1px', borderRadius: '9px', bgcolor: hd >= 2 ? '#ffecec' : '#fff', border: `2px solid ${hd >= 2 ? '#e0344b' : '#3a2618'}`, fontFamily: jua, fontSize: '0.66rem', color: hd >= 2 ? '#b0182c' : '#3a2618', animation: reduce ? 'none' : 'rnPulse 1s ease-in-out infinite' }}>
+            {hd >= 2 ? '배고파요!! ' : '배고파요… '}{'♥'.repeat(left)}{'♡'.repeat(RANCH.starve - left)}
+          </Box>
+        )}
+      </Box>
+    );
+  });
+}
+
+// 목동들 — 걸음마다 바뀌는 위치·프레임을 여기서만 다시 그린다
+function RanchHelpers({ W, field, hands, jobsOf, fs, reduce }) {
+  const helpers = useFieldHelpers({ active: true, W, n: hands.length, field, reduce, jobsOf });
+  const [tip, setTip] = useState(null), tipT = useRef(0);
+  useEffect(() => () => clearTimeout(tipT.current), []);
+  return helpers.map((h, k) => {
+    const lv = handLevel(hands[k]);
+    return (
+      <Box key={k} component="button" type="button" data-herder={k} onClick={() => { setTip(k); clearTimeout(tipT.current); tipT.current = setTimeout(() => setTip(null), 2600); }} aria-label={`${k + 1}번 목동`}
+        sx={{ position: 'absolute', width: fs, height: fs * 0.85, p: 0, border: 'none', bgcolor: 'transparent', cursor: 'pointer', WebkitTapHighlightColor: 'transparent' }}
+        style={{ left: h.x - fs / 2, top: h.y - fs * 0.85, transition: `left ${h.dur}ms linear, top ${h.dur}ms linear`, zIndex: Math.round(h.y) + 1 }}>
+        <TickImg ms={260} reduce={reduce || h.mode !== 'walk'} src={(t) => farmerSprite(lv, h.mode === 'walk' ? 'walk' : h.mode === 'water' ? 'water' : 'idle', t, false, 'herd')} sx={{ ...PIX, width: '100%', height: '100%', transform: h.flip ? 'scaleX(-1)' : 'none' }} />
+        {tip === k && <Box component="span" sx={{ position: 'absolute', left: '50%', bottom: '100%', translate: '-50% 0', whiteSpace: 'nowrap', px: '7px', py: '2px', borderRadius: '9px', bgcolor: '#fff', border: '2px solid #3a2618', fontFamily: jua, fontSize: '0.72rem', color: '#3a2618' }}>Lv{lv} {HERDER_LOOKS[lv]}</Box>}
+        {h.mode === 'water' && !reduce && <Box component="span" aria-hidden="true" sx={{ position: 'absolute', right: -4, top: 0, fontSize: '0.7rem', animation: 'rnFly 1.2s ease-out infinite' }}>🌾</Box>}
+      </Box>
+    );
+  });
+}
+
 // guest(2026-12-14) = 상대 목장 구경 중인 내 이름. 그때 me·myData는 목장 주인(상대). 할 수 있는 건 밥 주기(무료, helpFeed)뿐.
 export default function RanchView({ W, db, docRef, me, myData, farm, today, hamster, onPatch, onBack, guest = null }) {
   const reduce = reduceMotion();
@@ -55,10 +119,10 @@ export default function RanchView({ W, db, docRef, me, myData, farm, today, hams
   const [inv, setInv] = useState(() => farm.inv);
   const [coins, setCoins] = useState(() => Number(myData?.coins) || 0);
   const [sel, setSel] = useState(null), [tab, setTab] = useState('shop'), [confirm, setConfirm] = useState(false);
-  const [toast, setToast] = useState(null), [busy, setBusy] = useState(false), [tick, setTick] = useState(0);
+  const [toast, setToast] = useState(null), [busy, setBusy] = useState(false);
   const [ham, setHam] = useState(null), [hamDur, setHamDur] = useState(0), [hamFlip, setHamFlip] = useState(false), [walking, setWalking] = useState(false), [hamDir, setHamDir] = useState('f');
   const [hamFx, setHamFx] = useState(null), [bubble, setBubble] = useState(null), [pail, setPail] = useState(false), [milkNow, setMilkNow] = useState(false);
-  const [pos, setPos] = useState({}), [eating, setEating] = useState({}), [souls, setSouls] = useState([]), [poof, setPoof] = useState(null), [tip, setTip] = useState(null);
+  const posRef = useRef({}), [eating, setEating] = useState({}), [souls, setSouls] = useState([]), [poof, setPoof] = useState(null);
   const [confirmBuy, buyAsk] = useBuyConfirm(coins);
   const timers = useRef([]), busyRef = useRef(false), hamRef = useRef(null), tended = useRef(false), soulId = useRef(0);
   const hs = Math.round(W * 0.15), as = Math.round(W * 0.15), fs = Math.round(W * 0.14);
@@ -79,7 +143,6 @@ export default function RanchView({ W, db, docRef, me, myData, farm, today, hams
   const later = (fn, ms) => { const id = setTimeout(fn, ms); timers.current.push(id); return id; };
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
   useEffect(() => { if (W && !busyRef.current) { setHamDur(0); setHam(home); } }, [W, home]);    
-  useEffect(() => { if (reduce) return undefined; const id = setInterval(() => { if (!document.hidden) setTick((t) => t + 1); }, 260); return () => clearInterval(id); }, [reduce]);
   const say = (t, ms = 3000) => { setToast(t); later(() => setToast(null), ms); };
   const apply = (r, invN, c) => {
     if (r) setRanch(r); if (invN) setInv(invN); if (c !== undefined) setCoins(c);
@@ -105,32 +168,10 @@ export default function RanchView({ W, db, docRef, me, myData, farm, today, hams
     }).catch((e) => console.error('목동 정산 오류:', e));
   }, []);   // eslint-disable-line react-hooks/exhaustive-deps -- 처음 한 번
 
-  // 동물 돌아다니기(우리 안에서만)
+  // 동물 돌아다니기(우리 안에서만) — RanchAnimals 안에서만 다시 그린다
   const penKey = ranch.pens.map((a) => (a ? `${a.k}:${isStarved(a, today) ? 'x' : isAdult(a) ? 'A' : 'b'}` : '-')).join(',');
-  useEffect(() => {
-    if (!W) return undefined;
-    const spotIn = (i) => { const p = pen(i); return { x: p.cx - p.w * 0.34 + Math.random() * p.w * 0.68, y: p.top + p.h * 0.45 + Math.random() * p.h * 0.45 }; };
-    const init = {};
-    ranch.pens.forEach((a, i) => { if (a && !isStarved(a, today)) init[a.k] = { ...spotIn(i), dur: 0, flip: Math.random() < 0.5, mode: 'idle' }; });
-    setPos(init);    
-    if (reduce) return undefined;
-    let alive = true; const ts = [];
-    const move = (a, i) => {
-      ts.push(setTimeout(() => {
-        if (!alive) return;
-        if (!document.hidden) {
-          const to = spotIn(i);
-          setPos((ps) => { const cur = ps[a.k]; if (!cur) return ps; const d = Math.round(Math.hypot(to.x - cur.x, to.y - cur.y) * 18) + 300; ts.push(setTimeout(() => { if (alive) setPos((q) => (q[a.k] ? { ...q, [a.k]: { ...q[a.k], mode: 'idle' } } : q)); }, d)); return { ...ps, [a.k]: { ...to, dur: d, flip: to.x < cur.x, mode: 'walk' } }; });
-        }
-        move(a, i);
-      }, 1800 + Math.random() * 3200));
-    };
-    ranch.pens.forEach((a, i) => { if (a && !isStarved(a, today)) move(a, i); });
-    return () => { alive = false; ts.forEach(clearTimeout); };
-  }, [penKey, W, reduce]);   // eslint-disable-line react-hooks/exhaustive-deps -- 우리 구성이 바뀔 때만
 
-  const helpers = useFieldHelpers({ active: true, W, n: ranch.hands.length, field, reduce,
-    jobsOf: (h) => ranch.pens.map((a, i) => (a && rCovered(ranch, i) && Math.floor(i / RANCH.perHand) === h && !isStarved(a, today) ? i : -1)).filter((i) => i >= 0) });
+  const herdJobs = (h) => ranch.pens.map((a, i) => (a && rCovered(ranch, i) && Math.floor(i / RANCH.perHand) === h && !isStarved(a, today) ? i : -1)).filter((i) => i >= 0);
 
   // ── 햄찌 걷기 ──
   const walkPath = (pts, cb, speed = WORK_SPEED) => {
@@ -179,7 +220,7 @@ export default function RanchView({ W, db, docRef, me, myData, farm, today, hams
   };
   const doButcher = (i) => {
     if (busyRef.current) return;
-    const a = ranch.pens[i], at = pos[a.k] ?? { x: pen(i).cx, y: pen(i).top + pen(i).h * 0.7 };
+    const a = ranch.pens[i], at = posRef.current[a.k] ?? { x: pen(i).cx, y: pen(i).top + pen(i).h * 0.7 };
     start(); setPail(false); setConfirm(false); setSel(null);
     walkPath(routeTo(hamRef.current, standOf(i)), () => {
       setHamFx('bob'); setBubble('고마웠어… 🙏');
@@ -276,8 +317,6 @@ export default function RanchView({ W, db, docRef, me, myData, farm, today, hams
 
   // 일하는 몸짓(2026-12-09): 밥 주기 = 붓기(소·염소는 젖 짜기) · 도축·묻기 = 고개 숙여 인사
   const pose = walking ? null : hamFx === 'dig' ? 'hoe' : hamFx === 'bob' ? (/고마웠어|잘 가/.test(bubble ?? '') ? 'bow' : milkNow ? 'milk' : 'pour') : null;
-  const frame = useActFrame(walking, pose, reduce);
-  const hamUrl = hamster ? hamster(walking ? frame % 4 : pose ? frame : null, pose ?? (walking ? walkPoseOf(hamDir) : null), walking && walkBackOf(hamDir)) : null;   // 걷는 방향대로 옆·대각선·뒷모습
   const vegHave = VEGGIES.filter((v) => inv[v.id] > 0);
   const sa = sel != null ? ranch.pens[sel] : null;
   const btn = (bg, extra = {}) => ({ minHeight: 44, borderRadius: '12px', border: 'none', bgcolor: bg, color: '#fff', fontFamily: jua, fontSize: '0.9rem', cursor: 'pointer', ...extra });
@@ -324,25 +363,11 @@ export default function RanchView({ W, db, docRef, me, myData, farm, today, hams
 
         {/* 우리마다: 동물 · 묘비 · 배고파요 · 앞 울타리 · 누르기 */}
         {ranch.pens.map((a, i) => {
-          const p = pen(i), dead = isStarved(a, today), hd = hungryDays(a, today), left = lifeLeft(a, today), at = a && pos[a.k];
-          const ad = isAdult(a), eat = a && eating[a.k], walkingA = at?.mode === 'walk';
-          const sprite = a && !dead ? animalSprite(a.id, ad, eat ? 'eat' : walkingA ? 'walk' : 'idle', eat || walkingA ? tick : 0) : null;
+          const p = pen(i), dead = isStarved(a, today), ad = isAdult(a);
           const label = !a ? (guest ? '' : '＋ 비었어요') : dead ? (guest ? '💀 떠났어요' : '💀 떠났어요 · 묻어 주기') : `${animalOf(a.id).emoji} ${nameOf(a)}${ad ? '' : ` ${Math.min(a.n, animalOf(a.id).grow)}/${animalOf(a.id).grow}`}${fedToday(a, today) ? ' 😋' : ''}`;
           return (
             <Box key={i}>
               {dead && <Box component="img" src={tombSprite()} alt="" sx={{ ...PIX, position: 'absolute', left: p.cx - as * 0.33, top: p.top + p.h * 0.42, width: as * 0.66, height: as * 0.72, zIndex: Math.round(p.top + p.h) }} />}
-              {sprite && at && (
-                <Box sx={{ position: 'absolute', left: at.x - as / 2, top: at.y - (as * ANI_H) / ANI_W, width: as, height: (as * ANI_H) / ANI_W, transition: `left ${at.dur}ms linear, top ${at.dur}ms linear`, zIndex: Math.round(at.y), pointerEvents: 'none' }}>
-                  <Box sx={{ width: '100%', height: '100%', animation: reduce ? 'none' : hd >= 2 ? 'rnShake .6s ease-in-out infinite' : 'none' }}>
-                    <Box component="img" src={sprite} alt="" sx={{ ...PIX, width: '100%', height: '100%', transform: at.flip ? 'scaleX(-1)' : 'none', filter: hd >= 2 ? 'saturate(.6)' : 'none' }} />
-                  </Box>
-                  {!fedToday(a, today) && hd >= 1 && (
-                    <Box component="span" sx={{ position: 'absolute', left: '50%', bottom: '100%', translate: '-50% 0', whiteSpace: 'nowrap', px: '6px', py: '1px', borderRadius: '9px', bgcolor: hd >= 2 ? '#ffecec' : '#fff', border: `2px solid ${hd >= 2 ? '#e0344b' : '#3a2618'}`, fontFamily: jua, fontSize: '0.66rem', color: hd >= 2 ? '#b0182c' : '#3a2618', animation: reduce ? 'none' : 'rnPulse 1s ease-in-out infinite' }}>
-                      {hd >= 2 ? '배고파요!! ' : '배고파요… '}{'♥'.repeat(left)}{'♡'.repeat(RANCH.starve - left)}
-                    </Box>
-                  )}
-                </Box>
-              )}
               {/* 앞 울타리(동물 앞) */}
               <svg width={p.w} height={14} aria-hidden="true" style={{ position: 'absolute', left: p.cx - p.w / 2, top: p.top + p.h - 10, zIndex: Math.round(p.top + p.h) + 2, pointerEvents: 'none' }}>
                 <rect x="0" y="3" width={p.w} height="3" fill="#e9d6b0" stroke="#9c6a3c" strokeWidth=".8" /><rect x="0" y="8" width={p.w} height="3" fill="#e9d6b0" stroke="#9c6a3c" strokeWidth=".8" />
@@ -359,18 +384,9 @@ export default function RanchView({ W, db, docRef, me, myData, farm, today, hams
           );
         })}
 
+        <RanchAnimals W={W} pens={ranch.pens} penKey={penKey} pen={pen} today={today} eating={eating} as={as} reduce={reduce} posRef={posRef} />
         {/* 목동들 */}
-        {helpers.map((h, k) => {
-          const lv = handLevel(ranch.hands[k]), fr = h.mode === 'walk' ? tick : 0;
-          return (
-            <Box key={k} component="button" type="button" data-herder={k} onClick={() => { setTip(k); later(() => setTip((x) => (x === k ? null : x)), 2600); }} aria-label={`${k + 1}번 목동`}
-              sx={{ position: 'absolute', left: h.x - fs / 2, top: h.y - fs * 0.85, width: fs, height: fs * 0.85, p: 0, border: 'none', bgcolor: 'transparent', cursor: 'pointer', transition: `left ${h.dur}ms linear, top ${h.dur}ms linear`, zIndex: Math.round(h.y) + 1, WebkitTapHighlightColor: 'transparent' }}>
-              <Box component="img" src={farmerSprite(lv, h.mode === 'walk' ? 'walk' : h.mode === 'water' ? 'water' : 'idle', fr, false, 'herd')} alt="" sx={{ ...PIX, width: '100%', height: '100%', transform: h.flip ? 'scaleX(-1)' : 'none' }} />
-              {tip === k && <Box component="span" sx={{ position: 'absolute', left: '50%', bottom: '100%', translate: '-50% 0', whiteSpace: 'nowrap', px: '7px', py: '2px', borderRadius: '9px', bgcolor: '#fff', border: '2px solid #3a2618', fontFamily: jua, fontSize: '0.72rem', color: '#3a2618' }}>Lv{lv} {HERDER_LOOKS[lv]}</Box>}
-              {h.mode === 'water' && !reduce && <Box component="span" aria-hidden="true" sx={{ position: 'absolute', right: -4, top: 0, fontSize: '0.7rem', animation: 'rnFly 1.2s ease-out infinite' }}>🌾</Box>}
-            </Box>
-          );
-        })}
+        <RanchHelpers W={W} field={field} hands={ranch.hands} jobsOf={herdJobs} fs={fs} reduce={reduce} />
 
         {/* 영혼: 하얀 몸 + 날개 + 후광, 빛줄기 따라 하늘로 */}
         {souls.map((s) => (
@@ -390,10 +406,10 @@ export default function RanchView({ W, db, docRef, me, myData, farm, today, hams
           </Box>
         )}
         {/* 햄찌 */}
-        {hamUrl && ham && (
-          <Box data-farm-ham sx={{ position: 'absolute', left: 0, top: 0, width: hs, height: hs, willChange: 'transform', pointerEvents: 'none' }} style={{ transform: `translate3d(${ham.x - hs / 2}px, ${ham.y - hs}px, 0)`, transition: `transform ${hamDur}ms linear`, zIndex: Math.round(ham.y) + 1 }}>
+        {hamster && ham && (
+          <Box data-farm-ham sx={{ position: 'absolute', width: hs, height: hs, pointerEvents: 'none' }} style={{ left: ham.x - hs / 2, top: ham.y - hs, transition: `left ${hamDur}ms linear, top ${hamDur}ms linear`, zIndex: Math.round(ham.y) + 1 }}>
             <Box sx={{ width: '100%', height: '100%', animation: (hamFx === 'bob' || hamFx === 'dig') && !reduce ? 'rnBob .3s ease-in-out infinite' : 'none' }}>
-              <Box component="img" src={hamUrl} alt="" sx={{ ...PIX, width: '100%', height: '100%', transform: hamFlip ? 'scaleX(-1)' : 'none' }} />
+              <HamImg hamster={hamster} walking={walking} pose={pose} dir={hamDir} reduce={reduce} sx={{ ...PIX, width: '100%', height: '100%', transform: hamFlip ? 'scaleX(-1)' : 'none' }} />
             </Box>
             {pail && <Box component="img" src={cropIcon('feed')} alt="" sx={{ ...PIX, position: 'absolute', top: hs * 0.45, [hamFlip ? 'right' : 'left']: hs * 0.6, width: hs * 0.36, height: hs * 0.36 }} />}
             {bubble && <Box sx={{ position: 'absolute', left: '50%', bottom: hs + 2, translate: '-50% 0', whiteSpace: 'nowrap', px: '8px', py: '2px', borderRadius: '10px', bgcolor: '#fff', border: '2px solid #3a2618', fontFamily: jua, fontSize: '0.8rem', color: '#3a2618' }}>{bubble}</Box>}
