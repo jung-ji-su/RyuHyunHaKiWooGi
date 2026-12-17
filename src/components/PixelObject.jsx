@@ -90,16 +90,22 @@ const SPARK = SPARK_C.map((c, i) => { const a = (i / SPARK_C.length) * Math.PI *
 ` }; });
 const REFLECT = 'below 0px linear-gradient(transparent 58%, rgba(255,255,255,0.2))';
 const reduceMotion = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-export default function PixelObj({ fur = null, family = null, id, s = 1, flip = false, dir = null, busy = false, lit = 0, who = '햄찌', outfit = null, mobile = false, react = null, shine = false, using = false }) {
-  const a = OBJ_ANIM[id], animate = !!a && (!a.busyOnly || busy);
+// 물건 그림(2026-12-17) — 프레임 시계를 여기 두고 이 그림만 다시 그린다(예전엔 프레임마다 물건 칸 전체(비눗방울·불빛 장식 포함)를 다시 그렸다)
+function ObjImg({ id, opts, a, animate, sx }) {
   const [f, setF] = useState(0);
   useEffect(() => {
     if (!animate || reduceMotion()) return undefined;
     const t = setInterval(() => setF((n) => (n + 1) % a.frames), a.ms);
     return () => clearInterval(t);
   }, [animate, a]);
+  const src = objSprite(id, { ...opts, frame: animate ? f : 0 });
+  return src ? <Box component="img" src={src} alt="" draggable={false} sx={sx} /> : null;
+}
+export default function PixelObj({ fur = null, family = null, id, s = 1, flip = false, dir = null, busy = false, lit = 0, who = '햄찌', outfit = null, mobile = false, react = null, shine = false, using = false, paused = false }) {
+  const a = OBJ_ANIM[id], animate = !!a && (!a.busyOnly || busy) && !paused;
   const m = 2 * (OBJ_MUL[id] ?? 1), [w0, h0] = OBJ_SIZE[id] ?? [10, 10], w = w0 * m * s, h = h0 * m * s;
-  const src = objSprite(id, { flip, dir, frame: animate ? f : 0, busy, who, outfit, mobile, fur, family });   // outfit: 옷 입은 메인 햄찌가 쓰는 중이면 가구 속 햄찌도 따라 입는다
+  const opts = { flip, dir, busy, who, outfit, mobile, fur, family };   // outfit: 옷 입은 메인 햄찌가 쓰는 중이면 가구 속 햄찌도 따라 입는다
+  const src = objSprite(id, opts);   // 그림이 있는지만(첫 프레임, 캐시됨)
   const still = reduceMotion();
   const anim = still || !react ? undefined : react === 'sway' ? `${leafSway} 0.9s ease-in-out 2` : `${squish} 0.5s ease-out 1`;
   const mo = MOTION[id], move = still || !mo ? undefined : (using && mo[1]) || mo[0] || undefined;
@@ -109,8 +115,8 @@ export default function PixelObj({ fur = null, family = null, id, s = 1, flip = 
       {fx === 'spark' && SPARK.map((p, i) => <Box key={i} sx={{ position: 'absolute', left: w / 2 - 4 * s, top: h * 0.21 - 4 * s, width: 8 * s, height: 8 * s, borderRadius: '2px', bgcolor: p.c, boxShadow: `0 0 ${6 * s}px ${p.c}`, pointerEvents: 'none', opacity: 0, animation: `${p.kf} 1.6s ease-out ${p.delay}s infinite` }} />)}
       {id === 'lamp' && <Box sx={{ position: 'absolute', left: -22 * s, top: -18 * s, width: 72 * s, height: 72 * s, borderRadius: '50%', background: 'radial-gradient(circle, rgba(255,226,120,0.8) 0%, rgba(255,226,120,0.25) 45%, transparent 70%)', opacity: lit }} />}
       {src && (move
-        ? <Box sx={{ position: 'relative', width: w, height: h, transformOrigin: mo[2], animation: move }}><Box component="img" src={src} alt="" draggable={false} sx={{ ...PIXEL_IMG, display: 'block', width: w, height: h, WebkitBoxReflect: shine ? REFLECT : undefined }} /></Box>
-        : <Box component="img" src={src} alt="" draggable={false} sx={{ ...PIXEL_IMG, position: 'relative', width: w, height: h, WebkitBoxReflect: shine ? REFLECT : undefined }} />)}
+        ? <Box sx={{ position: 'relative', width: w, height: h, transformOrigin: mo[2], animation: move }}><ObjImg id={id} opts={opts} a={a} animate={animate} sx={{ ...PIXEL_IMG, display: 'block', width: w, height: h, WebkitBoxReflect: shine ? REFLECT : undefined }} /></Box>
+        : <ObjImg id={id} opts={opts} a={a} animate={animate} sx={{ ...PIXEL_IMG, position: 'relative', width: w, height: h, WebkitBoxReflect: shine ? REFLECT : undefined }} />)}
       {fx === 'bub' && BUB.slice(0, using ? 7 : 5).map((b, i) => <Box key={i} sx={{ position: 'absolute', left: w * 0.43 - (b.d * s) / 2, top: h * 0.6 - (b.d * s) / 2, width: b.d * s, height: b.d * s, borderRadius: '50%', border: `${Math.max(1, 1.5 * s)}px solid rgba(110,170,235,0.85)`, boxShadow: `inset 0 0 0 ${Math.max(1, s)}px rgba(255,255,255,0.9)`, background: 'radial-gradient(circle at 32% 30%, #fff 0 16%, rgba(255,170,230,0.45) 32%, rgba(140,215,255,0.42) 64%, rgba(200,170,255,0.3) 100%)', boxSizing: 'border-box', pointerEvents: 'none', opacity: 0, animation: `${b.kf} ${using ? 2.4 : 3.6}s ease-out ${using ? b.delay * 0.6 : b.delay}s infinite` }} />)}
     </Box>
   );

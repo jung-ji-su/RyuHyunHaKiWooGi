@@ -474,7 +474,7 @@ export default function CharacterPet({ currentUser }) {
                 px: 1, py: 0.35,
                 minHeight: 0,
                 boxShadow: `0 2px 10px ${alpha(B.pants, '55')}`,
-                animation: 'hamPulse 2.5s ease-in-out infinite',
+                animation: 'hamPulseLite 2.5s ease-in-out infinite',
                 '&:hover': { bgcolor: B.pantsHover, boxShadow: `0 3px 14px ${alpha(B.pants, '77')}` },
                 '&:active': { transform: 'scale(0.92)' },
               }}
