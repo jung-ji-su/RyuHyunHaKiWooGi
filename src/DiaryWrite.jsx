@@ -117,9 +117,8 @@ const DiaryWrite = ({ currentUser }) => {
         finalImageUrl = await getDownloadURL(snapshot.ref);
       }
       const selectedEmoji = selectedEm?.emoji ?? "📝";
-      let docRef;
       try {
-        docRef = await addDoc(collection(db, "diaries"), {
+        await addDoc(collection(db, "diaries"), {
           content, imageUrl: finalImageUrl, imagePath: finalImagePath, emoji: selectedEmoji,
           author: currentUser || "지수", emotion,
           createdAt: serverTimestamp(), likes: [],
