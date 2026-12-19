@@ -255,7 +255,7 @@ export default function EscapeDialog({ open, onClose, theme, initial, owner = '�
         <Box sx={{ display: 'flex', alignItems: 'center', gap: '8px', height: 48, px: '10px', flexShrink: 0 }}>
           <Box sx={{ flex: 1, minWidth: 0, fontFamily: "'Noto Sans KR',sans-serif", fontWeight: 700, fontSize: '0.82rem', color: T.muted, letterSpacing: '0.06em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{room.no} · {room.name}</Box>
           <Box aria-label={`힌트 ${hl}번 남음`} sx={{ display: 'flex', gap: '2px', fontSize: '0.8rem', opacity: 0.85 }}>{Array.from({ length: room.hints }, (_, i) => <span key={i} style={{ opacity: i < hl ? 1 : 0.2, filter: i < hl ? 'none' : 'grayscale(1)' }}>🕯️</span>)}</Box>
-          <Approach stage={stage} reduce={reduce} running={running} />
+          <Approach stage={stage} reduce={reduce} running={running} Fig={theme.ApproachFig} />
           <TimerText init={run.left[run.room]} leftRef={leftRef} running={running} accent={T.accent} phase={phase} stage={stage} />
           <Box component="button" type="button" onClick={() => { const m = !muted; setMuted(m); setMutedS(m); if (!m) sfx('tap'); }} aria-label={muted ? '소리 켜기' : '소리 끄기'} aria-pressed={!muted} sx={{ width: 36, height: 44, border: 'none', bgcolor: 'transparent', color: T.muted, fontSize: '1.05rem', cursor: 'pointer', opacity: muted ? 0.45 : 0.85, p: 0 }}>{muted ? '🔇' : '🔊'}</Box>
           <Box component="button" type="button" onClick={close} aria-label="나가기" sx={{ width: 44, height: 44, border: 'none', bgcolor: 'transparent', color: T.muted, fontSize: '1.3rem', cursor: 'pointer' }}>✕</Box>
@@ -267,7 +267,7 @@ export default function EscapeDialog({ open, onClose, theme, initial, owner = '�
               {sceneEl}
               {/* 깜빡이는 불 */}
               {!reduce && <Box sx={{ position: 'absolute', inset: 0, bgcolor: '#000', pointerEvents: 'none', animation: `escFlicker ${7 + run.room * 1.5}s steps(1) infinite` }} />}
-              <Ghosts roomId={room.id} reduce={reduce} active={phase === 'play'} />
+              <Ghosts roomId={room.id} at={theme.ghostAt} Fig={theme.Ghost} reduce={reduce} active={phase === 'play'} />
               {/* 누르는 자리 */}
               {Object.entries(room.objects).map(([id, o]) => (
                 <Box key={id} role="button" aria-label={id} data-esc-obj={id} onClick={() => tapObj(id)}
@@ -357,7 +357,7 @@ export default function EscapeDialog({ open, onClose, theme, initial, owner = '�
         {/* 깜짝 */}
         {scare && <Box key={scare.n} sx={{ position: 'absolute', inset: 0, zIndex: 40, pointerEvents: 'none', animation: 'escScareIn .9s ease-out forwards' }}><theme.ScareFace kind={scare.kind} /></Box>}
         {/* 추락 */}
-        {phase === 'intro' && <Fall hamSrc={hamster ? hamster(frame, 'surprise', false) : walkSprite('햄찌', false, 0)} onSkip={() => setPhase('title')} reduce={reduce} />}
+        {phase === 'intro' && <Fall words={theme.fall} hamSrc={hamster ? hamster(frame, 'surprise', false) : walkSprite('햄찌', false, 0)} onSkip={() => setPhase('title')} reduce={reduce} />}
         {/* 방 제목 */}
         {phase === 'title' && (
           <Box onClick={goPlay} sx={{ position: 'absolute', inset: 0, zIndex: 35, bgcolor: '#000', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '10px', animation: reduce ? undefined : 'escFade .4s ease-out' }}>
@@ -384,7 +384,7 @@ function ReaperHint({ hint, rect, theme, reduce }) {
   const ty = Math.max(30, Math.min(VH - H - 4, y + h / 2 - H / 2));
   return (
     <Box aria-hidden="true" sx={{ position: 'absolute', left: pct(lx, VW), top: pct(ty, VH), width: pct(W, VW), height: pct(H, VH), zIndex: 4, pointerEvents: 'none', opacity: near ? 0.92 : 0.7, animation: reduce ? undefined : 'escRh 5.6s ease-in-out both' }}>
-      <svg viewBox="0 0 46 64" width="100%" height="100%" style={{ display: 'block', overflow: 'visible', ...(right ? {} : { scale: '-1 1' }) }}>
+      {theme.HintFig ? <Box sx={{ width: '100%', height: '100%', ...(right ? {} : { scale: '-1 1' }) }}><theme.HintFig /></Box> : <svg viewBox="0 0 46 64" width="100%" height="100%" style={{ display: 'block', overflow: 'visible', ...(right ? {} : { scale: '-1 1' }) }}>
         {/* 낫: 자루는 몸 앞, 날 끝이 물건 쪽(왼쪽) */}
         <g style={{ transformOrigin: '30px 56px', animation: reduce ? undefined : 'escScythe 1.1s ease-in-out infinite' }}>
           <path d="M31 60 L14 8" stroke="#5a4636" strokeWidth="2.4" strokeLinecap="round" />
@@ -394,7 +394,7 @@ function ReaperHint({ hint, rect, theme, reduce }) {
         <path d="M23 10 q-8 2 -8 12 q8 6 16 0 q0 -10 -8 -12z" fill="#000" />
         <ellipse cx="19.6" cy="18" rx="1.6" ry="1.1" fill="#ff2a2a" /><ellipse cx="26.4" cy="18" rx="1.6" ry="1.1" fill="#ff2a2a" />
         <path d="M11 34 q-6 4 -4 10" stroke="#140c0e" strokeWidth="4" strokeLinecap="round" fill="none" />
-      </svg>
+      </svg>}
       {hint.show && (
         <Box sx={{ position: 'absolute', left: '50%', bottom: '100%', width: 40, height: 40, ml: '-20px', mb: '4px', p: '5px', boxSizing: 'border-box', borderRadius: '12px', bgcolor: 'rgba(232,224,210,.92)', border: '1.5px solid #5a1a1a' }}>
           <theme.ItemIcon id={hint.show} />
@@ -406,14 +406,18 @@ function ReaperHint({ hint, rect, theme, reduce }) {
 }
 
 // 남은 시간 옆의 저승사자: 시간이 줄수록(stage 0~3) 한 걸음씩 다가온다 — 시간이 다 되면 그게 온다(ReaperScene)
-function Approach({ stage, reduce, running }) {
+function Approach({ stage, reduce, running, Fig }) {
   const h = [14, 18, 23, 28][stage] ?? 14, o = [0.35, 0.55, 0.8, 1][stage] ?? 0.35;
   return (
     <Box aria-hidden="true" sx={{ width: 26, height: 30, display: 'flex', alignItems: 'flex-end', justifyContent: 'center', opacity: running ? o : 0.25, transition: 'opacity .6s' }}>
+      {Fig ? (
+        <Box sx={{ width: h * 0.84, height: h, transition: 'width .6s, height .6s', filter: stage >= 2 ? 'drop-shadow(0 0 3px rgba(200,20,20,.7))' : undefined, animation: !reduce && stage >= 2 ? 'escTremble .5s linear infinite' : undefined }}><Fig stage={stage} /></Box>
+      ) : (
       <svg viewBox="0 0 20 28" width={h * 0.72} height={h} style={{ display: 'block', transition: 'width .6s, height .6s', filter: stage >= 2 ? 'drop-shadow(0 0 3px rgba(200,20,20,.7))' : undefined, animation: !reduce && stage >= 2 ? 'escTremble .5s linear infinite' : undefined }}>
         <path d="M10 1 q-8 2 -8 12 v15 h16 v-15 q0 -10 -8 -12z" fill="#2b2124" stroke="#8a2626" strokeWidth="1.2" />
         <ellipse cx="7.4" cy="11" rx="1.3" ry=".9" fill={stage >= 2 ? '#ff2a2a' : '#9a2a2a'} /><ellipse cx="12.6" cy="11" rx="1.3" ry=".9" fill={stage >= 2 ? '#ff2a2a' : '#9a2a2a'} />
       </svg>
+      )}
     </Box>
   );
 }
@@ -432,20 +436,20 @@ function TimerText({ init, leftRef, running, accent, phase, stage = 0 }) {
 
 // 가끔 스치는 그림자(방마다 자리 다름)
 const GHOST_AT = { r1: [[150, 40, 60, 110], [8, 300, 50, 120]], r2: [[20, 236, 60, 130], [276, 100, 60, 150]], r3: [[30, 120, 70, 150], [230, 180, 60, 120]] };
-function Ghosts({ roomId, reduce, active }) {
+function Ghosts({ roomId, at, Fig, reduce, active }) {
   const [g, setG] = useState(null);
   useEffect(() => {
     if (reduce || !active) return undefined;
     let t;
-    const loop = () => { t = setTimeout(() => { const list = GHOST_AT[roomId] ?? []; setG({ at: list[Math.floor(Math.random() * list.length)], n: Date.now() }); t = setTimeout(() => { setG(null); loop(); }, 650); }, 18000 + Math.random() * 22000); };
+    const loop = () => { t = setTimeout(() => { const list = (at ?? GHOST_AT)[roomId] ?? []; setG({ at: list[Math.floor(Math.random() * list.length)], n: Date.now() }); t = setTimeout(() => { setG(null); loop(); }, 650); }, 18000 + Math.random() * 22000); };
     loop();
     return () => clearTimeout(t);
-  }, [roomId, reduce, active]);
+  }, [roomId, at, reduce, active]);
   if (!g?.at) return null;
   const [x, y, w, h] = g.at;
   return (
     <Box key={g.n} sx={{ position: 'absolute', left: pct(x, VW), top: pct(y, VH), width: pct(w, VW), height: pct(h, VH), pointerEvents: 'none', zIndex: 1, animation: 'escGhost .65s ease-in-out both' }}>
-      <svg viewBox="0 0 60 120" width="100%" height="100%" preserveAspectRatio="none"><path d="M8 120 L12 40 q18 -44 36 0 L52 120z" fill="#000" /><ellipse cx="23" cy="34" rx="3" ry="2" fill="#fff" /><ellipse cx="37" cy="34" rx="3" ry="2" fill="#fff" /></svg>
+      {Fig ? <Fig /> : <svg viewBox="0 0 60 120" width="100%" height="100%" preserveAspectRatio="none"><path d="M8 120 L12 40 q18 -44 36 0 L52 120z" fill="#000" /><ellipse cx="23" cy="34" rx="3" ry="2" fill="#fff" /><ellipse cx="37" cy="34" rx="3" ry="2" fill="#fff" /></svg>}
     </Box>
   );
 }
@@ -472,8 +476,7 @@ function Bugs({ kind }) {
 }
 
 // 추락 연출: 할퀸 벽·낙서가 위로 스쳐 가고 햄찌가 빙글빙글 떨어진다 → 쿵
-function Fall({ hamSrc, onSkip, reduce }) {
-  const words = ['나가게 해 줘', '444', '돌아가', '엄마 아니야', '살려 줘', '444', '여기 있어'];
+function Fall({ words = ['나가게 해 줘', '444', '돌아가', '엄마 아니야', '살려 줘', '444', '여기 있어'], hamSrc, onSkip, reduce }) {
   return (
     <Box onClick={onSkip} sx={{ position: 'absolute', inset: 0, zIndex: 50, bgcolor: '#000', overflow: 'hidden' }}>
       <Box sx={{ position: 'absolute', left: 0, right: 0, top: 0, height: '400%', animation: reduce ? undefined : 'escWallUp 4.2s cubic-bezier(.5,0,.9,.6) both',

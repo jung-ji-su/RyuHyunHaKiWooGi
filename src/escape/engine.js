@@ -4,7 +4,7 @@
 //   <유저>.escapeClear.<테마> = 처음 탈출한 날(KST). 보상(코인·뱃지)은 claimEscape 트랜잭션이 이 값이 없을 때만 한 번 준다.
 // run = { v, room, inv[], docs[], flags{}, left[](방마다 남은 ms), hints[](방마다 쓴 힌트 수), done }
 //   - 타이머는 화면이 보이고 방 안에 있을 때만 줄어든다(앱을 닫거나 나가면 그 자리에서 멈추고 left를 저장).
-//   - 시간이 끝나면 그 방만 처음으로: 그 방의 flags·물건은 지우고, 읽은 쪽지(docs)는 남긴다. 다음 방으로 가면 물건은 두고 간다(쪽지는 가져감).
+//   - 시간이 끝나면 그 방만 처음으로: 그 방의 flags·물건은 지우고, 읽은 쪽지(docs)는 남긴다. 다음 방으로 가면 물건은 두고 간다(쪽지는 가져감, 테마가 roomOnly면 쪽지도 두고 감).
 // 정답은 코드에 평문으로 두지 않는다 — 테마의 answers는 hashAnswer(`테마:키:답`) 값만 갖는다.
 import { runTransaction, increment, arrayUnion } from 'firebase/firestore';
 
@@ -60,10 +60,12 @@ export function resetRoom(theme, run) {
   const left = run.left.map((v, i) => (i === run.room ? r.time * 1000 : v));
   return { ...run, flags, inv, left };
 }
-// 다음 방으로 — 물건은 두고(쪽지는 가져감), 마지막 방이면 done
+// 다음 방으로 — 물건은 두고(쪽지는 가져감), 마지막 방이면 done.
+// theme.roomOnly(2026-12-19, 부리부리랜드): 쪽지도 두고 간다 — 그 방에서 찾은 단서는 그 방에서만 쓴다
 export function nextRoom(theme, run) {
-  if (run.room >= theme.rooms.length - 1) return { ...run, done: true, inv: [] };
-  return { ...run, room: run.room + 1, inv: [] };
+  const docs = theme.roomOnly ? [] : run.docs;
+  if (run.room >= theme.rooms.length - 1) return { ...run, done: true, inv: [], docs };
+  return { ...run, room: run.room + 1, inv: [], docs };
 }
 export const tickLeft = (run, ms) => ({ ...run, left: run.left.map((v, i) => (i === run.room ? Math.max(0, v - ms) : v)) });
 

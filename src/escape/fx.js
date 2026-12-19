@@ -51,6 +51,15 @@ const SFX = {
   quake: (a) => { tone(a, { f: 48, f2: 30, d: 1.1, v: 0.45 }); noise(a, { d: 1, v: 0.12, f: 200, f2: 80, q: 1 }); },   // 쿵 — 방이 이상해짐
   heart: (a) => { tone(a, { f: 62, f2: 40, d: 0.14, v: 0.4 }); tone(a, { f: 58, f2: 38, d: 0.16, v: 0.3, t: 0.22 }); }, // 두근
   door: (a) => { noise(a, { d: 0.9, v: 0.16, f: 500, f2: 1300, q: 18 }); noise(a, { d: 0.6, v: 0.1, f: 900, f2: 600, q: 22, t: 0.5 }); }, // 끼이익
+  // 부리부리랜드(2026-12-19)
+  chime: (a) => { [784, 659, 523].forEach((f, i) => tone(a, { f, d: 0.5, v: 0.16, type: 'sine', t: i * 0.32 })); },   // 딩동댕
+  pop: (a) => { noise(a, { d: 0.06, v: 0.3, f: 2200, f2: 700, q: 2 }); },   // 팝콘·풍선
+  coin: (a) => { tone(a, { f: 1900, f2: 1700, d: 0.09, v: 0.12, type: 'square' }); tone(a, { f: 2500, d: 0.18, v: 0.08, t: 0.06 }); },   // 동전 짤랑
+  punch: (a) => { noise(a, { d: 0.05, v: 0.25, f: 3000, q: 1 }); tone(a, { f: 160, f2: 90, d: 0.06, v: 0.2, type: 'triangle' }); },   // 펀치 딸깍
+  hum: (a) => { tone(a, { f: 55, f2: 62, d: 1.4, v: 0.22, type: 'sawtooth' }); tone(a, { f: 110, f2: 124, d: 1.4, v: 0.08 }); },   // 발전기 웅
+  spark: (a) => { noise(a, { d: 0.4, v: 0.35, f: 4000, f2: 400, q: 1 }); tone(a, { f: 70, f2: 30, d: 0.4, v: 0.3, type: 'square' }); },   // 퓨즈 펑
+  laugh: (a) => { [0, 0.16, 0.32, 0.48].forEach((t, i) => tone(a, { f: 420 - i * 30, f2: 300 - i * 30, d: 0.12, v: 0.12, type: 'triangle', t })); },   // 키득키득
+  box: (a) => { [1047, 1319, 1175, 1568, 1319, 1047].forEach((f, i) => tone(a, { f, f2: f * 0.98, d: 0.45, v: 0.07, type: 'sine', t: i * 0.22 })); },   // 오르골
   doom: (a) => { tone(a, { f: 110, f2: 41, d: 1.8, v: 0.35, type: 'sawtooth' }); tone(a, { f: 116, f2: 43, d: 1.8, v: 0.25 }); noise(a, { d: 1.6, v: 0.12, f: 300, f2: 90, q: 2 }); }, // 저승사자
 };
 export function sfx(kind) {
@@ -65,4 +74,10 @@ export function buzz(kind = 'tap', snd = kind) {
     if (typeof navigator !== 'undefined' && navigator.vibrate) { navigator.vibrate({ tap: 8, bad: [40, 50, 40], good: [15, 40, 70] }[kind] ?? 8); return; }
     iosTick();
   } catch { /* 진동 못 하는 기기 */ }
+}
+
+// 음 하나(오르간 건반): 주파수 f, 길이 d초
+export function note(f, d = 0.42) {
+  if (isMuted()) return;
+  try { const a = ctx(); if (a) { tone(a, { f, f2: f * 0.995, d, v: 0.16, type: 'triangle' }); tone(a, { f: f * 2, d: d * 0.7, v: 0.04 }); } } catch { /* 소리 못 내는 기기 */ }
 }

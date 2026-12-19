@@ -35,6 +35,7 @@ const GardenDialog = lazyPart(() => import('./components/GardenDialog'));
 const FarmDialog = lazyPart(() => import('./components/FarmDialog'));
 const KitchenDialog = lazyPart(() => import('./components/KitchenDialog'));
 const HorrorEscape = lazyPart(() => import('./escape/HorrorEscape'));
+const ParkEscape = lazyPart(() => import('./escape/ParkEscape'));
 const ThemePick = lazyPart(() => import('./escape/ThemePick'));
 const ArcadeDialog = lazyPart(() => import('./components/ArcadeDialog'));
 const WalkMap = lazyPart(() => import('./components/WalkMap'));
@@ -44,10 +45,12 @@ const FamilyTree = lazyPart(() => import('./components/FamilyTree'));
 const MiniAlbum = lazyPart(() => import('./components/MiniAlbum'));
 const MiniProfile = lazyPart(() => import('./components/MiniProfile'));
 const VoiceGiftDialog = lazyPart(() => import('./components/VoiceGiftDialog'));
-const HORROR_META = { id: HORROR_ID, reward: HORROR_REWARD };   // 보상 트랜잭션(claimEscape)이 보는 것만
+// 테마별 보상 트랜잭션(claimEscape)이 보는 것만 + 창
+const ESC_THEMES = { [HORROR_ID]: { meta: { id: HORROR_ID, reward: HORROR_REWARD }, Dialog: HorrorEscape }, [PARK_ID]: { meta: { id: PARK_ID, reward: PARK_REWARD }, Dialog: ParkEscape } };
 
 const ESC_DOWN_MIN = 3;   // 방탈출 시간 종료 뒤 햄찌가 엎어져 있는 시간(분)
 import { THEME_ID as HORROR_ID, REWARD as HORROR_REWARD } from './escape/horror/data';
+import { THEME_ID as PARK_ID, REWARD as PARK_REWARD } from './escape/park/data';
 import { claimEscape } from './escape/engine';
 import PetAura from './components/PetAura';
 import EtcDialog from './components/EtcDialog';
@@ -1682,7 +1685,8 @@ export function VillagePage({ currentUser }) {
   const [famOpen, setFamOpen] = useState(false);
   const [gardenOpen, setGardenOpen] = useState(false);
   // 방탈출(2026-12-15) — 오락기 게임 목록 1번. 진행은 escape.<테마> 한 필드, 보상은 처음 탈출할 때만(claimEscape)
-  const [escOpen, setEscOpen] = useState(false);
+  const [escOpen, setEscOpen] = useState(false), [escTheme, setEscTheme] = useState(HORROR_ID);
+  const escT = ESC_THEMES[escTheme] ?? ESC_THEMES[HORROR_ID];
   // 오락기 › 방탈출(2026-12-19): 미니룸 바닥 구멍 연출(pitTick) → 테마 고르기(themeOpen) → 방탈출 창. 예전 문(밤 가구·냉장고·벽 금)은 없앴다
   const [pitTick, setPitTick] = useState(0), [themeOpen, setThemeOpen] = useState(false);
   // 방탈출 동안 홈피 BGM은 멈추고, 나오면 다시 튼다(꺼 둔 사람은 그대로 조용히)
@@ -1697,9 +1701,9 @@ export function VillagePage({ currentUser }) {
   const [escMood, setEscMood] = useState(() => { try { const u = Number(localStorage.getItem(`escDown.${currentUser}`)); return u > Date.now() ? { kind: 'down', until: u, n: 1 } : null; } catch { return null; } });
   const escDown = () => { const until = Date.now() + ESC_DOWN_MIN * 60000; try { localStorage.setItem(`escDown.${currentUser}`, String(until)); } catch { /* 저장 못 해도 연출만 */ } setEscMood({ kind: 'down', until, n: Date.now() }); };
   const escMoodEnd = () => { try { localStorage.removeItem(`escDown.${currentUser}`); } catch { /* 없음 */ } setEscMood(null); };
-  const onEscSave = (r) => { care.patchMe({ escape: { ...(md?.escape ?? {}), [HORROR_ID]: r } }); updateDoc(care.docRef, { [`${currentUser}.escape.${HORROR_ID}`]: r }).catch(() => {}); };
+  const onEscSave = (r) => { const id = escT.meta.id; care.patchMe({ escape: { ...(md?.escape ?? {}), [id]: r } }); updateDoc(care.docRef, { [`${currentUser}.escape.${id}`]: r }).catch(() => {}); };
   const onEscClear = async () => {
-    const r = await claimEscape(db, care.docRef, currentUser, HORROR_META, today);
+    const r = await claimEscape(db, care.docRef, currentUser, escT.meta, today);
     if (r.first) { care.patchMe({ coins: r.coins, ownedItems: r.ownedItems, escapeClear: r.escapeClear }); care.showCoinGain(r.coin); }
     return r;
   };
@@ -2074,8 +2078,8 @@ export function VillagePage({ currentUser }) {
         hamster={!md.isDead && (md.stage ?? 0) > 0 && !myAway ? walkHamsterOf(md) : null} onPatch={care.patchMe} onCoin={care.showCoinGain}
         loadOther={async () => { const snap = await getDoc(doc(db, 'couple_tamagotchi', COUPLE_ID)); return (snap.exists() ? snap.data() : {})[otherUser] ?? null; }}
         onOpenShop={() => { setGardenOpen(false); setShopOpen('seed'); }} onPath={() => { setGardenOpen(false); setFarmView('sign'); }} />}
-      {themeOpen && md && <ThemePick open={themeOpen} onClose={() => setThemeOpen(false)} onPick={() => { setThemeOpen(false); setEscOpen(true); }} cleared={md.escapeClear ?? {}} />}
-      {escOpen && md && <HorrorEscape open={escOpen} onClose={() => setEscOpen(false)} initial={md.escape?.[HORROR_ID]} owner={currentUser}
+      {themeOpen && md && <ThemePick open={themeOpen} onClose={() => setThemeOpen(false)} onPick={(id) => { if (!ESC_THEMES[id]) return; setThemeOpen(false); setEscTheme(id); setEscOpen(true); }} cleared={md.escapeClear ?? {}} />}
+      {escOpen && md && <escT.Dialog key={escTheme} open={escOpen} onClose={() => setEscOpen(false)} initial={md.escape?.[escT.meta.id]} owner={currentUser}
         hamster={!md.isDead && (md.stage ?? 0) > 0 ? walkHamsterOf(md) : null} onSave={onEscSave} onClear={onEscClear} onDown={escDown} onWake={() => setEscMood({ kind: 'wake', n: Date.now() })} />}
       {kitchenOpen && md && <KitchenDialog open={kitchenOpen} onClose={() => setKitchenOpen(false)} db={db} docRef={care.docRef} me={currentUser} other={otherUser} myData={md} today={today}
         hamster={!md.isDead && (md.stage ?? 0) > 0 && !myAway ? walkHamsterOf(md) : null} onPatch={care.patchMe} onCoin={care.showCoinGain} />}

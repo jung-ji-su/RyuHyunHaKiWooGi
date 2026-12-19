@@ -2,6 +2,7 @@
 // 새 테마를 만들면 여기에 한 줄 + 테마 폴더(horror/처럼) + CoupleTamagotchi에서 그 테마 창을 연결. SLOTS칸까지 남는 자리는 ???.
 export const THEMES = [
   { id: 'horror', name: '엄마가 아니야', stars: 2 },   // 방 3개(현하의 방 → 지하 병실 → 의식의 방)가 이어지는 한 이야기
+  { id: 'park', name: '부리부리랜드', stars: 3 },      // 방 4개(매표소 → 거울의 집 → 회전목마 → 지하 기계실), 단서는 그 방에서만
 ];
 export const THEME_SLOTS = 10;
 export const STAR_MAX = 5;
