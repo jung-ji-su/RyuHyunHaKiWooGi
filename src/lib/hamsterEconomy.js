@@ -68,6 +68,7 @@ export const SHOP_ITEMS = [
   // 도감 보상(2026-12-09, lib/dex.js) — 상점에서 팔지 않는다(dexOnly). 도감 다섯 분야를 다 채우면 받는다
   // 방탈출 보상(2026-12-15, src/escape) — 상점에서 안 판다(escapeOnly). 공포 방탈출을 처음 탈출하면 받는다. 칸이 아니라 벽에 걸린다(가방에서 걸기/내리기)
   { id: 'badge_horror', cat: 'object', name: '444번째 햄찌', desc: '공포의 방에서 살아 나온 햄찌만 거는 벽 장식.', price: 0, unique: true, slot: true, escapeOnly: true },
+  { id: 'badge_park', cat: 'object', name: '랜디의 오르골', desc: '문 닫은 놀이공원에서 살아 나온 햄찌만 거는 벽 장식.', price: 0, unique: true, slot: true, escapeOnly: true },   // 부리부리랜드(2026-12-19)
   { id: 'dex_trophy', cat: 'object', name: '황금 햄찌 트로피', desc: '🏆 도감을 전부 채운 햄찌만 가질 수 있는 트로피.', price: 0, unique: true, slot: true, dexOnly: true },
   { id: 'songpyeon', cat: 'object', name: '송편 접시', desc: '🌕 추석 한정. 알록달록 송편 한 접시.', price: 50, unique: true, slot: true, season: 'chuseok' },
   // 사진 액자(2026-12-07) — 왼쪽 벽에 걸린다(바닥 칸 아님). 눌러서 우리 사진(오늘의 기록·네컷)을 골라 넣는다. 사진 주소는 village.photo
