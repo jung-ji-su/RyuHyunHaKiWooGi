@@ -74,7 +74,7 @@ export function Lighting({ id, lights, dark = 0.72, flicker, reduce, tint = '#00
           ))}
         </mask>
         <radialGradient id={`${id}-lg`}><stop offset="0" stopColor="#000" /><stop offset=".55" stopColor="#000" stopOpacity=".6" /><stop offset="1" stopColor="#000" stopOpacity="0" /></radialGradient>
-        <radialGradient id={`${id}-vg`} cx="50%" cy="48%" r="72%"><stop offset=".5" stopColor="#000" stopOpacity="0" /><stop offset="1" stopColor="#000" stopOpacity=".92" /></radialGradient>
+        <radialGradient id={`${id}-vg`} cx="50%" cy="48%" r="72%"><stop offset=".55" stopColor="#000" stopOpacity="0" /><stop offset="1" stopColor="#000" stopOpacity=".75" /></radialGradient>
       </defs>
       <rect x="0" y="0" width="360" height="480" fill={tint} opacity={dark} mask={`url(#${id}-lm)`}>
         {flicker && !reduce && <animate attributeName="opacity" values={`${dark};${dark};${Math.min(0.95, dark + 0.22)};${dark};${dark};${Math.min(0.95, dark + 0.15)};${dark}`} keyTimes="0;.55;.57;.6;.86;.87;1" dur={`${flicker}s`} repeatCount="indefinite" />}
