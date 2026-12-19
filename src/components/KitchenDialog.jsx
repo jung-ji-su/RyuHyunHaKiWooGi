@@ -13,10 +13,8 @@ import { farmOf, handLevel, nextLevelIn } from '../lib/farm';
 import { cropIcon, farmerSprite } from '../lib/farmSprites';
 import useActFrame from '../hooks/useActFrame';
 import useBuyConfirm from './BuyConfirm';
-import EscapeDoor from './EscapeDoor';
 import KitchenRoom from './KitchenRoom';
 import { fridgeGeo } from '../lib/kitchenGeo';
-import { todOf } from '../lib/daylight';
 
 const font = "'Noto Sans KR',sans-serif", jua = "'Jua',sans-serif";
 const PIX = { display: 'block', imageRendering: 'pixelated', userSelect: 'none', pointerEvents: 'none' };
@@ -35,7 +33,7 @@ const KF = {
 };
 const jo = (w, a, b) => { const c = w.charCodeAt(w.length - 1) - 0xac00; return w + (c >= 0 && c <= 11171 && c % 28 ? a : b); };
 
-export default function KitchenDialog({ open, onClose, db, docRef, me, other, myData, today, hamster, onPatch, onCoin, onEscape = null, tod = null }) {
+export default function KitchenDialog({ open, onClose, db, docRef, me, other, myData, today, hamster, onPatch, onCoin }) {
   const reduce = reduceMotion();
   const [W, setW] = useState(0), [boxEl, setBoxEl] = useState(null);
   const H = Math.round(W * HR), fy = Math.round(H * FLOOR);
@@ -48,7 +46,7 @@ export default function KitchenDialog({ open, onClose, db, docRef, me, other, my
   const [hamFx, setHamFx] = useState(null), [bubble, setBubble] = useState(null), [held, setHeld] = useState(null), [onLadder, setOnLadder] = useState(false);
   const [cooking, setCooking] = useState(false), [table, setTable] = useState(null), [fly, setFly] = useState(null), [hearts, setHearts] = useState(false);
   const [chefs, setChefs] = useState([]), [tick, setTick] = useState(0);
-  const [fridge, setFridge] = useState(null), [hamGone, setHamGone] = useState(false);   // 냉장고: null 닫힘 · 'open' 반찬 · 'door' 밤엔 안쪽에 방탈출 문
+  const [fridge, setFridge] = useState(null);   // 냉장고: null 닫힘 · 'open' 재료 칸
   const fridgeAuto = useRef(null), timers = useRef([]), busyRef = useRef(false), hamRef = useRef(null), tended = useRef(false), entered = useRef(false);
   const hs = Math.round(W * 0.17), fs = Math.round(W * 0.15);
   // 자리(장면 좌표, 발밑 기준)
@@ -127,25 +125,15 @@ export default function KitchenDialog({ open, onClose, db, docRef, me, other, my
     return () => { alive = false; ts.forEach(clearTimeout); };
   }, [kit.hands.length, W, reduce]);   // eslint-disable-line react-hooks/exhaustive-deps -- 자리 계산은 W로 충분
 
-  // 냉장고(2026-12-15, 12-19 낮에도): 누르면 햄찌가 가서 연다. 낮엔 재료 칸 + 아래 칸 안쪽에 작은 나무 문(잠시 뒤 저절로 닫힘),
-  // 밤(20~6시)엔 안쪽 전체가 붉은 방탈출 문. 어느 문이든 누르면 햄찌가 냉장고 안으로 들어가고 방탈출이 열린다.
+  // 냉장고: 누르면 햄찌가 가서 열고, 잠시 뒤 저절로 닫힌다(방탈출 문은 2026-12-19에 오락기로 옮김)
   const fridgeTap = () => {
     if (busyRef.current) return;
     if (fridge) { fridgeAuto.current = null; setFridge(null); return; }
-    const night = (tod ?? todOf()) === 'night' && !!onEscape;
     start();
     walkTo({ x: P.fridge.x - W * 0.13, y: P.fridge.y + 6 }, () => {
-      setHamFlip(false); setFridge(night ? 'door' : 'open'); done();
-      if (!night) { const id = later(() => { if (fridgeAuto.current === id) setFridge(null); }, onEscape ? 7000 : 2600); fridgeAuto.current = id; }
+      setHamFlip(false); setFridge('open'); done();
+      const id = later(() => { if (fridgeAuto.current === id) setFridge(null); }, 2600); fridgeAuto.current = id;
     });
-  };
-  const fridgeDoorTap = () => {
-    if (busyRef.current || !fridge || !onEscape) return;
-    fridgeAuto.current = null;
-    start();
-    const go = () => { done(); onEscape(); };
-    if (!hamster || reduce) { later(go, 200); return; }
-    walkTo({ x: P.fridge.x, y: P.fridge.y - 2 }, () => { setHamGone(true); later(go, 650); });
   };
   const fail = (t) => { say(t); setCooking(false); setHamFx(null); setHeld(null); setBubble(null); done(); };
   const cook = (id) => {
@@ -230,68 +218,40 @@ export default function KitchenDialog({ open, onClose, db, docRef, me, other, my
   const scene = W > 0 && (
     <Box data-kitchen-scene sx={{ position: 'relative', width: W, height: H, borderRadius: '16px', overflow: 'hidden', border: '3px solid var(--cy-line)', boxSizing: 'border-box', bgcolor: '#3b2f2a' }}>
       <KitchenRoom W={W} H={H} fy={fy} P={P} />
-      {/* 냉장고 누르기 · 열린 문 — 낮엔 아래 칸 안쪽에 작은 나무 문, 밤엔 안쪽 전체가 붉은 방탈출 문 */}
+      {/* 냉장고 누르기 · 열린 문 */}
       {(() => {
         const F = fridgeGeo(W, H, fy, P), fx = F.x0, fw = F.x1 - F.x0, ftop = F.top, fh = F.yb - F.top;
-        const dw = Math.round(fw * 0.66), dh = Math.round(fh * 0.74);
-        const mw = Math.round(fw * 0.42), mh = Math.round(fh * 0.25), mx = fx + (fw - mw) / 2, my = ftop + fh - mh - 7;   // 낮: 아래 칸 안쪽 작은 문
         const mid = fh * 0.36, inset = fw * 0.12;
         return (
           <>
             {fridge && (
               <Box aria-hidden="true" sx={{ position: 'absolute', left: fx, top: ftop, width: fw, height: fh, zIndex: 2, pointerEvents: 'none', overflow: 'hidden', animation: reduce ? 'none' : 'ktPop .35s ease-out' }}>
                 <svg width={fw} height={fh} style={{ display: 'block' }}>
-                  {fridge === 'door' ? <rect width={fw} height={fh} fill="#160202" /> : (
-                    <>
-                      {/* 안쪽 상자: 바깥 테두리 → 안쪽 벽(위·옆·바닥 면) → 뒷판 */}
-                      <rect width={fw} height={fh} fill="#e9f4fc" />
-                      <polygon points={`0,0 ${fw},0 ${fw - inset},${inset} ${inset},${inset}`} fill="#fdfeff" />
-                      <polygon points={`0,0 ${inset},${inset} ${inset},${fh - inset} 0,${fh}`} fill="#c4dcee" />
-                      <polygon points={`${fw},0 ${fw - inset},${inset} ${fw - inset},${fh - inset} ${fw},${fh}`} fill="#d3e6f4" />
-                      <polygon points={`0,${fh} ${inset},${fh - inset} ${fw - inset},${fh - inset} ${fw},${fh}`} fill="#b8d2e6" />
-                      <rect x={inset} y={inset} width={fw - 2 * inset} height={fh - 2 * inset} fill="#dcecf8" />
-                      <ellipse cx={fw / 2} cy={inset + 3} rx={fw * 0.3} ry="3" fill="#fffbe0" />
-                      <rect x={inset} y={inset} width={fw - 2 * inset} height={fh * 0.3} fill="#fffbe0" opacity=".35" />
-                      {/* 칸 선반(유리 두께) */}
-                      {[0.28, mid / fh + 0.2].map((k) => <g key={k}><polygon points={`2,${fh * k + 4} ${fw - 2},${fh * k + 4} ${fw - inset},${fh * k - 1} ${inset},${fh * k - 1}`} fill="#eaf6ff" stroke="#9cbcd4" strokeWidth=".8" opacity=".9" /><rect x="2" y={fh * k + 4} width={fw - 4} height="2" fill="#9cbcd4" /></g>)}
-                      {/* 아래 칸 뒷판 그늘(작은 문이 있는 곳) */}
-                      <rect x={inset} y={fh * (mid / fh + 0.2) + 6} width={fw - 2 * inset} height={fh - inset - fh * (mid / fh + 0.2) - 6} fill="#c7dbea" />
-                    </>
-                  )}
+                  {/* 안쪽 상자: 바깥 테두리 → 안쪽 벽(위·옆·바닥 면) → 뒷판 */}
+                  <rect width={fw} height={fh} fill="#e9f4fc" />
+                  <polygon points={`0,0 ${fw},0 ${fw - inset},${inset} ${inset},${inset}`} fill="#fdfeff" />
+                  <polygon points={`0,0 ${inset},${inset} ${inset},${fh - inset} 0,${fh}`} fill="#c4dcee" />
+                  <polygon points={`${fw},0 ${fw - inset},${inset} ${fw - inset},${fh - inset} ${fw},${fh}`} fill="#d3e6f4" />
+                  <polygon points={`0,${fh} ${inset},${fh - inset} ${fw - inset},${fh - inset} ${fw},${fh}`} fill="#b8d2e6" />
+                  <rect x={inset} y={inset} width={fw - 2 * inset} height={fh - 2 * inset} fill="#dcecf8" />
+                  <ellipse cx={fw / 2} cy={inset + 3} rx={fw * 0.3} ry="3" fill="#fffbe0" />
+                  <rect x={inset} y={inset} width={fw - 2 * inset} height={fh * 0.3} fill="#fffbe0" opacity=".35" />
+                  {/* 칸 선반(유리 두께) */}
+                  {[0.28, mid / fh + 0.2].map((k) => <g key={k}><polygon points={`2,${fh * k + 4} ${fw - 2},${fh * k + 4} ${fw - inset},${fh * k - 1} ${inset},${fh * k - 1}`} fill="#eaf6ff" stroke="#9cbcd4" strokeWidth=".8" opacity=".9" /><rect x="2" y={fh * k + 4} width={fw - 4} height="2" fill="#9cbcd4" /></g>)}
+                  {/* 아래 칸 뒷판 그늘 */}
+                  <rect x={inset} y={fh * (mid / fh + 0.2) + 6} width={fw - 2 * inset} height={fh - inset - fh * (mid / fh + 0.2) - 6} fill="#c7dbea" />
                 </svg>
-                {fridge === 'open' && Object.keys(inv).filter((id) => inv[id] > 0).slice(0, 4).map((id, i) => <Box key={id} component="img" src={cropIcon(id)} alt="" sx={{ ...PIX, position: 'absolute', left: `${14 + (i % 2) * 38}%`, top: `${(i < 2 ? 0.28 : mid / fh + 0.2) * 100 - 15}%`, width: fw * 0.32, height: fw * 0.32 }} />)}
+                {Object.keys(inv).filter((id) => inv[id] > 0).slice(0, 4).map((id, i) => <Box key={id} component="img" src={cropIcon(id)} alt="" sx={{ ...PIX, position: 'absolute', left: `${14 + (i % 2) * 38}%`, top: `${(i < 2 ? 0.28 : mid / fh + 0.2) * 100 - 15}%`, width: fw * 0.32, height: fw * 0.32 }} />)}
               </Box>
             )}
             {fridge && (   // 열린 문짝: 오른쪽 경첩으로 바깥쪽에 비스듬히, 안쪽 면에 병 칸
               <Box aria-hidden="true" sx={{ position: 'absolute', left: fx + fw - 1, top: ftop - 6, width: fw * 0.42, height: fh + 12, zIndex: 3, pointerEvents: 'none' }}>
                 <svg width={fw * 0.42} height={fh + 12} style={{ display: 'block', overflow: 'visible' }}>
-                  <polygon points={`0,6 ${fw * 0.42},0 ${fw * 0.42},${fh + 12} 0,${fh + 6}`} fill={fridge === 'door' ? '#9fb4c8' : '#d7ebfa'} stroke="#2a1a10" strokeWidth="1.3" />
-                  <polygon points={`3,${12} ${fw * 0.42 - 3},${8} ${fw * 0.42 - 3},${fh + 4} 3,${fh}`} fill={fridge === 'door' ? '#7f93a8' : '#eef8ff'} stroke="#9cbcd4" strokeWidth=".8" />
-                  {[0.3, 0.62, 0.9].map((k) => <polygon key={k} points={`3,${fh * k + 6} ${fw * 0.42 - 3},${fh * k + 3} ${fw * 0.42 - 3},${fh * k + 9} 3,${fh * k + 12}`} fill={fridge === 'door' ? '#5e6e80' : '#b9d6ea'} stroke="#2a1a10" strokeWidth=".6" />)}
-                  {fridge === 'open' && [['#8fd16a', 0.3, 0.25], ['#ffd25a', 0.3, 0.62], ['#fff', 0.62, 0.3], ['#ff9a8a', 0.62, 0.66]].map(([c, k, u], i) => <g key={i}><rect x={fw * 0.42 * u - 3} y={fh * k - 10 + 6} width="6" height="11" rx="2" fill={c} stroke="#2a1a10" strokeWidth=".6" /><rect x={fw * 0.42 * u - 1.4} y={fh * k - 13 + 6} width="2.8" height="3" fill="#2a1a10" /></g>)}
+                  <polygon points={`0,6 ${fw * 0.42},0 ${fw * 0.42},${fh + 12} 0,${fh + 6}`} fill="#d7ebfa" stroke="#2a1a10" strokeWidth="1.3" />
+                  <polygon points={`3,${12} ${fw * 0.42 - 3},${8} ${fw * 0.42 - 3},${fh + 4} 3,${fh}`} fill="#eef8ff" stroke="#9cbcd4" strokeWidth=".8" />
+                  {[0.3, 0.62, 0.9].map((k) => <polygon key={k} points={`3,${fh * k + 6} ${fw * 0.42 - 3},${fh * k + 3} ${fw * 0.42 - 3},${fh * k + 9} 3,${fh * k + 12}`} fill="#b9d6ea" stroke="#2a1a10" strokeWidth=".6" />)}
+                  {[['#8fd16a', 0.3, 0.25], ['#ffd25a', 0.3, 0.62], ['#fff', 0.62, 0.3], ['#ff9a8a', 0.62, 0.66]].map(([c, k, u], i) => <g key={i}><rect x={fw * 0.42 * u - 3} y={fh * k - 10 + 6} width="6" height="11" rx="2" fill={c} stroke="#2a1a10" strokeWidth=".6" /><rect x={fw * 0.42 * u - 1.4} y={fh * k - 13 + 6} width="2.8" height="3" fill="#2a1a10" /></g>)}
                 </svg>
-              </Box>
-            )}
-            {fridge === 'open' && onEscape && (   // 낮: 아래 칸 뒷판에 붙은 작은 나무 문(살짝 열린 틈으로 찬 김)
-              <Box role="button" aria-label="작은 문" data-fridgedoor="1" onClick={(e) => { e.stopPropagation(); fridgeDoorTap(); }}
-                sx={{ position: 'absolute', left: mx - 8, top: my - 10, width: mw + 16, height: mh + 16, zIndex: 3, cursor: 'pointer', WebkitTapHighlightColor: 'transparent' }}>
-                <svg width={mw + 16} height={mh + 16} aria-hidden="true" style={{ position: 'absolute', left: 0, top: 0, overflow: 'visible' }}>
-                  <g transform="translate(8 10)">
-                    <path d={`M0 ${mh} V${mw * 0.42} A${mw / 2} ${mw * 0.42} 0 0 1 ${mw} ${mw * 0.42} V${mh} Z`} fill="#4a2a18" stroke="#2a1a10" strokeWidth="1" />
-                    <path d={`M2 ${mh} V${mw * 0.42} A${mw / 2 - 2} ${mw * 0.42 - 2} 0 0 1 ${mw - 2} ${mw * 0.42} V${mh} Z`} fill="#0e0705" />
-                    <path d={`M2 ${mh} V${mw * 0.42} A${mw / 2 - 2} ${mw * 0.42 - 2} 0 0 1 ${mw * 0.62} 2.4 V${mh} Z`} fill="#8a5a36" stroke="#2a1a10" strokeWidth=".8" />
-                    {[0.32, 0.52].map((k) => <line key={k} x1={mw * k} y1={mw * 0.12} x2={mw * k} y2={mh - 1} stroke="#5e3a22" strokeWidth=".7" />)}
-                    <circle cx={mw * 0.52} cy={mh * 0.6} r="1.4" fill="#d8c07a" stroke="#2a1a10" strokeWidth=".4" />
-                    <path d={`M3 ${mw * 0.38} q ${mw * 0.2} -4 ${mw * 0.5} 1`} stroke="#fff" strokeWidth="1.2" opacity=".55" fill="none" />
-                    {!reduce && [0, 1].map((i) => <ellipse key={i} cx={mw * 0.7} cy={mh - 2} rx="3" ry="1.6" fill="#fff" opacity="0"><animate attributeName="cx" values={`${mw * 0.68};${mw * 0.2 + i * 6}`} dur={`${3.4 + i}s`} begin={`${i * 1.6}s`} repeatCount="indefinite" /><animate attributeName="rx" values="2;7" dur={`${3.4 + i}s`} begin={`${i * 1.6}s`} repeatCount="indefinite" /><animate attributeName="opacity" values="0;.55;0" dur={`${3.4 + i}s`} begin={`${i * 1.6}s`} repeatCount="indefinite" /></ellipse>)}
-                  </g>
-                </svg>
-              </Box>
-            )}
-            {fridge === 'door' && (
-              <Box role="button" aria-label="방탈출 문" data-fridgedoor="1" onClick={(e) => { e.stopPropagation(); fridgeDoorTap(); }}
-                sx={{ position: 'absolute', left: fx + (fw - (dw + 19)) / 2, top: ftop + fh - (dh + 16) - 2, width: dw + 19, height: dh + 16, zIndex: 3, cursor: 'pointer', WebkitTapHighlightColor: 'transparent', animation: reduce ? 'none' : 'ktPop .5s ease-out' }}>
-                <EscapeDoor w={dw} h={dh} s={0} reduce={reduce} />
               </Box>
             )}
             <Box role="button" aria-label="냉장고" data-fridge="1" onClick={(e) => { e.stopPropagation(); fridgeTap(); }}
@@ -326,7 +286,7 @@ export default function KitchenDialog({ open, onClose, db, docRef, me, other, my
       })}
       {/* 햄찌 */}
       {hamUrl && ham && (
-        <Box data-kitchen-ham sx={{ position: 'absolute', left: ham.x - hs / 2, top: ham.y - hs, width: hs, height: hs, transition: `left ${hamDur}ms linear, top ${hamDur}ms ${onLadder ? 'ease-in-out' : 'linear'}, opacity .5s`, zIndex: Math.round(ham.y) + 1, pointerEvents: 'none', opacity: hamGone ? 0 : 1 }}>
+        <Box data-kitchen-ham sx={{ position: 'absolute', left: ham.x - hs / 2, top: ham.y - hs, width: hs, height: hs, transition: `left ${hamDur}ms linear, top ${hamDur}ms ${onLadder ? 'ease-in-out' : 'linear'}`, zIndex: Math.round(ham.y) + 1, pointerEvents: 'none' }}>
           <Box sx={{ width: '100%', height: '100%', animation: reduce ? 'none' : hamFx === 'bob' ? 'ktBob .28s ease-in-out infinite' : hamFx === 'chew' ? 'ktChew .35s ease-in-out infinite' : 'none', transformOrigin: '50% 100%' }}>
             <Box component="img" src={hamUrl} alt="" sx={{ ...PIX, width: '100%', height: '100%', transform: hamFlip ? 'scaleX(-1)' : 'none' }} />
           </Box>

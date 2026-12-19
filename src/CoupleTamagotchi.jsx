@@ -35,6 +35,7 @@ const GardenDialog = lazyPart(() => import('./components/GardenDialog'));
 const FarmDialog = lazyPart(() => import('./components/FarmDialog'));
 const KitchenDialog = lazyPart(() => import('./components/KitchenDialog'));
 const HorrorEscape = lazyPart(() => import('./escape/HorrorEscape'));
+const ThemePick = lazyPart(() => import('./escape/ThemePick'));
 const ArcadeDialog = lazyPart(() => import('./components/ArcadeDialog'));
 const WalkMap = lazyPart(() => import('./components/WalkMap'));
 const DexDialog = lazyPart(() => import('./components/DexDialog'));
@@ -1680,8 +1681,10 @@ export function VillagePage({ currentUser }) {
   // ── 가족(2026-12-08): 가족 액자 그림 = [방 주인 메인, 상대 메인, 두 집의 태어난 아기들] 털색. 가계도 창은 읽기만 ──
   const [famOpen, setFamOpen] = useState(false);
   const [gardenOpen, setGardenOpen] = useState(false);
-  // 방탈출(2026-12-15) — 미니룸 첫 방 오른쪽 앞의 낡은 문. 진행은 escape.<테마> 한 필드, 보상은 처음 탈출할 때만(claimEscape)
+  // 방탈출(2026-12-15) — 오락기 게임 목록 1번. 진행은 escape.<테마> 한 필드, 보상은 처음 탈출할 때만(claimEscape)
   const [escOpen, setEscOpen] = useState(false);
+  // 오락기 › 방탈출(2026-12-19): 미니룸 바닥 구멍 연출(pitTick) → 테마 고르기(themeOpen) → 방탈출 창. 예전 문(밤 가구·냉장고·벽 금)은 없앴다
+  const [pitTick, setPitTick] = useState(0), [themeOpen, setThemeOpen] = useState(false);
   // 방탈출 동안 홈피 BGM은 멈추고, 나오면 다시 튼다(꺼 둔 사람은 그대로 조용히)
   const bgmRef = useRef(bgm);
   useEffect(() => { bgmRef.current = bgm; });
@@ -1986,12 +1989,12 @@ export function VillagePage({ currentUser }) {
         )}
         </Box>
         {cur?.state === 'ready' ? (
-          <HamsterVillage key={view} paused={gardenOpen || kitchenOpen || !!farmView || escOpen || !!arcade || !!etc || bagOpen || !!shopOpen} fill editTick={visiting ? 0 : editTick} editOutside={!visiting} readOnly={visiting} visiting={visiting} userName={who} main={cur.data}
+          <HamsterVillage key={view} paused={gardenOpen || kitchenOpen || !!farmView || escOpen || themeOpen || !!arcade || !!etc || bagOpen || !!shopOpen} fill editTick={visiting ? 0 : editTick} editOutside={!visiting} readOnly={visiting} visiting={visiting} userName={who} main={cur.data}
             stage={STAGES[Math.min(cur.data.stage, STAGES.length - 1)]}
             owned={ownedOf(cur.data)} pets={petsOf(cur.data)} poop={cur.data.villagePoop} look={villageOf(cur.data)}
             cleaners={cleanersOf(cur.data)} onPoopClean={visiting ? null : care.cleanVillagePoops}
             outfit={outfitOf(cur.data)} babyOutfit={babyOutfitOf(cur.data)} stages={STAGES} care={visiting ? null : careProps} gifts={gifts} onGift={visiting ? null : openBox} onArrange={visiting ? null : care.arrange} onPhoto={visiting ? null : care.setPhoto} onFrameSide={visiting ? null : care.setFrameSide} music={bgm.playing}
-            guest={roomGuest} mainAway={roomMainAway} event={event} anniv={annivToday} onPlay={roomGuest && !roomGuest.called ? onPlay : null} breed={breedProps} onUnlock={visiting ? null : onUnlock} onArcade={visiting ? null : () => setArcade({ start: null })} onEgg={onEgg} family={famFurs} onFamily={() => setFamOpen(true)} onFarm={visiting ? null : () => setGardenOpen(true)} onKitchen={visiting ? null : () => setKitchenOpen(true)} onEscape={visiting ? null : () => setEscOpen(true)} escMood={visiting ? null : escMood} onEscMoodEnd={escMoodEnd} />
+            guest={roomGuest} mainAway={roomMainAway} event={event} anniv={annivToday} onPlay={roomGuest && !roomGuest.called ? onPlay : null} breed={breedProps} onUnlock={visiting ? null : onUnlock} onArcade={visiting ? null : () => setArcade({ start: null })} onEgg={onEgg} family={famFurs} onFamily={() => setFamOpen(true)} onFarm={visiting ? null : () => setGardenOpen(true)} onKitchen={visiting ? null : () => setKitchenOpen(true)} pitTick={visiting ? 0 : pitTick} onPit={() => setThemeOpen(true)} escMood={visiting ? null : escMood} onEscMoodEnd={escMoodEnd} />
         ) : (
           <Box sx={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', p: 3, textAlign: 'center' }}>
             <Box>
@@ -2071,15 +2074,16 @@ export function VillagePage({ currentUser }) {
         hamster={!md.isDead && (md.stage ?? 0) > 0 && !myAway ? walkHamsterOf(md) : null} onPatch={care.patchMe} onCoin={care.showCoinGain}
         loadOther={async () => { const snap = await getDoc(doc(db, 'couple_tamagotchi', COUPLE_ID)); return (snap.exists() ? snap.data() : {})[otherUser] ?? null; }}
         onOpenShop={() => { setGardenOpen(false); setShopOpen('seed'); }} onPath={() => { setGardenOpen(false); setFarmView('sign'); }} />}
+      {themeOpen && md && <ThemePick open={themeOpen} onClose={() => setThemeOpen(false)} onPick={() => { setThemeOpen(false); setEscOpen(true); }} cleared={md.escapeClear ?? {}} />}
       {escOpen && md && <HorrorEscape open={escOpen} onClose={() => setEscOpen(false)} initial={md.escape?.[HORROR_ID]} owner={currentUser}
         hamster={!md.isDead && (md.stage ?? 0) > 0 ? walkHamsterOf(md) : null} onSave={onEscSave} onClear={onEscClear} onDown={escDown} onWake={() => setEscMood({ kind: 'wake', n: Date.now() })} />}
-      {kitchenOpen && md && <KitchenDialog open={kitchenOpen} onClose={() => setKitchenOpen(false)} onEscape={() => { setKitchenOpen(false); setEscOpen(true); }} db={db} docRef={care.docRef} me={currentUser} other={otherUser} myData={md} today={today}
+      {kitchenOpen && md && <KitchenDialog open={kitchenOpen} onClose={() => setKitchenOpen(false)} db={db} docRef={care.docRef} me={currentUser} other={otherUser} myData={md} today={today}
         hamster={!md.isDead && (md.stage ?? 0) > 0 && !myAway ? walkHamsterOf(md) : null} onPatch={care.patchMe} onCoin={care.showCoinGain} />}
       {farmView && md && <FarmDialog key={farmView} open={!!farmView} view={farmView} onClose={() => setFarmView(null)} db={db} docRef={care.docRef} me={currentUser} myData={md} today={today}
         hamster={!md.isDead && (md.stage ?? 0) > 0 && !myAway ? walkHamsterOf(md) : null} onPatch={care.patchMe} onCoin={care.showCoinGain} onFlower={() => { setFarmView(null); setGardenOpen(true); }}
         otherName={otherUser} loadOther={async () => { const snap = await getDoc(doc(db, 'couple_tamagotchi', COUPLE_ID)); return (snap.exists() ? snap.data() : {})[otherUser] ?? null; }} />}
       {famOpen && curData && <FamilyTree open={famOpen} onClose={() => setFamOpen(false)} a={{ name: who, data: curData }} b={famOther ? { name: visiting ? currentUser : otherUser, data: famOther } : null} stages={STAGES} />}
-      {arcade && md && <ArcadeDialog open={!!arcade} start={arcade.start} onClose={() => { setArcade(null); if (new URLSearchParams(location.search).get('arcade')) navigate('/village', { replace: true }); }} me={md} meName={currentUser} otherName={otherUser} other={arcOther} today={today} hamster={arcHamster} onRecord={onRecord} onDuelWin={onDuelWin} />}
+      {arcade && md && <ArcadeDialog open={!!arcade} start={arcade.start} onClose={() => { setArcade(null); if (new URLSearchParams(location.search).get('arcade')) navigate('/village', { replace: true }); }} me={md} meName={currentUser} otherName={otherUser} other={arcOther} today={today} hamster={arcHamster} onRecord={onRecord} onDuelWin={onDuelWin} onEscape={visiting ? null : () => { setArcade(null); setPitTick((n) => n + 1); }} />}
       {bgmOpen && md && <BgmDialog open={bgmOpen} onClose={() => setBgmOpen(false)} db={db} docRef={care.docRef} me={currentUser} myData={md} onPatch={care.patchMe} bgm={bgm} />}
       {giftOpen && <VoiceGiftDialog open={giftOpen} toName={otherUser} onSend={sendVoice} onClose={(sentOk) => { setGiftOpen(false); if (sentOk) setVmsg(`🎁 ${otherUser}의 마을에 선물상자를 두고 왔어요! 알림도 갔어요`); }} />}
       {md && <ShopDialog open={!!shopOpen} initialTab={shopOpen === 'wear' || shopOpen === 'seed' ? shopOpen : 'object'} onClose={() => setShopOpen(false)} db={db} docRef={care.docRef} userName={currentUser} me={md} today={today} stageName={myStage?.name} onPurchased={care.patchMe} onEquip={care.equip} onWear={care.wear} />}

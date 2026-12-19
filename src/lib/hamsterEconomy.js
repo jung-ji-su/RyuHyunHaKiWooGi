@@ -49,7 +49,8 @@ export const SHOP_ITEMS = [
   { id: 'vanity', cat: 'object', name: '화장대', desc: '거울 달린 공주님 화장대.', price: 110, unique: true, slot: true },
   { id: 'sofa', cat: 'object', name: '소파', desc: '햄찌가 누워서 쿨쿨 자요.', price: 100, unique: true, slot: true },
   { id: 'tent', cat: 'object', name: '텐트', desc: '쏙 들어가 쉬는 캠핑 텐트.', price: 110, unique: true, slot: true },
-  { id: 'arcade', cat: 'object', name: '오락기', desc: '뿅뿅 레트로 오락기.', price: 120, unique: true, slot: true },
+  // 오락기(2026-12-19): 상점에서 안 팔고 모든 미니룸에 기본으로 하나(builtin, ownedOf가 늘 넣어 준다). 누르면 게임 목록(1번 방탈출)
+  { id: 'arcade', cat: 'object', name: '오락기', desc: '뿅뿅 레트로 오락기.', price: 120, unique: true, slot: true, builtin: true },
   { id: 'bench', cat: 'object', name: '벤치프레스', desc: '햄찌가 바벨을 들었다 놨다 해요.', price: 130, unique: true, slot: true },
   { id: 'bed', cat: 'object', name: '캐노피 침대', desc: '레이스 커튼이 달린 공주님 침대. 섹수하기에 필요해요.', price: 140, unique: true, slot: true },
   // 2026-12-08 상점 정리: 먹이통·물병은 밥상 세트 하나로 합쳤고(둘 다 같은 오물오물 동작), 새 가구 셋 — 턴테이블(BGM이 나오면 햄찌가 춤), 욕조(거품 목욕), 크리스마스 트리(12월에만 판매).
@@ -279,12 +280,12 @@ export function planWear(u, outfit, baby = false) {
   return { ok: true, outfit: want };
 }
 // 지금 팔고 있나 — retired(상점 정리로 판매 종료, 이미 산 것은 그대로 쓰고 상점에도 '가진 것'으로 보인다) · month(그 달(KST)에만 판매) · season(계절 이벤트 기간에만 판매, lib/seasonEvent.js)
-export const onSale = (it, now = Date.now()) => !!it && !it.retired && !it.dexOnly && !it.gardenOnly && !it.missionOnly && !it.escapeOnly && (!it.month || kstYmd(now).m === it.month) && (!it.season || inSeason(it.season, now));
+export const onSale = (it, now = Date.now()) => !!it && !it.retired && !it.dexOnly && !it.gardenOnly && !it.missionOnly && !it.escapeOnly && !it.builtin && (!it.month || kstYmd(now).m === it.month) && (!it.season || inSeason(it.season, now));
 // 상점 목록: 파는 것 + 이미 가진 것(판매가 끝났어도 놓기/치우기·적용은 해야 하니까)
 export const SKIN_OF = ['house', 'wheel', 'bed'];   // 모양을 바꿀 수 있는 물건
 const skinCatOf = (i) => (i.cat === 'skin' ? i.of : SKIN_OF.includes(i.id) ? i.id : null);
 // 상점 탭 목록. 'home' = 집·쳇바퀴·침대(기본 물건 + 모양), 'object'에서는 이 셋을 뺀다.
-export const shopItemsFor = (cat, owned = [], now = Date.now()) => SHOP_ITEMS.filter((i) => (cat === 'home' ? !!skinCatOf(i) : cat === 'object' ? i.cat === 'object' && !SKIN_OF.includes(i.id) : i.cat === cat) && (onSale(i, now) || owned.includes(i.id)));
+export const shopItemsFor = (cat, owned = [], now = Date.now()) => SHOP_ITEMS.filter((i) => !i.builtin && (cat === 'home' ? !!skinCatOf(i) : cat === 'object' ? i.cat === 'object' && !SKIN_OF.includes(i.id) : i.cat === cat) && (onSale(i, now) || owned.includes(i.id)));
 // 지금 그 물건의 모양 id(기본이면 물건 id 그대로). 산 모양만.
 export const skinOf = (look, base) => look?.skin?.[base] ?? base;
 
@@ -351,7 +352,7 @@ export async function refundOldBgs(db, docRef, user, now = Date.now()) {
   });
 }
 // 마을에 놓인 물건 id들(산 것 중 치워 두지 않은 것, 칸이 있는 것만)
-export const placedOf = (u) => { const off = villageOf(u).off; return ownedOf(u).filter((id) => itemOf(id)?.slot && !off.includes(id)); };
+export const placedOf = (u) => { const off = villageOf(u).off; return ownedOf(u).filter((id) => itemOf(id)?.slot && (itemOf(id)?.builtin || !off.includes(id))); };
 // 적용/해제 판정(순수). kind: 'wall' | 'floor' | 'door' | 'bg' | 'object'. 산 것만 가능. → { ok, village? }
 export function planEquip(u, kind, id) {
   const v = villageOf(u), owned = ownedOf(u);
@@ -384,7 +385,8 @@ export const priceOf = (itemId, petCount, cleaners = 0) => (itemId === 'ticket' 
 
 // 유저 데이터에서 읽는 값(필드가 없던 옛 데이터 호환)
 export const coinsOf = (u) => Math.max(0, Math.floor(Number(u?.coins) || 0));
-export const ownedOf = (u) => (Array.isArray(u?.ownedItems) ? u.ownedItems : []);
+const BUILTIN = SHOP_ITEMS.filter((i) => i.builtin).map((i) => i.id);   // 누구나 처음부터 가진 물건(오락기)
+export const ownedOf = (u) => { const a = Array.isArray(u?.ownedItems) ? u.ownedItems : []; return BUILTIN.every((id) => a.includes(id)) ? a : [...a, ...BUILTIN.filter((id) => !a.includes(id))]; };
 // 진짜 햄찌 = id와 이름이 있는 것. 입양권(이름 필수)으로만 생기므로, 이름 없는 항목은 1.0.166~173의 구매 버그가 만든 가짜다 — 읽을 때 걸러낸다(개수·가격·그림 모두).
 export const isRealPet = (p) => !!p && typeof p.id === 'string' && p.id !== '' && cleanPetName(p.name) !== '';
 export const petsOf = (u) => (Array.isArray(u?.pets) ? u.pets.filter(isRealPet) : []);
