@@ -1,7 +1,9 @@
 // 햄찌 방탈출 화면(2026-12-15) — 테마 객체(src/escape/<테마>/index.js)를 받아 추락 연출 → 방 1·2·3 → 탈출 엔딩까지 그린다.
 // - 방 그림의 물건을 누르면 햄찌가 걸어가고 확대 화면이 열린다. 가방(아래 줄): 한 번 누르면 고르기(물건에 대면 쓰기), 고른 걸 또 누르면 크게 보기. 쪽지는 바로 읽기.
 // - 타이머: 방 안에서 화면이 보일 때만 줄어든다. 앱을 닫거나(숨김) 나가면 멈추고 남은 시간을 저장(onSave). 끝나면 그 방만 처음으로(쪽지는 남음).
-// - 힌트: 햄찌를 누르거나 한동안 진전이 없으면 햄찌가 다음에 볼 물건 쪽으로 몇 걸음 가서 덜덜 떤다(물건은 빛나지 않음, 방마다 횟수 제한).
+// - 방에 처음 들어가면(방마다 한 번, flags seen_<방>) 방을 천천히 훑으며 이야기 한 줄(ROOMS[].goal) — 누르면 건너뜀.
+// - 힌트(2026-12-19): 저승사자가 다음에 볼 물건 옆에 나타나 낫으로 가리킨다(물건은 빛나지 않음). 같은 단계에서 두 번째부터는 말풍선에 필요한 물건 그림(steps[].show).
+//   45초 동안 진전이 없으면 저절로(공짜), 햄찌를 누르면 바로(촛불 하나 씀).
 // - 보상: 마지막 문을 열면 onClear()(트랜잭션, 첫 탈출만 코인·뱃지). 위치는 left/top %(transform으로 자리 잡지 않음).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Box, Dialog } from '@mui/material';
@@ -32,11 +34,14 @@ const KF = {
   '@keyframes escCarry': { '0%,100%': { transform: 'translateY(0)' }, '50%': { transform: 'translateY(-3px)' } },
   '@keyframes escHeld': { '0%,100%': { boxShadow: '0 0 10px 1px #b51414, 0 6px 0 rgba(0,0,0,.6)' }, '50%': { boxShadow: '0 0 18px 4px #ff3a2a, 0 6px 0 rgba(0,0,0,.6)' } },
   '@keyframes escHeart': { '0%,100%': { transform: 'scale(1)' }, '12%': { transform: 'scale(1.14)' }, '24%': { transform: 'scale(1)' }, '36%': { transform: 'scale(1.08)' } },
+  '@keyframes escPan': { '0%': { transform: 'scale(1.5) translate(15%,9%)' }, '38%': { transform: 'scale(1.5) translate(-15%,9%)' }, '62%': { transform: 'scale(1.5) translate(-8%,-12%)' }, '100%': { transform: 'scale(1) translate(0,0)' } },
+  '@keyframes escRh': { '0%': { opacity: 0, transform: 'translateY(6px)' }, '14%,84%': { opacity: 1, transform: 'translateY(0)' }, '100%': { opacity: 0 } },
+  '@keyframes escScythe': { '0%,100%': { transform: 'rotate(0deg)' }, '50%': { transform: 'rotate(-9deg)' } },
   '@keyframes escLand': { '0%': { transform: 'scale(1.1)' }, '30%': { transform: 'scale(.96) translateY(6px)' }, '100%': { transform: 'scale(1)' } },
 };
 const VW = 360, VH = 480;
 const pct = (v, t) => `${(v / t) * 100}%`;
-const IDLE_MS = [60000, 90000, 120000];   // 방마다 이만큼 진전이 없으면 힌트(남아 있을 때)
+const IDLE_MS = 45000;   // 이만큼 진전이 없으면 저승사자 힌트(공짜)
 const fresh = (theme, r) => r.room === 0 && !Object.keys(r.flags).length && !r.docs.length && !r.inv.length && r.left[0] === theme.rooms[0].time * 1000;
 
 export default function EscapeDialog({ open, onClose, theme, initial, owner = '나', hamster = null, onSave, onClear, onDown, onWake }) {
@@ -51,6 +56,8 @@ export default function EscapeDialog({ open, onClose, theme, initial, owner = '�
   const [scare, setScare] = useState(null), [bugs, setBugs] = useState(null), [quake, setQuake] = useState(0), [toast, setToast] = useState(null);
   const [ham, setHam] = useState(() => ({ ...room.home, flip: false, walk: false, dur: 0 }));
   const [pose, setPose] = useState(null);
+  const [rh, setRh] = useState(null);             // 저승사자 힌트 { target, lv, show, n }
+  const hintLv = useRef({});                      // '방:물건' → 지금까지 보여 준 힌트 단계(1·2)
   const [result, setResult] = useState(null);
   const [stage, setStage] = useState(0);          // 남은 시간이 줄수록 0→3(방이 점점 이상해짐)
   const [credits, setCredits] = useState(false);  // 엔딩 크레딧이 끝났나
@@ -104,16 +111,38 @@ export default function EscapeDialog({ open, onClose, theme, initial, owner = '�
     later(() => { setHam((h) => ({ ...h, walk: false })); then?.(); }, dur + 30);
   };
 
-  // ── 힌트 ──
-  const doHint = () => {
+  // ── 힌트: 저승사자가 다음 물건 옆에서 낫으로 가리킨다 ──
+  const doHint = (paid) => {
     const r = runRef.current;
-    if (hintsLeft(theme, r) <= 0) { setPose('shake'); later(() => setPose(null), 900); return; }
     const t = hintTarget(theme, r);
     if (!t) return;
-    apply(spendHint);
+    if (paid) {
+      if (hintsLeft(theme, r) <= 0) { setPose('shake'); later(() => setPose(null), 900); return; }
+      apply(spendHint);
+    }
+    lastMove.current = Date.now();
+    const key = `${r.room}:${t}`, lv = Math.min(2, (hintLv.current[key] ?? 0) + 1);
+    hintLv.current[key] = lv;
+    const step = roomOf(theme, r).steps.find((st) => st.target === t);
+    const n = ++seq.current;
+    setRh({ target: t, lv, show: lv >= 2 ? step?.show ?? null : null, n });
+    later(() => setRh((h) => (h?.n === n ? null : h)), 5600);
+    buzz('tap');
     const o = roomOf(theme, r).objects[t];
-    const to = { x: ham.x + (o.at.x - ham.x) * 0.6, y: ham.y + (o.at.y - ham.y) * 0.6 };
-    walkTo(to, () => { setHam((h) => ({ ...h, flip: o.at.x < h.x })); setPose('surprise'); later(() => setPose(null), 2400); });
+    setHam((h) => ({ ...h, flip: o.at.x < h.x }));
+    setPose('surprise'); later(() => setPose(null), 1400);
+  };
+  // 방 첫 둘러보기 → 놀이
+  const goPlay = () => {
+    lastMove.current = Date.now();
+    const r = runRef.current, id = roomOf(theme, r).id;
+    setPhase(r.flags[`seen_${id}`] ? 'play' : 'look');
+  };
+  const endLook = () => {
+    if (phase !== 'look') return;
+    const id = roomOf(theme, runRef.current).id;
+    apply((r) => setFlag(r, `seen_${id}`));
+    setPhase('play');
   };
 
   // ── 물건 누르기 ──
@@ -127,6 +156,7 @@ export default function EscapeDialog({ open, onClose, theme, initial, owner = '�
   };
   const tapObj = (id) => {
     if (phase !== 'play' || ham.walk) return;
+    setRh(null);
     wobble(id);
     const o = room.objects[id];
     const inst = theme.instant?.[room.id]?.[id];
@@ -168,7 +198,8 @@ export default function EscapeDialog({ open, onClose, theme, initial, owner = '�
         setPhase('title');
       }, reduce ? 200 : 1300);
     }
-    if (phase === 'title') later(() => { lastMove.current = Date.now(); setPhase('play'); }, reduce ? 600 : 2300);
+    if (phase === 'title') later(goPlay, reduce ? 600 : 2300);
+    if (phase === 'look') later(endLook, reduce ? 2600 : 6200);
     if (phase === 'intro') later(() => setPhase('title'), reduce ? 400 : 4600);
     if (phase === 'ending') {
       save(); ended.current = true;
@@ -204,7 +235,7 @@ export default function EscapeDialog({ open, onClose, theme, initial, owner = '�
       const fr = leftRef.current / (theme.rooms[runRef.current.room].time * 1000), st = fr > 0.6 ? 0 : fr > 0.35 ? 1 : fr > 0.15 ? 2 : 3;
       setStage((v) => { if (v === st) return v; if (st > v) { setQuake((n) => n + 1); buzz('bad', 'quake'); } return st; });
       if (leftRef.current <= 0) { clearInterval(id); timeUp(); }
-      else if (Date.now() - lastMove.current > IDLE_MS[runRef.current.room] && !zoom) { lastMove.current = Date.now(); doHint(); }
+      else if (Date.now() - lastMove.current > IDLE_MS && !zoom) doHint(false);
     }, 250);
     const vis = () => { if (document.hidden) save(); else last = performance.now(); };
     document.addEventListener('visibilitychange', vis);
@@ -231,8 +262,8 @@ export default function EscapeDialog({ open, onClose, theme, initial, owner = '�
         </Box>
         {/* 방 */}
         <Box ref={setStageEl} sx={{ flex: 1, minHeight: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
-          <Box key={`q${quake}`} sx={{ position: 'relative', width: box.w, height: box.h, flexShrink: 0, animation: quake && !reduce ? 'escQuake .45s ease-in-out' : undefined }}>
-            <Box ref={sceneRef} sx={{ position: 'absolute', inset: 0, overflow: 'hidden', borderRadius: '4px' }}>
+          <Box key={`q${quake}`} sx={{ position: 'relative', width: box.w, height: box.h, flexShrink: 0, overflow: 'hidden', animation: quake && !reduce ? 'escQuake .45s ease-in-out' : undefined }}>
+            <Box ref={sceneRef} sx={{ position: 'absolute', inset: 0, overflow: 'hidden', borderRadius: '4px', animation: phase === 'look' && !reduce ? 'escPan 6s ease-in-out both' : undefined }}>
               {sceneEl}
               {/* 깜빡이는 불 */}
               {!reduce && <Box sx={{ position: 'absolute', inset: 0, bgcolor: '#000', pointerEvents: 'none', animation: `escFlicker ${7 + run.room * 1.5}s steps(1) infinite` }} />}
@@ -245,7 +276,7 @@ export default function EscapeDialog({ open, onClose, theme, initial, owner = '�
               ))}
               {/* 햄찌 */}
               {phase !== 'intro' && (
-                <Box role="button" aria-label="햄찌" data-esc-ham="1" onClick={() => { if (phase === 'play' && !ham.walk) doHint(); }}
+                <Box role="button" aria-label="햄찌" data-esc-ham="1" onClick={() => { if (phase === 'play' && !ham.walk) doHint(true); }}
                   sx={{ position: 'absolute', left: pct(ham.x - 22, VW), top: pct(ham.y - 44, VH), width: pct(44, VW), height: pct(44, VH), zIndex: 3, cursor: 'pointer', transition: `left ${ham.dur}ms linear, top ${ham.dur}ms linear`,
                     opacity: phase === 'leave' ? 0 : 1 }}>
                   <Box sx={{ position: 'absolute', left: '8%', right: '8%', bottom: '-4%', height: '16%', borderRadius: '50%', bgcolor: 'rgba(0,0,0,.55)' }} />
@@ -260,6 +291,7 @@ export default function EscapeDialog({ open, onClose, theme, initial, owner = '�
                   {pose === 'surprise' && <Box sx={{ position: 'absolute', left: '50%', top: '-34%', width: 20, ml: '-10px', textAlign: 'center', fontSize: '1rem', color: '#ff4a4a', fontWeight: 900, textShadow: '0 0 6px #000' }}>!</Box>}
                 </Box>
               )}
+              {phase === 'play' && rh && <ReaperHint key={rh.n} hint={rh} rect={room.objects[rh.target]?.rect} theme={theme} reduce={reduce} />}
               {phase === 'play' && <LastTen leftRef={leftRef} reduce={reduce} />}
               {phase === 'timeout' && <ReaperScene theme={theme} reduce={reduce} hamX={ham.x} hamY={ham.y} />}
               {/* 방 넘어갈 때 어둠 */}
@@ -267,6 +299,11 @@ export default function EscapeDialog({ open, onClose, theme, initial, owner = '�
             </Box>
           </Box>
         </Box>
+        {phase === 'look' && (
+          <Box onClick={endLook} sx={{ position: 'absolute', inset: 0, zIndex: 34, display: 'flex', alignItems: 'flex-end', justifyContent: 'center', pb: 'calc(104px + env(safe-area-inset-bottom))', background: 'linear-gradient(180deg, rgba(0,0,0,.55), transparent 22%, transparent 62%, rgba(0,0,0,.8))' }}>
+            {room.goal && <Box sx={{ mx: '22px', px: '16px', py: '10px', borderRadius: '6px', bgcolor: 'rgba(8,4,4,.82)', borderLeft: `3px solid ${T.accent}`, fontFamily: "'Noto Serif KR',serif", fontSize: '1.02rem', lineHeight: 1.6, color: T.text, textAlign: 'center', wordBreak: 'keep-all', animation: reduce ? undefined : 'escFade 1.2s ease-out .5s both' }}>{room.goal}</Box>}
+          </Box>
+        )}
         {/* 가방 */}
         <Box sx={{ flexShrink: 0, position: 'relative', zIndex: 20, height: 78, pb: 'env(safe-area-inset-bottom)', display: 'flex', alignItems: 'center', gap: '6px', px: '8px', overflowX: 'auto', bgcolor: 'rgba(20,12,10,.96)', borderTop: '1px solid #2a1a16' }}>
           {inv.length === 0 && <Box sx={{ flex: 1 }} />}
@@ -322,7 +359,7 @@ export default function EscapeDialog({ open, onClose, theme, initial, owner = '�
         {phase === 'intro' && <Fall hamSrc={hamster ? hamster(frame, 'surprise', false) : walkSprite('햄찌', false, 0)} onSkip={() => setPhase('title')} reduce={reduce} />}
         {/* 방 제목 */}
         {phase === 'title' && (
-          <Box onClick={() => { lastMove.current = Date.now(); setPhase('play'); }} sx={{ position: 'absolute', inset: 0, zIndex: 35, bgcolor: '#000', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '10px', animation: reduce ? undefined : 'escFade .4s ease-out' }}>
+          <Box onClick={goPlay} sx={{ position: 'absolute', inset: 0, zIndex: 35, bgcolor: '#000', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '10px', animation: reduce ? undefined : 'escFade .4s ease-out' }}>
             <Box sx={{ fontFamily: "'Noto Serif KR',serif", fontSize: '3.2rem', color: T.accent, textShadow: `0 0 18px ${T.accent}`, animation: reduce ? undefined : 'escTitle 2.3s ease-in-out both' }}>{room.no}</Box>
             <Box sx={{ fontWeight: 700, fontSize: '1.05rem', color: T.text, animation: reduce ? undefined : 'escTitle 2.3s ease-in-out both' }}>{room.name}</Box>
             <Box sx={{ fontFamily: 'monospace', fontSize: '0.9rem', color: T.muted }}>{fmtLeft(run.left[run.room])}</Box>
@@ -333,6 +370,37 @@ export default function EscapeDialog({ open, onClose, theme, initial, owner = '�
           : <Ending theme={theme} result={result} onDone={() => { close(); onWake?.(); }} reduce={reduce} />)}
       </Box>
     </Dialog>
+  );
+}
+
+// 저승사자 힌트: 물건 옆(자리가 나는 쪽)에 반투명하게 서서 낫 끝으로 물건을 가리킨다. 두 번째부터는 가까이 + 말풍선에 필요한 물건 그림.
+function ReaperHint({ hint, rect, theme, reduce }) {
+  if (!rect) return null;
+  const [x, y, w, h] = rect, near = hint.lv >= 2, W = near ? 54 : 46, H = near ? 75 : 64;
+  const right = x + w + W + 4 <= VW;
+  const gap = near ? -16 : 4;
+  const lx = right ? x + w + gap : x - W - gap;
+  const ty = Math.max(30, Math.min(VH - H - 4, y + h / 2 - H / 2));
+  return (
+    <Box aria-hidden="true" sx={{ position: 'absolute', left: pct(lx, VW), top: pct(ty, VH), width: pct(W, VW), height: pct(H, VH), zIndex: 4, pointerEvents: 'none', opacity: near ? 0.92 : 0.7, animation: reduce ? undefined : 'escRh 5.6s ease-in-out both' }}>
+      <svg viewBox="0 0 46 64" width="100%" height="100%" style={{ display: 'block', overflow: 'visible', ...(right ? {} : { scale: '-1 1' }) }}>
+        {/* 낫: 자루는 몸 앞, 날 끝이 물건 쪽(왼쪽) */}
+        <g style={{ transformOrigin: '30px 56px', animation: reduce ? undefined : 'escScythe 1.1s ease-in-out infinite' }}>
+          <path d="M31 60 L14 8" stroke="#5a4636" strokeWidth="2.4" strokeLinecap="round" />
+          <path d="M14 8 q-12 -2 -16 10 q8 -6 17 -4z" fill="#c9ccc8" stroke="#555" strokeWidth=".8" />
+        </g>
+        <path d="M23 6 q-13 3 -14 20 l-4 36 h36 l-4 -36 q-1 -17 -14 -20z" fill="#140c0e" stroke="#5a1a1a" strokeWidth="1.2" />
+        <path d="M23 10 q-8 2 -8 12 q8 6 16 0 q0 -10 -8 -12z" fill="#000" />
+        <ellipse cx="19.6" cy="18" rx="1.6" ry="1.1" fill="#ff2a2a" /><ellipse cx="26.4" cy="18" rx="1.6" ry="1.1" fill="#ff2a2a" />
+        <path d="M11 34 q-6 4 -4 10" stroke="#140c0e" strokeWidth="4" strokeLinecap="round" fill="none" />
+      </svg>
+      {hint.show && (
+        <Box sx={{ position: 'absolute', left: '50%', bottom: '100%', width: 40, height: 40, ml: '-20px', mb: '4px', p: '5px', boxSizing: 'border-box', borderRadius: '12px', bgcolor: 'rgba(232,224,210,.92)', border: '1.5px solid #5a1a1a' }}>
+          <theme.ItemIcon id={hint.show} />
+          <Box sx={{ position: 'absolute', left: '50%', top: '100%', ml: '-5px', width: 0, height: 0, borderLeft: '5px solid transparent', borderRight: '5px solid transparent', borderTop: '6px solid rgba(232,224,210,.92)' }} />
+        </Box>
+      )}
+    </Box>
   );
 }
 
