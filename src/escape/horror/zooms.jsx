@@ -19,7 +19,7 @@ const Hot = ({ onClick, label, children, disabled }) => (
 const Col = ({ children, gap = 14 }) => <Box sx={{ ...ESC_KF, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: `${gap}px`, width: '100%' }}>{children}</Box>;
 // 피 손자국: 번진 바깥 + 진한 안쪽 + 손금 결
 const Hand = ({ x, y, r = 0, s = 1, o = 0.8 }) => (
-  <g transform={`translate(${x} ${y}) rotate(${r}) scale(${s})`} opacity={o} pointerEvents="none">
+  <g transform={`translate(${x} ${y}) rotate(${r}) scale(${s})`} opacity={o * 0.55} pointerEvents="none">
     <g fill="#4a0505" opacity=".6"><ellipse cx=".6" cy="4.6" rx="8" ry="9" />{[-6, -2.2, 1.6, 5.4].map((dx, i) => <rect key={i} x={dx - 2} y={-13 + Math.abs(i - 1.5) * 1.6} width="4.2" height="13" rx="2.1" />)}</g>
     <g fill="#7a0b0b"><ellipse cx="0" cy="4" rx="7" ry="8" />{[-6, -2.2, 1.6, 5.4].map((dx, i) => <rect key={i} x={dx - 1.5} y={-12 + Math.abs(i - 1.5) * 1.6} width="3.2" height="12" rx="1.6" />)}</g>
     <path d="M-4 3 q4 3 8 0 M-3 7 q3 2 6 0" stroke="#3a0303" strokeWidth=".6" fill="none" opacity=".7" />
@@ -762,7 +762,7 @@ export function R2Cabinet({ api }) {
           <rect x="88" y="60" width="124" height="80" fill="#0b1320" opacity=".3" />
           <Knob x={226} y={118} w={8} h={26} c="#9aa29e" />
           {/* 자물쇠 위 색 점(병상 기록지 투약 순서와 같은 색) */}
-          {['#b31b1b', '#2c8a3c', '#2a4fb0', '#d0a51a'].map((c, i) => <circle key={c} cx={114 + i * 24} cy="212" r="6" fill={c} stroke="#111" strokeWidth="1.2" />)}
+          <rect x="92" y="198" width="116" height="28" rx="14" fill="#e8ece6" opacity=".9" />{['#b31b1b', '#2c8a3c', '#2a4fb0', '#d0a51a'].map((c, i) => <circle key={c} cx={111 + i * 26} cy="212" r="9" fill={c} stroke="#111" strokeWidth="1.2" />)}
         </MedCab>
       </Z>
       <DigitLock n={4} tone="#8e958f" dark="#3a403c" onTry={(v) => { if (api.check('r2.cabinet', v)) { setTimeout(() => api.set('r2.cabinet'), 650); return true; } return false; }} />
@@ -804,10 +804,15 @@ export function R2Mirror({ api }) {
         <path d="M50 16 h200 v180 h-200z" fill="none" stroke="#000" strokeOpacity=".5" strokeWidth="2" />
         {[[44, 8], [256, 8], [44, 202], [256, 202]].map(([x, y], i) => <circle key={i} cx={x} cy={y} r="2.6" fill="#4a524e" stroke="#c9d0cc" strokeWidth=".6" />)}
       </Box3>
-      {!dark && <g><path d="M60 180 L230 30" stroke="#a9bdb7" strokeWidth="8" opacity=".25" /><path d="M80 190 L240 50" stroke="#a9bdb7" strokeWidth="3" opacity=".15" /><ellipse cx="150" cy="150" rx="26" ry="22" fill="#c9a57a" opacity=".7" /><circle cx="141" cy="146" r="3" fill="#111" /><circle cx="159" cy="146" r="3" fill="#111" />
-        <path d="M200 196 V90 q10 -30 22 0 V196z" fill="#1b2420" opacity={api.flag('r2.mirrorScare') ? 0.5 : 0} />
-        {/* 은박 벗겨진 얼룩 */}
-        <path d="M50 160 q20 -8 30 10 q6 16 -10 26 h-20z M226 16 q24 4 24 24 q-14 4 -24 -24z" fill="#1c2421" opacity=".7" />
+      {!dark && <g><path d="M60 180 L230 30" stroke="#a9bdb7" strokeWidth="8" opacity=".25" /><path d="M80 190 L240 50" stroke="#a9bdb7" strokeWidth="3" opacity=".15" />
+        {/* 거울에 비친 내 햄찌 */}
+        <g opacity=".9"><HamHead x={150} y={156} c="#d39a52" s={2.6} /><ellipse cx="150" cy="186" rx="22" ry="8" fill="#d39a52" opacity=".5" /></g>
+        <path d="M200 196 V90 q10 -30 22 0 V196z" fill="#1b2420" opacity={api.flag('r2.mirrorScare') ? 0.45 : 0} />
+        {/* 유리에 말라붙은 야광 물감 자국(불을 끄면 보인다) */}
+        <g fill="none" stroke="#c8ffd6" strokeWidth="5" strokeLinecap="round" opacity=".16">
+          <path d="M104 50 q8 -8 16 0 q8 8 16 0 M146 46 v14 M158 50 q8 -6 14 2" />
+          {[0, 1, 2, 3, 4].map((i) => <path key={i} d={`M${66 + i * 38} 120 h18`} />)}
+        </g>
         <rect x="50" y="16" width="200" height="180" fill="url(#zk-glass)" /></g>}
       {dark && (
         <g fill="none" stroke="#a6ffbf" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" style={{ filter: 'drop-shadow(0 0 4px #5dff86)' }}>
@@ -816,8 +821,8 @@ export function R2Mirror({ api }) {
           <path d="M70 160 q80 20 160 0" strokeWidth="2" opacity=".4" />
         </g>
       )}
-      <path d="M70 40 l40 50 l-14 16 l40 60" stroke="#1f2a27" strokeWidth="2" fill="none" />
-      <path d="M71 40 l40 50 l-14 16 l40 60" stroke="#fff" strokeWidth=".6" fill="none" opacity=".25" />
+      <path d="M70 40 l40 50 l-14 16 l40 60" stroke="#1f2a27" strokeWidth="1.4" fill="none" opacity=".6" />
+      <path d="M71 40 l40 50 l-14 16 l40 60" stroke="#fff" strokeWidth=".6" fill="none" opacity=".2" />
       {/* 세면대(도자기) */}
       <Ground cx={150} cy={262} rx={150} ry={8} o={0.5} />
       <path d="M20 218 L32 208 H292 L280 218z" fill="#e6ebe8" /><ellipse cx="156" cy="213" rx="70" ry="4" fill="#5a625e" opacity=".8" />
@@ -847,7 +852,9 @@ export function R2Locker({ api }) {
           {[0, 1, 2, 3, 4, 5].map((i) => <g key={i}><rect x="100" y={20 + i * 10} width="100" height="5" rx="2" fill="#1d2428" /><rect x="100" y={24 + i * 10} width="100" height="1.4" fill="#fff" opacity=".18" /></g>)}
           <rect x="76" y="96" width="148" height="3" fill="#000" opacity=".3" />
           <Knob x={196} y={110} w={8} h={30} c="#8a949a" />
-          <rect x="130" y="150" width="40" height="22" fill="#d8d2c0" opacity=".6" /><rect x="130" y="150" width="40" height="22" fill="url(#zk-paper)" />
+          <rect x="124" y="146" width="52" height="28" fill="#d8d2c0" opacity=".75" /><rect x="124" y="146" width="52" height="28" fill="url(#zk-paper)" />
+          {/* 거울과 같은 야광 물감이 묻은 자국 */}
+          <path d="M134 156 q14 -6 30 2 M150 158 v10" stroke="#7fe0a0" strokeWidth="3" fill="none" strokeLinecap="round" opacity=".8" /><circle cx="150" cy="171" r="2.4" fill="#7fe0a0" opacity=".8" />
           <Drip x={110} y={150} len={44} w={5} />
         </LockerBody>
       </Z>
@@ -939,7 +946,8 @@ export function R2Curtain({ api }) {
         <g>
           <HospBed off>
             <path d="M80 136 h40 M160 136 h40" stroke="#2c2c2c" strokeWidth="8" /><path d="M80 134 h40 M160 134 h40" stroke="#555" strokeWidth="2" />
-            <Stain x={150} y={132} r={60} c="#6e0a0a" o={0.75} />
+            <Stain x={150} y={130} r={24} c="#6e0a0a" o={0.75} />
+            <BodyLine x={150} y={126} />
           </HospBed>
           <text x="150" y="226" fontSize="14" textAnchor="middle" fill="#7a0909" fontFamily={kidFont}>443</text>
           {/* 한쪽으로 몰린 커튼 */}
@@ -972,12 +980,13 @@ export function R2Bed({ api }) {
       {off ? (
         <g>
           <HospBed off>
+            <Stain x={150} y={130} r={26} c="#5e0909" o={0.8} />
+            <BodyLine x={150} y={126} />
             <path d="M60 136 h70 M170 136 h70" stroke="#2c2c2c" strokeWidth="10" /><path d="M60 133 h70 M170 133 h70" stroke="#555" strokeWidth="2" />
             {[64, 126, 174, 236].map((x) => <rect key={x} x={x - 4} y="130" width="8" height="12" rx="1" fill="#9a9a90" stroke="#444" strokeWidth=".6" />)}
-            <Stain x={150} y={142} r={74} c="#5e0909" o={0.85} />
           </HospBed>
-          <g transform="translate(206 120)"><rect x="2" y="3" width="60" height="16" rx="8" fill="#000" opacity=".4" /><rect width="60" height="16" rx="8" fill="#e8ece6" /><rect width="60" height="16" rx="8" fill="url(#zk-lv)" /><text x="30" y="12" fontSize="10" textAnchor="middle" fill="#333" fontFamily="monospace">443 콩이</text></g>
-          {!api.has('r2_nurse') && <Hot label="쪽지 줍기" onClick={() => { api.give('r2_nurse'); api.read('r2_nurse'); }}><Sheet x={70} y={100} w={56} h={44} c="#ded6c2" rot={-10} fold={false}>{[10, 20, 30].map((y) => <rect key={y} x="78" y={100 + y} width="36" height="3" fill="#6a6050" />)}</Sheet></Hot>}
+          <g transform="translate(196 92)"><rect x="2" y="3" width="84" height="24" rx="12" fill="#000" opacity=".4" /><rect width="84" height="24" rx="12" fill="#e8ece6" /><rect width="84" height="24" rx="12" fill="url(#zk-lv)" /><HamHead x={16} y={12} c={HAM_FUR.콩이} s={0.8} /><text x="54" y="17" fontSize="12" textAnchor="middle" fill="#333" fontFamily="monospace">443 콩이</text></g>
+          {!api.has('r2_nurse') && <Hot label="쪽지 줍기" onClick={() => { api.give('r2_nurse'); api.read('r2_nurse'); }}><Sheet x={214} y={120} w={56} h={44} c="#ded6c2" rot={-10} fold={false}>{[10, 20, 30].map((y) => <rect key={y} x="222" y={120 + y} width="36" height="3" fill="#6a6050" />)}</Sheet></Hot>}
         </g>
       ) : (
         <Hot label="시트 걷기" onClick={() => { api.set('r2.sheet'); api.bugs('roach'); }}>
@@ -1034,6 +1043,11 @@ export function R2Ledger({ api }) {
   );
 }
 // 바퀴(타이어 + 바퀴살 + 금속 테)
+const BodyLine = ({ x, y }) => (
+  <g fill="none" stroke="#f4efe2" strokeWidth="2.2" strokeDasharray="6 3" opacity=".9" pointerEvents="none">
+    <ellipse cx={x + 8} cy={y} rx="44" ry="11" /><ellipse cx={x - 46} cy={y - 1} rx="12" ry="9" /><circle cx={x - 52} cy={y - 11} r="4" /><circle cx={x - 40} cy={y - 11} r="4" />
+  </g>
+);
 const Wheel = ({ cx, cy, r, w = 8 }) => (
   <g>
     <circle cx={cx + 3} cy={cy + 3} r={r} fill="none" stroke="#000" strokeWidth={w + 2} opacity=".4" />
@@ -1109,7 +1123,7 @@ export function R3Cages({ api }) {
               {(r + c) % 3 === 0 && !nmd && <Stain x={33} y={60} r={14} c="#5e0909" o={0.9} />}
             </WireCage>
             <text x="33" y="66" fontSize="9" textAnchor="middle" fill="#8a7a6a" fontFamily="monospace">{nmd ? nmd.n : 300 + r * 37 + c * 11}</text>
-            {nmd && <><rect x="10" y="4" width="46" height="16" fill="#d8c9a6" opacity={lit ? 1 : 0.25} /><rect x="10" y="4" width="46" height="16" fill="url(#zk-paper)" opacity={lit ? 1 : 0.25} /><text x="33" y="16" fontSize="11" textAnchor="middle" fill="#2a1a12" fontFamily={kidFont} opacity={lit ? 1 : 0.2}>{nmd.nm}</text>
+            {nmd && <><rect x="10" y="4" width="46" height="16" fill="#d8c9a6" opacity={lit ? 1 : 0.25} /><rect x="10" y="4" width="46" height="16" fill="url(#zk-paper)" opacity={lit ? 1 : 0.25} /><text x="39" y="16" fontSize="11" textAnchor="middle" fill="#2a1a12" fontFamily={kidFont} opacity={lit ? 1 : 0.2}>{nmd.nm}</text>{lit && <HamHead x={18} y={12} c={HAM_FUR[nmd.nm]} s={0.55} />}
               <g transform="translate(19 24)" opacity={lit ? 1 : 0.06}><svg width="28" height="28"><Sym id={CAGE_MARK[nmd.nm]} c="#b51414" /></svg></g></>}
           </g>
         );
@@ -1117,7 +1131,7 @@ export function R3Cages({ api }) {
       <Hot label="444번 케이지" onClick={() => { if (!api.flag('r3.grab')) { api.set('r3.grab'); api.scare('grab'); } else api.quake(); }}>
         <g transform="translate(110 250)"><rect x="2" y="3" width="80" height="10" fill="#000" opacity=".5" /><rect width="80" height="10" fill="#4a4440" /><rect width="80" height="10" fill="url(#zk-metal)" /><text x="40" y="9" fontSize="9" textAnchor="middle" fill="#c22" fontFamily="monospace">444 · {api.owner}네 햄찌</text></g>
       </Hot>
-      {!lit && <rect x="-30" y="-20" width="360" height="300" fill="#000" opacity=".55" />}
+      {!lit && <rect x="-30" y="-20" width="360" height="300" fill="#000" opacity=".42" />}
     </Z>
   );
 }

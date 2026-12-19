@@ -279,9 +279,10 @@ export default function EscapeDialog({ open, onClose, theme, initial, owner = '�
                 <Box role="button" aria-label="햄찌" data-esc-ham="1" onClick={() => { if (phase === 'play' && !ham.walk) doHint(true); }}
                   sx={{ position: 'absolute', left: pct(ham.x - 22, VW), top: pct(ham.y - 44, VH), width: pct(44, VW), height: pct(44, VH), zIndex: 3, cursor: 'pointer', transition: `left ${ham.dur}ms linear, top ${ham.dur}ms linear`,
                     opacity: phase === 'leave' ? 0 : 1 }}>
+                  <Box aria-hidden="true" sx={{ position: 'absolute', left: '-40%', right: '-40%', bottom: '-30%', height: '70%', borderRadius: '50%', background: 'radial-gradient(closest-side, rgba(255,214,160,.16), transparent)', pointerEvents: 'none' }} />
                   <Box sx={{ position: 'absolute', left: '8%', right: '8%', bottom: '-4%', height: '16%', borderRadius: '50%', bgcolor: 'rgba(0,0,0,.55)' }} />
                   <Box sx={{ width: '100%', height: '100%', animation: pose === 'surprise' && !reduce ? 'escTremble .12s linear infinite' : undefined }}>
-                    {hamSrc && <Box component="img" src={hamSrc} alt="" draggable={false} sx={{ width: '100%', height: '100%', imageRendering: 'pixelated', display: 'block', filter: 'brightness(.82) saturate(.85)', ...(ham.flip ? { scale: '-1 1' } : {}) }} />}
+                    {hamSrc && <Box component="img" src={hamSrc} alt="" draggable={false} sx={{ width: '100%', height: '100%', imageRendering: 'pixelated', display: 'block', ...(ham.flip ? { scale: '-1 1' } : {}) }} />}
                   </Box>
                   {sel && pose !== 'surprise' && (
                     <Box aria-hidden="true" sx={{ position: 'absolute', left: '50%', top: '-46%', width: 26, height: 26, ml: '-13px', p: '3px', boxSizing: 'border-box', borderRadius: '50%', bgcolor: 'rgba(12,6,5,.85)', border: `1.5px solid ${T.accent}`, boxShadow: `0 0 8px ${T.accent}`, animation: reduce ? undefined : 'escCarry 1.6s ease-in-out infinite' }}>

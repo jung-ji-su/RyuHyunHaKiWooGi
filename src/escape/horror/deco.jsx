@@ -94,10 +94,10 @@ export function Deco2({ reduce, stage }) {
         {Array.from({ length: 9 }, (_, i) => <circle key={i} cx={60 + (i * 17) % 50} cy={90 + (i * 11) % 30} r="1.6" fill={i % 2 ? '#e8e4d8' : '#d9b8c4'} opacity=".75" />)}
       </g>
       {/* 타일 위 핏자국 손자국이 문 쪽으로 */}
-      <g transform={onRight(212, 80)}><Prints n={4} step={16} o={0.6} /></g>
-      <g transform={onLeft(30, 160)}><Prints n={3} step={18} o={0.45} /></g>
+      <g transform={onRight(212, 80)}><Prints n={4} step={16} o={0.3} /></g>
+      <g transform={onLeft(30, 160)}><Prints n={3} step={18} o={0.22} /></g>
       <g transform={onRight(240, 140)}>
-        <text x="0" y="0" fontSize="13" fill="#c41818" fontFamily="'Gamja Flower',cursive" opacity=".95">살려줘</text>
+        <text x="0" y="0" fontSize="13" fill="#c41818" fontFamily="'Gamja Flower',cursive" opacity=".6">살려줘</text>
         <path d="M2 2 q1 10 -1 18 M18 2 q2 8 0 14" stroke="#8e1010" strokeWidth="1" fill="none" opacity=".7" />
       </g>
       {/* 천장 갈고리와 사슬 */}

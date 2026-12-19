@@ -221,7 +221,7 @@ export const Room1 = memo(function Room1({ run, reduce, look = 190, stage = 0 })
       <Deco1 reduce={reduce} stage={stage} />
       <CreepShadow stage={stage} reduce={reduce} />
       {/* 시선 유도(2026-12-16): 바탕은 더 어둡게 누르고, 단서 물건 쪽에만 흐린 빛 웅덩이(윤곽·반짝임 없이 명암만) */}
-      <Lighting id="r1L" lights={[{ x: wx, y: wy, r: 90, k: 1 }, { x: P(110, 110)[0], y: P(110, 110)[1], r: 100, k: 0.55 }, { x: 140, y: 80, r: 62, k: 0.6 }, { x: 250, y: 115, r: 56, k: 0.5 }, { x: 310, y: 230, r: 58, k: 0.45 }, { x: 140, y: 225, r: 58, k: 0.55 }, { x: 183, y: 414, r: 62, k: 0.5 }]} dark={0.5} flicker={9} reduce={reduce} />
+      <Lighting id="r1L" lights={[{ x: wx, y: wy, r: 90, k: 1 }, { x: P(110, 110)[0], y: P(110, 110)[1], r: 100, k: 0.55 }, { x: 140, y: 80, r: 62, k: 0.6 }, { x: 250, y: 115, r: 56, k: 0.5 }, { x: 310, y: 230, r: 58, k: 0.45 }, { x: 140, y: 225, r: 58, k: 0.55 }, { x: 183, y: 414, r: 62, k: 0.5 }]} dark={0.36} flicker={9} reduce={reduce} />
     </svg>
   );
 });
@@ -292,14 +292,16 @@ export const Room2 = memo(function Room2({ run, reduce, stage = 0 }) {
         <Box3 u0={14} u1={78} v0={0} v1={26} h={118} c="#cfd6d2" lit="v"
           fv={({ w }) => <g>
             <rect x="4" y="4" width={w - 8} height="70" fill={cab ? '#0f1513' : '#3f504a'} opacity=".95" />
-            {!cab && <><path d="M10 10 l14 46" stroke="#dfe" strokeWidth="1.6" opacity=".35" /><g transform={`translate(${w / 2} 78)`}><rect x="-11" y="0" width="22" height="13" rx="2" fill="#565c58" /><rect x="-8" y="3" width="16" height="6" fill="#e3e6dc" /></g></>}
+            {!cab && <><rect x="8" y="38" width={w - 16} height="2" fill="#a9b1ad" opacity=".7" />{[0, 1, 2, 3].map((i) => <rect key={i} x={12 + i * (w - 24) / 4} y="22" width="6" height="16" rx="1.5" fill={['#b31b1b', '#2c8a3c', '#2a4fb0', '#d0a51a'][i]} opacity=".75" />)}
+              <path d="M10 10 l14 46" stroke="#dfe" strokeWidth="1.6" opacity=".35" /><g transform={`translate(${w / 2} 78)`}><rect x="-11" y="0" width="22" height="13" rx="2" fill="#565c58" /><rect x="-8" y="3" width="16" height="6" fill="#e3e6dc" /></g>
+              {[0, 1, 2, 3].map((i) => <circle key={i} cx={w / 2 - 9 + i * 6} cy="88" r="2.2" fill={['#b31b1b', '#2c8a3c', '#2a4fb0', '#d0a51a'][i]} />)}</>}
             {cab && !run.inv.includes('r2_film') && !film && <rect x={w * 0.26} y="18" width={w * 0.48} height="40" fill="#0b1320" stroke="#9fc4e8" />}
-            <rect x="4" y="96" width={w - 8} height="16" fill="#a9b1ad" />
+            <rect x="4" y="96" width={w - 8} height="16" fill="#a9b1ad" /><path d={`M${w / 2 - 6} 104 h12 M${w / 2} 98 v12`} stroke="#c41818" strokeWidth="3.4" />
             <path d={`M${w * 0.7} 96 q3 10 0 22`} stroke="#5e0909" strokeWidth="2" fill="none" />
           </g>} />
       </g>
       {/* 스위치 */}
-      <g data-o="light" transform={onRight(262, 100)}><rect width="14" height="22" rx="2" fill="#d7dbd6" /><rect x="4.5" y={dark ? 11 : 4} width="5" height="7" rx="1.5" fill="#7d8480" /></g>
+      <g data-o="light" transform={onRight(262, 100)}><rect width="14" height="22" rx="2" fill="#d7dbd6" /><rect x="4.5" y={dark ? 11 : 4} width="5" height="7" rx="1.5" fill="#7d8480" /><circle cx="7" cy="19" r="1.4" fill="#9fffc0" opacity={dark ? 1 : 0.7} /></g>
       {/* 문(오른쪽 벽) */}
       <g data-o="door" transform={onRight(282, 150)}>
         <rect x="-4" y="-4" width="66" height="154" fill="#2a302d" />
@@ -316,8 +318,9 @@ export const Room2 = memo(function Room2({ run, reduce, stage = 0 }) {
         <line x1={P(30, 146, 150)[0]} y1={P(36, 96, 150)[1]} x2={P(30, 206, 150)[0]} y2={P(36, 200, 150)[1]} stroke="#8a918d" strokeWidth="2.4" />
         {cur ? <polygon points={pts([30, 146, 148], [30, 166, 148], [30, 166, 4], [30, 146, 4])} fill="#8fa69a" stroke="#4e5e56" />
           : <g>
-            <polygon points={pts([30, 146, 148], [30, 206, 148], [30, 206, 4], [30, 146, 4])} fill="#8fa69a" opacity=".93" />
-            {[156, 168, 180, 192].map((v) => <line key={v} x1={P(30, v, 146)[0]} y1={P(30, v, 146)[1]} x2={P(30, v, 6)[0]} y2={P(30, v, 6)[1]} stroke="#5f7568" strokeWidth="1.6" />)}
+            <polygon points={pts([30, 146, 148], [30, 206, 148], [30, 206, 4], [30, 146, 4])} fill="#a7beb1" opacity=".95" />
+            {[146, 156, 166, 176, 186, 196, 206].map((v) => <circle key={`k${v}`} cx={P(30, v, 149)[0]} cy={P(30, v, 149)[1]} r="1.8" fill="#d7dbd6" />)}
+            {[156, 168, 180, 192].map((v) => <line key={v} x1={P(30, v, 146)[0]} y1={P(30, v, 146)[1]} x2={P(30, v, 6)[0]} y2={P(30, v, 6)[1]} stroke="#5f7568" strokeWidth="2.4" />)}
             {(() => { const [x, y] = P(30, 176, 90); return <path d={`M${x - 12} ${y + 14} q12 -26 24 0 v50 h-24z`} fill="#000" opacity=".18" />; })()}
             <Hand x={P(30, 190, 40)[0]} y={P(30, 190, 40)[1]} r={20} s={0.8} o={0.5} />
           </g>}
@@ -332,7 +335,7 @@ export const Room2 = memo(function Room2({ run, reduce, stage = 0 }) {
             : <><ellipse cx="110" cy="88" rx="30" ry="12" fill="#7a0b0b" opacity=".55" /><path d="M96 86 q30 -10 60 4 v20 h-60z" fill="#d9ddd6" opacity=".55" /></>}
           <ellipse cx="80" cy="90" rx="8" ry="14" fill="#f2f2ec" />
         </g>
-        <Box3 u0={92} u1={98} v0={78} v1={122} h={64} c="#8a918d" />
+        <Box3 u0={92} u1={98} v0={78} v1={122} h={44} c="#8a918d" />
         <path d={`M${P(166, 120, 40)[0]} ${P(140, 110, 40)[1]} q4 20 -2 40`} stroke="#6e0a0a" strokeWidth="2.6" fill="none" />
       </g>
       {/* 차트(침대 발치) */}
@@ -367,7 +370,7 @@ export const Room2 = memo(function Room2({ run, reduce, stage = 0 }) {
       {stage >= 1 && <Drip x={P(60, 0, 200)[0]} y={P(60, 0, 200)[1]} len={18 + stage * 8} dur={6} delay={1} reduce={reduce} />}
       <Deco2 reduce={reduce} stage={stage} />
       <CreepShadow stage={stage} reduce={reduce} />
-      {!dark && <Lighting id="r2L" lights={[{ x: lamp[0], y: lamp[1] + 90, r: 130, k: 0.9 }, { x: 225, y: 70, r: 50, k: 0.6 }, { x: 222, y: 190, r: 58, k: 0.55 }, { x: 150, y: 150, r: 56, k: 0.5 }, { x: 310, y: 200, r: 60, k: 0.55 }, { x: 100, y: 75, r: 48, k: 0.5 }, { x: 278, y: 310, r: 40, k: 0.5 }]} dark={0.5} flicker={5.5} reduce={reduce} />}
+      {!dark && <Lighting id="r2L" lights={[{ x: lamp[0], y: lamp[1] + 90, r: 130, k: 0.9 }, { x: 225, y: 70, r: 50, k: 0.6 }, { x: 222, y: 190, r: 58, k: 0.55 }, { x: 150, y: 150, r: 56, k: 0.5 }, { x: 310, y: 200, r: 60, k: 0.55 }, { x: 100, y: 75, r: 48, k: 0.5 }, { x: 278, y: 310, r: 40, k: 0.5 }]} dark={0.36} flicker={5.5} reduce={reduce} />}
       {dark && <Lighting id="r2D" lights={[{ ...xy(P(0, 141, 180)), r: 50, k: 0.9 }, { ...xy(P(0, 80, 200)), r: 50, k: 0.9 }]} dark={0.82} reduce={reduce} />}
       {dark && <g pointerEvents="none" transform={onLeft(14, 214)}><g fill="#9fe8b0" opacity=".9">{[0, 1, 2, 3, 4].map((i) => <rect key={i} x={4 + i * 9} y="30" width="6" height="6" rx="1.5" />)}</g></g>}
       {dark && <text x="186" y="40" fontSize="11" fill="#b9ffc8" opacity=".95" fontFamily="'Gamja Flower',cursive" textAnchor="middle" transform="rotate(-4 186 40)" style={{ filter: 'drop-shadow(0 0 3px #7dff9a)' }}>거울 속 아이는 늘 반대 손을 들어</text>}
@@ -521,7 +524,7 @@ export const Room3 = memo(function Room3({ run, reduce, stage = 0 }) {
       <Lighting id="r3L" reduce={reduce} flicker={lit ? 3.2 : 0}
         lights={lit ? [...CANDLE_ORDER.map((c, i) => { const [u, v] = CANDLE_AT(i); return { ...cx(u, v, 20), r: 120, k: 0.75 }; }), { ...cx(30, 0, 10), r: 50, k: 0.5 }]
           : [{ ...cx(32, 0, 10), r: 90, k: 0.8 }, { ...cx(110, 110), r: 170, k: 0.7 }, { ...cx(0, 60, 120), r: 90, k: 0.4 }]}
-        dark={lit ? 0.42 : 0.46} tint={lit ? '#120400' : '#000'} />
+        dark={lit ? 0.32 : 0.38} tint={lit ? '#120400' : '#000'} />
     </svg>
   );
 });

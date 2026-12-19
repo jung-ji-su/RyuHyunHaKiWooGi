@@ -146,7 +146,7 @@ export const Knob = ({ x, y, w = 40, h = 10, c = '#8a7a5a' }) => (
 );
 // 흐르는 피(굵기 변하는 줄 + 끝에 방울)
 export const Drip = ({ x, y, len = 30, w = 4, c = '#6e0a0a', bend = 3 }) => (
-  <g pointerEvents="none">
+  <g pointerEvents="none" opacity=".7">
     <path d={`M${x - w / 2} ${y} q${bend} ${len * 0.5} ${-bend * 0.3 + w * 0.15} ${len} h${w * 0.7} q${-bend * 0.4} ${-len * 0.5} ${bend * 0.2 + w * 0.15} ${-len}z`} fill={c} />
     <ellipse cx={x + w * 0.1} cy={y + len + w * 0.4} rx={w * 0.62} ry={w * 0.8} fill={c} />
     <ellipse cx={x - w * 0.1} cy={y + len + w * 0.1} rx={w * 0.18} ry={w * 0.26} fill="#fff" opacity=".25" />
@@ -154,7 +154,7 @@ export const Drip = ({ x, y, len = 30, w = 4, c = '#6e0a0a', bend = 3 }) => (
 );
 // 말라붙은 피 얼룩(번진 가장자리)
 export const Stain = ({ x, y, r = 20, c = '#5a0707', o = 0.85 }) => (
-  <g opacity={o} pointerEvents="none">
+  <g opacity={o * 0.65} pointerEvents="none">
     <ellipse cx={x} cy={y} rx={r} ry={r * 0.62} fill={c} />
     <ellipse cx={x + r * 0.7} cy={y - r * 0.3} rx={r * 0.34} ry={r * 0.24} fill={c} />
     <ellipse cx={x - r * 0.8} cy={y + r * 0.22} rx={r * 0.24} ry={r * 0.16} fill={c} />
