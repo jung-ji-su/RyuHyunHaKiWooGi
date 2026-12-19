@@ -4,6 +4,7 @@ import { THEME_ID, ITEMS, ANSWERS, ROOMS, REWARD, CREDITS } from './data';
 import { Room1, Room2, Room3 } from './scenes';
 import * as Z from './zooms';
 import { ItemIcon, ScareFace, HorrorBadge, Reaper } from './art';
+import { themeName } from '../themes.js';
 
 // 방 물건 → 확대 화면
 const ZOOMS = {
@@ -15,7 +16,7 @@ const ZOOMS = {
 const INSTANT = { r2: { light: (api) => { api.set('r2.dark', api.flag('r2.dark') ? 0 : 1); api.quake(); } } };
 
 export const HORROR = {
-  id: THEME_ID, name: '444번째 햄찌', items: ITEMS, answers: ANSWERS, rooms: ROOMS, reward: REWARD, credits: CREDITS,
+  id: THEME_ID, name: themeName(THEME_ID), items: ITEMS, answers: ANSWERS, rooms: ROOMS, reward: REWARD, credits: CREDITS,
   scenes: { r1: Room1, r2: Room2, r3: Room3 }, zooms: ZOOMS, instant: INSTANT, ItemView: Z.ItemView, ItemIcon, ScareFace, Badge: HorrorBadge, Reaper,
   look: { bg: '#050304', accent: '#b51414', text: '#d8cfc4', muted: '#7a6e66' },
 };

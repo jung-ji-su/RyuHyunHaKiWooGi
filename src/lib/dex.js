@@ -62,7 +62,7 @@ export const MASTER = { title: '전설의 수집가', item: 'dex_trophy', coin: 
 // 분야별 전체 목록(id) — 판매 끝(retired)·특별 물건은 뺀다. 시즌 한정은 넣는다(철이 오면 살 수 있으니)
 export const dexList = (cat) => {
   if (cat === 'wear') return SHOP_ITEMS.filter((i) => i.cat === 'wear' && !i.retired && !i.dexOnly && !i.missionOnly).map((i) => i.id);
-  if (cat === 'deco') return SHOP_ITEMS.filter((i) => DECO_CATS.includes(i.cat) && !i.retired && !i.free && !i.dexOnly && !i.gardenOnly && !DECO_SKIP.includes(i.id)).map((i) => i.id);
+  if (cat === 'deco') return SHOP_ITEMS.filter((i) => DECO_CATS.includes(i.cat) && !i.retired && !i.free && !i.builtin && !i.dexOnly && !i.gardenOnly && !DECO_SKIP.includes(i.id)).map((i) => i.id);
   if (cat === 'fur') return [...FUR_DEX];
   if (cat === 'walk') return PLACES.map((p) => p.id);
   if (cat === 'flower') return [...SEED_IDS];

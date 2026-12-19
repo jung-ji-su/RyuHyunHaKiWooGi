@@ -288,7 +288,11 @@ function DuelGame({ hamster, onEnd }) {
 
 const DLG_SX = { bgcolor: '#1d1838', backgroundImage: 'radial-gradient(#2e2758 1.5px, transparent 2px)', backgroundSize: '14px 14px', color: '#fff', m: 0, width: '100%', maxWidth: 440, height: '100dvh', maxHeight: '100dvh', borderRadius: 0, display: 'flex', flexDirection: 'column', p: '10px', pt: 'calc(env(safe-area-inset-top) + 10px)', pb: 'calc(env(safe-area-inset-bottom) + 10px)', boxSizing: 'border-box' };
 
-export default function ArcadeDialog({ open, onClose, me, meName, otherName, other, today, hamster, onRecord, onDuelWin, start = null }) {
+// 게임 목록(2026-12-19): 1번 방탈출, 2~5번 미니게임(GAMES), 나머지는 ???(SLOTS칸까지). 새 게임은 GAMES(lib/arcade.js)에 넣으면 ??? 자리를 채운다.
+const SLOTS = 10;
+const numTag = (n) => <Box sx={{ flexShrink: 0, width: 28, height: 28, borderRadius: '8px', bgcolor: INK, color: '#ffe08a', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: FONT, fontWeight: 800, fontSize: '0.9rem' }}>{n}</Box>;
+
+export default function ArcadeDialog({ open, onClose, me, meName, otherName, other, today, hamster, onRecord, onDuelWin, onEscape = null, start = null }) {
   const [game, setGame] = useState(start);
   const [run, setRun] = useState(0);
   const [result, setResult] = useState(null);   // { state: 'saving'|'ok'|'error', score, coin, best, newBest, ... }
@@ -316,11 +320,20 @@ export default function ArcadeDialog({ open, onClose, me, meName, otherName, oth
       {!game && (
         <Box sx={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '10px', pt: '6px' }}>
           <Typography sx={{ fontFamily: FONT, fontSize: '0.78rem', color: '#cfd8ff', lineHeight: 1.5, px: '4px' }}>점수만큼 코인을 받아요(한 판 최대 3). 게임 코인은 모두 합쳐 하루 {ARCADE.cap}개까지예요.</Typography>
-          {GAMES.map((g) => {
+          {onEscape && (
+            <Box component="button" type="button" onClick={onEscape} data-game="escape"
+              sx={{ flexShrink: 0, textAlign: 'left', display: 'flex', gap: '12px', alignItems: 'center', p: '12px', minHeight: 72, borderRadius: '10px', border: `3px solid ${INK}`, bgcolor: '#2a0d0d', color: '#f3e2d6', cursor: 'pointer', boxShadow: `0 4px 0 ${INK}`, fontFamily: FONT }}>
+              {numTag(1)}
+              <Box sx={{ fontSize: '2rem', lineHeight: 1, flexShrink: 0 }}>🚪</Box>
+              <Typography sx={{ flex: 1, fontFamily: FONT, fontWeight: 800, fontSize: '1.05rem' }}>방탈출</Typography>
+            </Box>
+          )}
+          {GAMES.map((g, gi) => {
             const duelDone = g.id === 'duel' && duelOf(me, today) != null;
             return (
               <Box key={g.id} component="button" type="button" onClick={() => { setGame(g.id); setRun((x) => x + 1); setResult(null); }}
-                sx={{ textAlign: 'left', display: 'flex', gap: '12px', alignItems: 'center', p: '12px', minHeight: 72, borderRadius: '10px', border: `3px solid ${INK}`, bgcolor: '#fff8e7', color: INK, cursor: 'pointer', boxShadow: `0 4px 0 ${INK}`, fontFamily: FONT }}>
+                sx={{ flexShrink: 0, textAlign: 'left', display: 'flex', gap: '12px', alignItems: 'center', p: '12px', minHeight: 72, borderRadius: '10px', border: `3px solid ${INK}`, bgcolor: '#fff8e7', color: INK, cursor: 'pointer', boxShadow: `0 4px 0 ${INK}`, fontFamily: FONT }}>
+                {numTag(gi + (onEscape ? 2 : 1))}
                 <Box sx={{ fontSize: '2rem', lineHeight: 1, flexShrink: 0 }}>{g.emoji}</Box>
                 <Box sx={{ flex: 1, minWidth: 0 }}>
                   <Typography sx={{ fontFamily: FONT, fontWeight: 800, fontSize: '0.98rem' }}>{g.name}{g.duo && <Box component="span" sx={{ ml: '6px', px: '6px', py: '1px', borderRadius: '6px', bgcolor: '#ff6b9d', color: '#fff', fontSize: '0.68rem' }}>둘이</Box>}</Typography>
@@ -332,6 +345,12 @@ export default function ArcadeDialog({ open, onClose, me, meName, otherName, oth
               </Box>
             );
           })}
+          {Array.from({ length: Math.max(0, SLOTS - GAMES.length - (onEscape ? 1 : 0)) }, (_, i) => (
+            <Box key={`q${i}`} aria-label="잠긴 게임" sx={{ flexShrink: 0, display: 'flex', gap: '12px', alignItems: 'center', p: '12px', minHeight: 60, borderRadius: '10px', border: `3px dashed rgba(255,248,231,.35)`, color: 'rgba(255,248,231,.5)', fontFamily: FONT }}>
+              {numTag(GAMES.length + (onEscape ? 2 : 1) + i)}
+              <Typography sx={{ fontFamily: FONT, fontWeight: 800, fontSize: '1.05rem', letterSpacing: '2px' }}>???</Typography>
+            </Box>
+          ))}
         </Box>
       )}
       {game && !result && game === 'duel' && duelOf(me, today) != null && (
