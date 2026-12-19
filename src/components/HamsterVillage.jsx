@@ -28,6 +28,8 @@ import { DUO } from '../lib/hamsterAway';
 import { onShake, setShakeQuiet, primeShake, shakeQuiet } from '../lib/shakeSensor';
 import { wreathOf } from '../lib/seasonGeo';
 import EscapeDoor from './EscapeDoor';
+import WallCrack from './WallCrack';
+import { crackBox } from '../lib/wallCrackGeo';
 import { HorrorBadge } from '../escape/horror/art';
 
 const GUEST_TAG = { emoji: '🧳', label: '놀러 옴', color: '#FF6B9D' };
@@ -1567,6 +1569,41 @@ export default function HamsterVillage({ paused = false, escMood = null, onEscMo
     if (walker && !reduce && exit(walker, spot, go)) setTimeout(go, 4500);
     else setTimeout(go, 250);
   };
+  // 벽 금(2026-12-19): 낮이든 밤이든 첫 방 벽 밑동에 금이 가 있다(밤엔 금 사이로 붉은 빛이 옅게). 누르면 금이 번지며 쥐구멍만 한 구멍이 나고,
+  // 구멍을 누르면 햄찌가 걸어가 쏙 들어가 방탈출이 열린다. 자리는 벽 위 후보 중 물건·문·창·액자에 (거의) 안 가리는 첫 곳(다 가리면 덜 가리는 곳).
+  const crack = L.room && W > 0 && view === 0 && !visiting && !readOnly && onEscape && !dead ? (() => {
+    const { cy, s } = L.room, hw = Math.round(L.sz * 0.27), hh = Math.round(L.sz * 0.34);
+    const yb = (x) => cy + Math.abs(x - W / 2) * s;
+    const blocks = shown.map((id) => { const w = DIM[id][0] * unit, h = DIM[id][1] * unit, { cx, base } = objAt(id); return [cx - w / 2, base - h, cx + w / 2, base]; });
+    if (doorBox) blocks.push([doorBox.left, doorBox.top, doorBox.right, doorBox.bottom]);
+    if (farmBox) blocks.push([farmBox.left, farmBox.top - 16, farmBox.right, farmBox.bottom]);
+    if (geo) { const { win, M, cy: gcy, s: gs } = geo; const x0 = (M + win.u0) * PX, x1 = (M + win.u1) * PX; blocks.push([x0, 0, x1, (gcy + win.u0 * gs - win.h0) * PX]); }
+    if (framed) blocks.push(frameRight ? [W * 0.6, 0, W * 0.83, H] : [W * 0.03, 0, W * 0.36, H]);
+    if (holeBox) blocks.push([holeBox.cx - holeBox.w, holeBox.cy - holeBox.h, holeBox.cx + holeBox.w, holeBox.cy + holeBox.h]);
+    const over = (x) => { const r = [x - hw - 6, yb(x) - hh * 1.05, x + hw + 6, yb(x) + 4]; return blocks.reduce((a, b) => a + Math.max(0, Math.min(r[2], b[2]) - Math.max(r[0], b[0])) * Math.max(0, Math.min(r[3], b[3]) - Math.max(r[1], b[1])), 0); };
+    const xs = [0.29, 0.22, 0.34, 0.15, 0.07, 0.7, 0.77, 0.84, 0.91].map((k) => Math.round(W * k));
+    const ok = (2 * hw + 12) * (hh * 1.05 + 4) * 0.1, x = xs.find((v) => over(v) <= ok) ?? xs.reduce((b, v) => (over(v) < over(b) ? v : b), xs[0]);
+    return { x, yb: Math.round(yb(x)), hw, hh, s, side: x < W / 2 ? 'l' : 'r' };
+  })() : null;
+  const [crackOpen, setCrackOpen] = useState(0);   // 0 금 · 1 부서지는 중 · 2 구멍
+  useEffect(() => { if (!crack || editing) setCrackOpen(0); }, [!!crack, editing]);   // eslint-disable-line react-hooks/exhaustive-deps -- 있고 없음만
+  useEffect(() => {
+    if (crackOpen === 1) { const t = setTimeout(() => setCrackOpen(2), reduce ? 50 : 650); return () => clearTimeout(t); }
+    if (crackOpen === 2) { const t = setTimeout(() => { if (!doorBusy.current) setCrackOpen(0); }, 20000); return () => clearTimeout(t); }
+    return undefined;
+  }, [crackOpen, reduce]);
+  const crackTap = () => {
+    if (editing || doorBusy.current || !crack) return;
+    if (crackOpen === 0) { setCrackOpen(1); return; }
+    if (crackOpen !== 2) return;
+    doorBusy.current = true;
+    const spot = { x: crack.x - L.sz / 2, y: crack.yb };
+    const walker = ['main', ...ids].find((id) => pos[id] && !pos[id].hidden && (id !== 'main' || (!dead && !egg)) && (hroom[id] ?? 0) === view);
+    let done = false;
+    const go = () => { if (done) return; done = true; doorBusy.current = false; setCrackOpen(0); onEscape(); };
+    if (walker && !reduce && exit(walker, spot, go)) setTimeout(go, 4500);
+    else setTimeout(go, 250);
+  };
   const [doorFx, setDoorFx] = useState(null);       // { k: 'lock' | 'key', n }
   useEffect(() => { if (!doorFx) return undefined; const t = setTimeout(() => setDoorFx(null), 1500); return () => clearTimeout(t); }, [doorFx]);
   const [slide, setSlide] = useState(null);          // { ph: 'out' | 'in', dir }
@@ -1933,6 +1970,13 @@ export default function HamsterVillage({ paused = false, escMood = null, onEscMo
           <EscapeDoor w={escBox.w} h={escBox.h} s={escBox.s} reduce={reduce} />
         </Box>
       )}
+      {crack && !editing && (() => { const b = crackBox(crack.hw, crack.hh, crack.s); return (   // 벽 밑동 금 → 누르면 구멍
+        <Box role="button" aria-label={crackOpen === 2 ? '벽 구멍' : '벽에 간 금'} data-crack={crackOpen} onClick={(e) => { e.stopPropagation(); crackTap(); }}
+          sx={{ position: 'absolute', left: crack.x - b.bx, top: crack.yb - b.by, width: b.w, height: b.h, zIndex: 2, pointerEvents: 'none' }}>
+          <WallCrack hw={crack.hw} hh={crack.hh} s={crack.s} side={crack.side} open={crackOpen} night={tod === 'night'} reduce={reduce} />
+          <Box sx={{ position: 'absolute', left: b.bx - crack.hw - 10, top: b.by - crack.hh * (crackOpen ? 1.25 : 1.6) - 8, width: crack.hw * 2 + 20, height: crack.hh * (crackOpen ? 1.25 : 1.6) + 18, pointerEvents: 'auto', cursor: 'pointer', WebkitTapHighlightColor: 'transparent' }} />
+        </Box>
+      ); })()}
       {L.room && W > 0 && farmBox && !editing && (
         <Box role="button" aria-label="농장으로 가는 문" data-farmdoor="1" onClick={(e) => { e.stopPropagation(); farmTap(); }}
           sx={{ position: 'absolute', left: farmBox.left - 14, top: farmBox.top - 8, width: farmBox.right - farmBox.left + 26, height: Math.max(60, farmBox.bottom - farmBox.top + 14), zIndex: 3, cursor: 'pointer', WebkitTapHighlightColor: 'transparent' }}>
