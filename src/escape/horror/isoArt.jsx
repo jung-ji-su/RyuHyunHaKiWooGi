@@ -84,20 +84,13 @@ export function Lighting({ id, lights, dark = 0.72, flicker, reduce, tint = '#00
   );
 }
 
-// 시간이 줄수록 방이 이상해지는 것(stage 0~3): 모서리에서 다가오는 그림자
+// 시간이 줄수록 방이 이상해지는 것(stage 0~3): 마지막 단계에 방 안쪽 어둠 속 붉은 눈. 방을 어둡게 하지는 않는다(2026-12-19 "너무 안 보인다")
 export function CreepShadow({ stage, reduce }) {
-  if (!stage) return null;
-  const r = 40 + stage * 46;
+  if (stage < 3) return null;
   return (
-    <g pointerEvents="none" opacity={0.35 + stage * 0.15}>
-      <defs><radialGradient id="creep-g"><stop offset="0" stopColor="#000" /><stop offset=".7" stopColor="#000" stopOpacity=".6" /><stop offset="1" stopColor="#000" stopOpacity="0" /></radialGradient></defs>
-      <ellipse cx="180" cy={CY - 30} rx={r * 0.8} ry={r * 1.3} fill="url(#creep-g)">
-        {!reduce && <animate attributeName="rx" values={`${r * 0.8};${r * 0.9};${r * 0.8}`} dur="5s" repeatCount="indefinite" />}
-      </ellipse>
-      {stage >= 3 && <g fill="#c41010">{/* 그림자 속 눈 */}
-        <ellipse cx="172" cy={CY - 46} rx="2.6" ry="1.4" /><ellipse cx="188" cy={CY - 46} rx="2.6" ry="1.4" />
-        {!reduce && <animate attributeName="opacity" values="1;1;0;1;1" keyTimes="0;.8;.82;.85;1" dur="4s" repeatCount="indefinite" />}
-      </g>}
+    <g pointerEvents="none" fill="#c41010">
+      <ellipse cx="172" cy={CY - 46} rx="2.6" ry="1.4" /><ellipse cx="188" cy={CY - 46} rx="2.6" ry="1.4" />
+      {!reduce && <animate attributeName="opacity" values="1;1;0;1;1" keyTimes="0;.8;.82;.85;1" dur="4s" repeatCount="indefinite" />}
     </g>
   );
 }

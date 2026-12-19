@@ -537,15 +537,63 @@ export function PhotoView() {
             <rect x="10" y="6" width="220" height="266" fill="url(#zk-paper)" />
             {!back ? (
               <g>
-                <rect x="22" y="18" width="196" height="190" fill="#3a3a48" />
-                <rect x="22" y="150" width="196" height="58" fill="#2a2420" />
-                <circle cx="120" cy="96" r="30" fill="#d9c7b6" /><path d="M88 86 q32 -44 64 0 q-4 -26 -32 -30 q-28 4 -32 30z" fill="#2a1a12" />
-                <path d="M96 84 l48 26 M100 110 l44 -30 M104 96 h40" stroke="#1a1a1a" strokeWidth="5" />
-                <path d="M84 130 q36 40 72 0 v60 h-72z" fill="#d65a8a" />
-                {[70, 120, 170].map((x, i) => <g key={i} transform={`translate(${x} 176)`}><ellipse rx="16" ry="12" fill={['#e8d6b8', '#9c6a3c', '#d9a85a'][i]} /><circle cx="-6" cy="-3" r="2.4" fill="#000" /><circle cx="6" cy="-3" r="2.4" fill="#000" /></g>)}
-                <ellipse cx="190" cy="40" rx="16" ry="22" fill="#e8e4d8" opacity=".14" />
+                {/* 집 거실에서 찍은 가족사진(플래시): 엄마 · 현하 · 햄찌 셋. 엄마 얼굴만 빨간 크레용으로 박박 지워져 있다 */}
+                <defs>
+                  <clipPath id="ph-clip"><rect x="22" y="18" width="196" height="190" /></clipPath>
+                  <radialGradient id="ph-flash" cx=".5" cy=".42" r=".75"><stop offset="0" stopColor="#fff6e0" stopOpacity=".35" /><stop offset=".6" stopColor="#fff6e0" stopOpacity="0" /><stop offset="1" stopColor="#000" stopOpacity=".45" /></radialGradient>
+                </defs>
+                <g clipPath="url(#ph-clip)">
+                  {/* 벽지·걸레받이·마루 */}
+                  <rect x="22" y="18" width="196" height="190" fill="#8a7a66" />
+                  {[0, 1, 2, 3, 4, 5, 6].map((i) => <path key={i} d={`M${30 + i * 30} 18 v120`} stroke="#7a6a58" strokeWidth="9" opacity=".5" />)}
+                  <rect x="22" y="136" width="196" height="6" fill="#5a4636" />
+                  <rect x="22" y="142" width="196" height="66" fill="#6e5038" />
+                  {[156, 172, 190].map((y) => <path key={y} d={`M22 ${y} h196`} stroke="#5a3e2a" strokeWidth="1.4" />)}
+                  {/* 벽의 작은 액자·창 */}
+                  <rect x="160" y="34" width="38" height="30" fill="#e8dcc0" stroke="#4a3626" strokeWidth="3" /><path d="M166 58 l8 -12 l7 8 l5 -5 l7 9z" fill="#7a9a6a" />
+                  {/* 엄마: 긴 머리, 원피스·앞치마 */}
+                  <path d="M56 70 q-6 -34 26 -38 q32 4 26 38 l6 40 h-64z" fill="#2a1a12" />
+                  <circle cx="82" cy="58" r="20" fill="#e6cdb4" />
+                  <path d="M60 108 q22 -16 44 0 l10 60 h-64z" fill="#c4507c" />
+                  <path d="M70 116 h24 l6 50 h-36z" fill="#f2ece0" /><path d="M70 116 q12 8 24 0" stroke="#c9c0ae" strokeWidth="2" fill="none" />
+                  <rect x="76" y="78" width="12" height="10" fill="#e6cdb4" />
+                  <path d="M60 110 l-10 40 M104 110 l12 34" stroke="#e6cdb4" strokeWidth="7" strokeLinecap="round" />
+                  <path d="M68 168 v22 M94 168 v22" stroke="#e6cdb4" strokeWidth="7" />
+                  {/* 현하: 빨간 리본, 엄마 손을 잡고 웃는다 */}
+                  <circle cx="150" cy="104" r="15" fill="#e8d0b8" />
+                  <path d="M135 102 q0 -20 15 -20 q15 0 15 20 q-4 -10 -15 -11 q-11 1 -15 11z" fill="#3a2418" />
+                  <path d="M150 86 l-10 -7 v12z M150 86 l10 -7 v12z" fill="#c41818" /><circle cx="150" cy="86" r="2.6" fill="#9a0c0c" />
+                  <circle cx="145" cy="105" r="1.8" fill="#1a1a1a" /><circle cx="155" cy="105" r="1.8" fill="#1a1a1a" />
+                  <path d="M145 111 q5 5 10 0" stroke="#7a2a2a" strokeWidth="1.6" fill="none" /><circle cx="141" cy="110" r="2.4" fill="#e89a9a" opacity=".7" /><circle cx="159" cy="110" r="2.4" fill="#e89a9a" opacity=".7" />
+                  <path d="M138 120 h24 l6 34 h-36z" fill="#f2d24a" />
+                  <path d="M138 124 q-12 4 -22 18" stroke="#e8d0b8" strokeWidth="6" strokeLinecap="round" fill="none" />
+                  <path d="M142 154 v20 M158 154 v20" stroke="#e8d0b8" strokeWidth="6" />
+                  {/* 햄찌 셋(앞줄 방석 위) */}
+                  <ellipse cx="120" cy="192" rx="90" ry="12" fill="#a8546a" />
+                  {['#efe2c8', '#8e5e34', '#d8a24e'].map((c, i) => { const x = 66 + i * 54; return (
+                    <g key={i} transform={`translate(${x} 182)`}>
+                      <circle cx="-11" cy="-12" r="5" fill={c} /><circle cx="11" cy="-12" r="5" fill={c} /><circle cx="-11" cy="-12" r="2.4" fill="#e8a0a8" /><circle cx="11" cy="-12" r="2.4" fill="#e8a0a8" />
+                      <ellipse rx="18" ry="14" fill={c} /><ellipse cy="5" rx="10" ry="7" fill="#fff" opacity=".55" />
+                      <circle cx="-6" cy="-3" r="2.2" fill="#111" /><circle cx="6" cy="-3" r="2.2" fill="#111" /><circle cx="-5.4" cy="-3.6" r=".7" fill="#fff" /><circle cx="6.6" cy="-3.6" r=".7" fill="#fff" />
+                      <ellipse cy="1.5" rx="2" ry="1.4" fill="#d86a7a" /><circle cx="-11" cy="2" r="2.6" fill="#f0a0a8" opacity=".6" /><circle cx="11" cy="2" r="2.6" fill="#f0a0a8" opacity=".6" />
+                      <path d="M-5 11 v2 M5 11 v2" stroke="#d86a7a" strokeWidth="2" strokeLinecap="round" />
+                    </g>
+                  ); })}
+                  <rect x="22" y="18" width="196" height="190" fill="url(#ph-flash)" />
+                  {/* 엄마 얼굴: 빨간 크레용으로 박박 + 손톱으로 긁은 자국 */}
+                  <path d="M64 46 l34 -6 l-36 12 l38 -4 l-38 12 l38 -3 l-36 12 l34 -2 l-30 9 l26 0" stroke="#b80e0e" strokeWidth="4.2" fill="none" strokeLinejoin="round" strokeLinecap="round" opacity=".92" />
+                  <path d="M66 40 l30 38 M98 42 l-28 36" stroke="#f4eee2" strokeWidth="1.4" opacity=".8" />
+                  {/* 크레용 글씨·화살표 */}
+                  <path d="M118 44 q-8 2 -14 8 m0 0 l2 -7 m-2 7 l7 -2" stroke="#b80e0e" strokeWidth="2.2" fill="none" strokeLinecap="round" />
+                  <text x="122" y="44" fontSize="15" fill="#b80e0e" fontFamily={kidFont} transform="rotate(-6 122 44)">아니야</text>
+                </g>
                 <rect x="22" y="18" width="196" height="190" fill="url(#zk-glass)" />
                 <text x="120" y="244" fontSize="18" textAnchor="middle" fill="#2c2a40" fontFamily={kidFont}>우리 가족 ♡</text>
+                {/* 뒷면 글씨가 살짝 비친다 + 오른쪽 아래 모서리가 들려 뒷면이 보인다 */}
+                <path d="M36 226 q6 -6 12 0 t12 0 t12 0 M168 222 q8 8 16 0 t14 2" stroke="#22304a" strokeWidth="2" fill="none" opacity=".07" />
+                <path d="M230 236 l-36 36 h36z" fill="#000" opacity=".25" />
+                <path d="M230 240 q-14 6 -32 32 q22 -4 32 -32z" fill="#e8e2d2" stroke="#c9c2b0" />
+                <path d="M222 252 v10 M216 258 v8" stroke="#22304a" strokeWidth="1.6" opacity=".7" />
               </g>
             ) : (
               <g fontFamily={kidFont} fontSize="20" fill="#22304a">
@@ -559,7 +607,7 @@ export function PhotoView() {
               </g>
             )}
             <rect x="10" y="6" width="220" height="266" fill="url(#zk-vig)" />
-            <path d="M10 18 l12 -12 M230 260 l-12 12" stroke="#c9c2b0" strokeWidth="3" />
+            <path d={back ? 'M10 18 l12 -12 M230 260 l-12 12' : 'M10 18 l12 -12'} stroke="#c9c2b0" strokeWidth="3" />
           </g>
         </svg>
       </Box>
