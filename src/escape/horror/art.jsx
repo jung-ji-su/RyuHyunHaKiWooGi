@@ -24,7 +24,6 @@ const ICONS = {
   r3_book: <I><rect x="7" y="7" width="26" height="27" rx="2" fill="#3a2418" stroke="#120a08" /><path d="M20 12 l5 12 l-12 -7 h14 l-12 7z" fill="none" stroke="#a8301f" strokeWidth="1.4" /></I>,
   r3_dollnote: <Page c="#d8c9a6" blood />,
   r3_letter: <Page c="#efe6cf" />,
-  r3_bone: <I><defs><radialGradient id="ii-bone" cx=".35" cy=".3" r=".8"><stop offset="0" stopColor="#fbf4de" /><stop offset=".6" stopColor="#dcd1b2" /><stop offset="1" stopColor="#8a7e62" /></radialGradient></defs><path d="M10 26 q-4 -2 -2 -6 q4 -2 6 1 l12 -8 q0 -4 4 -4 q4 2 2 6 q4 2 2 6 q-4 2 -6 -1 l-12 8 q0 4 -4 4 q-4 -2 -2 -6z" fill="#000" opacity=".4" transform="translate(2 3)" /><path d="M10 26 q-4 -2 -2 -6 q4 -2 6 1 l12 -8 q0 -4 4 -4 q4 2 2 6 q4 2 2 6 q-4 2 -6 -1 l-12 8 q0 4 -4 4 q-4 -2 -2 -6z" fill="url(#ii-bone)" stroke="#7a6e54" /><path d="M15 21 l10 -7" stroke="#fff" strokeWidth=".8" opacity=".5" /></I>,
   r3_hand: <I><path d="M8 32 L30 10" stroke="#1a0f0a" strokeWidth="3.5" strokeLinecap="round" /><path d="M30 10 l-8 2 l6 6z" fill="#1a0f0a" /><circle cx="8" cy="32" r="3" fill="#6b4f2a" /></I>,
   r3_ribbon: <I><path d="M8 14 q12 -8 12 6 q0 -14 12 -6 q-2 10 -12 6 q-10 4 -12 -6z M20 20 l-6 14 M20 20 l6 14" fill="#c22a4a" stroke="#6a0f22" strokeWidth="1.5" /></I>,
 };

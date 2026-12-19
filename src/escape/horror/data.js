@@ -1,6 +1,8 @@
 // 공포 테마 "444번째 햄찌"(2026-12-15) — 방·물건·단서 글·정답(해시)·시간·보상. 그림과 물건별 동작은 art.jsx / zooms.jsx.
 // 이야기: 현하네 집. "엄마 얼굴을 한 그것"이 햄찌들을 하나씩 '병원'으로 데려갔다(솜이 → 밤이 → 콩이 → 현하).
-// 1방 현하의 방(쉬움 5분) → 바닥 문 → 2방 지하 병실(어려움 10분) → 3방 의식의 방(매우 어려움 15분) → 444번째 문.
+// 1방 현하의 방(8분) → 바닥 문 → 2방 지하 병실(14분) → 3방 의식의 방(20분) → 444번째 문.
+// 2026-12-19 난이도 낮춤("설명이 없어 헤맨다"): 방마다 꼭 거쳐야 하는 단계를 6개로 줄이고 시간·힌트를 늘림.
+//   1방 블록 셋 = 장난감 상자 한 곳, 2방 손잡이 = 약장(필름과 같이), 3방 시계 분침 = 피 웅덩이(제단 퍼즐 삭제).
 // 정답은 해시로만(engine.hashAnswer). 방 좌표는 장면 viewBox 360×480 기준.
 
 export const THEME_ID = 'horror';
@@ -56,7 +58,7 @@ export const ITEMS = {
   // ── 3방 ──
   r3_book: { doc: true, room: 'r3', name: '의식서', paper: 'book', title: '문을 여는 의식', pages: [
     '하나.\n다섯 촛불은 약을 먹인 순서대로 밝히고,\n마지막은 하얀 촛불로 닫는다.',
-    '둘.\n그림자가 제 모습을 되찾으면\n제단이 입을 연다.',
+    '둘.\n시곗바늘은 피 웅덩이 바닥에\n가라앉아 있다.',
     '셋.\n시계는 첫 아이가 사라진 시각에\n멈춰야 한다.',
     '넷.\n돌아오지 못한 넷의 표식을\n사라진 순서대로 문에 새겨라.\n\n그러면 444번째는\n영원히 이 집의 것이 된다.',
     '(마지막 장 귀퉁이, 삐뚤빼뚤한 글씨)\n\n{{거꾸로야.}}\n이건 들어오는 문이 아니라 나가는 문이야.\n내가 끝내 못 한 걸, 너는 해 줘.\n\n— 현하',
@@ -68,7 +70,6 @@ export const ITEMS = {
     '진짜 엄마한테.\n\n지하 맨 끝 방에서\n엄마 목소리가 들려.\n근데 거기 가면 안 된대.\n\n솜이랑 밤이랑 콩이가 먼저 갔어.\n나도 곧 갈 거야.',
     '그래도 이제 안 무서워.\n\n언젠가 작은 손님이 와서\n내 글씨를 따라 문을 열어 줄 거야.\n\n그때 우리 다 같이\n집에 가자.\n\n— 현하',
   ] },
-  r3_bone: { room: 'r3', name: '꼬리뼈 조각' },
   r3_hand: { room: 'r3', name: '시계 분침' },
   r3_ribbon: { room: 'r3', name: '현하의 리본' },
 };
@@ -80,7 +81,6 @@ export const ANSWERS = {
   'r2.locker': '0c2e3810',
   'r2.door': '3e9a182d',
   'r3.candles': '48b760a5',
-  'r3.shadow': 'eccdb736',
   'r3.clock': '44f7c3ad',
   'r3.door': '5e841d4a',
 };
@@ -90,7 +90,8 @@ const f = (k) => (run) => !!run.flags[k];
 const got = (id) => (run) => run.inv.includes(id) || run.docs.includes(id);
 export const ROOMS = [
   {
-    id: 'r1', no: 1, name: '현하의 방', time: 5 * 60, hints: 1, home: { x: 206, y: 458 },
+    id: 'r1', no: 1, name: '현하의 방', time: 8 * 60, hints: 3, home: { x: 206, y: 458 },
+    goal: '바닥 문이 잠겨 있다. 열쇠는 이 방 어딘가에…',
     objects: {
       drawing: { rect: [98, 28, 66, 94], at: { x: 150, y: 272 } },
       window: { rect: [16, 53, 62, 127], at: { x: 120, y: 300 } },
@@ -107,17 +108,16 @@ export const ROOMS = [
     },
     steps: [
       { target: 'diary', done: got('r1_diary') },
-      { target: 'bed', done: got('r1_block_sq') },
-      { target: 'doll', done: got('r1_block_circle') },
-      { target: 'toybox', done: got('r1_block_tri') },
-      { target: 'cabinet', done: f('r1.cabinet') },
-      { target: 'cages', done: f('r1.seenCages') },
-      { target: 'dresser', done: f('r1.drawer') },
-      { target: 'hatch', done: f('r1.exit') },
+      { target: 'bed', done: got('r1_torn') },
+      { target: 'toybox', done: (r) => f('r1.cabinet')(r) || ['sq', 'circle', 'tri'].every((k) => got(`r1_block_${k}`)(r) || f(`r1.slot.${k}`)(r)) },
+      { target: 'cabinet', done: f('r1.cabinet'), show: 'r1_block_tri' },
+      { target: 'dresser', done: f('r1.drawer'), show: 'r1_photo' },
+      { target: 'hatch', done: f('r1.exit'), show: 'r1_key' },
     ],
   },
   {
-    id: 'r2', no: 2, name: '지하 병실', time: 10 * 60, hints: 2, home: { x: 196, y: 452 },
+    id: 'r2', no: 2, name: '지하 병실', time: 14 * 60, hints: 4, home: { x: 196, y: 452 },
+    goal: '나가는 길은 저 철문 하나. 손잡이도, 번호도 없다.',
     objects: {
       lightbox: { rect: [75, 31, 50, 79], at: { x: 112, y: 300 } },
       shelf: { rect: [194, 33, 62, 62], at: { x: 228, y: 302 } },
@@ -134,25 +134,22 @@ export const ROOMS = [
     },
     steps: [
       { target: 'chart', done: got('r2_chart') },
-      { target: 'shelf', done: f('r2.seenBottles') },
-      { target: 'cabinet', done: f('r2.cabinet') },
-      { target: 'light', done: f('r2.dark') },
-      { target: 'mirror', done: f('r2.seenArrows') },
-      { target: 'locker', done: f('r2.locker') },
+      { target: 'shelf', done: (r) => f('r2.seenBottles')(r) || f('r2.cabinet')(r), show: 'r2_chart' },
+      { target: 'cabinet', done: f('r2.cabinet'), show: 'r2_chart' },
       { target: 'bed', done: got('r2_nurse') },
-      { target: 'lightbox', done: f('r2.flip') },
-      { target: 'door', done: f('r2.exit') },
+      { target: 'lightbox', done: f('r2.flip'), show: 'r2_film' },
+      { target: 'door', done: f('r2.exit'), show: 'r2_handle' },
     ],
   },
   {
-    id: 'r3', no: 3, name: '의식의 방', time: 15 * 60, hints: 3, home: { x: 186, y: 452 },
+    id: 'r3', no: 3, name: '의식의 방', time: 20 * 60, hints: 5, home: { x: 186, y: 452 },
+    goal: '다섯 촛불, 멈춘 시계, 그리고 기호가 새겨진 문.',
     objects: {
       cages: { rect: [8, 40, 138, 200], at: { x: 112, y: 302 } },
       door: { rect: [196, 40, 70, 200], at: { x: 222, y: 292 } },
       writing: { rect: [270, 54, 40, 118], at: { x: 270, y: 312 } },
       clock: { rect: [288, 127, 62, 176], at: { x: 300, y: 334 } },
       web: { rect: [306, 30, 54, 76], at: { x: 300, y: 334 } },
-      altar: { rect: [146, 224, 116, 82], at: { x: 244, y: 352 } },
       candles: { rect: [89, 268, 130, 70], at: { x: 160, y: 372 } },
       book: { rect: [240, 307, 48, 66], at: { x: 252, y: 392 } },
       doll: { rect: [28, 226, 56, 80], at: { x: 92, y: 332 } },
@@ -161,13 +158,11 @@ export const ROOMS = [
     },
     steps: [
       { target: 'book', done: got('r3_book') },
-      { target: 'candles', done: f('r3.candles') },
-      { target: 'pool', done: got('r3_bone') },
-      { target: 'altar', done: f('r3.shadow') },
-      { target: 'doll', done: got('r3_dollnote') },
-      { target: 'clock', done: f('r3.clock') },
+      { target: 'candles', done: f('r3.candles'), show: 'r2_chart' },
+      { target: 'pool', done: (r) => got('r3_hand')(r) || f('r3.hand')(r) },
+      { target: 'clock', done: f('r3.clock'), show: 'r1_diary' },
       { target: 'cages', done: f('r3.seenCages') },
-      { target: 'door', done: f('r3.exit') },
+      { target: 'door', done: f('r3.exit'), show: 'r3_ribbon' },
     ],
   },
 ];

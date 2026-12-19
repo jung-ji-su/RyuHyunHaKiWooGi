@@ -380,7 +380,7 @@ export const Room2 = memo(function Room2({ run, reduce, stage = 0 }) {
 // 빛: 촛불을 켜기 전엔 문틈의 붉은빛과 바닥 오망성만 희미하게, 켜면 촛불 다섯 개가 방을 밝힌다(일렁임).
 const CANDLE_AT = (i) => [44 + i * 24, 126 - i * 4];   // 왼→오 (u, v)
 export const Room3 = memo(function Room3({ run, reduce, stage = 0 }) {
-  const lit = fl(run, 'r3.candles'), shadow = fl(run, 'r3.shadow'), clock = fl(run, 'r3.clock'), exit = fl(run, 'r3.exit');
+  const lit = fl(run, 'r3.candles'), clock = fl(run, 'r3.clock'), exit = fl(run, 'r3.exit');
   const cx = (u, v, z = 0) => xy(P(u, v, z));
   return (
     <svg viewBox="0 0 360 480" width="100%" height="100%" preserveAspectRatio="xMidYMid slice" style={{ display: 'block' }}>
@@ -459,7 +459,7 @@ export const Room3 = memo(function Room3({ run, reduce, stage = 0 }) {
           fu={({ w }) => <g><path d={`M${w * 0.3} 0 q3 16 -1 30 M${w * 0.7} 0 q-3 12 1 30`} stroke="#6e0a0a" strokeWidth="2.4" fill="none" /></g>}
           fv={({ w }) => <path d={`M${w * 0.4} 0 q4 18 -2 32`} stroke="#6e0a0a" strokeWidth="2.4" fill="none" />} />
         <Box3 u0={66} u1={134} v0={52} v1={100} h={6} z={34} c="#3c2c24" />
-        {(() => { const [x, y] = P(100, 76, 40); return <g transform={`translate(${x} ${y})`}><ellipse rx="16" ry={shadow ? 10 : 3} fill="#000" /><circle cx="-8" cy="-9" r="2.4" fill="#8a0a0a" /><circle cx="8" cy="-9" r="2.4" fill="#8a0a0a" /></g>; })()}
+        {(() => { const [x, y] = P(100, 76, 40); return <g transform={`translate(${x} ${y})`}><ellipse rx="16" ry={lit ? 10 : 3} fill="#000" /><circle cx="-8" cy="-9" r="2.4" fill="#8a0a0a" /><circle cx="8" cy="-9" r="2.4" fill="#8a0a0a" /></g>; })()}
         {(() => { const [x, y] = P(80, 62, 40); return <g transform={`translate(${x} ${y})`} fill="#d8cfb4"><circle cy="-6" r="7" /><rect x="-4" y="-1" width="8" height="5" rx="1" /><circle cx="-2.6" cy="-6" r="1.8" fill="#000" /><circle cx="2.6" cy="-6" r="1.8" fill="#000" /></g>; })()}
         {(() => { const [x, y] = P(124, 88, 40); return <g transform={`translate(${x} ${y})`}><rect x="-8" y="-6" width="16" height="7" rx="3" fill="#d8cfb4" />{[0, 1, 2].map((k) => <rect key={k} x={-6 + k * 5} y="-8" width="1.6" height="10" fill="#a89a80" />)}</g>; })()}
       </g>
