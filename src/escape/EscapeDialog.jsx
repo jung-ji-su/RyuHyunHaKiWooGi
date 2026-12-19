@@ -438,7 +438,7 @@ function Ending({ theme, result, onDone, reduce }) {
   );
 }
 
-// 마지막 10초: 불이 하나씩 꺼지듯 어두워지고 가장자리가 붉어진다(자기 혼자 다시 그림)
+// 마지막 10초: 가장자리가 붉어진다(자기 혼자 다시 그림). 화면은 어둡게 하지 않는다(2026-12-19)
 function LastTen({ leftRef, reduce }) {
   const [s, setS] = useState(99);
   useEffect(() => { const id = setInterval(() => setS(Math.ceil(leftRef.current / 1000)), 200); return () => clearInterval(id); }, [leftRef]);
@@ -446,7 +446,6 @@ function LastTen({ leftRef, reduce }) {
   const k = (10 - s) / 10;
   return (
     <Box sx={{ position: 'absolute', inset: 0, zIndex: 4, pointerEvents: 'none' }}>
-      <Box sx={{ position: 'absolute', inset: 0, bgcolor: '#000', opacity: 0.08 + k * 0.62, transition: 'opacity .35s steps(2)' }} />
       <Box sx={{ position: 'absolute', inset: 0, boxShadow: `inset 0 0 ${30 + k * 90}px ${10 + k * 40}px rgba(150,0,0,${0.35 + k * 0.5})`, animation: reduce ? undefined : 'escBlink 1s ease-in-out infinite' }} />
     </Box>
   );
