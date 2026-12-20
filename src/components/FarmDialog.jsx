@@ -331,7 +331,7 @@ export default function FarmDialog({ open, onClose, db, docRef, me, myData, toda
   });
   const sell = (id, n) => guard(async () => {
     const r = await sellCrop(db, docRef, me, id, n, today).catch((e) => { console.error(e); return { ok: false }; });
-    if (!r.ok) { say(r.error === 'cap' ? `오늘은 더 못 팔아요(하루 ${FARM.sellCap}코인까지)` : '팔지 못했어요'); return; }
+    if (!r.ok) { say('팔지 못했어요'); return; }
     apply(r.farm, r.coins); onCoin?.(r.coin); say(`${(vegOf(id) ?? goodOf(id)).emoji} ${r.n}개를 팔아 +${r.coin}코인`);
   });
   const hire = () => guard(async () => {
@@ -345,7 +345,6 @@ export default function FarmDialog({ open, onClose, db, docRef, me, myData, toda
   // 일하는 몸짓(2026-12-09): 심기 = 괭이질 · 물 = 붓기 · 벌레 = 덮치기 · 뽑기 = 잡아당기기 · 수확 = 번쩍 들기
   const pose = walking ? null : action?.kind === 'catch' ? 'pounce' : action?.kind === 'pull' ? 'tug' : can === 'pour' || action?.kind === 'water' ? 'pour' : hamFx === 'hop' ? 'hold' : hamFx === 'bob' || action?.kind === 'plant' ? 'hoe' : null;
   const seedsHave = VEGGIES.filter((v) => farm.seeds[v.id] > 0);
-  const soldToday = farm.sold.day === today ? farm.sold.n : 0;
   const hirePrice = HIRE[farm.hands.length];
 
   const btn = (bg, extra = {}) => ({ minHeight: 44, borderRadius: '12px', border: 'none', bgcolor: bg, color: '#fff', fontFamily: jua, fontSize: '0.92rem', cursor: 'pointer', ...extra });
@@ -522,7 +521,6 @@ export default function FarmDialog({ open, onClose, db, docRef, me, myData, toda
                       {nx && (lock ? <LockTag lv={nx.lv} /> : <Box component="button" type="button" data-store-up disabled={sending || busy} onClick={() => confirmBuy(`창고 Lv${farm.store + 2} · ${nx.cap}개`, nx.price, doStore)} sx={btn('#a0703c', { minHeight: 38, px: '10px', fontSize: '0.8rem' })}>⬆ 🪙 {nx.price}</Box>)}
                     </Box>
                   ); })()}
-                  <Typography sx={{ fontSize: '0.74rem', color: 'var(--cy-muted)', fontFamily: font, mb: '6px' }}>오늘 판매 {soldToday}/{FARM.sellCap}코인</Typography>
                   {INV_ITEMS.some((v) => farm.inv[v.id]) ? (
                     <Box sx={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                       {INV_ITEMS.filter((v) => farm.inv[v.id]).map((v) => (

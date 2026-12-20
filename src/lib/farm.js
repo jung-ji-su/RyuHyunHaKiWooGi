@@ -10,7 +10,7 @@
 //   - 맡은 칸에 날마다 물을 주고 벌레를 잡는다(반복 일만 — 심기·수확·뽑기는 주인이). 앱을 열 때 지난 날들을 한 번에 정산(tendFarm 트랜잭션).
 //   - 일당: 일한 날마다 농부 한 명당 FARM.wage 코인(수확 수입의 약 1/5). 코인이 모자라면 그날부터 쉰다.
 //   - 일한 날 수로 레벨이 오른다(4일마다, 최대 5) — 2레벨 밀짚모자 · 3레벨 멜빵바지 · 4레벨부터 하루 두 번 물(빨라짐) · 5레벨 황금 모자.
-// 저장 <유저>.farm = { plots:[6], seeds:{}, inv:{}, hands:[{ days }], sold:{ day, n } } — MONEY_KEYS(통째 저장 제외). 코인·씨앗·창고는 전부 트랜잭션.
+// 저장 <유저>.farm = { plots:[6], seeds:{}, inv:{}, hands:[{ days }] } — MONEY_KEYS(통째 저장 제외). 코인·씨앗·창고는 전부 트랜잭션.
 //   농부 = { days(일한 날 수), from(고용한 날 — 그 전 날짜는 일하지 않는다), paid(일당 받은 마지막 날) }
 //   칸 = { veg, k(칸 고유값), at(심은 날), pts, last(마지막 물), w(주인이 물 준 날), fw(농부가 일한 마지막 날), clr(벌레 잡은 날) }
 import { runTransaction, increment } from 'firebase/firestore';
@@ -48,7 +48,7 @@ export const itemOf = (id) => vegOf(id) ?? goodOf(id);
 // 재료 값(요리 3단계에도 쓴다) = (씨앗값 + 물 횟수 × 3) ÷ 수확 개수(목장 물건은 정해진 값). 팔 때는 그 80%
 export const valueOf = (id) => { const v = vegOf(id); if (v) return Math.max(1, Math.round((basePrice(v) + v.need * 3) / v.yield)); return goodOf(id)?.value ?? 0; };
 export const sellOf = (id) => goodOf(id)?.sell ?? Math.max(1, Math.round(valueOf(id) * 0.8));
-export const FARM = { plots: 9, cols: 3, seedMax: 30, dryDays: 2, deadDays: 4, pestDead: 3, perHand: 3, wage: 3, sellCap: 80, maxScan: 30 };
+export const FARM = { plots: 9, cols: 3, seedMax: 30, dryDays: 2, deadDays: 4, pestDead: 3, perHand: 3, wage: 3, maxScan: 30 };
 export const HIRE = [0, 50, 120, 200, 300];   // n번째 농부 고용비(4·5번은 땅을 넓혀 4·5줄이 생겼을 때)
 // 땅 넓히기·창고(농장 4단계, 1.0.264) — 한 번에 한 줄(3칸)씩. 값은 일부러 비싸게(농장 수입이 이미 기존 경제보다 커서).
 // LAND[장소][k] = k+1번째로 넓힐 때 { 코인, 필요한 장소 레벨 }. 도우미는 한 명이 한 줄 — 줄이 늘면 고용할 수 있는 도우미 수도 는다.
@@ -105,7 +105,6 @@ export const farmOf = (u) => {
     plots, seeds, inv: counts(f.inv, STORE[store].cap, INV_IDS), land, store, got: counts(f.got, 99999),   // got = 지금까지 수확한 채소(도감)
     xp: seedXp(f.xp, [...plots.map((p) => p && vegOf(p.veg).lv), ...Object.keys(seeds).map((id) => vegOf(id).lv)]),
     hands: (Array.isArray(f.hands) ? f.hands : []).slice(0, plots.length / FARM.perHand).map((h) => ({ days: nat(h?.days), from: DAY.test(h?.from) ? h.from : '', paid: DAY.test(h?.paid) ? h.paid : '' })),
-    sold: { day: DAY.test(f.sold?.day) ? f.sold.day : '', n: nat(f.sold?.n) },
   };
 };
 
@@ -227,11 +226,9 @@ export function planSell(u, id, n, today) {
   const f = farmOf(u), have = f.inv[id] ?? 0, unit = sellOf(id);
   if (!itemOf(id) || !DAY.test(today)) return { ok: false, error: 'bad' };
   if (!have) return { ok: false, error: 'none' };
-  const used = f.sold.day === today ? f.sold.n : 0, room = Math.floor((FARM.sellCap - used) / unit);
-  if (room <= 0) return { ok: false, error: 'cap' };
-  const k = Math.max(1, Math.min(nat(n) || 1, have, room)), coin = k * unit;
+  const k = Math.max(1, Math.min(nat(n) || 1, have)), coin = k * unit;
   const inv = { ...f.inv, [id]: have - k }; if (!inv[id]) delete inv[id];
-  return { ok: true, n: k, coin, farm: { ...f, inv, sold: { day: today, n: used + coin } } };
+  return { ok: true, n: k, coin, farm: { ...f, inv } };
 }
 export const hirePrice = (u) => HIRE[farmOf(u).hands.length] ?? null;
 export function planHire(u, today = '') {
