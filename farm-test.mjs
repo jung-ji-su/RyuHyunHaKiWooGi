@@ -32,12 +32,14 @@ r = F.planHarvestVeg(u, 0); ok(r.ok && r.n === 2 && r.farm.inv.carrot === 2 && !
 ok(F.planHarvestVeg(mk(0, { plots: [{ veg: 'carrot', k: 'x', at: D, pts: 1, last: D }] }), 0).error === 'notripe', '덜 익으면 수확 불가');
 ok(F.planHarvestVeg(mk(0, { plots: [{ veg: 'carrot', k: 'x', at: D, pts: 3, last: D }], inv: { carrot: 99 } }), 0).error === 'full', '창고 가득');
 
-// 팔기 + 하루 상한
+// 팔기(하루 상한 없음)
 r = F.planSell(u, 'carrot', 2, D); ok(r.ok && r.coin === F.sellOf('carrot') * 2 && !r.farm.inv.carrot, '전부 팔기');
 const big = mk(0, { inv: { cabbage: 50 } }); r = F.planSell(big, 'cabbage', 50, D);
-ok(r.ok && r.coin <= F.FARM.sellCap && r.coin + F.sellOf('cabbage') > F.FARM.sellCap, '하루 판매 상한까지만');
-ok(F.planSell(apply(big, r), 'cabbage', 1, D).error === 'cap', '상한 넘으면 거부');
-ok(F.planSell(apply(big, r), 'cabbage', 1, F.addDays(D, 1)).ok, '다음 날 다시 팔기');
+ok(r.ok && r.n === 50 && r.coin === F.sellOf('cabbage') * 50 && !r.farm.inv.cabbage && !('sold' in r.farm), '상한 없이 전부 팔림');
+const big2 = mk(0, { inv: { cabbage: 30 }, sold: { day: D, n: 80 } }); r = F.planSell(big2, 'cabbage', 1, D);
+ok(r.ok && r.coin === F.sellOf('cabbage') && !('sold' in r.farm), '옛 판매 기록이 80이어도 팔림 · 기록은 지워짐');
+let many = big2, tot = 0; for (let i = 0; i < 30; i++) { const x = F.planSell(many, 'cabbage', 1, D); ok(x.ok, `연속 팔기 ${i + 1}`); tot += x.coin; many = apply(many, x); }
+ok(tot === F.sellOf('cabbage') * 30 && F.planSell(many, 'cabbage', 1, D).error === 'none', '다 팔면 none');
 
 // 시듦·죽음·뽑기
 const p0 = { veg: 'potato', k: 'zz', at: D, pts: 1, last: D };

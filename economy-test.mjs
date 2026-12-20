@@ -880,7 +880,7 @@ const gstrip = (u) => { const c = { ...u }; delete c.giftSent; delete c.giftPend
   const c2 = (await mine()).coins;
   await Promise.all([1, 2, 3, 4].map(() => F.sellCrop(db, ref, U, 'cabbage', 20, D))); m = await mine();
   const got = m.coins - c2;
-  check('동시 팔기 4번: 하루 상한 80코인을 넘지 않음', got <= F.FARM.sellCap && got > 0 && m.farm.sold.n === got && m.farm.inv.cabbage === 60 - got / F.sellOf('cabbage'), JSON.stringify({ got, s: m.farm.sold, inv: m.farm.inv }));
+  check('동시 팔기 4번: 상한 없이 60개 전부, 코인 = 판 개수만큼', got === 60 * F.sellOf('cabbage') && !m.farm.inv.cabbage && !m.farm.sold, JSON.stringify({ got, inv: m.farm.inv }));
   const after = (await getDoc(ref)).data()['현하'];
   check('농장 동작은 상대 문서를 안 건드림', JSON.stringify(after) === JSON.stringify(before));
 }
