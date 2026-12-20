@@ -49,16 +49,16 @@ export const Room1 = memo(function Room1({ run, reduce, look = 180, stage = 0 })
         <path d="M232 52 l8 14" stroke="#2a1418" strokeWidth="1.4" opacity=".5" />
         <circle cx="96" cy="59" r="3" fill="#ffd84d" /><circle cx="264" cy="59" r="3" fill="#3a3436" />
       </g>
-      <Bulbs a={[76, 44]} b={[284, 44]} n={11} sag={6} broken={[3, 8]} blink={6} reduce={reduce} />
-      {/* 요금표 */}
-      <g data-o="board">
+      <Bulbs a={[76, 28]} b={[284, 28]} n={11} sag={4} broken={[3, 8]} blink={6} reduce={reduce} />
+      {/* 요금표(창구 오른쪽) */}
+      <g data-o="board" transform="translate(166 0)">
         <rect x="80" y="78" width="46" height="90" rx="3" fill="#000" opacity=".35" transform="translate(2 3)" />
         <rect x="80" y="78" width="46" height="90" rx="3" fill="#2f4a3c" stroke="#7a5a3a" strokeWidth="3" />
         <rect x="83" y="81" width="40" height="13" fill="#c2304a" />
         <Txt x={103} y={91} s={8.5} c="#fff">요금표</Txt>
         <Txt x={84} y={106} s={6.4} c="#f2ead8" a="start">어른</Txt><Txt x={122} y={106} s={6.4} c="#ffe08a" a="end">1,200</Txt>
         <Txt x={84} y={120} s={6.4} c="#f2ead8" a="start">어린이</Txt><Txt x={122} y={120} s={6.4} c="#ffe08a" a="end">800</Txt>
-        <Txt x={84} y={134} s={6.4} c="#f2ead8" a="start">햄찌</Txt><Txt x={122} y={134} s={6.4} c="#9fe0a8" a="end">무료</Txt>
+        <Txt x={84} y={134} s={6.4} c="#f2ead8" a="start">풍선</Txt><Txt x={122} y={134} s={6.4} c="#ffe08a" a="end">500</Txt>
         <path d="M84 140 h38" stroke="#f2ead8" strokeOpacity=".3" />
         <g transform="translate(103 154)"><RideIcon id="carousel" c="#f2ead8" w={1.4} /></g>
         <path d="M118 150 q4 8 -2 16" stroke="#5a2a2a" strokeWidth="1.4" fill="none" opacity=".6" />
@@ -121,7 +121,7 @@ export const Room1 = memo(function Room1({ run, reduce, look = 180, stage = 0 })
         ); })()}
       </g>
       {/* 키 재기 판(왼쪽 벽) */}
-      <g data-o="height" transform={wallPanel('L', 0.55, 0.78, 10, 196, 60, 186)}>
+      <g data-o="height" transform={wallPanel('L', 0.68, 0.92, 110, 215, 60, 186)}>
         <rect x="0" y="0" width="60" height="186" rx="4" fill="#f2e2b8" stroke="#8a6a3a" strokeWidth="3" />
         {Array.from({ length: 16 }, (_, i) => <path key={i} d={`M44 ${176 - i * 10} h${i % 2 ? 6 : 12}`} stroke="#5a4020" strokeWidth="1.2" />)}
         {[{ cm: 120, y: 56 }, { cm: 100, y: 96 }].map((m) => <Txt key={m.cm} x={40} y={m.y + 3} s={7} c="#5a4020" a="end">{m.cm}</Txt>)}
@@ -142,17 +142,17 @@ export const Room1 = memo(function Room1({ run, reduce, look = 180, stage = 0 })
       </g>
       {/* 팝콘 수레 */}
       <g data-o="popcorn">
-        <FloorShadow X={-86} D={0.82} rx={22} />
-        <Cube X0={-100} X1={-72} Y0={0} Y1={44} D0={0.78} D1={0.86} c="#c2304a" grime
+        <FloorShadow X={-88} D={0.65} rx={20} />
+        <Cube X0={-100} X1={-76} Y0={0} Y1={44} D0={0.62} D1={0.68} c="#c2304a" grime
           face={({ w, h }) => <g>{Array.from({ length: 4 }, (_, i) => <rect key={i} x={i * 7 + 1} width="3.5" height={h} fill="#fff" opacity=".85" />)}<circle cx={w / 2} cy={h - 2} r="4" fill="#2a2a2a" /></g>} />
-        <Cube X0={-99} X1={-73} Y0={44} Y1={74} D0={0.79} D1={0.85} c="#9ab8c0" edge="#4a5a5a" grime={false}
-          face={({ w, h }) => <g><rect width={w} height={h} fill="#fff" opacity=".1" />{Array.from({ length: 22 }, (_, i) => <circle key={i} cx={3 + ((i * 7) % (w - 5))} cy={h - 4 - Math.floor(i / 4) * 3.4} r="2.4" fill="#f6e6b0" stroke="#d8b870" strokeWidth=".4" />)}<rect width={w} height={h} fill="url(#pk-glass)" /></g>} />
-        {(() => { const a = pr(-102, 74, 0.78), b = pr(-70, 74, 0.78), t = pr(-86, 92, 0.8); return <path d={`M${a.join(' ')} L${t.join(' ')} L${b.join(' ')}z`} fill="#f2d7a8" stroke="#8a3a2a" />; })()}
-        {(() => { const [x, y] = pr(-86, 80, 0.78); return <Txt x={x} y={y} s={6} c="#c2304a">POP</Txt>; })()}
+        <Cube X0={-99} X1={-77} Y0={44} Y1={74} D0={0.63} D1={0.67} c="#9ab8c0" edge="#4a5a5a" grime={false}
+          face={({ w, h }) => <g><rect width={w} height={h} fill="#fff" opacity=".1" />{Array.from({ length: 22 }, (_, i) => { const x = 3 + ((i * 7) % (w - 5)), y = h - 4 - Math.floor(i / 4) * 3.4; return <path key={i} d={`M${x - 2.4} ${y + 1} q-1 -3 1.6 -3.4 q1 -2.4 3 -.6 q2.6 .2 1.4 2.8 q-.4 2 -2.4 1.6 q-2 1 -3.6 -.4z`} fill="#f6e6b0" stroke="#c89848" strokeWidth=".4" />; })}<rect width={w} height={h} fill="url(#pk-glass)" /></g>} />
+        {(() => { const a = pr(-102, 74, 0.62), b = pr(-74, 74, 0.62), t = pr(-88, 92, 0.64); return <path d={`M${a.join(' ')} L${t.join(' ')} L${b.join(' ')}z`} fill="#f2d7a8" stroke="#8a3a2a" />; })()}
+        {(() => { const [x, y] = pr(-88, 80, 0.62); return <Txt x={x} y={y} s={7} c="#c2304a">POP</Txt>; })()}
       </g>
-      {/* 랜디(안쪽 오른쪽 구석) */}
-      <g data-o="randy" style={!reduce && stage >= 3 ? { transformOrigin: '273px 270px', animation: 'pkSway 2.4s ease-in-out infinite' } : undefined}>
-        <StandRandy X={80} D={0.88} H={124} look={lk} red={stage >= 2} wave={stage >= 3} reduce={reduce} />
+      {/* 랜디(안쪽 왼쪽 구석) */}
+      <g data-o="randy" style={!reduce && stage >= 3 ? { transformOrigin: '102px 253px', animation: 'pkSway 2.4s ease-in-out infinite' } : undefined}>
+        <StandRandy X={-76} D={0.98} H={124} look={lk} red={stage >= 2} wave={stage >= 3} reduce={reduce} />
       </g>
       {/* 쓰레기통 */}
       <g data-o="trash">
@@ -163,14 +163,15 @@ export const Room1 = memo(function Room1({ run, reduce, look = 180, stage = 0 })
       </g>
       {/* 분실물 상자 */}
       <g data-o="lost">
-        <FloorShadow X={-70} D={0.5} rx={30} />
-        <Cube X0={-90} X1={-50} Y0={0} Y1={30} D0={0.5} D1={0.6} c="#a87a4a" tex="pk-wood"
-          face={({ w, h }) => <g><rect x="4" y="5" width={w - 8} height="11" fill="#f2e6c8" stroke="#6a4a2a" strokeWidth=".6" /><Txt x={w / 2} y={13.4} s={7.6} c="#6a2a14">분실물</Txt><path d={`M0 ${h - 8} h${w}`} stroke="#5a3a1a" strokeWidth="1.2" /></g>} />
-        {(() => { const [x, y] = pr(-70, 30, 0.55); return (
+        <FloorShadow X={14} D={0.5} rx={30} />
+        <Cube X0={-6} X1={34} Y0={0} Y1={30} D0={0.48} D1={0.54} c="#a87a4a" tex="pk-wood"
+          face={({ w, h }) => <g><path d={`M0 ${h - 8} h${w}`} stroke="#5a3a1a" strokeWidth="1.2" /><path d={`M0 8 h${w}`} stroke="#5a3a1a" strokeWidth="1.2" /></g>} />
+        {(() => { const [x, y] = pr(14, 30, 0.51); return (
           <g>
-            <path d={`M${x - 26} ${y - 2} q2 -12 10 -10 l4 10z`} fill="#3a6ab0" />
-            <ellipse cx={x + 12} cy={y - 6} rx="10" ry="5" fill="#f6f2e8" stroke="#a8a090" strokeWidth=".6" />
-            <path d={`M${x + 20} ${y - 6} q4 -30 -2 -56`} stroke="#ddd" strokeWidth=".8" fill="none" />
+            <path d={`M${x - 26} ${y - 2} q2 -12 10 -10 l4 10z`} fill={KIDS.준호} /><path d={`M${x - 16} ${y - 2} h8 q1 2 -2 3 h-6z`} fill="#1f4e9a" />
+            <path d={`M${x + 16} ${y - 4} l-6 -4 v8z M${x + 16} ${y - 4} l6 -4 v8z`} fill={KIDS.서아} stroke="#8a6a10" strokeWidth=".6" />
+            <path d={`M${x + 4} ${y - 6} q4 -14 -2 -24`} stroke="#ddd" strokeWidth=".8" fill="none" />
+            <ellipse cx={x + 2} cy={y - 38} rx="8" ry="10" fill={KIDS.민지} /><ellipse cx={x - 1} cy={y - 42} rx="2.4" ry="3.4" fill="#fff" opacity=".45" />
             {!mapGone && <rect x={x - 12} y={y - 12} width="20" height="12" fill="#f4e6b8" stroke="#7a6438" strokeWidth=".6" transform={`rotate(-10 ${x - 2} ${y - 6})`} />}
             {!mapGone && <path d={`M${x - 10} ${y - 4} q4 -4 8 0 q4 4 8 -2`} stroke={KIDS.민지} strokeWidth="1" fill="none" strokeDasharray="2 1" transform={`rotate(-10 ${x - 2} ${y - 6})`} />}
           </g>
@@ -178,18 +179,18 @@ export const Room1 = memo(function Room1({ run, reduce, look = 180, stage = 0 })
       </g>
       {/* 회전문(출구) */}
       <g data-o="door">
-        <FloorShadow X={74} D={0.56} rx={36} />
-        <Cube X0={78} X1={104} Y0={0} Y1={64} D0={0.53} D1={0.6} c="#8a96a0" edge="#3a4048" tex={null}
+        <FloorShadow X={62} D={0.72} rx={36} />
+        <Cube X0={56} X1={80} Y0={0} Y1={64} D0={0.7} D1={0.76} c="#8a96a0" edge="#3a4048" tex={null}
           face={({ w, h }) => <g><rect width={w} height={h} fill="url(#pk-metal)" /><rect x="4" y="10" width={w - 8} height="10" rx="2" fill="#1a1e22" /><rect x="7" y="13" width={w - 14} height="4" fill="#0a0a0a" /><circle cx={w / 2} cy="32" r="4" fill={exit ? '#3ac860' : '#c2304a'} /><rect x="4" y={h - 10} width={w - 8} height="6" fill="#4a5058" /></g>} />
         {/* 회전 팔(세 갈래) */}
-        {(() => { const [x, y] = pr(72, 48, 0.55); const rot = exit ? 60 : 0; return (
+        {(() => { const [x, y] = pr(50, 48, 0.7); const rot = exit ? 60 : 0; return (
           <g transform={`rotate(${rot} ${x} ${y})`} style={{ transition: 'transform .6s' }}>
             {[0, 120, 240].map((a) => <path key={a} d={`M${x} ${y} l${Math.cos((a * Math.PI) / 180) * -34} ${Math.sin((a * Math.PI) / 180) * 12}`} stroke="#c9ced2" strokeWidth="4" strokeLinecap="round" />)}
             <circle cx={x} cy={y} r="5" fill="#6a7078" />
           </g>
         ); })()}
         {/* 위 팻말: 민지 사진 + 자유이용권 */}
-        {(() => { const [x, y] = pr(78, 96, 0.55); return (
+        {(() => { const [x, y] = pr(56, 96, 0.7); return (
           <g>
             <path d={`M${x + 4} ${y + 10} V${y + 66}`} stroke="#4a5058" strokeWidth="3" />
             <rect x={x - 22} y={y - 6} width="62" height="30" rx="3" fill="#f2d7a8" stroke="#8a3a2a" strokeWidth="1.6" />
@@ -298,11 +299,11 @@ export const Room2 = memo(function Room2({ run, reduce, look = 180, stage = 0 })
       </g>
       {/* 스티커 사진기 */}
       <g data-o="booth">
-        <FloorShadow X={-80} D={0.56} rx={38} />
-        <Cube X0={-100} X1={-60} Y0={0} Y1={96} D0={0.56} D1={0.68} c="#e86a9a" grime
+        <FloorShadow X={-80} D={0.68} rx={34} />
+        <Cube X0={-100} X1={-60} Y0={0} Y1={96} D0={0.64} D1={0.76} c="#e86a9a" grime
           face={({ w, h }) => (
             <g>
-              <rect x="3" y="4" width={w - 6} height="14" rx="3" fill="#fff4c8" /><Txt x={w / 2} y={14.5} s={8.6} c="#c2304a">스티커 사진</Txt>
+              <rect x="3" y="4" width={w - 6} height="14" rx="3" fill="#fff4c8" /><Txt x={w / 2} y={14} s={6.8} c="#c2304a">스티커 사진</Txt>
               <path d={`M6 24 h${w - 12} v${h - 30} h-${w - 12}z`} fill="#3a1a2a" />
               <path d={`M6 24 q8 30 0 ${h - 30} M${w / 2 - 4} 24 q-6 30 2 ${h - 30} M${w - 6} 24 q-8 30 0 ${h - 30}`} stroke="#c25a84" strokeWidth="6" fill="none" opacity=".9" />
               <rect x={w - 14} y={h - 26} width="9" height="14" fill="#fff" stroke="#999" strokeWidth=".6" />
@@ -312,8 +313,8 @@ export const Room2 = memo(function Room2({ run, reduce, look = 180, stage = 0 })
       </g>
       {/* 인형뽑기 */}
       <g data-o="claw">
-        <FloorShadow X={80} D={0.56} rx={38} />
-        <Cube X0={60} X1={100} Y0={0} Y1={100} D0={0.56} D1={0.68} c="#5ab6c8" grime
+        <FloorShadow X={80} D={0.68} rx={34} />
+        <Cube X0={60} X1={100} Y0={0} Y1={100} D0={0.64} D1={0.76} c="#5ab6c8" grime
           face={({ w }) => (
             <g>
               <rect x="3" y="3" width={w - 6} height="12" rx="3" fill="#ffd84d" /><Txt x={w / 2} y={12.6} s={8} c="#c2304a">인형뽑기</Txt>
@@ -429,21 +430,21 @@ export const Room3 = memo(function Room3({ run, reduce, stage = 0 }) {
       </g>
       {/* 벤치 + 서아의 그림 */}
       <g data-o="bench">
-        <FloorShadow X={-80} D={0.5} rx={36} />
-        <Cube X0={-104} X1={-56} Y0={18} Y1={26} D0={0.48} D1={0.58} c="#8a5a3a" tex="pk-wood" />
-        <Cube X0={-104} X1={-56} Y0={26} Y1={50} D0={0.57} D1={0.59} c="#7a4a2a" tex="pk-wood" />
-        {[-100, -60].map((X) => <Cube key={X} X0={X} X1={X + 4} Y0={0} Y1={18} D0={0.49} D1={0.52} c="#3a2a20" grime={false} />)}
-        {!drawingGone && (() => { const [x, y] = pr(-84, 26, 0.52); return <g transform={`rotate(-8 ${x} ${y - 8})`}><rect x={x - 14} y={y - 18} width="28" height="20" fill="#fbf6e8" stroke="#a89a78" strokeWidth=".6" /><path d={`M${x - 8} ${y - 4} q2 -8 8 -8 q6 0 8 4`} stroke="#8a5cc8" strokeWidth="2" fill="none" /><path d={`M${x - 6} ${y - 11} q-2 -4 3 -4`} stroke="#f6c632" strokeWidth="2" fill="none" /></g>; })()}
+        <FloorShadow X={-69} D={0.54} rx={32} />
+        <Cube X0={-88} X1={-50} Y0={18} Y1={26} D0={0.5} D1={0.6} c="#8a5a3a" tex="pk-wood" />
+        <Cube X0={-88} X1={-50} Y0={26} Y1={50} D0={0.59} D1={0.61} c="#7a4a2a" tex="pk-wood" />
+        {[-84, -54].map((X) => <Cube key={X} X0={X} X1={X + 4} Y0={0} Y1={18} D0={0.51} D1={0.54} c="#3a2a20" grime={false} />)}
+        {!drawingGone && (() => { const [x, y] = pr(-69, 26, 0.54); return <g transform={`rotate(-8 ${x} ${y - 8})`}><rect x={x - 14} y={y - 18} width="28" height="20" fill="#fbf6e8" stroke="#a89a78" strokeWidth=".6" /><path d={`M${x - 8} ${y - 4} q2 -8 8 -8 q6 0 8 4`} stroke="#8a5cc8" strokeWidth="2" fill="none" /><path d={`M${x - 6} ${y - 11} q-2 -4 3 -4`} stroke="#f6c632" strokeWidth="2" fill="none" /></g>; })()}
       </g>
       {/* 풍선 수레 */}
       <g data-o="cart">
-        <FloorShadow X={82} D={0.5} rx={30} />
-        <Cube X0={62} X1={100} Y0={10} Y1={40} D0={0.5} D1={0.58} c="#f2d7a8" grime
+        <FloorShadow X={69} D={0.6} rx={28} />
+        <Cube X0={52} X1={86} Y0={10} Y1={40} D0={0.58} D1={0.66} c="#f2d7a8" grime
           face={({ h }) => <g>{Array.from({ length: 5 }, (_, i) => <rect key={i} x={i * 8} width="4" height={h} fill="#e86a9a" opacity=".8" />)}</g>} />
-        {(() => { const [x, y] = pr(81, 40, 0.54); const cs = ['#d8343a', '#2f6fd0', '#f2c230', '#3fa063', '#f08ab8']; return (
+        {(() => { const [x, y] = pr(69, 40, 0.62); const cs = ['#d8343a', '#2f6fd0', '#f2c230', '#3fa063', '#f08ab8']; return (
           <g>
             {cs.map((c, i) => { const bx = x - 24 + i * 12, by = y - 64 - (i % 2) * 12; return <g key={c}><path d={`M${x} ${y} Q${bx} ${by + 30} ${bx} ${by + 10}`} stroke="#ddd" strokeWidth=".6" fill="none" /><ellipse cx={bx} cy={by} rx="8" ry="10" fill={c} stroke="#000" strokeOpacity=".3">{!reduce && <animate attributeName="cy" values={`${by};${by - 3};${by}`} dur={`${3 + i * 0.4}s`} repeatCount="indefinite" />}</ellipse><ellipse cx={bx - 3} cy={by - 4} rx="2" ry="3" fill="#fff" opacity=".4" /></g>; })}
-            {[0, 1].map((k) => { const [wx, wy] = pr(k ? 96 : 66, 0, 0.5); return <circle key={k} cx={wx} cy={wy - 8} r="8" fill="#2a2a2a" stroke="#6a6a6a" />; })}
+            {[0, 1].map((k) => { const [wx, wy] = pr(k ? 84 : 56, 0, 0.58); return <circle key={k} cx={wx} cy={wy - 8} r="8" fill="#2a2a2a" stroke="#6a6a6a" />; })}
           </g>
         ); })()}
       </g>
@@ -544,10 +545,10 @@ export const Room4 = memo(function Room4({ run, reduce, stage = 0 }) {
       </g>
       {/* 공구함 */}
       <g data-o="toolbox">
-        <FloorShadow X={74} D={0.5} rx={30} />
-        <Cube X0={52} X1={96} Y0={0} Y1={28} D0={0.48} D1={0.56} c="#c2302a" grime
+        <FloorShadow X={60} D={0.58} rx={28} />
+        <Cube X0={40} X1={80} Y0={0} Y1={28} D0={0.54} D1={0.62} c="#c2302a" grime
           face={({ w, h }) => <g>{[0, 1, 2].map((k) => <g key={k}><circle cx={9 + k * 13} cy={h / 2} r="5" fill="#e8e2d0" stroke="#2a2a2a" /><path d={`M${9 + k * 13} ${h / 2} l3 -3`} stroke="#c22a2a" /></g>)}<rect x={w - 6} y="6" width="3" height={h - 12} fill="#888" /></g>} />
-        {tbOpen ? (() => { const [x, y] = pr(74, 28, 0.5); return <path d={`M${x - 44} ${y} l-6 -22 h96 l-6 22z`} fill="#8a1a14" />; })() : (() => { const [x, y] = pr(74, 28, 0.52); return <path d={`M${x - 20} ${y - 4} q20 -10 40 0`} stroke="#2a2a2a" strokeWidth="3" fill="none" />; })()}
+        {tbOpen ? (() => { const [x, y] = pr(60, 28, 0.54); return <path d={`M${x - 38} ${y} l-5 -20 h86 l-5 20z`} fill="#8a1a14" />; })() : (() => { const [x, y] = pr(60, 28, 0.56); return <path d={`M${x - 20} ${y - 4} q20 -10 40 0`} stroke="#2a2a2a" strokeWidth="3" fill="none" />; })()}
       </g>
       {/* 쥐구멍 */}
       <g data-o="rats">
