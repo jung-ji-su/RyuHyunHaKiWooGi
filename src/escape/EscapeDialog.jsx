@@ -254,7 +254,11 @@ export default function EscapeDialog({ open, onClose, theme, initial, owner = '�
         {/* 위: 방 · 힌트 · 남은 시간 · 나가기 */}
         <Box sx={{ display: 'flex', alignItems: 'center', gap: '8px', height: 48, px: '10px', flexShrink: 0 }}>
           <Box sx={{ flex: 1, minWidth: 0, fontFamily: "'Noto Sans KR',sans-serif", fontWeight: 700, fontSize: '0.82rem', color: T.muted, letterSpacing: '0.06em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{room.no} · {room.name}</Box>
-          <Box aria-label={`힌트 ${hl}번 남음`} sx={{ display: 'flex', gap: '2px', fontSize: '0.8rem', opacity: 0.85 }}>{Array.from({ length: room.hints }, (_, i) => <span key={i} style={{ opacity: i < hl ? 1 : 0.2, filter: i < hl ? 'none' : 'grayscale(1)' }}>🕯️</span>)}</Box>
+          {theme.hintIcon ? (
+            <Box aria-label={`힌트 ${hl}번 남음`} sx={{ display: 'flex', alignItems: 'center', gap: '3px', px: '7px', height: 26, borderRadius: '13px', bgcolor: 'rgba(255,255,255,.1)', fontSize: '0.86rem', fontWeight: 800, color: hl ? T.text : T.muted, opacity: hl ? 1 : 0.5, whiteSpace: 'nowrap' }}><span style={{ filter: hl ? 'none' : 'grayscale(1)' }}>{theme.hintIcon}</span>{hl}</Box>
+          ) : (
+            <Box aria-label={`힌트 ${hl}번 남음`} sx={{ display: 'flex', gap: '2px', fontSize: '0.8rem', opacity: 0.85 }}>{Array.from({ length: room.hints }, (_, i) => <span key={i} style={{ opacity: i < hl ? 1 : 0.2, filter: i < hl ? 'none' : 'grayscale(1)' }}>🕯️</span>)}</Box>
+          )}
           <Approach stage={stage} reduce={reduce} running={running} Fig={theme.ApproachFig} />
           <TimerText init={run.left[run.room]} leftRef={leftRef} running={running} accent={T.accent} phase={phase} stage={stage} />
           <Box component="button" type="button" onClick={() => { const m = !muted; setMuted(m); setMutedS(m); if (!m) sfx('tap'); }} aria-label={muted ? '소리 켜기' : '소리 끄기'} aria-pressed={!muted} sx={{ width: 36, height: 44, border: 'none', bgcolor: 'transparent', color: T.muted, fontSize: '1.05rem', cursor: 'pointer', opacity: muted ? 0.45 : 0.85, p: 0 }}>{muted ? '🔇' : '🔊'}</Box>
@@ -407,9 +411,9 @@ function ReaperHint({ hint, rect, theme, reduce }) {
 
 // 남은 시간 옆의 저승사자: 시간이 줄수록(stage 0~3) 한 걸음씩 다가온다 — 시간이 다 되면 그게 온다(ReaperScene)
 function Approach({ stage, reduce, running, Fig }) {
-  const h = [14, 18, 23, 28][stage] ?? 14, o = [0.35, 0.55, 0.8, 1][stage] ?? 0.35;
+  const h = (Fig ? [21, 24, 27, 30] : [14, 18, 23, 28])[stage] ?? 14, o = (Fig ? [0.7, 0.8, 0.9, 1] : [0.35, 0.55, 0.8, 1])[stage] ?? 0.35;
   return (
-    <Box aria-hidden="true" sx={{ width: 26, height: 30, display: 'flex', alignItems: 'flex-end', justifyContent: 'center', opacity: running ? o : 0.25, transition: 'opacity .6s' }}>
+    <Box aria-hidden="true" sx={{ width: Fig ? 30 : 26, height: 30, display: 'flex', alignItems: 'flex-end', justifyContent: 'center', opacity: running ? o : 0.25, transition: 'opacity .6s' }}>
       {Fig ? (
         <Box sx={{ width: h * 0.84, height: h, transition: 'width .6s, height .6s', filter: stage >= 2 ? 'drop-shadow(0 0 3px rgba(200,20,20,.7))' : undefined, animation: !reduce && stage >= 2 ? 'escTremble .5s linear infinite' : undefined }}><Fig stage={stage} /></Box>
       ) : (

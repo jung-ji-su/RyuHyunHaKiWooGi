@@ -80,7 +80,6 @@ function StickerView() {
       {k === 3 && <g transform="translate(26 -40) scale(.36)"><Randy red /></g>}
       <circle cx="0" cy="6" r="22" fill="#f2cfa8" />
       <path d="M-24 -2 q4 -26 24 -26 q20 0 24 26z" fill={KIDS.준호} /><path d="M18 -4 h18 q2 4 -2 6 h-16z" fill="#1f4e9a" />
-      <T x={0} y={-12} s={9} c="#fff" w={900}>J</T>
       <circle cx="-8" cy="8" r="2.4" fill="#222" /><circle cx="8" cy="8" r="2.4" fill="#222" /><path d={k === 3 ? 'M-6 18 q6 -4 12 0' : 'M-7 16 q7 6 14 0'} stroke="#7a2a2a" strokeWidth="2" fill="none" />
       {k === 1 && <path d="M30 20 l4 -14 l4 14 M38 20 l4 -14" stroke="#f2cfa8" strokeWidth="4" strokeLinecap="round" />}
     </g>
