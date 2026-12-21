@@ -60,6 +60,11 @@ const SFX = {
   spark: (a) => { noise(a, { d: 0.4, v: 0.35, f: 4000, f2: 400, q: 1 }); tone(a, { f: 70, f2: 30, d: 0.4, v: 0.3, type: 'square' }); },   // 퓨즈 펑
   laugh: (a) => { [0, 0.16, 0.32, 0.48].forEach((t, i) => tone(a, { f: 420 - i * 30, f2: 300 - i * 30, d: 0.12, v: 0.12, type: 'triangle', t })); },   // 키득키득
   box: (a) => { [1047, 1319, 1175, 1568, 1319, 1047].forEach((f, i) => tone(a, { f, f2: f * 0.98, d: 0.45, v: 0.07, type: 'sine', t: i * 0.22 })); },   // 오르골
+  // 종점 없는 열차(2026-12-21)
+  whistle: (a) => { [[587, 1.1], [740, 1.1], [880, 1.1]].forEach(([f, d]) => tone(a, { f, f2: f * 0.97, d, v: 0.07, type: 'sawtooth' })); noise(a, { d: 1.1, v: 0.08, f: 2400, q: 3 }); },   // 기적 뿌우
+  knock: (a) => { [0, 0.22, 0.44].forEach((t) => { tone(a, { f: 120, f2: 70, d: 0.12, v: 0.4, type: 'triangle', t }); noise(a, { d: 0.06, v: 0.15, f: 600, q: 1, t }); }); },   // 쾅 쾅 쾅
+  screech: (a) => { noise(a, { d: 1.6, v: 0.2, f: 3200, f2: 1800, q: 26 }); noise(a, { d: 1.2, v: 0.12, f: 2600, f2: 2200, q: 30, t: 0.2 }); },   // 브레이크 끼이익
+  fire: (a) => { noise(a, { d: 0.7, v: 0.22, f: 400, f2: 160, q: 0.8 }); },   // 화륵
   doom: (a) => { tone(a, { f: 110, f2: 41, d: 1.8, v: 0.35, type: 'sawtooth' }); tone(a, { f: 116, f2: 43, d: 1.8, v: 0.25 }); noise(a, { d: 1.6, v: 0.12, f: 300, f2: 90, q: 2 }); }, // 저승사자
 };
 export function sfx(kind) {

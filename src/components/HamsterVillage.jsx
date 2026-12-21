@@ -29,6 +29,7 @@ import { onShake, setShakeQuiet, primeShake, shakeQuiet } from '../lib/shakeSens
 import { wreathOf } from '../lib/seasonGeo';
 import { HorrorBadge } from '../escape/horror/art';
 import { ParkBadge } from '../escape/park/art';
+import { TrainBadge } from '../escape/train/art';
 
 const GUEST_TAG = { emoji: '🧳', label: '놀러 옴', color: '#FF6B9D' };
 const CALL_TAG = { emoji: '💞', label: '불려 옴', color: '#FF6B9D' };   // 섹수하기로 잠깐 불러온 상대 햄찌   // 손님 햄찌 머리 위 표시
@@ -1991,6 +1992,10 @@ export default function HamsterVillage({ paused = false, escMood = null, onEscMo
       {L.room && W > 0 && view === 0 && placed.includes('badge_park') && (() => {   // 부리부리랜드 보상(2026-12-19): 첫 방 왼쪽 벽 바깥쪽(444번째 햄찌보다 벽 끝 쪽)
         const { cy, s: sl } = L.room, cx = W * 0.13, bottom = cy + (W / 2 - cx) * sl, sz = Math.round(Math.min(L.sz * 0.72, bottom * 0.36));
         return <Box aria-hidden="true" data-wallbadge="2" sx={{ position: 'absolute', left: cx - sz / 2, top: bottom * 0.42 - sz * 0.6, width: sz, zIndex: 2, pointerEvents: 'none' }}><ParkBadge size={sz} /></Box>;
+      })()}
+      {L.room && W > 0 && view === 0 && placed.includes('badge_train') && (() => {   // 종점 없는 열차 보상(2026-12-21): 첫 방 왼쪽 벽 아래쪽(두 뱃지 사이, 조금 낮게)
+        const { cy, s: sl } = L.room, cx = W * 0.2, bottom = cy + (W / 2 - cx) * sl, sz = Math.round(Math.min(L.sz * 0.62, bottom * 0.3));
+        return <Box aria-hidden="true" data-wallbadge="3" sx={{ position: 'absolute', left: cx - sz / 2, top: bottom * 0.72 - sz * 0.5, width: sz, zIndex: 2, pointerEvents: 'none' }}><TrainBadge size={sz} /></Box>;
       })()}
       {fairy && (   // 별 전구 줄(벽 위쪽, 자동). 밤·저녁엔 전구 둘레가 환해진다(LightLayer)
         <Box component="svg" aria-hidden="true" width={W} height={H} sx={{ position: 'absolute', left: 0, top: 0, zIndex: 2, pointerEvents: 'none', overflow: 'visible' }}>

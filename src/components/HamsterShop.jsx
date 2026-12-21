@@ -22,6 +22,7 @@ import useBuyConfirm from './BuyConfirm';
 import { plantSprite, scarecrowSprite, signSprite, pinwheelSprite } from '../lib/plantSprites';
 import { HorrorBadge } from '../escape/horror/art';
 import { ParkBadge } from '../escape/park/art';
+import { TrainBadge } from '../escape/train/art';
 
 // ── CSS로 그린 아이템/코인 (이모지 대신) ─────────────────────────────
 const GOLD = '#F5B731', GOLD_DK = '#C98A12';
@@ -100,6 +101,7 @@ function HpSwatch({ id, box }) {
 export function Thumb({ it, box = 56, stageName = '햄찌' }) {
   if (it.id === 'badge_horror') return <HorrorBadge size={Math.round(box * 0.78)} />;
   if (it.id === 'badge_park') return <ParkBadge size={Math.round(box * 0.7)} />;
+  if (it.id === 'badge_train') return <TrainBadge size={Math.round(box * 0.7)} />;
   if (it.cat === 'wear') { const sn = it.baby ? '아기햄찌' : stageName, src = dressedSprite(sn, { [it.part]: it.id }) || stageSprite(sn); return <Box component="img" src={src} alt="" draggable={false} sx={{ ...PIXEL_IMG, width: box, height: box }} />; }
   if (it.cat === 'floor' || it.cat === 'wall' || it.cat === 'door') return <RoomSwatch kind={it.cat} id={it.id} w={Math.round(box * 0.42)} h={Math.round(box * 0.39)} />;
   if (it.cat === 'hp') return <HpSwatch id={it.id} box={box} />;

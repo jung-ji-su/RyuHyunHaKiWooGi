@@ -9,9 +9,10 @@ import { keyframes } from '@mui/system';
 import MissionFx from './MissionFx';
 import { HorrorBadge } from '../escape/horror/art';
 import { ParkBadge } from '../escape/park/art';
+import { TrainBadge } from '../escape/train/art';
 
 // 벽 장식 보상(방탈출 2026-12-15): 가방에서 미니룸 벽에 걸기/내리기
-const WALL_PRIZES = [{ id: 'badge_horror', Art: HorrorBadge }, { id: 'badge_park', Art: ParkBadge }];
+const WALL_PRIZES = [{ id: 'badge_horror', Art: HorrorBadge }, { id: 'badge_park', Art: ParkBadge }, { id: 'badge_train', Art: TrainBadge }];
 
 const font = "'Noto Sans KR',sans-serif", jua = "'Jua',sans-serif";
 const sway = keyframes`0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg); }`;
