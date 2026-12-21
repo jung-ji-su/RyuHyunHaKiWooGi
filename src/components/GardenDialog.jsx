@@ -7,7 +7,7 @@ import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { TickImg } from './TickImg';
 import { Box, Typography, Dialog } from '@mui/material';
 import {
-  SEEDS, GARDEN, MUTS, GUESTS, WEATHER, seedOf, gardenOf, stageOf, isDry, isDead, pestOf, hpOf, scareOf, wateredBy, waterersToday, harvestCoinOf, harvestCoinLeft, potId,
+  SEEDS, GARDEN, MUTS, GUESTS, WEATHER, seedOf, gardenOf, stageOf, isDry, isDead, pestOf, hpOf, scareOf, wateredBy, waterersToday, harvestCoinOf, potId,
   weatherOf, visitsSince, STAGE_NAMES, planWater, plantSeed, waterPlot, harvestPlot, rainGarden, catchPest, pullPlot, catchGuest,
   GARDENER, GARDENER_LOOKS, gCovered, hireGardener, tendGarden, maxGardeners, buyGardenLand,
 } from '../lib/garden';
@@ -391,7 +391,7 @@ export default function GardenDialog({ open, onClose, db, docRef, me, otherName,
         const { cx, cy } = spot(i);
         setPoof({ x: cx, y: cy - ph * 0.6, t: pot ? '🪴' : r.coin ? `+${r.coin} 🪙` : s.emoji }); later(() => setPoof(null), 1000);
         setBubble(pot ? '화분에 쏙! 🪴' : r.lucky ? '🍀 행운이다!' : m ? `${m.emoji} 반짝반짝!` : `${s.emoji} 수확!`);
-        const head = pot ? `🪴 ${s.name} 화분을 만들었어요!` : r.lucky ? `🍀 행운! 코인 두 배 +${r.coin}코인` : `${m ? `${m.emoji} ${m.name} ` : s.emoji + ' '}${s.name} 수확!${r.coin ? ` +${r.coin}코인` : ''}${r.capped ? ` (오늘 꽃 코인 ${GARDEN.coinCap} 다 받음)` : ''}`;
+        const head = pot ? `🪴 ${s.name} 화분을 만들었어요!` : r.lucky ? `🍀 행운! 코인 두 배 +${r.coin}코인` : `${m ? `${m.emoji} ${m.name} ` : s.emoji + ' '}${s.name} 수확!${r.coin ? ` +${r.coin}코인` : ''}`;
         const extra = r.got.map((x) => (x.hybrid ? `💞 새 품종 ${seedOf(x.id).name} 씨앗이 생겼어요!` : `🌱 옆 꽃에서 ${seedOf(x.id).name} 씨앗이 날아왔어요`)).join(' ');
         say(`${head}${extra ? ` · ${extra}` : ''}`, extra ? 4600 : 3200);
         later(() => setBubble(null), 1300);
@@ -624,7 +624,7 @@ export default function GardenDialog({ open, onClose, db, docRef, me, otherName,
                 </Box>
               </Box>
               <Box sx={{ display: 'flex', gap: '8px' }}>
-                <Box component="button" type="button" onClick={() => doHarvest(picker.i, false)} sx={{ flex: 1, minHeight: 46, borderRadius: '12px', border: 'none', bgcolor: '#f5b83d', color: '#4a2e12', fontFamily: jua, fontSize: '0.92rem', cursor: 'pointer' }}>{harvestCoinLeft(mine, today) ? `🪙 +${Math.min(harvestCoinOf(hp.seed, hp.mut), harvestCoinLeft(mine, today))} 코인 받기` : '🌸 수확하기'}</Box>
+                <Box component="button" type="button" onClick={() => doHarvest(picker.i, false)} sx={{ flex: 1, minHeight: 46, borderRadius: '12px', border: 'none', bgcolor: '#f5b83d', color: '#4a2e12', fontFamily: jua, fontSize: '0.92rem', cursor: 'pointer' }}>{`🪙 +${harvestCoinOf(hp.seed, hp.mut)} 코인 받기`}</Box>
                 <Box component="button" type="button" disabled={owned.includes(potId(hp.seed))} onClick={() => doHarvest(picker.i, true)} sx={{ flex: 1, minHeight: 46, borderRadius: '12px', border: 'none', bgcolor: owned.includes(potId(hp.seed)) ? 'var(--cy-line)' : '#5cb85c', color: '#fff', fontFamily: jua, fontSize: '0.92rem', cursor: owned.includes(potId(hp.seed)) ? 'default' : 'pointer' }}>{owned.includes(potId(hp.seed)) ? '🪴 화분 있음' : '🪴 화분 만들기'}</Box>
               </Box>
             </Box>

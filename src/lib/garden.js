@@ -36,12 +36,11 @@ export const SEEDS = [
 export const SEED_IDS = SEEDS.filter((s) => !s.hybrid).map((s) => s.id);   // 상점에서 파는 기본 9종(꽃 도감)
 export const HYBRID_IDS = SEEDS.filter((s) => s.hybrid).map((s) => s.id);
 export const ALL_SEED_IDS = SEEDS.map((s) => s.id);
-export const GARDEN = { plots: 9, cols: 3, seedMax: 30, dryDays: 2, harvestMul: 1.6, hybridMul: 1, coinCap: 80, luck: 0.25, hp: 3, catchCap: 3, guestCap: 3 };
+export const GARDEN = { plots: 9, cols: 3, seedMax: 30, dryDays: 2, harvestMul: 1.6, hybridMul: 1, luck: 0.25, hp: 3, catchCap: 3, guestCap: 3 };
 export const seedOf = (id) => SEEDS.find((s) => s.id === id) ?? null;
 export const MUTS = { gold: { name: '황금', emoji: '✨', mul: 3, p: 0.05 }, giant: { name: '거대', emoji: '🔎', mul: 2, p: 0.08 } };
-// 수확 코인 = 씨앗값 ×1.6(교배 품종은 씨앗이 공짜라 ×1) × 변이. 하루에 꽃으로 받는 코인은 coinCap까지(2026-12-16 밸런스 — 텃밭 판매 상한 80과 같은 값)
+// 수확 코인 = 씨앗값 ×1.6(교배 품종은 씨앗이 공짜라 ×1) × 변이. 하루 상한 없음(2026-12-21 삭제)
 export const harvestCoinOf = (id, mut = '') => { const s = seedOf(id); return s ? Math.round(basePrice(s) * (s.hybrid ? GARDEN.hybridMul : GARDEN.harvestMul)) * (MUTS[mut]?.mul ?? 1) : 0; };
-export const harvestCoinLeft = (g, today) => Math.max(0, GARDEN.coinCap - (g?.hc?.day === today ? g.hc.n : 0));
 export const hybridOf = (a, b) => (a && b && a !== b ? SEEDS.find((s) => s.hybrid && s.from.includes(a) && s.from.includes(b))?.id ?? null : null);
 export const potId = (seed) => `pot_${seed}`;
 // 정원 꾸미기(정원 안에만 놓인다 — 미니룸 물건이 아님)
@@ -94,7 +93,7 @@ export const gardenOf = (u) => {
     xp: g.xp !== undefined && g.xp !== null ? seedXp(g.xp, []) : Math.max(Object.entries(counts(g.bloomed)).reduce((a, [id, n]) => a + seedOf(id).need * n, 0), seedXp(null, Object.keys(counts(g.seeds)).map((id) => seedOf(id).lv))),
     mut: counts(g.mut, Object.keys(MUTS)),
     deco: Array.isArray(g.deco) ? GDECO.map((d) => d.id).filter((id) => g.deco.includes(id)) : [],
-    pc: dayCount(g.pc), gst: dayCount(g.gst), hc: dayCount(g.hc),
+    pc: dayCount(g.pc), gst: dayCount(g.gst),
     fairy: DAY.test(g.fairy) ? g.fairy : '',
     hands: (Array.isArray(g.hands) ? g.hands : []).slice(0, plotsN(u) / GARDENER.perHand).filter((h) => h && typeof h === 'object').map((h) => ({ days: nat(h.days), from: DAY.test(h.from) ? h.from : '', ...(DAY.test(h.paid) ? { paid: h.paid } : {}) })),
   };
@@ -247,8 +246,7 @@ export function planHarvest(u, i, rnd = Math.random(), { pot = false, today = ''
   if (pot && owned.includes(potId(p.seed))) return { ok: false, error: 'pot_have' };
   const lucky = (p.seed === 'clover' || p.seed === 'luckyberry') && rnd < GARDEN.luck;
   const full = pot ? 0 : harvestCoinOf(p.seed, p.mut) * (lucky ? 2 : 1);
-  const coin = DAY.test(today) ? Math.min(full, harvestCoinLeft(g, today)) : full;
-  const hc = coin ? { day: today, n: (g.hc.day === today ? g.hc.n : 0) + coin } : g.hc;
+  const coin = full;
   // 교배: 이웃한 핀 꽃과 짝이 맞으면 그 품종 씨앗, 아니면 30% 확률로 이웃 꽃 씨앗 하나
   const seeds = { ...g.seeds }, got = [];
   for (const j of neighborsOf(i, g.plots.length)) {
@@ -261,8 +259,8 @@ export function planHarvest(u, i, rnd = Math.random(), { pot = false, today = ''
   for (const x of gotOk) seeds[x.id] = (seeds[x.id] ?? 0) + 1;
   const plots = g.plots.slice(); plots[i] = null;
   const mut = p.mut ? { ...g.mut, [p.mut]: (g.mut[p.mut] ?? 0) + 1 } : g.mut;
-  return { ok: true, coin, capped: coin < full, lucky, seed: p.seed, mutKind: p.mut, pot: pot ? potId(p.seed) : null, got: gotOk, ownedItems: pot ? [...owned, potId(p.seed)] : null,
-    garden: { ...g, plots, seeds, mut, hc, bloomed: { ...g.bloomed, [p.seed]: (g.bloomed[p.seed] ?? 0) + 1 }, xp: g.xp + seedOf(p.seed).need } };
+  return { ok: true, coin, lucky, seed: p.seed, mutKind: p.mut, pot: pot ? potId(p.seed) : null, got: gotOk, ownedItems: pot ? [...owned, potId(p.seed)] : null,
+    garden: { ...g, plots, seeds, mut, bloomed: { ...g.bloomed, [p.seed]: (g.bloomed[p.seed] ?? 0) + 1 }, xp: g.xp + seedOf(p.seed).need } };
 }
 
 // 정원 손님 잡기(내 코인·씨앗, 하루 3번). 달팽이는 아무 기본 씨앗 하나(가득이면 코인 1)
