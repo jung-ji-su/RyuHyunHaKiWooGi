@@ -1,6 +1,8 @@
 // 방탈출 엔진 점검(정답은 넣지 않는다): node escape-test.mjs
 import { newRun, give, setFlag, resetRoom, nextRoom, planClear, tickLeft, cleanRun } from './src/escape/engine.js';
 import { THEME_ID, ITEMS, ANSWERS, ROOMS, REWARD } from './src/escape/horror/data.js';
+import * as TR from './src/escape/train/data.js';
+import { SHOP_ITEMS } from './src/lib/hamsterEconomy.js';
 const T = { id: THEME_ID, items: ITEMS, answers: ANSWERS, rooms: ROOMS, reward: REWARD };
 let fail = 0; const check = (n, ok) => { console.log(ok ? 'PASS' : 'FAIL', n); if (!ok) fail++; };
 let r = newRun(T);
@@ -16,5 +18,14 @@ check('마지막 방 다음 = 끝', d.done === true);
 check('보상: 처음만 444코인 + 뱃지', planClear(T, {}, '2026-12-15').coin === 444 && planClear(T, {}, 'x').item === 'badge_horror' && !planClear(T, { escapeClear: { horror: '2026-12-15' } }, 'y').first);
 check('저장값이 깨져 있으면 버린다', cleanRun(T, { room: 9 }) === null || cleanRun(T, { room: 9 })?.room < 3);
 check('정답은 해시만(8자리 16진수)', Object.values(ANSWERS).every((h) => /^[0-9a-f]{8}$/.test(h)));
+// 종점 없는 열차(2026-12-21): 쪽지는 다음 칸으로 가져가고 물건은 두고 간다
+const X = { id: TR.THEME_ID, items: TR.ITEMS, answers: TR.ANSWERS, rooms: TR.ROOMS, reward: TR.REWARD };
+let x = give(X, newRun(X), 't1_ticket'); x = give(X, x, 't1_key');
+const xn = nextRoom(X, x);
+check('열차: 방 3개, 다음 칸에 승차권만 가져감', TR.ROOMS.length === 3 && xn.room === 1 && xn.docs.includes('t1_ticket') && !xn.inv.length);
+check('열차: 보상 600코인 + 차장의 등불(상점에 없음)', planClear(X, {}, 'x').coin === 600 && SHOP_ITEMS.find((i) => i.id === 'badge_train')?.escapeOnly === true);
+check('열차: 정답은 해시만', Object.values(TR.ANSWERS).every((h) => /^[0-9a-f]{8}$/.test(h)));
+check('열차: 단계 목표·누르는 자리가 그 방 물건', TR.ROOMS.every((rm) => rm.steps.every((st) => rm.objects[st.target]) && Object.values(rm.objects).every((o) => o.rect.length === 4 && o.rect[0] >= 0 && o.rect[1] >= 0 && o.rect[0] + o.rect[2] <= 360 && o.rect[1] + o.rect[3] <= 480)));
+check('열차: 단계에서 보여 줄 물건이 있는 물건', TR.ROOMS.every((rm) => rm.steps.every((st) => !st.show || TR.ITEMS[st.show])));
 console.log(fail ? `${fail} FAIL` : 'ALL PASS');
 process.exit(fail ? 1 : 0);
