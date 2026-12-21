@@ -2,6 +2,7 @@
 import { newRun, give, setFlag, resetRoom, nextRoom, planClear, tickLeft, cleanRun } from './src/escape/engine.js';
 import { THEME_ID, ITEMS, ANSWERS, ROOMS, REWARD } from './src/escape/horror/data.js';
 import * as TR from './src/escape/train/data.js';
+import * as OS from './src/escape/osteria/data.js';
 import { SHOP_ITEMS } from './src/lib/hamsterEconomy.js';
 const T = { id: THEME_ID, items: ITEMS, answers: ANSWERS, rooms: ROOMS, reward: REWARD };
 let fail = 0; const check = (n, ok) => { console.log(ok ? 'PASS' : 'FAIL', n); if (!ok) fail++; };
@@ -27,5 +28,13 @@ check('열차: 보상 600코인 + 차장의 등불(상점에 없음)', planClear
 check('열차: 정답은 해시만', Object.values(TR.ANSWERS).every((h) => /^[0-9a-f]{8}$/.test(h)));
 check('열차: 단계 목표·누르는 자리가 그 방 물건', TR.ROOMS.every((rm) => rm.steps.every((st) => rm.objects[st.target]) && Object.values(rm.objects).every((o) => o.rect.length === 4 && o.rect[0] >= 0 && o.rect[1] >= 0 && o.rect[0] + o.rect[2] <= 360 && o.rect[1] + o.rect[3] <= 480)));
 check('열차: 단계에서 보여 줄 물건이 있는 물건', TR.ROOMS.every((rm) => rm.steps.every((st) => !st.show || TR.ITEMS[st.show])));
+// 오스테리아 샘킴의 저주(2026-12-21): 예약 장부는 마지막 방까지 가져간다
+const Y = { id: OS.THEME_ID, items: OS.ITEMS, answers: OS.ANSWERS, rooms: OS.ROOMS, reward: OS.REWARD };
+let y = give(Y, newRun(Y), 'o1_book'); y = give(Y, y, 'o1_card'); y = nextRoom(Y, nextRoom(Y, y));
+check('오스테리아: 방 3개, 룸까지 예약 장부만 가져감', OS.ROOMS.length === 3 && y.room === 2 && y.docs.includes('o1_book') && !y.inv.length);
+check('오스테리아: 보상 666코인 + 빈 접시(상점에 없음)', planClear(Y, {}, 'x').coin === 666 && planClear(Y, {}, 'x').item === 'badge_osteria' && SHOP_ITEMS.find((i) => i.id === 'badge_osteria')?.escapeOnly === true);
+check('오스테리아: 정답은 해시만', Object.values(OS.ANSWERS).every((h) => /^[0-9a-f]{8}$/.test(h)));
+check('오스테리아: 단계 목표·누르는 자리가 그 방 물건', OS.ROOMS.every((rm) => rm.steps.every((st) => rm.objects[st.target]) && Object.values(rm.objects).every((o) => [o.rect, o.hint].filter(Boolean).every((q) => q.length === 4 && q[0] >= 0 && q[1] >= 0 && q[0] + q[2] <= 360 && q[1] + q[3] <= 480))));
+check('오스테리아: 단계에서 보여 줄 물건이 있는 물건', OS.ROOMS.every((rm) => rm.steps.every((st) => !st.show || OS.ITEMS[st.show])));
 console.log(fail ? `${fail} FAIL` : 'ALL PASS');
 process.exit(fail ? 1 : 0);

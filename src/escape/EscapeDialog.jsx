@@ -5,6 +5,7 @@
 // - 힌트(2026-12-19): 저승사자가 다음에 볼 물건 옆에 나타나 낫으로 가리킨다(물건은 빛나지 않음). 같은 단계에서 두 번째부터는 말풍선에 필요한 물건 그림(steps[].show).
 //   45초 동안 진전이 없으면 저절로(공짜), 햄찌를 누르면 바로(촛불 하나 씀).
 // - 보상: 마지막 문을 열면 onClear()(트랜잭션, 첫 탈출만 코인·뱃지). 위치는 left/top %(transform으로 자리 잡지 않음).
+// - 테마가 Finale(결말 장면)을 주면 크레딧 전에 한 번 보여 주고, CreditsBg는 크레딧 뒤에 깐다. badEnd면 끝난 뒤 미니룸 햄찌가 엎어져 있다(onDown).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Box, Dialog } from '@mui/material';
 import { newRun, cleanRun, roomOf, has as hasItem, flag as hasFlag, give as giveItem, take as takeItem, setFlag, resetRoom, nextRoom, hintTarget, hintsLeft, spendHint, fmtLeft, checkAnswer } from './engine';
@@ -61,6 +62,8 @@ export default function EscapeDialog({ open, onClose, theme, initial, owner = '�
   const [result, setResult] = useState(null);
   const [stage, setStage] = useState(0);          // 남은 시간이 줄수록 0→3(방이 점점 이상해짐)
   const [credits, setCredits] = useState(false);  // 엔딩 크레딧이 끝났나
+  const [finale, setFinale] = useState(false);    // 테마의 결말 장면(theme.Finale)을 다 봤나 — 오스테리아 '속은 결말'
+  const endFinale = useCallback(() => setFinale(true), []);
   // 방 그림 상자: 남은 자리 안에 3:4로 꼭 맞게(px로 직접 — 폭이 좁은 폰에서 양옆이 잘리지 않게)
   const [stageEl, setStageEl] = useState(null), [box, setBox] = useState({ w: 0, h: 0 });
   useEffect(() => {
@@ -296,7 +299,7 @@ export default function EscapeDialog({ open, onClose, theme, initial, owner = '�
                   {pose === 'surprise' && <Box sx={{ position: 'absolute', left: '50%', top: '-34%', width: 20, ml: '-10px', textAlign: 'center', fontSize: '1rem', color: '#ff4a4a', fontWeight: 900, textShadow: '0 0 6px #000' }}>!</Box>}
                 </Box>
               )}
-              {phase === 'play' && rh && <ReaperHint key={rh.n} hint={rh} rect={room.objects[rh.target]?.rect} theme={theme} reduce={reduce} />}
+              {phase === 'play' && rh && <ReaperHint key={rh.n} hint={rh} rect={room.objects[rh.target]?.hint ?? room.objects[rh.target]?.rect} theme={theme} reduce={reduce} />}
               {phase === 'play' && <LastTen leftRef={leftRef} reduce={reduce} />}
               {phase === 'timeout' && <ReaperScene theme={theme} reduce={reduce} hamX={ham.x} hamY={ham.y} />}
               {/* 방 넘어갈 때 어둠 */}
@@ -370,9 +373,11 @@ export default function EscapeDialog({ open, onClose, theme, initial, owner = '�
             <Box sx={{ fontFamily: 'monospace', fontSize: '0.9rem', color: T.muted }}>{fmtLeft(run.left[run.room])}</Box>
           </Box>
         )}
-        {phase === 'ending' && (!credits
+        {phase === 'ending' && (theme.Finale && !finale
+          ? <theme.Finale reduce={reduce} skip={!!result && !result.first} onEnd={endFinale} hamSrc={(p, f) => (hamster ? hamster(f ?? 0, p, false) : walkSprite('햄찌', false, 0))} />
+          : !credits
           ? <Credits theme={theme} owner={owner} result={result} reduce={reduce} onEnd={() => setCredits(true)} />
-          : <Ending theme={theme} result={result} onDone={() => { close(); onWake?.(); }} reduce={reduce} />)}
+          : <Ending theme={theme} result={result} onDone={() => { close(); (theme.badEnd ? onDown : onWake)?.(); }} reduce={reduce} />)}
       </Box>
     </Dialog>
   );
@@ -504,7 +509,7 @@ function Ending({ theme, result, onDone, reduce }) {
       {result && (
         <>
           <Box sx={{ animation: reduce ? undefined : 'escPop .6s ease-out' }}><B size={140} /></Box>
-          <Box sx={{ fontWeight: 900, fontSize: '1.5rem', color: theme.look.accent, textShadow: `0 0 14px ${theme.look.accent}`, animation: reduce ? undefined : 'escFade 1s ease-out' }}>탈출 성공</Box>
+          <Box sx={{ fontWeight: 900, fontSize: '1.5rem', color: theme.look.accent, textShadow: `0 0 14px ${theme.look.accent}`, animation: reduce ? undefined : 'escFade 1s ease-out' }}>{theme.endTitle ?? '탈출 성공'}</Box>
           <Box sx={{ fontFamily: "'Noto Serif KR',serif", fontSize: '0.95rem', color: theme.look.text }}>{theme.name}</Box>
           {result.first && <Box sx={{ fontFamily: "'Jua',sans-serif", fontSize: '1.3rem', color: '#ffd84d' }}>🪙 +{result.coin}</Box>}
           <Box component="button" type="button" onClick={onDone} sx={{ mt: '10px', minWidth: 180, height: 50, borderRadius: '25px', border: `2px solid ${theme.look.accent}`, bgcolor: 'transparent', color: theme.look.text, fontWeight: 700, fontSize: '1rem', cursor: 'pointer', fontFamily: font }}>미니룸으로</Box>
@@ -548,6 +553,7 @@ function Credits({ theme, owner, result, reduce, onEnd }) {
   useEffect(() => { const t = setTimeout(onEnd, (dur + 3.4) * 1000); return () => clearTimeout(t); }, [dur, onEnd]);
   return (
     <Box onClick={skip ? onEnd : undefined} sx={{ position: 'absolute', inset: 0, zIndex: 45, bgcolor: '#000', overflow: 'hidden', cursor: skip ? 'pointer' : 'default' }}>
+      {theme.CreditsBg && <theme.CreditsBg />}
       <Box sx={{ position: 'absolute', left: 0, right: 0, top: '100%', animation: `escCredits ${dur}s linear 2.4s both` }}>
         <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '10px', px: '28px', pb: '40vh', textAlign: 'center' }}>
           {lines.map((l, i) => { const o = typeof l === 'string' ? { t: l } : l; return o.t ? (

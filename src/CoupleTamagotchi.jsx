@@ -37,6 +37,7 @@ const KitchenDialog = lazyPart(() => import('./components/KitchenDialog'));
 const HorrorEscape = lazyPart(() => import('./escape/HorrorEscape'));
 const ParkEscape = lazyPart(() => import('./escape/ParkEscape'));
 const TrainEscape = lazyPart(() => import('./escape/TrainEscape'));
+const OsteriaEscape = lazyPart(() => import('./escape/OsteriaEscape'));
 const ThemePick = lazyPart(() => import('./escape/ThemePick'));
 const ArcadeDialog = lazyPart(() => import('./components/ArcadeDialog'));
 const WalkMap = lazyPart(() => import('./components/WalkMap'));
@@ -47,12 +48,13 @@ const MiniAlbum = lazyPart(() => import('./components/MiniAlbum'));
 const MiniProfile = lazyPart(() => import('./components/MiniProfile'));
 const VoiceGiftDialog = lazyPart(() => import('./components/VoiceGiftDialog'));
 // 테마별 보상 트랜잭션(claimEscape)이 보는 것만 + 창
-const ESC_THEMES = { [HORROR_ID]: { meta: { id: HORROR_ID, reward: HORROR_REWARD }, Dialog: HorrorEscape }, [PARK_ID]: { meta: { id: PARK_ID, reward: PARK_REWARD }, Dialog: ParkEscape }, [TRAIN_ID]: { meta: { id: TRAIN_ID, reward: TRAIN_REWARD }, Dialog: TrainEscape } };
+const ESC_THEMES = { [HORROR_ID]: { meta: { id: HORROR_ID, reward: HORROR_REWARD }, Dialog: HorrorEscape }, [PARK_ID]: { meta: { id: PARK_ID, reward: PARK_REWARD }, Dialog: ParkEscape }, [TRAIN_ID]: { meta: { id: TRAIN_ID, reward: TRAIN_REWARD }, Dialog: TrainEscape }, [OSTERIA_ID]: { meta: { id: OSTERIA_ID, reward: OSTERIA_REWARD }, Dialog: OsteriaEscape } };
 
 const ESC_DOWN_MIN = 3;   // 방탈출 시간 종료 뒤 햄찌가 엎어져 있는 시간(분)
 import { THEME_ID as HORROR_ID, REWARD as HORROR_REWARD } from './escape/horror/data';
 import { THEME_ID as PARK_ID, REWARD as PARK_REWARD } from './escape/park/data';
 import { THEME_ID as TRAIN_ID, REWARD as TRAIN_REWARD } from './escape/train/data';
+import { THEME_ID as OSTERIA_ID, REWARD as OSTERIA_REWARD } from './escape/osteria/data';
 import { claimEscape } from './escape/engine';
 import PetAura from './components/PetAura';
 import EtcDialog from './components/EtcDialog';

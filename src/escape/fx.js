@@ -65,6 +65,12 @@ const SFX = {
   knock: (a) => { [0, 0.22, 0.44].forEach((t) => { tone(a, { f: 120, f2: 70, d: 0.12, v: 0.4, type: 'triangle', t }); noise(a, { d: 0.06, v: 0.15, f: 600, q: 1, t }); }); },   // 쾅 쾅 쾅
   screech: (a) => { noise(a, { d: 1.6, v: 0.2, f: 3200, f2: 1800, q: 26 }); noise(a, { d: 1.2, v: 0.12, f: 2600, f2: 2200, q: 30, t: 0.2 }); },   // 브레이크 끼이익
   fire: (a) => { noise(a, { d: 0.7, v: 0.22, f: 400, f2: 160, q: 0.8 }); },   // 화륵
+  // 오스테리아(2026-12-21)
+  ding: (a) => { tone(a, { f: 2093, f2: 2080, d: 1.2, v: 0.14 }); tone(a, { f: 4186, d: 0.6, v: 0.04 }); },   // 주문 완료 종 땡
+  sizzle: (a) => { noise(a, { d: 0.9, v: 0.12, f: 5200, f2: 3800, q: 1.2 }); },   // 지글
+  munch: (a) => { [0, 0.18, 0.36].forEach((t) => noise(a, { d: 0.09, v: 0.22, f: 900, f2: 500, q: 2, t })); },   // 우물우물
+  thud: (a) => { tone(a, { f: 90, f2: 40, d: 0.4, v: 0.45, type: 'triangle' }); noise(a, { d: 0.2, v: 0.15, f: 300, q: 1 }); },   // 털썩
+  sniff: (a) => { noise(a, { d: 0.18, v: 0.1, f: 2400, f2: 3400, q: 3 }); noise(a, { d: 0.18, v: 0.1, f: 2400, f2: 3400, q: 3, t: 0.24 }); },   // 킁킁
   doom: (a) => { tone(a, { f: 110, f2: 41, d: 1.8, v: 0.35, type: 'sawtooth' }); tone(a, { f: 116, f2: 43, d: 1.8, v: 0.25 }); noise(a, { d: 1.6, v: 0.12, f: 300, f2: 90, q: 2 }); }, // 저승사자
 };
 export function sfx(kind) {
