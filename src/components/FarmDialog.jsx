@@ -3,7 +3,7 @@
 // 텃밭: 6칸. 빈 칸 = 씨앗 심기, 자라는 칸 = 물 주기, 벌레 = 잡기, 말라 죽음 = 뽑기, 다 익음 = 수확(창고로). 창고에서 팔기, 씨앗 사기, 농부 고용.
 // 농부는 열 때 tendFarm(트랜잭션)으로 지난 날들을 정산하고, 화면에서는 맡은 칸을 돌아다니며 물을 주는 연출을 한다.
 // 규칙·저장은 lib/farm.js, 그림은 lib/farmSprites.js. 위치는 left/top px(transform 이동 없음), 움직임 줄이기면 걷기 없음.
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Box, Typography, Dialog } from '@mui/material';
 import {
   VEGGIES, GOODS, goodOf, FARM, lvOf, HIRE, VSTAGES, vegOf, farmOf, vStageOf, isRipe, vPestOf, isVDry, isVDead, lifeOf, covered, handLevel, handRate, nextLevelIn, HAND_LOOKS, sellOf,
@@ -102,7 +102,7 @@ export default function FarmDialog({ open, onClose, db, docRef, me, myData, toda
   const later = (fn, ms) => { const id = setTimeout(fn, ms); timers.current.push(id); return id; };
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
   useEffect(() => { const el = boxEl; if (!el) return undefined; const set = () => setW(Math.round(el.clientWidth)); set(); const ro = new ResizeObserver(set); ro.observe(el); return () => ro.disconnect(); }, [boxEl]);
-  useEffect(() => { const el = fullEl; if (!el) return undefined; const set = () => setFull({ w: Math.round(el.clientWidth), h: Math.round(el.clientHeight) }); set(); const ro = new ResizeObserver(set); ro.observe(el); return () => ro.disconnect(); }, [fullEl]);
+  useLayoutEffect(() => { const el = fullEl; if (!el) return undefined; const set = () => setFull({ w: Math.round(el.clientWidth), h: Math.round(el.clientHeight) }); set(); const ro = new ResizeObserver(set); ro.observe(el); return () => ro.disconnect(); }, [fullEl]);
   useEffect(() => { if (W && !busyRef.current) { setHamDur(0); setHam(home); } }, [W, home]);   // 크기·장소를 안 뒤에 햄찌 자리를 잡는다
 
   const flow = useWorkFlow({ busyRef, setBusy, run: (j) => (j.id ? doPlant(j.i, j.id) : onPlot(j.i)), goHome: () => idleHome() });
@@ -367,7 +367,7 @@ export default function FarmDialog({ open, onClose, db, docRef, me, myData, toda
   );
 
   return (
-    <Dialog open={open} onClose={() => { if (!busyRef.current) onClose(); }} fullScreen PaperProps={{ className: 'cy-pop', sx: { backgroundImage: 'none' } }}>
+    <Dialog open={open} onClose={() => { if (!busyRef.current) onClose(); }} fullScreen transitionDuration={0} PaperProps={{ className: 'cy-pop', sx: { backgroundImage: 'none' } }}>
       {view === 'sign' ? (
         <Box ref={setFullEl} sx={{ position: 'relative', height: '100%', overflow: 'hidden' }}>{full.w > 0 && (
           <CrossroadView W={full.w} H={full.h} db={db} docRef={docRef} me={me} myData={myData} today={today} hamster={hamster} coins={coins} reduce={reduce} onCoin={onCoin}
