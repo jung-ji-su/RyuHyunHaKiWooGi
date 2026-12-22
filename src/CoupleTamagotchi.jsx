@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useId, useRef, createContext, useContext, lazy, Suspense } from 'react';
+import { useState, useEffect, useMemo, useId, useRef, createContext, createElement, useContext } from 'react';
 import { hpVars, marksOf } from './lib/hpSkins';
 import { seasonIdOf } from './lib/seasonEvent';
 import { useNavigate, useLocation, Outlet } from 'react-router-dom';
@@ -26,11 +26,26 @@ import { planProfile, cleanStart, dPlus } from './lib/minihomeAlbum';
 // 햄찌 화면 첫 로딩을 가볍게(2026-12-16): 열 때만 보이는 창·탭은 따로 불러온다. 화면에 들어오고 몇 초 뒤 조용히 미리 받아 두므로 누를 땐 거의 바로 열린다.
 const LAZY = [];
 const lazyPart = (load) => {
-  LAZY.push(load);
-  const C = lazy(load);
-  return function Part(props) { return <Suspense fallback={null}><C {...props} /></Suspense>; };
+  // React.lazy는 이미 받아 둔 창도 처음 그릴 때 0.3초쯤 비운다(Suspense) → 받아 둔 게 있으면 바로 그린다(2026-12-22)
+  let C = null;
+  const get = () => load().then((m) => { C = m.default; });
+  LAZY.push(get);
+  function Part(props) {
+    const [, redraw] = useState(0);
+    useEffect(() => {
+      if (C) return undefined;
+      let alive = true;
+      get().then(() => { if (alive) redraw((n) => n + 1); }).catch((e) => console.error('창 불러오기 오류:', e));
+      return () => { alive = false; };
+    }, []);
+    return C ? createElement(C, props) : null;
+  }
+  Part.load = get;
+  return Part;
 };
 const prefetchParts = () => LAZY.forEach((load) => load().catch(() => { /* 다음에 열 때 다시 받는다 */ }));
+// 창 → 창: 다음 창을 다 받은 뒤 한 번에 바꾼다(사이에 미니룸이 비치지 않게). 다음 창은 페이드 없이 뜬다
+const swapTo = (Part, swap) => Part.load().then(swap).catch((e) => console.error('창 불러오기 오류:', e));
 const GardenDialog = lazyPart(() => import('./components/GardenDialog'));
 const FarmDialog = lazyPart(() => import('./components/FarmDialog'));
 const KitchenDialog = lazyPart(() => import('./components/KitchenDialog'));
@@ -1599,7 +1614,8 @@ export function VillagePage({ currentUser }) {
   const vis = visitsOf(curData, today);
   // 홈피 스킨(lib/hpSkins.js) — 보고 있는 홈피 주인이 고른 스킨. 무늬는 이 화면 루트에, 색은 html에도 깔아서 포털로 뜨는 창(.cy-pop)도 같은 색
   const hpSeason = useMemo(() => seasonIdOf(), [today]);   // eslint-disable-line react-hooks/exhaustive-deps
-  const hpStyle = useMemo(() => hpVars(villageOf(curData).hp, hpSeason), [curData, hpSeason]);
+  const hpData = curData ?? care.allData?.[who];   // 상대 홈피를 읽는 동안에도 상대 스킨으로(기본 스킨이 번쩍이지 않게)
+  const hpStyle = useMemo(() => hpVars(villageOf(hpData).hp, hpSeason), [hpData, hpSeason]);
   const [mark1, mark2] = marksOf(hpSeason);
   useEffect(() => {
     const el = document.documentElement, keys = Object.keys(hpStyle).filter((k) => k.startsWith('--hpl-') || k.startsWith('--hpd-'));
@@ -1687,7 +1703,7 @@ export function VillagePage({ currentUser }) {
 
   // ── 가족(2026-12-08): 가족 액자 그림 = [방 주인 메인, 상대 메인, 두 집의 태어난 아기들] 털색. 가계도 창은 읽기만 ──
   const [famOpen, setFamOpen] = useState(false);
-  const [gardenOpen, setGardenOpen] = useState(false);
+  const [gardenOpen, setGardenOpen] = useState(false);   // false | true(미니룸 문) | 'swap'(갈림길에서 바로)
   // 방탈출(2026-12-15) — 오락기 게임 목록 1번. 진행은 escape.<테마> 한 필드, 보상은 처음 탈출할 때만(claimEscape)
   const [escOpen, setEscOpen] = useState(false), [escTheme, setEscTheme] = useState(HORROR_ID);
   const escT = ESC_THEMES[escTheme] ?? ESC_THEMES[HORROR_ID];
@@ -2078,17 +2094,17 @@ export function VillagePage({ currentUser }) {
         { id: 'family', label: '🌳 가계도', node: <FamilyTree embed a={{ name: currentUser, data: md }} b={otherData ? { name: otherUser, data: otherData } : null} stages={STAGES} /> },
       ]} />}
       {eggToast && <Box role="status" sx={{ position: 'fixed', left: 0, right: 0, mx: 'auto', width: 'fit-content', maxWidth: 'calc(100% - 32px)', bottom: 'calc(env(safe-area-inset-bottom) + 96px)', px: '16px', py: '10px', borderRadius: '16px', bgcolor: 'rgba(40,30,20,0.9)', color: '#fff', fontFamily: "'Noto Sans KR',sans-serif", fontSize: '0.84rem', fontWeight: 700, zIndex: 1400, textAlign: 'center' }}>{eggToast}</Box>}
-      {gardenOpen && md && <GardenDialog open={gardenOpen} onClose={() => setGardenOpen(false)} db={db} docRef={care.docRef} me={currentUser} otherName={otherUser} myData={md} today={today}
+      {gardenOpen && md && <GardenDialog open={!!gardenOpen} instant={gardenOpen === 'swap'} onClose={() => setGardenOpen(false)} db={db} docRef={care.docRef} me={currentUser} otherName={otherUser} myData={md} today={today}
         hamster={!md.isDead && (md.stage ?? 0) > 0 && !myAway ? walkHamsterOf(md) : null} onPatch={care.patchMe} onCoin={care.showCoinGain}
         loadOther={async () => { const snap = await getDoc(doc(db, 'couple_tamagotchi', COUPLE_ID)); return (snap.exists() ? snap.data() : {})[otherUser] ?? null; }}
-        onOpenShop={() => { setGardenOpen(false); setShopOpen('seed'); }} onPath={() => { setGardenOpen(false); setFarmView('sign'); }} />}
-      {themeOpen && md && <ThemePick open={themeOpen} onClose={() => setThemeOpen(false)} onPick={(id) => { if (!ESC_THEMES[id]) return; setThemeOpen(false); setEscTheme(id); setEscOpen(true); }} cleared={md.escapeClear ?? {}} />}
+        onOpenShop={() => { setGardenOpen(false); setShopOpen('seed'); }} onPath={() => swapTo(FarmDialog, () => { setGardenOpen(false); setFarmView('sign'); })} />}
+      {themeOpen && md && <ThemePick open={themeOpen} onClose={() => setThemeOpen(false)} onPick={(id) => { if (ESC_THEMES[id]) swapTo(ESC_THEMES[id].Dialog, () => { setThemeOpen(false); setEscTheme(id); setEscOpen(true); }); }} cleared={md.escapeClear ?? {}} />}
       {escOpen && md && <escT.Dialog key={escTheme} open={escOpen} onClose={() => setEscOpen(false)} initial={md.escape?.[escT.meta.id]} owner={currentUser}
         hamster={!md.isDead && (md.stage ?? 0) > 0 ? walkHamsterOf(md) : null} onSave={onEscSave} onClear={onEscClear} onDown={escDown} onWake={() => setEscMood({ kind: 'wake', n: Date.now() })} />}
       {kitchenOpen && md && <KitchenDialog open={kitchenOpen} onClose={() => setKitchenOpen(false)} db={db} docRef={care.docRef} me={currentUser} other={otherUser} myData={md} today={today}
         hamster={!md.isDead && (md.stage ?? 0) > 0 && !myAway ? walkHamsterOf(md) : null} onPatch={care.patchMe} onCoin={care.showCoinGain} />}
       {farmView && md && <FarmDialog key={farmView} open={!!farmView} view={farmView} onClose={() => setFarmView(null)} db={db} docRef={care.docRef} me={currentUser} myData={md} today={today}
-        hamster={!md.isDead && (md.stage ?? 0) > 0 && !myAway ? walkHamsterOf(md) : null} onPatch={care.patchMe} onCoin={care.showCoinGain} onFlower={() => { setFarmView(null); setGardenOpen(true); }}
+        hamster={!md.isDead && (md.stage ?? 0) > 0 && !myAway ? walkHamsterOf(md) : null} onPatch={care.patchMe} onCoin={care.showCoinGain} onFlower={() => swapTo(GardenDialog, () => { setFarmView(null); setGardenOpen('swap'); })}
         otherName={otherUser} loadOther={async () => { const snap = await getDoc(doc(db, 'couple_tamagotchi', COUPLE_ID)); return (snap.exists() ? snap.data() : {})[otherUser] ?? null; }} />}
       {famOpen && curData && <FamilyTree open={famOpen} onClose={() => setFamOpen(false)} a={{ name: who, data: curData }} b={famOther ? { name: visiting ? currentUser : otherUser, data: famOther } : null} stages={STAGES} />}
       {arcade && md && <ArcadeDialog open={!!arcade} start={arcade.start} onClose={() => { setArcade(null); if (new URLSearchParams(location.search).get('arcade')) navigate('/village', { replace: true }); }} me={md} meName={currentUser} otherName={otherUser} other={arcOther} today={today} hamster={arcHamster} onRecord={onRecord} onDuelWin={onDuelWin} onEscape={visiting ? null : () => { setArcade(null); setPitTick((n) => n + 1); }} />}

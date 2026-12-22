@@ -101,7 +101,7 @@ const GardenHam = memo(function GardenHam({ hamster, ham, hs, hamDur, hamFlip, h
   );
 });
 
-export default function GardenDialog({ open, onClose, db, docRef, me, otherName, myData, loadOther, today, hamster, onPatch, onCoin, onOpenShop, onPath = null }) {
+export default function GardenDialog({ open, onClose, db, docRef, me, otherName, myData, loadOther, today, hamster, onPatch, onCoin, onOpenShop, onPath = null, instant = false }) {
   const reduce = reduceMotion();
   const [view, setView] = useState('mine');
   const [mine, setMine] = useState(() => gardenOf(myData));
@@ -443,7 +443,7 @@ export default function GardenDialog({ open, onClose, db, docRef, me, otherName,
   const hat = HATS[season] ?? 'straw', fall = FALL[season], decoY = W * 0.27;
 
   return (
-    <Dialog open={open} onClose={() => { if (!busyRef.current) onClose(); }} fullScreen PaperProps={{ className: 'cy-pop', sx: { backgroundImage: 'none' } }}>
+    <Dialog open={open} onClose={() => { if (!busyRef.current) onClose(); }} fullScreen transitionDuration={instant ? 0 : undefined} PaperProps={{ className: 'cy-pop', sx: { backgroundImage: 'none' } }}>
       <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%', pt: 'calc(env(safe-area-inset-top) + 10px)', boxSizing: 'border-box', ...KF, ...BUILD_KF }}>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: '8px', px: '14px', pb: '8px' }}>
           <Typography sx={{ flex: 1, fontFamily: jua, fontSize: '1.2rem', color: 'var(--cy-title)' }}>🌱 햄찌 정원</Typography>

@@ -7,8 +7,9 @@ import DateRangeIcon    from '@mui/icons-material/DateRange';
 import AddTaskIcon      from '@mui/icons-material/AddTask';
 import SwapHorizIcon    from '@mui/icons-material/SwapHoriz';
 import { db } from './firebase';
-import { collection, onSnapshot, doc, setDoc, deleteDoc, query, where, addDoc, serverTimestamp } from 'firebase/firestore';
+import { collection, doc, setDoc, deleteDoc, addDoc, serverTimestamp } from 'firebase/firestore';
 import { getCalendarDays } from './lib/calendarGrid';
+import { COUPLE_ID, wsCache, subscribeWork } from './lib/workSchedules';
 import { UserContext } from './lib/UserContext';
 import { vibrate } from './touchEffects';
 import {
@@ -19,7 +20,6 @@ import { toIso } from './lib/date';
 import { isHoliday as isKrHoliday } from './lib/holidays';
 
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
-const COUPLE_ID = 'jisu_hyunha';
 
 const SCHEDULE_TYPES = [
   { type: 'DAY', label: 'DAY', time: '06~14시', color: '#F59E0B', bg: '#FFFBEB', emoji: '🌅' },
@@ -28,12 +28,6 @@ const SCHEDULE_TYPES = [
 ];
 
 const SCHEDULE_MAP = Object.fromEntries(SCHEDULE_TYPES.map(s => [s.type, s]));
-
-// 근무 스케줄 기억(모듈 수준, 2026-12-03) — 일상↔근무 캘린더를 뒤집을 때마다 이 컴포넌트는 새로 마운트되고,
-// Firestore 메모리 캐시는 구독이 끊기면 문서를 버리므로 예전엔 매번 빈 달력에서 서버 응답을 기다렸다
-// (앱 복귀 직후 연결이 죽어 있으면 몇 초간 "스케줄이 사라진" 것처럼 보였음).
-// map: 지금까지 받은 날짜→근무 종류, confirmed: 서버가 확인해 준 격자 범위 키("from_to") — 확인 전엔 "불러오는 중".
-const wsCache = { map: {}, confirmed: new Set() };
 
 function isSameDay(a, b) {
   return a.getFullYear() === b.getFullYear()
@@ -158,50 +152,8 @@ export default function WorkScheduleCalendar({ onFlip }) {
   const [multiDates,    setMultiDates]    = useState([]);
   const touchX = useRef(null);
 
-  // 보이는 달력(6주 격자) 범위만 구독한다 — 예전엔 coupleId만 걸어 모든 달을 영원히 받아왔다.
-  // 복합 인덱스 workSchedules(coupleId ASC, date ASC)가 필요(firestore.indexes.json). 인덱스가 아직 배포 전이면
-  // failed-precondition이 오는데, 그땐 예전 방식(전체 구독)으로 물러나 화면이 비지 않게 한다.
-  // 받은 결과는 wsCache에 합친다: 서버 확정 스냅샷이면 그 범위를 통째로 교체(삭제 반영), 캐시발(오프라인 등) 스냅샷이면
-  // 변경분만 반영 — 메모리 캐시가 비어 오는 빈 스냅샷이 기억해 둔 데이터를 지우거나 "일정 없음"으로 확정하지 않게.
-  useEffect(() => {
-    const grid = getCalendarDays(viewYear, viewMonth);
-    const from = toIso(grid[0].date), to = toIso(grid[grid.length - 1].date);
-    const key = `${from}_${to}`;
-    const col = collection(db, 'workSchedules');
-    const merge = (snap, lo, hi) => {
-      const next = { ...wsCache.map };
-      if (!snap.metadata.fromCache) {
-        for (const k of Object.keys(next)) if (lo == null || (k >= lo && k <= hi)) delete next[k];
-        snap.docs.forEach(d => { next[d.data().date] = d.data().type; });
-      } else {
-        snap.docChanges().forEach(ch => {
-          const v = ch.doc.data();
-          if (ch.type === 'removed') delete next[v.date]; else next[v.date] = v.type;
-        });
-      }
-      wsCache.map = next;
-      setSchedules(next);
-      if (!snap.metadata.fromCache) { wsCache.confirmed.add(key); setDoneKey(key); }
-    };
-    const apply = (snap) => merge(snap, from, to);
-    // includeMetadataChanges: 오프라인에서 먼저 온 캐시발 스냅샷과 서버 결과가 같으면(예: 둘 다 0건) 기본 설정에선
-    // 서버 확인 스냅샷이 오지 않아 "불러오는 중"이 영원히 남는다 — fromCache true→false 전환도 받게 한다.
-    const META = { includeMetadataChanges: true };
-    let unsub = () => {}, dead = false;
-    unsub = onSnapshot(
-      query(col, where('coupleId', '==', COUPLE_ID), where('date', '>=', from), where('date', '<=', to)),
-      META,
-      apply,
-      (err) => {
-        if (dead) return;
-        if (err?.code === 'failed-precondition') {
-          console.warn('workSchedules 복합 인덱스 미배포 — 전체 구독으로 대체:', err.message);
-          unsub = onSnapshot(query(col, where('coupleId', '==', COUPLE_ID)), META, (snap) => merge(snap, null, null), (e2) => console.error('WorkScheduleCalendar 구독 실패:', e2));
-        } else console.error('WorkScheduleCalendar 구독 실패:', err);
-      },
-    );
-    return () => { dead = true; unsub(); };
-  }, [viewYear, viewMonth]);
+  // 보이는 달력(6주 격자) 범위만 구독(lib/workSchedules.js) — 이번 달은 홈을 열 때 CoupleCalendar가 미리 받아 둔다
+  useEffect(() => subscribeWork(viewYear, viewMonth, (map, key) => { setSchedules(map); if (key) setDoneKey(key); }), [viewYear, viewMonth]);
 
   const navigate = (dir) => {
     setSlideDir(dir);

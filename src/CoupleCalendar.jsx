@@ -27,6 +27,7 @@ import {
 } from "./lib/calendarTokens";
 import { alpha, B } from "./lib/constants";
 import { toIso } from "./lib/date";
+import { subscribeWork } from "./lib/workSchedules";
 
 // 리퀴드 글래스 카드 — CoupleCalendar 앞/뒷면(근무 스케줄) 공용, 화면당 backdrop-filter 패널은 이거 하나뿐.
 // 감싸는 .cal-neon(index.css)이 입체 그림자 + 시즌색 네온 테두리(크리스마스 빨강·초록·금 / 벚꽃 분홍)를 얹는다.
@@ -76,6 +77,9 @@ const CoupleCalendar = ({ currentUser, showFab = false }) => {
     const u4 = onSnapshot(query(collection(db, 'diaries'),      orderBy('createdAt', 'desc'), limit(200)), s => setDiaries(s.docs.map(d => ({ id: d.id, ...d.data() }))), onErr('diaries'));
     return () => { u1(); u3(); u4(); };
   }, []);
+
+  // 근무 스케줄 이번 달은 홈을 열 때부터 받아 둔다 — 전환한 순간 연결이 죽어 있어도 빈 달력이 안 뜨게(2026-12-22)
+  useEffect(() => { const d = new Date(); return subscribeWork(d.getFullYear(), d.getMonth()); }, []);
 
   useEffect(() => {
     if (scheduleOpen && !isMultiSelect && date instanceof Date) {

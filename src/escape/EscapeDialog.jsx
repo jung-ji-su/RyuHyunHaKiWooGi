@@ -252,7 +252,7 @@ export default function EscapeDialog({ open, onClose, theme, initial, owner = '�
   const sceneEl = <Scene run={run} reduce={reduce} look={ham.x} stage={stage} />;   // 방 그림은 memo라 run·위치가 바뀔 때만 다시 그린다
 
   return (
-    <Dialog open={open} onClose={close} fullScreen PaperProps={{ sx: { bgcolor: T.bg, backgroundImage: 'none', color: T.text, overflow: 'hidden' } }}>
+    <Dialog open={open} onClose={close} fullScreen transitionDuration={0} PaperProps={{ sx: { bgcolor: T.bg, backgroundImage: 'none', color: T.text, overflow: 'hidden' } }}>
       <Box sx={{ ...KF, position: 'relative', display: 'flex', flexDirection: 'column', height: '100%', pt: 'env(safe-area-inset-top)', boxSizing: 'border-box', userSelect: 'none', WebkitUserSelect: 'none', fontFamily: font }}>
         {/* 위: 방 · 힌트 · 남은 시간 · 나가기 */}
         <Box sx={{ display: 'flex', alignItems: 'center', gap: '8px', height: 48, px: '10px', flexShrink: 0 }}>
