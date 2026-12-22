@@ -37,18 +37,25 @@ function TicketView() {
               <T x={74} y={211} s={13} c="#6a5434" a="start" o={0.5}>— — —</T>
               <circle cx="244" cy="148" r="22" fill="none" stroke="#c2392f" strokeWidth="2" opacity=".7" />
               <T x={244} y={153} s={11} c="#c2392f" o={0.8}>검표</T>
+              {/* 뒷면 크레파스가 옅게 비치고, 오른쪽 아래 모서리가 들려 있다 */}
+              <path d="M150 200 q24 -26 46 -10 M96 122 q18 16 34 2" stroke="#c2392f" strokeWidth="4" fill="none" strokeLinecap="round" opacity=".13" />
+              <path d="M276 190 V214 q0 10 -10 10 H240z" fill="#120c08" />
+              <path d="M276 190 q-30 2 -36 34 q6 -18 36 -34z" fill="#efe4c8" stroke="#8a6a3a" strokeWidth="1" />
+              <path d="M248 214 q6 -12 18 -18" stroke="#c2392f" strokeWidth="3" fill="none" strokeLinecap="round" />
             </g>
           ) : (
             <g>
-              <T x={110} y={104} s={17} c="#3a6ab8" f={kidFont}>집 가는 길</T>
-              <path d="M44 206 q20 -30 46 -20 q26 10 46 -24 q18 -30 50 -28" stroke="#c2392f" strokeWidth="3.4" fill="none" strokeLinecap="round" strokeDasharray="7 4" />
-              <path d="M60 196 l10 -24 l10 24z M64 184 l6 -14 l6 14z" fill="#2a8a3a" stroke="#14501e" />
-              <T x={70} y={214} s={11} c="#2a6a3a" f={kidFont}>소나무</T>
-              <path d="M128 150 a17 17 0 1 0 8 30 a13 13 0 1 1 -8 -30z" fill="#f2c840" stroke="#8a6a10" strokeWidth="1.4" />
-              <T x={124} y={198} s={11} c="#8a6a10" f={kidFont}>달</T>
-              <T x={188} y={170} s={11} c="#8a2a1a" f={kidFont}>우리 집</T>
-              <path d="M170 132 l18 -16 l18 16z" fill="#c2392f" stroke="#5a1410" /><rect x="174" y="132" width="28" height="22" fill="#f6e6b8" stroke="#5a4a30" /><rect x="184" y="140" width="8" height="14" fill="#f2c840" />
-              <circle cx="98" cy="140" r="6" fill="#f08ab8" /><path d="M98 146 v14 M92 152 h12" stroke="#f08ab8" strokeWidth="2" />
+              <T x={92} y={102} s={17} c="#3a6ab8" f={kidFont}>집 가는 길</T>
+              <path d="M36 206 q6 -14 22 -14 q22 0 30 -22 q8 -22 28 -14 q20 8 34 24 q14 14 28 -8 q4 -8 10 -12" stroke="#c2392f" strokeWidth="3.4" fill="none" strokeLinecap="round" strokeDasharray="7 4" />
+              <path d="M44 184 l12 -30 l12 30z M48 168 l8 -20 l8 20z" fill="#2a8a3a" stroke="#14501e" /><rect x="53" y="184" width="6" height="5" fill="#6a4228" />
+              <T x={58} y={214} s={11} c="#2a6a3a" f={kidFont}>소나무</T>
+              <path d="M106 142 v14 M106 152 q6 -1 7 -6" stroke="#2a8a3a" strokeWidth="2.4" fill="none" />
+              {[0, 72, 144, 216, 288].map((d) => <circle key={d} cx={106 + Math.sin((d * Math.PI) / 180) * 7} cy={134 - Math.cos((d * Math.PI) / 180) * 7} r="5" fill="#f08ab8" stroke="#a03a68" strokeWidth=".8" />)}<circle cx="106" cy="134" r="3.6" fill="#f2c840" />
+              <T x={104} y={178} s={11} c="#a03a68" f={kidFont}>꽃밭</T>
+              <path d="M152 180 a14 14 0 1 0 10 24 a15 15 0 0 1 -10 -24z" fill="#f2c840" stroke="#8a6a10" strokeWidth="1.4" />
+              <T x={168} y={214} s={11} c="#8a6a10" f={kidFont}>달</T>
+              <path d="M170 120 l18 -16 l18 16z" fill="#c2392f" stroke="#5a1410" /><rect x="174" y="120" width="28" height="22" fill="#f6e6b8" stroke="#5a4a30" /><rect x="184" y="128" width="8" height="14" fill="#f2c840" />
+              <T x={188} y={98} s={11} c="#8a2a1a" f={kidFont}>우리 집</T>
             </g>
           )}
         </Hot>

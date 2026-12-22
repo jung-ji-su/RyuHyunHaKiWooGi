@@ -1,7 +1,7 @@
 // 오스테리아 샘킴의 저주 방 그림(2026-12-21) — 장면 viewBox 360×480, 정면 한 점 투시(부리부리랜드 kit·geo를 같이 쓴다).
 // 1방 홀: 주방 쪽 여닫이문(가운데)·셰프 사진 액자·와인 선반·화분·입간판 메뉴·예약대·식탁(자리 넷)·현하가 묶여 있던 의자
 // 2방 주방: 룸으로 가는 문·향신료 선반·싱크대·주문서 꽂이·냉장고·오븐·가스레인지(소스 냄비)·가지 상자
-// 3방 룸: 출구(EXIT)·벽시계·셰프 초상화(뒤에 금고)·피아노·와인 수레·두 접시가 놓인 마지막 식탁
+// 3방 룸: 출구(EXIT)·예약판·셰프 초상화(뒤에 금고)·피아노·와인 수레·두 접시가 놓인 마지막 식탁
 // 상태(flags)에 따라 열린 서랍·트러플 얹은 파스타·돌아가는 오븐 등을 바꿔 그린다. 누를 물건은 data-o로 표시(반짝임·윤곽 없음).
 // 남은 시간 단계(stage 0~3)에 따라 문 유리 너머에 셰프 유령이 점점 또렷해진다. 방을 어둡게 하지 않는다. 피 표현 없음(소스·김만).
 import { memo } from 'react';
@@ -56,7 +56,7 @@ const Steam = ({ x, y, n = 3, reduce }) => (reduce ? null : (
 // ═══════════════ 1방: 홀 ═══════════════
 export const Room1 = memo(function Room1({ run, reduce, stage = 0 }) {
   const exit = fl(run, 'o1.exit'), podium = fl(run, 'o1.podium');
-  const memoGone = run.docs.includes('o1_memo');
+  const memoGone = run.docs.includes('o1_memo'), tied = !fl(run, 'o1.rope') && !memoGone;
   return (
     <Svg>
       <Shell id="o1" wallB="url(#os-damask)" wallL="#1a3226" wallR="#183022" ceil="#0e0a08" fc={['#e8dcc4', '#2a1e1a']} wainscot="#4a2e1c" />
@@ -77,12 +77,6 @@ export const Room1 = memo(function Room1({ run, reduce, stage = 0 }) {
       <g data-o="wine">
         <Cube X0={52} X1={102} Y0={0} Y1={140} D0={0.97} D1={1} c="#3a2214" tex="pk-wood" grime={false}
           face={({ w }) => <g>{[0, 1, 2, 3, 4].map((r) => <g key={r}><rect x="2" y={6 + r * 27} width={w - 4} height="2" fill="#1e120a" />{[0, 1, 2, 3].map((c) => <g key={c}><circle cx={8 + c * 11.5} cy={18 + r * 27} r="4.6" fill={['#3a0e14', '#1e3a1e', '#3a0e14', '#4a3a10'][(r + c) % 4]} stroke="#000" strokeWidth=".6" /><circle cx={7 + c * 11.5} cy={17 + r * 27} r="1.2" fill="#fff" opacity=".35" /></g>)}</g>)}</g>} />
-      </g>
-      {/* 화분(왼쪽 구석) */}
-      <g data-o="plant">
-        <FloorShadow X={-92} D={0.9} rx={14} />
-        <Cube X0={-102} X1={-82} Y0={0} Y1={26} D0={0.88} D1={0.92} c="#b85a3a" grime={false} />
-        {(() => { const [x, y] = pr(-92, 26, 0.9); return <g style={reduce ? undefined : { transformOrigin: `${x}px ${y}px`, animation: 'osBob 4s ease-in-out infinite' }}>{[-28, -12, 6, 22, -40, 34].map((a, i) => <path key={i} d={`M${x} ${y} q${a * 0.4} -30 ${a} -${50 + (i % 3) * 12}`} stroke="#2a6a3a" strokeWidth="3" fill="none" />)}{[-20, 0, 18].map((a) => <ellipse key={a} cx={x + a} cy={y - 50} rx="6" ry="10" fill="#3a8a4a" transform={`rotate(${a} ${x + a} ${y - 50})`} />)}</g>; })()}
       </g>
       {/* 주방 쪽 여닫이문(출구) */}
       <g data-o="door">
@@ -131,6 +125,12 @@ export const Room1 = memo(function Room1({ run, reduce, stage = 0 }) {
         {[[44, 0.64], [88, 0.64], [44, 0.74], [88, 0.74]].map(([X, D], i) => { const [x, y] = pr(X, 70, D); return <g key={i}><ellipse cx={x} cy={y} rx={9 / D * 0.6} ry={3 / D * 0.6} fill="#fff" stroke="#b8b2a4" strokeWidth=".5" /><path d={`M${x - 3} ${y - 1} l3 -4 l3 4z`} fill="#c8ccd4" stroke="#7a808c" strokeWidth=".4" /></g>; })}
         {(() => { const [x, y] = pr(66, 70, 0.7); return <Candle x={x} y={y} h={14} reduce={reduce} />; })()}
       </g>
+      {/* 화분(오른쪽 앞) */}
+      <g data-o="plant">
+        <FloorShadow X={70} D={0.49} rx={14} />
+        <Cube X0={60} X1={80} Y0={0} Y1={26} D0={0.48} D1={0.52} c="#b85a3a" grime={false} />
+        {(() => { const [x, y] = pr(70, 26, 0.5); return <g style={reduce ? undefined : { transformOrigin: `${x}px ${y}px`, animation: 'osBob 4s ease-in-out infinite' }}>{[-20, -10, 6, 16, -26, 24].map((a, i) => <path key={i} d={`M${x} ${y} q${a * 0.4} -30 ${a} -${50 + (i % 3) * 12}`} stroke="#2a6a3a" strokeWidth="3" fill="none" />)}{[-20, 0, 18].map((a) => <ellipse key={a} cx={x + a} cy={y - 50} rx="6" ry="10" fill="#3a8a4a" transform={`rotate(${a} ${x + a} ${y - 50})`} />)}</g>; })()}
+      </g>
       {/* 묶여 있던 의자(가운데 앞) */}
       <g data-o="chair">
         <FloorShadow X={0} D={0.47} rx={30} />
@@ -138,9 +138,10 @@ export const Room1 = memo(function Room1({ run, reduce, stage = 0 }) {
           face={({ w, h }) => <g><rect x="5" y="5" width={w - 10} height={h - 10} rx="3" fill="#8a2a32" /><rect x="5" y="5" width={w - 10} height={h - 10} rx="3" fill="url(#pk-wood)" opacity=".3" /></g>} />
         <Cube X0={-22} X1={22} Y0={32} Y1={40} D0={0.44} D1={0.5} c="#5a3420" topC="#9a3038" tex="pk-wood" />
         {[[-20, 0.445], [17, 0.445], [-20, 0.49], [17, 0.49]].map(([X, D]) => <Cube key={X + '_' + D} X0={X} X1={X + 3} Y0={0} Y1={32} D0={D} D1={D + 0.01} c="#3a2014" grime={false} />)}
-        {/* 풀린 밧줄 */}
-        {(() => { const [x, y] = pr(-10, 40, 0.45), [x2, y2] = pr(24, 70, 0.5), [x3, y3] = pr(-30, 0, 0.45); return <g><path d={`M${x2} ${y2} q12 20 -2 40 q-10 16 6 30`} stroke="#c8a870" strokeWidth="3" fill="none" strokeLinecap="round" /><path d={`M${x - 20} ${y} q-14 30 ${x3 - x + 10} ${y3 - y}`} stroke="#c8a870" strokeWidth="3" fill="none" strokeLinecap="round" /><path d={`M${x2} ${y2} q12 20 -2 40 q-10 16 6 30`} stroke="#8a6a3a" strokeWidth=".8" strokeDasharray="2 2" fill="none" /></g>; })()}
-        {!memoGone && (() => { const [x, y] = pr(6, 40, 0.47); return <rect x={x - 7} y={y - 4} width="13" height="9" fill="#f2ecd4" stroke="#6a5a3a" strokeWidth=".5" transform={`rotate(12 ${x} ${y})`} />; })()}
+        {/* 밧줄(묶여 있음 → 풀림) */}
+        {tied && (() => { const [x0, y0] = pr(-22, 74, 0.5), [x1, y1] = pr(22, 48, 0.5), [x2, y2] = pr(22, 38, 0.44), [x3] = pr(-22, 38, 0.44), W = [`M${x0} ${y0} L${x1} ${y1}`, `M${x1} ${y0} L${x0} ${y1}`, `M${x0} ${(y0 + y1) / 2} H${x1}`, `M${x3} ${y2 + 4} H${x2}`]; return <g>{W.map((p) => <g key={p}><path d={p} stroke="#c8a870" strokeWidth="4" strokeLinecap="round" /><path d={p} stroke="#8a6a3a" strokeWidth=".9" strokeDasharray="2 2" /></g>)}<ellipse cx="180" cy={(y0 + y1) / 2} rx="6" ry="5" fill="#c8a870" stroke="#6a4a20" /></g>; })()}
+        {!tied && (() => { const [x, y] = pr(-10, 40, 0.45), [x2, y2] = pr(24, 70, 0.5), [x3, y3] = pr(-30, 0, 0.45); return <g><path d={`M${x2} ${y2} q12 20 -2 40 q-10 16 6 30`} stroke="#c8a870" strokeWidth="3" fill="none" strokeLinecap="round" /><path d={`M${x - 20} ${y} q-14 30 ${x3 - x + 10} ${y3 - y}`} stroke="#c8a870" strokeWidth="3" fill="none" strokeLinecap="round" /><path d={`M${x2} ${y2} q12 20 -2 40 q-10 16 6 30`} stroke="#8a6a3a" strokeWidth=".8" strokeDasharray="2 2" fill="none" /></g>; })()}
+        {!memoGone && !tied && (() => { const [x, y] = pr(6, 40, 0.47); return <rect x={x - 7} y={y - 4} width="13" height="9" fill="#f2ecd4" stroke="#6a5a3a" strokeWidth=".5" transform={`rotate(12 ${x} ${y})`} />; })()}
       </g>
       <rect width="360" height="480" fill="url(#pk-vig)" pointerEvents="none" />
     </Svg>
@@ -158,7 +159,7 @@ export const Room2 = memo(function Room2({ run, reduce, stage = 0 }) {
       <Lamp x={240} y={-6} len={20} r={70} c="#6a7a78" reduce={reduce} />
       {/* 향신료 선반(안쪽 벽 왼쪽 위) */}
       <g data-o="rack">
-        {(() => { const [x0, y0] = pr(-100, 150, 1), [x1] = pr(-42, 150, 1), w = x1 - x0; return (
+        {(() => { const [x0, y0] = pr(-92, 150, 1), [x1] = pr(-37, 150, 1), w = x1 - x0; return (
           <g>
             {[0, 1].map((r) => <g key={r}><rect x={x0} y={y0 + r * 22} width={w} height="3" fill="#5a3a20" />{['#c2392f', '#d9a62e', '#3a8a3a', '#7a5a3a', '#e8e0c8'].map((c, i) => <g key={i}><rect x={x0 + 3 + i * (w / 5)} y={y0 + r * 22 - 14} width="8" height="14" rx="1.5" fill="#f0f4f2" opacity=".55" stroke="#7a8a88" strokeWidth=".5" /><rect x={x0 + 4 + i * (w / 5)} y={y0 + r * 22 - 9} width="6" height="9" fill={[c, '#5a3a20', '#e8d070', '#3a6a3a', '#c2392f'][(i + r * 2) % 5]} /><rect x={x0 + 3 + i * (w / 5)} y={y0 + r * 22 - 16} width="8" height="3" fill="#2a2a2a" /></g>)}</g>)}
           </g>
@@ -166,9 +167,9 @@ export const Room2 = memo(function Room2({ run, reduce, stage = 0 }) {
       </g>
       {/* 싱크대(안쪽 벽 왼쪽) */}
       <g data-o="sink">
-        <Cube X0={-98} X1={-42} Y0={0} Y1={76} D0={0.9} D1={1} c="#9aa4a4" tex={null}
+        <Cube X0={-92} X1={-36} Y0={0} Y1={76} D0={0.9} D1={1} c="#9aa4a4" tex={null}
           face={({ w, h }) => <g><rect x="3" y="12" width={w / 2 - 5} height={h - 16} fill="#7a8484" stroke="#4a5454" /><rect x={w / 2 + 2} y="12" width={w / 2 - 5} height={h - 16} fill="#7a8484" stroke="#4a5454" /><rect x="0" y="0" width={w} height="8" fill="#c8d0d0" /></g>} />
-        {(() => { const [x, y] = pr(-70, 76, 0.97); return <g><path d={`M${x} ${y} v-16 q0 -6 8 -6 h4 v4`} stroke="#c8d0d0" strokeWidth="3" fill="none" />{[0, 1, 2].map((i) => <ellipse key={i} cx={x - 14 + i * 3} cy={y - 2 - i * 3} rx="11" ry="3" fill="#f2f0ea" stroke="#8a847a" strokeWidth=".5" />)}</g>; })()}
+        {(() => { const [x, y] = pr(-60, 76, 0.97); return <g><path d={`M${x} ${y} v-16 q0 -6 8 -6 h4 v4`} stroke="#c8d0d0" strokeWidth="3" fill="none" />{[0, 1, 2].map((i) => <ellipse key={i} cx={x - 14 + i * 3} cy={y - 2 - i * 3} rx="11" ry="3" fill="#f2f0ea" stroke="#8a847a" strokeWidth=".5" />)}</g>; })()}
       </g>
       {/* 룸으로 가는 문(출구) */}
       <g data-o="door">
@@ -205,24 +206,24 @@ export const Room2 = memo(function Room2({ run, reduce, stage = 0 }) {
       </g>
       {/* 냉장고(왼쪽 벽) */}
       <g data-o="fridge">
-        <FloorShadow X={-88} D={0.78} rx={26} />
-        <Cube X0={-108} X1={-70} Y0={0} Y1={186} D0={0.7} D1={0.88} c="#d8dcdc" tex={null}
+        <FloorShadow X={-91} D={0.78} rx={23} />
+        <Cube X0={-108} X1={-76} Y0={0} Y1={186} D0={0.7} D1={0.88} c="#d8dcdc" tex={null}
           face={({ w, h }) => <g>
             {fridge ? <g><rect x="2" y="2" width={w - 4} height={h - 4} fill="#eef4f6" /><rect x="2" y="2" width={w - 4} height={h - 4} fill="url(#os-cool)" />{[0.3, 0.55, 0.8].map((t) => <rect key={t} x="3" y={h * t} width={w - 6} height="2" fill="#b8c8cc" />)}<ellipse cx={w * 0.3} cy={h * 0.52} rx="6" ry="3" fill="#5a2a4a" /><circle cx={w * 0.7} cy={h * 0.25} r="4" fill="#c2392f" /><rect x={w * 0.2} y={h * 0.68} width="9" height="8" fill="#f2d070" /></g> : <g><rect x="2" y="2" width={w - 4} height={h * 0.32} fill="#e4e8e8" stroke="#9aa0a0" strokeWidth=".8" /><rect x="2" y={h * 0.34} width={w - 4} height={h * 0.64} fill="#e4e8e8" stroke="#9aa0a0" strokeWidth=".8" /><rect x={w - 7} y={h * 0.4} width="3" height={h * 0.2} rx="1.4" fill="#8a9090" /><rect x={w - 7} y={h * 0.1} width="3" height={h * 0.14} rx="1.4" fill="#8a9090" /><circle cx={w * 0.35} cy={h * 0.5} r="5" fill="#3a3e40" stroke="#c9a24a" strokeWidth="1" />{[[0.25, 0.16, '#c2392f'], [0.5, 0.2, '#3a8a3a']].map(([a, b, c]) => <circle key={a} cx={w * a} cy={h * b} r="2.6" fill={c} />)}<rect x={w * 0.2} y={h * 0.62} width="12" height="9" fill="#fbf8ee" transform={`rotate(-8 ${w * 0.2} ${h * 0.62})`} /></g>}
           </g>} />
       </g>
       {/* 오븐(오른쪽 벽) */}
       <g data-o="oven">
-        <Cube X0={70} X1={108} Y0={0} Y1={98} D0={0.8} D1={0.98} c="#3a3e40" tex={null}
+        <Cube X0={70} X1={108} Y0={0} Y1={98} D0={0.72} D1={0.9} c="#3a3e40" tex={null}
           face={({ w, h }) => <g><rect x="3" y="6" width={w - 6} height="8" fill="#1e2224" />{[0.3, 0.6].map((t) => <circle key={t} cx={w * t} cy="10" r="2.6" fill="#c8d0d0" />)}<rect x="4" y="20" width={w - 8} height={h * 0.5} rx="2" fill={oven ? '#ff9a3a' : '#120e0c'} stroke="#8a9090" />{oven && <g><rect x="8" y={20 + h * 0.3} width={w - 16} height={h * 0.14} fill="#5a2a4a" /><rect x="8" y={20 + h * 0.26} width={w - 16} height={h * 0.05} fill="#d83a2a" /></g>}<rect x="4" y="20" width={w - 8} height={h * 0.5} rx="2" fill="url(#pk-glass)" /><rect x="6" y="15" width={w - 12} height="3" rx="1.4" fill="#c8d0d0" /><rect x="4" y={h * 0.78} width={w - 8} height={h * 0.18} fill="#2a2e30" /></g>} />
-        {oven && (() => { const [x, y] = pr(89, 60, 0.8); return <circle cx={x} cy={y} r="40" fill="url(#os-warm)" pointerEvents="none" />; })()}
+        {oven && (() => { const [x, y] = pr(89, 60, 0.72); return <circle cx={x} cy={y} r="40" fill="url(#os-warm)" pointerEvents="none" />; })()}
       </g>
       {/* 가스레인지 + 소스 냄비 + 파스타 팬(오른쪽 앞) */}
       <g data-o="stove">
-        <FloorShadow X={40} D={0.62} rx={40} />
-        <Cube X0={8} X1={70} Y0={0} Y1={78} D0={0.56} D1={0.7} c="#8a9494" tex={null} topC="#2a2e30"
+        <FloorShadow X={22} D={0.56} rx={36} />
+        <Cube X0={-6} X1={50} Y0={0} Y1={78} D0={0.5} D1={0.62} c="#8a9494" tex={null} topC="#2a2e30"
           face={({ w, h }) => <g><rect x="0" y="0" width={w} height="10" fill="#c8d0d0" />{[0.2, 0.4, 0.6, 0.8].map((t) => <circle key={t} cx={w * t} cy="5" r="2.4" fill="#2a2e30" />)}<rect x="4" y="16" width={w - 8} height={h - 22} fill="#6a7474" stroke="#4a5454" /><rect x={w / 2 - 10} y="19" width="20" height="3" rx="1.4" fill="#c8d0d0" /></g>} />
-        {(() => { const [x, y] = pr(24, 78, 0.64), [px, py] = pr(54, 78, 0.62); return (
+        {(() => { const [x, y] = pr(8, 78, 0.57), [px, py] = pr(34, 78, 0.55); return (
           <g>
             <circle cx={x} cy={y + 2} r="9" fill="#3a5aff" opacity=".35" />
             <path d={`M${x - 14} ${y} v-16 h28 v16z`} fill="#9aa0a8" stroke="#4a5054" />
@@ -275,25 +276,23 @@ export const Room3 = memo(function Room3({ run, reduce, stage = 0 }) {
           </g>
         ); })()}
       </g>
-      {/* 벽시계(안쪽 벽 왼쪽) */}
+      {/* 예약판(안쪽 벽 왼쪽) — 시·분·테이블 숫자판, 맞으면 아래 서랍이 열린다 */}
       <g data-o="clock">
-        {(() => { const [cx, cy] = pr(-72, 150, 1); const r = 15, hA = clock ? 225 : 300, mA = clock ? 180 : 60; const hand = (a, l) => `M${cx} ${cy} L${cx + Math.sin((a * Math.PI) / 180) * l} ${cy - Math.cos((a * Math.PI) / 180) * l}`; return (
+        {(() => { const [x, y] = pr(-98, 172, 1); const N = (dx, dy, w, k) => <g key={k}><rect x={x + dx} y={y + dy} width={w} height="14" rx="1.6" fill="#f4ecd4" stroke="#2a1008" strokeWidth=".6" /><path d={`M${x + dx} ${y + dy + 7} h${w}`} stroke="#2a1008" strokeWidth=".6" /><path d={`M${x + dx + 3} ${y + dy + 4} h${w - 6} M${x + dx + 3} ${y + dy + 10} h${w - 6}`} stroke="#2a1008" strokeWidth="1.2" opacity=".5" /></g>; return (
           <g>
-            <rect x={cx - 11} y={cy + 8} width="22" height="44" rx="3" fill="#4a2414" stroke="#2a1008" />
-            <path d={`M${cx} ${cy + 12} L${cx} ${cy + 38}`} stroke="#c9a24a" strokeWidth="1.2" style={reduce ? undefined : { transformOrigin: `${cx}px ${cy + 12}px`, animation: 'osBob 1s ease-in-out infinite' }} />
-            <circle cx={cx} cy={cy + 40} r="4" fill="#c9a24a" />
-            <circle cx={cx} cy={cy} r={r + 3} fill="#c9a24a" stroke="#5a3a10" />
-            <circle cx={cx} cy={cy} r={r} fill="#f4ecd4" />
-            {Array.from({ length: 12 }, (_, i) => { const a = (i * Math.PI) / 6; return <circle key={i} cx={cx + Math.sin(a) * (r - 3)} cy={cy - Math.cos(a) * (r - 3)} r=".8" fill="#2a1a10" />; })}
-            <path d={hand(hA, 8)} stroke="#1a1410" strokeWidth="1.6" strokeLinecap="round" />
-            <path d={hand(mA, 12)} stroke="#1a1410" strokeWidth="1" strokeLinecap="round" />
-            {clock && <rect x={cx - 5} y={cy + 16} width="10" height="8" fill="#0a0604" />}
+            <path d={`M${x + 12} ${y} l12 -7 l12 7`} stroke="#c9a24a" strokeWidth="1.2" fill="none" />
+            <rect x={x + 1.5} y={y + 2} width="48" height="50" fill="#000" opacity=".35" />
+            <rect x={x} y={y} width="48" height="50" rx="2" fill="#4a2414" stroke="#c9a24a" strokeWidth="1.2" />
+            <Txt x={x + 24} y={y + 8.4} s={5.6} c="#e8c878" w={900}>RISERVATO</Txt>
+            {N(6, 11, 15, 'h')}{N(27, 11, 15, 'm')}{N(16.5, 28, 15, 't')}
+            <circle cx={x + 24} cy={y + 16} r="1" fill="#e8c878" /><circle cx={x + 24} cy={y + 20} r="1" fill="#e8c878" />
+            <rect x={x + 12} y={y + 45} width="24" height="9" fill={clock ? '#0a0604' : '#5a2e1a'} stroke="#2a1008" strokeWidth=".8" />{!clock && <circle cx={x + 24} cy={y + 49.5} r="1.4" fill="#c9a24a" />}
           </g>
         ); })()}
       </g>
       {/* 셰프 초상화(안쪽 벽 오른쪽) — 기울이면 금고 */}
       <g data-o="portrait">
-        {(() => { const [x0, y0] = pr(48, 180, 1), [x1, y1] = pr(100, 80, 1), w = x1 - x0, h = y1 - y0; return (
+        {(() => { const [x0, y0] = pr(44, 184, 1), [x1, y1] = pr(102, 78, 1), w = x1 - x0, h = y1 - y0; return (
           <g>
             {lifted && <g><rect x={x0 + 8} y={y0 + 14} width={w - 16} height={h - 28} fill="#3a3e44" stroke="#111" /><circle cx={x0 + w / 2} cy={y0 + h / 2} r="7" fill={safe ? '#1a1a1a' : '#8a9098'} stroke="#2a2a2a" /></g>}
             <g transform={lifted ? `rotate(-14 ${x0} ${y0 + h})` : undefined}>
@@ -314,27 +313,27 @@ export const Room3 = memo(function Room3({ run, reduce, stage = 0 }) {
       </g>
       {/* 와인 수레(오른쪽) */}
       <g data-o="cart">
-        <FloorShadow X={80} D={0.62} rx={30} />
-        <Cube X0={56} X1={104} Y0={56} Y1={62} D0={0.56} D1={0.68} c="#c9a24a" tex={null} topC="#4a1418" />
-        <Cube X0={56} X1={104} Y0={14} Y1={18} D0={0.56} D1={0.68} c="#c9a24a" tex={null} topC="#3a1012" />
-        {[[58, 0.57], [100, 0.57]].map(([X, D]) => <Cube key={X} X0={X} X1={X + 2} Y0={0} Y1={56} D0={D} D1={D + 0.01} c="#c9a24a" grime={false} />)}
-        {GLASSES.map((g, i) => { const [x, y] = pr(62 + i * 12, 62, 0.62); return <g key={i}><path d={`M${x - 3.6} ${y - 18} q0 8 3.6 9 q3.6 -1 3.6 -9z`} fill="#f4f6f8" opacity=".35" stroke="#c8ccd4" strokeWidth=".5" /><path d={`M${x - 3.6 + (4 - g.lv) * 0.3} ${y - 18 + (4 - g.lv) * 1.8} q0 ${4 + g.lv} ${3.6 - (4 - g.lv) * 0.3} ${4 + g.lv * 0.6}`} fill="none" /><path d={`M${x} ${y - 9} v8 M${x - 3} ${y} h6`} stroke="#c8ccd4" strokeWidth=".8" /></g>; })}
-        {(() => { const [x, y] = pr(70, 18, 0.6); return <g><rect x={x - 3} y={y - 22} width="6" height="22" rx="2" fill="#2a0e14" /><rect x={x - 1.4} y={y - 28} width="2.8" height="7" fill="#2a0e14" /><rect x={x + 8} y={y - 22} width="6" height="22" rx="2" fill="#1e3a1e" /></g>; })()}
+        <FloorShadow X={81} D={0.67} rx={26} />
+        <Cube X0={60} X1={102} Y0={56} Y1={62} D0={0.61} D1={0.73} c="#c9a24a" tex={null} topC="#4a1418" />
+        <Cube X0={60} X1={102} Y0={14} Y1={18} D0={0.61} D1={0.73} c="#c9a24a" tex={null} topC="#3a1012" />
+        {[[61, 0.615], [99, 0.615]].map(([X, D]) => <Cube key={X} X0={X} X1={X + 2} Y0={0} Y1={56} D0={D} D1={D + 0.01} c="#c9a24a" grime={false} />)}
+        {GLASSES.map((g, i) => { const [x, y] = pr(66 + i * 10, 62, 0.67); return <g key={i}><path d={`M${x - 3.6} ${y - 18} q0 8 3.6 9 q3.6 -1 3.6 -9z`} fill="#f4f6f8" opacity=".35" stroke="#c8ccd4" strokeWidth=".5" /><path d={`M${x - 3.6 + (4 - g.lv) * 0.3} ${y - 18 + (4 - g.lv) * 1.8} q0 ${4 + g.lv} ${3.6 - (4 - g.lv) * 0.3} ${4 + g.lv * 0.6}`} fill="none" /><path d={`M${x} ${y - 9} v8 M${x - 3} ${y} h6`} stroke="#c8ccd4" strokeWidth=".8" /></g>; })}
+        {(() => { const [x, y] = pr(74, 18, 0.65); return <g><rect x={x - 3} y={y - 22} width="6" height="22" rx="2" fill="#2a0e14" /><rect x={x - 1.4} y={y - 28} width="2.8" height="7" fill="#2a0e14" /><rect x={x + 8} y={y - 22} width="6" height="22" rx="2" fill="#1e3a1e" /></g>; })()}
       </g>
       {/* 마지막 식탁(가운데 앞) — 덮개 씌운 접시 둘 + 촛대 */}
       <g data-o="table">
-        <FloorShadow X={0} D={0.58} rx={70} />
-        <Cube X0={-62} X1={62} Y0={0} Y1={62} D0={0.52} D1={0.66} c="#f2eee4" topC="#fbf9f4" grime={false}
+        <FloorShadow X={0} D={0.53} rx={64} />
+        <Cube X0={-56} X1={56} Y0={0} Y1={62} D0={0.48} D1={0.6} c="#f2eee4" topC="#fbf9f4" grime={false}
           face={({ w, h }) => <g><path d={`M0 0 h${w} v${h * 0.5} ${Array.from({ length: 6 }, () => `q-${w / 24} 5 -${w / 12} 0`).join(' ')} ${Array.from({ length: 6 }, () => `q-${w / 24} 5 -${w / 12} 0`).join(' ')}z`} fill="#e8e2d4" /><rect x="0" y={h * 0.5} width={w} height={h * 0.5} fill="#140a08" opacity=".9" /><path d={`M${w * 0.45} 0 h${w * 0.1} v${h * 0.62} l-${w * 0.05} 6 l-${w * 0.05} -6z`} fill="#a8282e" /></g>} />
-        {(() => { const [x, y] = pr(0, 62, 0.6); return <g><rect x={x - 2} y={y - 20} width="4" height="20" fill="#c9a24a" /><path d={`M${x - 14} ${y - 20} h28`} stroke="#c9a24a" strokeWidth="2" /><Candle x={x - 14} y={y - 20} h={9} reduce={reduce} /><Candle x={x} y={y - 22} h={11} reduce={reduce} /><Candle x={x + 14} y={y - 20} h={9} reduce={reduce} /></g>; })()}
-        {[['pasta', -36], ['melan', 36]].map(([id, X]) => { const [x, y] = pr(X, 62, 0.58); return (
+        {(() => { const [x, y] = pr(0, 62, 0.56); return <g><rect x={x - 2} y={y - 20} width="4" height="20" fill="#c9a24a" /><path d={`M${x - 14} ${y - 20} h28`} stroke="#c9a24a" strokeWidth="2" /><Candle x={x - 14} y={y - 20} h={9} reduce={reduce} /><Candle x={x} y={y - 22} h={11} reduce={reduce} /><Candle x={x + 14} y={y - 20} h={9} reduce={reduce} /></g>; })()}
+        {[['pasta', -33], ['melan', 33]].map(([id, X]) => { const [x, y] = pr(X, 62, 0.53); return (
           <g key={id}>
             <Dish id={id} x={x} y={y} s={0.82} />
             <g style={reduce ? undefined : { animation: 'osBob 3s ease-in-out infinite' }}><path d={`M${x - 22} ${y - 1} q0 -26 22 -26 q22 0 22 26z`} fill="#d8dce2" stroke="#6a707a" strokeWidth=".8" /><path d={`M${x - 14} ${y - 8} q2 -12 14 -14`} stroke="#fff" strokeOpacity=".6" strokeWidth="2" fill="none" /><circle cx={x} cy={y - 27} r="2.4" fill="#9aa0a8" /></g>
           </g>
         ); })}
-        {!billGone && (() => { const [x, y] = pr(-6, 62, 0.53); return <g transform={`rotate(-8 ${x} ${y})`}><rect x={x - 8} y={y - 4} width="16" height="11" fill="#fbf8ee" stroke="#8a847a" strokeWidth=".5" /><rect x={x - 6} y={y - 2} width="12" height="2" fill="#2a2a2a" /><rect x={x - 6} y={y + 3} width="9" height="1" fill="#c2392f" /></g>; })()}
-        {[[-48, 0.53], [48, 0.53]].map(([X, D]) => { const [x, y] = pr(X, 62, D); return <g key={X}><Tool k="F" x={x - 14} y={y} s={0.4} /><Tool k="K" x={x + 14} y={y} s={0.4} /></g>; })}
+        {!billGone && (() => { const [x, y] = pr(-6, 62, 0.49); return <g transform={`rotate(-8 ${x} ${y})`}><rect x={x - 8} y={y - 4} width="16" height="11" fill="#fbf8ee" stroke="#8a847a" strokeWidth=".5" /><rect x={x - 6} y={y - 2} width="12" height="2" fill="#2a2a2a" /><rect x={x - 6} y={y + 3} width="9" height="1" fill="#c2392f" /></g>; })()}
+        {[[-43, 0.49], [43, 0.49]].map(([X, D]) => { const [x, y] = pr(X, 62, D); return <g key={X}><Tool k="F" x={x - 14} y={y} s={0.4} /><Tool k="K" x={x + 14} y={y} s={0.4} /></g>; })}
       </g>
       <rect width="360" height="480" fill="url(#pk-vig)" pointerEvents="none" />
     </Svg>

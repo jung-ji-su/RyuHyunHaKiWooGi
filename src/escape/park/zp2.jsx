@@ -253,21 +253,19 @@ function trace(st) {
 export function P2Door({ api }) {
   const placed = api.flag('p2.placed'), exit = api.flag('p2.exit');
   const [st, setSt] = useState(BEAM.start);
-  const [hit, setHit] = useState(null);
   const [rat, rattle] = useRattle();
-  const last = useRef(null);
+  const busy = useBusy();
   const { pts, out } = trace(st);
   const eyeAt = Object.fromEntries(Object.entries(BEAM.eyes).map(([c, k]) => [k, c]));
   const color = placed ? eyeAt[out] : null;
-  useEffect(() => {
-    if (!placed || exit || last.current === out) return;
-    last.current = out;
-    if (!color) { setHit(null); return; }
-    setHit(color);
-    if (api.check('p2.eye', color)) { won(api); setTimeout(() => api.set('p2.exit'), 900); }
+  // 빛이 닿은 얼굴은 바로 밝아지고, [문 열기]로 판정한다
+  const open = () => {
+    if (exit || !busy(900)) return;
+    if (!color) { rattle(); return; }
+    if (api.check('p2.eye', color)) { won(api); setTimeout(() => api.set('p2.exit'), 700); }
     else { buzz('bad'); sfx('laugh'); api.scare(); }
-  }, [out, placed]);   // eslint-disable-line react-hooks/exhaustive-deps
-  const C = 44, ox = 50, oy = 120;
+  };
+  const C = 44, ox = 40, oy = 120;
   const P = ([x, y]) => [ox + x * C + C / 2, oy + y * C + C / 2];
   const stand = () => { if (placed) return; if (api.useSel('p2_light')) { api.take('p2_light'); api.set('p2.placed'); buzz('good'); } else rattle(); };
   const eyePos = (k) => (k[0] === 'N' ? [ox + Number(k.slice(1)) * C + C / 2, oy - 40] : [ox + BEAM.cols * C + 22, oy + Number(k.slice(1)) * C + C / 2]);
@@ -284,7 +282,7 @@ export function P2Door({ api }) {
           {Array.from({ length: BEAM.cols * BEAM.rows }, (_, i) => { const x = i % BEAM.cols, y = Math.floor(i / BEAM.cols); return <rect key={i} x={ox + x * C} y={oy + y * C} width={C} height={C} fill={(x + y) % 2 ? '#2a2030' : '#d8d2e4'} />; })}
           <rect x={ox} y={oy} width={BEAM.cols * C} height={BEAM.rows * C} fill="url(#zk-grime)" />
           {/* 토끼 얼굴 셋(방 그림의 거울 문 위 얼굴과 같은 색 눈) */}
-          {Object.entries(BEAM.eyes).map(([c, k]) => { const [x, y] = eyePos(k); const lit = hit === c; return (
+          {Object.entries(BEAM.eyes).map(([c, k]) => { const [x, y] = eyePos(k); const lit = color === c; return (
             <g key={c}>
               {lit && <circle cx={x} cy={y + 4} r="30" fill={EYE_FILL[c]} opacity=".35" />}
               <svg x={x - 22} y={y - 26} width="44" height="52" viewBox="10 -2 80 96"><Randy body={false} red={false} /></svg>
@@ -321,6 +319,7 @@ export function P2Door({ api }) {
           <Vig />
         </Z>
       </Shake>
+      <Btn label="거울 문 열기" c="#2a9a5a" w={150} dis={exit} onClick={open}>문 열기</Btn>
     </Col>
   );
 }

@@ -11,7 +11,13 @@ import { buzz } from './fx';
 const WinRing = ({ on, reduce }) => (on ? <Box aria-hidden="true" sx={{ position: 'absolute', inset: '-14px', borderRadius: '22px', pointerEvents: 'none', boxShadow: '0 0 0 2px rgba(125,255,154,.7), 0 0 26px 8px rgba(125,255,154,.35)', animation: reduce ? undefined : 'escWin .7s ease-out both' }} /> : null);
 const BadFlash = ({ n, reduce }) => (n && !reduce ? <Box key={n} aria-hidden="true" sx={{ position: 'absolute', inset: '-14px', borderRadius: '22px', pointerEvents: 'none', animation: 'escBad .5s ease-out both' }} /> : null);
 
-// ── 숫자 자물쇠(바퀴마다 위 반쪽 = +1, 아래 반쪽 = −1, 당기면 판정) ─────────────────────────────
+// 확정 버튼 — 자물쇠·다이얼은 모두 맨 아래 이 버튼으로 판정한다(2026-12-22)
+const TryBtn = ({ label, onClick, off }) => (
+  <Box component="button" type="button" aria-label={label} onClick={onClick} data-esc-try="1"
+    sx={{ minWidth: 128, height: 50, px: '20px', borderRadius: '25px', border: '2px solid #e8dcc6', bgcolor: '#8a1f1a', color: '#fbf4e6', fontFamily: font, fontWeight: 800, fontSize: '1.05rem', cursor: 'pointer', boxShadow: '0 4px 0 rgba(0,0,0,.55), inset 0 2px 0 rgba(255,255,255,.18)', WebkitTapHighlightColor: 'transparent', visibility: off ? 'hidden' : 'visible', '&:active': { transform: 'translateY(2px)', boxShadow: '0 2px 0 rgba(0,0,0,.55)' } }}>열기</Box>
+);
+
+// ── 숫자 자물쇠(바퀴마다 위 반쪽 = +1, 아래 반쪽 = −1, [열기]나 고리로 판정) ─────────────────────────────
 export function DigitLock({ n = 3, onTry, tone = '#9a8f7a', dark = '#2b2620', open = false, init }) {
   const reduce = reduceMotion();
   const [v, setV] = useState(() => init ?? Array(n).fill(0));
@@ -25,16 +31,17 @@ export function DigitLock({ n = 3, onTry, tone = '#9a8f7a', dark = '#2b2620', op
       <WinRing on={won} reduce={reduce} /><BadFlash n={jolt} reduce={reduce} />
       {/* 고리(당기기) */}
       <Box component="button" type="button" aria-label="자물쇠 당기기" onClick={pull}
-        sx={{ width: 34 + n * 30, height: 56, border: `9px solid ${tone}`, borderBottom: 'none', borderRadius: '40px 40px 0 0', bgcolor: 'transparent', cursor: 'pointer', p: 0, position: 'relative', top: open ? -18 : 0, transition: 'top .35s cubic-bezier(.3,1.6,.5,1)', boxShadow: `inset 0 3px 0 ${dark}` }} />
+        sx={{ width: 34 + n * 34, height: 48, border: `9px solid ${tone}`, borderBottom: 'none', borderRadius: '40px 40px 0 0', bgcolor: 'transparent', cursor: 'pointer', p: 0, position: 'relative', top: open ? -18 : 0, transition: 'top .35s cubic-bezier(.3,1.6,.5,1)', boxShadow: `inset 0 3px 0 ${dark}` }} />
       <Box sx={{ mt: '-12px', display: 'flex', gap: '6px', p: '12px 14px', borderRadius: '14px', background: `linear-gradient(180deg, ${tone}, ${dark})`, boxShadow: '0 6px 0 rgba(0,0,0,.45), inset 0 2px 0 rgba(255,255,255,.18)', animation: jolt && !reduce ? `escShake .45s ease-in-out` : undefined }} key={jolt}>
         {v.map((d, i) => (
-          <Box key={i} sx={{ position: 'relative', width: 40, height: 64, borderRadius: '8px', overflow: 'hidden', bgcolor: '#e9e2d0', boxShadow: 'inset 0 10px 10px -6px rgba(0,0,0,.6), inset 0 -10px 10px -6px rgba(0,0,0,.6)' }}>
+          <Box key={i} sx={{ position: 'relative', width: 44, height: 84, borderRadius: '8px', overflow: 'hidden', bgcolor: '#e9e2d0', boxShadow: 'inset 0 10px 10px -6px rgba(0,0,0,.6), inset 0 -10px 10px -6px rgba(0,0,0,.6)' }}>
             <Box key={dirs[i]} sx={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: "'Jua',sans-serif", fontSize: '1.9rem', color: won ? '#1d6b33' : '#1b1712', animation: reduce ? undefined : `${dirs[i] % 2 ? 'escRoll' : 'escRollDn'} .18s ease-out` }}>{d}</Box>
             <Box component="button" type="button" aria-label={`${i + 1}번째 숫자 올리기`} onClick={() => turn(i, 1)} sx={{ position: 'absolute', left: 0, right: 0, top: 0, height: '50%', border: 'none', bgcolor: 'transparent', cursor: 'pointer' }} />
             <Box component="button" type="button" aria-label={`${i + 1}번째 숫자 내리기`} onClick={() => turn(i, -1)} sx={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: '50%', border: 'none', bgcolor: 'transparent', cursor: 'pointer' }} />
           </Box>
         ))}
       </Box>
+      <Box sx={{ mt: '6px' }}><TryBtn label="자물쇠 열기" onClick={pull} off={open} /></Box>
     </Box>
   );
 }
@@ -75,10 +82,10 @@ export function DirLock({ len = 5, onTry, open = false }) {
   );
 }
 
-// ── 기호 다이얼(누르면 다음 기호, 손잡이를 당기면 판정) ─────────────────────────────
-export function SymbolDials({ symbols, n = 4, onTry, render, open = false, handleLabel = '고리 당기기', ring = '#6b4f2a' }) {
+// ── 기호 다이얼(누르면 다음 기호, [열기]로 판정). init = 처음 놓인 기호 번호들 ─────────────────────────────
+export function SymbolDials({ symbols, n = 4, onTry, render, open = false, handleLabel = '고리 당기기', ring = '#6b4f2a', init }) {
   const reduce = reduceMotion();
-  const [v, setV] = useState(() => Array(n).fill(0)), [spin, setSpin] = useState(() => Array(n).fill(0)), [jolt, setJolt] = useState(0), [won, setWon] = useState(false);
+  const [v, setV] = useState(() => init ?? Array(n).fill(0)), [spin, setSpin] = useState(() => Array(n).fill(0)), [jolt, setJolt] = useState(0), [won, setWon] = useState(false);
   open = open || won;
   const turn = (i) => { if (open) return; buzz('tap', 'tick'); setV((a) => a.map((x, j) => (j === i ? (x + 1) % symbols.length : x))); setSpin((a) => a.map((x, j) => (j === i ? x + 1 : x))); };
   const pull = () => { if (open) return; if (onTry(v.map((i) => symbols[i]).join(','))) { setWon(true); buzz('good'); } else { setJolt((j) => j + 1); buzz('bad'); } };
@@ -93,8 +100,7 @@ export function SymbolDials({ symbols, n = 4, onTry, render, open = false, handl
           </Box>
         ))}
       </Box>
-      <Box component="button" type="button" aria-label={handleLabel} onClick={pull}
-        sx={{ width: 64, height: 64, borderRadius: '50%', border: `8px solid ${ring}`, bgcolor: 'transparent', cursor: 'pointer', boxShadow: '0 4px 0 rgba(0,0,0,.6), inset 0 0 6px rgba(0,0,0,.8)' }} />
+      <TryBtn label={handleLabel} onClick={pull} off={open} />
     </Box>
   );
 }

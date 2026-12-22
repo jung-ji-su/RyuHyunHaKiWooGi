@@ -13,17 +13,19 @@ import { Z, Hot, Col, Shake, T, Btn, Item, Dish } from './zbits';
 import { useRattle, useSeen, useBusy, won } from './zhooks';
 import { buzz, sfx } from '../fx';
 
+const LBL = { color: '#e9d8a8', fontWeight: 700, fontSize: '0.95rem' };
+
 const R1 = ({ fy = 300 }) => <Bg fy={fy} wall={{ kind: 'stripe', c: ['#5a3824', '#6a4630'], wains: '#2c4a3a' }} floor={{ kind: 'plank' }} />;
 const R2 = ({ fy = 300 }) => <Bg fy={fy} wall={{ kind: 'stripe', c: ['#4a1e26', '#56252e'], wains: '#3a2a1c' }} floor={{ kind: 'checker', fc: ['#e8dcc4', '#3a2420'] }} />;
 const R3 = ({ fy = 300 }) => <Bg fy={fy} wall={{ kind: 'brick', c: ['#1e2822', '#2a3630'] }} floor={{ kind: 'concrete' }} />;
 const Snow = ({ x, y, w, h, n = 22, reduce }) => (
-  <g pointerEvents="none">
+  <svg x={x} y={y} width={w} height={h} viewBox={`${x} ${y} ${w} ${h}`} pointerEvents="none">
     {Array.from({ length: n }, (_, i) => (
       <circle key={i} cx={x + ((i * 37) % w)} cy={y + ((i * 53) % h)} r={i % 3 ? 1.4 : 2.4} fill="#fff" opacity=".85">
         {!reduce && <animateTransform attributeName="transform" type="translate" values={`40 -30; -40 40`} dur={`${1.3 + (i % 4) * 0.35}s`} begin={`${(i % 6) * 0.2}s`} repeatCount="indefinite" />}
       </circle>
     ))}
-  </g>
+  </svg>
 );
 
 // ═══════════════ 1방 ═══════════════
@@ -81,7 +83,7 @@ export function T1Timetable({ api }) {
   );
 }
 
-// 회중시계: 시침·분침을 돌리고 용두를 누른다. 맞으면 뒤판이 열리고 작은 열쇠
+// 회중시계: 시침·분침을 앞뒤로 돌리고 용두를 누른다(그림의 용두나 아래 단추). 맞으면 뒤판이 열리고 작은 열쇠
 export function T1Watch({ api }) {
   const open = api.flag('t1.watch');
   const [h, setH] = useState(3), [m, setM] = useState(1);
@@ -96,7 +98,7 @@ export function T1Watch({ api }) {
   return (
     <Col>
       <Shake n={rat}>
-        <Z>
+        <Z h="46vh">
           <R1 fy={360} />
           <path d="M150 0 V60" stroke="#c9a24a" strokeWidth="3" strokeDasharray="6 3" />
           {/* 용두 */}
@@ -122,6 +124,7 @@ export function T1Watch({ api }) {
               <circle cx="150" cy="200" r="100" fill="#f4ecd4" stroke="#8a6a20" strokeWidth="2" />
               {Array.from({ length: 12 }, (_, i) => { const a = (i * Math.PI) / 6, x = 150 + Math.sin(a) * 82, y = 200 - Math.cos(a) * 82; return <T key={i} x={x} y={y + 6} s={17} c="#2a1a10" f="'Noto Serif KR',serif">{i === 0 ? 12 : i}</T>; })}
               {Array.from({ length: 60 }, (_, i) => { const a = (i * Math.PI) / 30; return <path key={i} d={`M${150 + Math.sin(a) * 94} ${200 - Math.cos(a) * 94} L${150 + Math.sin(a) * (i % 5 ? 90 : 86)} ${200 - Math.cos(a) * (i % 5 ? 90 : 86)}`} stroke="#2a1a10" strokeWidth={i % 5 ? 0.8 : 1.6} />; })}
+              <T x={150} y={238} s={10.5} c="#6a4a10" f="'Noto Serif KR',serif">우리가 기차에 오른 시각</T>
               {hand(ha, 50, 6, '#1a1410')}
               {hand(ma, 76, 3.4, '#1a1410')}
               <circle cx="150" cy="200" r="6" fill="#c9a24a" stroke="#1a1410" />
@@ -132,10 +135,18 @@ export function T1Watch({ api }) {
         </Z>
       </Shake>
       {!open && (
-        <div style={{ display: 'flex', gap: 12 }}>
-          <Btn label="시침 돌리기" onClick={() => { buzz('tap', 'tick'); setH((v) => (v % 12) + 1); }}>시침 ↻</Btn>
-          <Btn label="분침 돌리기" onClick={() => { buzz('tap', 'tick'); setM((v) => (v + 1) % 12); }}>분침 ↻</Btn>
-        </div>
+        <>
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+            <Btn label="시침 뒤로" onClick={() => { buzz('tap', 'tick'); setH((v) => ((v + 10) % 12) + 1); }}>↺</Btn>
+            <span style={LBL}>시침</span>
+            <Btn label="시침 앞으로" onClick={() => { buzz('tap', 'tick'); setH((v) => (v % 12) + 1); }}>↻</Btn>
+            <span style={{ width: 10 }} />
+            <Btn label="분침 뒤로" onClick={() => { buzz('tap', 'tick'); setM((v) => (v + 11) % 12); }}>↺</Btn>
+            <span style={LBL}>분침</span>
+            <Btn label="분침 앞으로" onClick={() => { buzz('tap', 'tick'); setM((v) => (v + 1) % 12); }}>↻</Btn>
+          </div>
+          <Btn label="용두 누르기" onClick={press} c="#8a2a1a" w={150}>용두 누르기</Btn>
+        </>
       )}
     </Col>
   );
@@ -203,7 +214,7 @@ export function T1Lamp({ api }) {
   );
 }
 
-// 서리 낀 창: 불을 켜야 서리 위 손가락 그림(기차 네 칸의 창 불빛)이 보인다
+// 서리 낀 창: 불 켜기 전엔 손가락 자국만 희미하게. 불을 켜야 서리 위 손가락 그림(기차 네 칸의 창 불빛)이 보인다
 export function T1Window({ api }) {
   const lit = api.flag('t1.lamp');
   const [n, setN] = useState(0);
@@ -222,6 +233,7 @@ export function T1Window({ api }) {
           <Snow x={36} y={36} w={228} h={278} reduce={api.reduce} />
           {!lit && n >= 3 && <svg x="150" y="80" width="80" height="160" viewBox="0 0 100 200" opacity=".55"><Conductor red reduce={api.reduce} /></svg>}
           <rect x="36" y="36" width="228" height="278" rx="12" fill="#e6eef6" opacity={lit ? 0.5 : 0.35} />
+          {!lit && <g stroke="#fff" strokeWidth="4" fill="none" strokeLinecap="round" opacity=".22"><path d="M52 196 h196 M60 150 v30 M102 142 h30 M156 186 h34 M246 146 v36 M64 122 q4 -14 -6 -22" /><circle cx="106" cy="206" r="7" /><circle cx="230" cy="206" r="7" /></g>}
           {lit && (
             <g stroke="#fff" strokeWidth="4" fill="none" strokeLinecap="round" opacity=".95">
               <path d="M52 196 h196" />
@@ -266,7 +278,7 @@ export function T1Cup({ api }) {
   );
 }
 
-// 미닫이문: 빗장 레버 넷(위로 올리면 위 등 켜짐) + 손잡이 당기기
+// 미닫이문: 빗장 레버 넷(위로 올리면 위 등 켜짐) + 손잡이 당기기(그림의 손잡이나 아래 단추)
 export function T1Door({ api }) {
   const exit = api.flag('t1.exit');
   const [lv, setLv] = useState([0, 0, 0, 0]);
@@ -303,6 +315,7 @@ export function T1Door({ api }) {
           <Vig />
         </Z>
       </Shake>
+      <Btn label="문 열기" onClick={pull} c="#8a2a1a" w={150} dis={exit}>문 열기</Btn>
     </Col>
   );
 }
@@ -362,17 +375,16 @@ export function T2Table({ api }) {
   );
 }
 
-// 배식 승강기: 색 단추 넷을 순서대로 → 쟁반이 올라오고 은 열쇠
+// 배식 승강기: 색 단추 넷을 순서대로 누르고 [올리기] → 쟁반이 올라오고 은 열쇠
 export function T2Lift({ api }) {
   const open = api.flag('t2.lift');
   const [seq, setSeq] = useState([]);
   const [rat, rattle] = useRattle();
-  const press = (c) => {
-    if (open) return;
-    buzz('tap', 'tick');
-    const s = [...seq, c];
-    if (s.length < 4) { setSeq(s); return; }
-    if (api.check('t2.lift', s.join(','))) { setSeq(s); api.set('t2.lift'); won(api); sfx('chime'); } else { setSeq([]); setTimeout(rattle, 150); }
+  const busy = useBusy();
+  const press = (c) => { if (open || seq.length >= 4) return; buzz('tap', 'tick'); setSeq([...seq, c]); };
+  const pull = () => {
+    if (open || !busy(400)) return;
+    if (api.check('t2.lift', seq.join(','))) { api.set('t2.lift'); won(api); sfx('chime'); } else { setSeq([]); rattle(); }
   };
   return (
     <Col>
@@ -390,19 +402,25 @@ export function T2Lift({ api }) {
           </Box3>
           <Box3 x={216} y={70} w={60} h={180} d={8} c="#5a3420" tex="wood">
             <rect x="228" y="80" width="36" height="16" rx="2" fill="#0c1a10" />
-            {[0, 1, 2, 3].map((i) => <circle key={i} cx={234 + i * 8} cy="88" r="2.6" fill={i < seq.length ? (open ? '#7dff9a' : '#ffd36a') : '#1a2a1e'} />)}
+            {[0, 1, 2, 3].map((i) => <circle key={i} cx={234 + i * 8} cy="88" r="2.8" fill={open ? '#7dff9a' : i < seq.length ? CLOCHE.find((k) => k.c === seq[i]).fill : '#1a2a1e'} />)}
             {CLOCHE.map((k, i) => (
               <Hot key={k.c} label={`${i + 1}번 단추`} onClick={() => press(k.c)}>
-                <circle cx="246" cy={124 + i * 34} r="16" fill="#000" fillOpacity="0" />
-                <circle cx="246" cy={126 + i * 34} r="12" fill="#2a1a10" />
-                <circle cx="246" cy={124 + i * 34} r="11" fill={k.fill} stroke="#1a0e0a" />
-                <ellipse cx="243" cy={120 + i * 34} rx="4" ry="2.4" fill="#fff" opacity=".45" />
+                <rect x="218" y={104 + i * 36} width="56" height="36" fill="#000" fillOpacity="0" />
+                <circle cx="246" cy={124 + i * 36} r="14" fill="#2a1a10" />
+                <circle cx="246" cy={122 + i * 36} r="13" fill={k.fill} stroke="#1a0e0a" />
+                <ellipse cx="243" cy={117 + i * 36} rx="4" ry="2.4" fill="#fff" opacity=".45" />
               </Hot>
             ))}
           </Box3>
           <Vig />
         </Z>
       </Shake>
+      {!open && (
+        <div style={{ display: 'flex', gap: 12 }}>
+          <Btn label="누른 단추 지우기" onClick={() => { buzz('tap', 'tick'); setSeq([]); }} dis={!seq.length}>지우기</Btn>
+          <Btn label="승강기 올리기" onClick={pull} c="#8a2a1a" w={130}>올리기</Btn>
+        </div>
+      )}
     </Col>
   );
 }
@@ -562,31 +580,33 @@ export function T3Log({ api }) {
   );
 }
 
-// 압력계 셋 + 밸브 셋: 밸브 하나가 바늘 두 개를 움직인다. 셋 다 초록 칸이면 끝
+// 압력계 셋 + 밸브 셋: 밸브 하나가 바늘 두 개를 움직인다(눈금 다섯이 한 바퀴라 바늘은 늘 앞으로 돈다). 셋 다 초록 칸이면 끝.
+// 돌린 상태는 바로 저장 — 닫았다 열어도 그대로
 export function T3Gauges({ api }) {
   const ok = api.flag('t3.valve');
   const [g, setG] = useState(() => (api.val('t3.gs') ? String(api.val('t3.gs')).split(',').map(Number) : GAUGE0));
   const [spin, setSpin] = useState([0, 0, 0]);
+  const [rot, setRot] = useState(g);   // 바늘이 지금까지 돈 칸(계속 늘어난다 — 뒤로 안 튄다)
   const turn = (i) => {
     if (ok) return;
     buzz('tap', 'tick');
     setSpin((a) => a.map((v, j) => (j === i ? v + 1 : v)));
     const n = g.map((v, j) => (VALVES[i].includes(j) ? (v + 1) % 5 : v));
-    setG(n);
-    if (api.check('t3.valve', n.join(','))) { api.set('t3.gs', n.join(',')); api.set('t3.valve'); setTimeout(() => { sfx('hum'); won(api); }, 200); }
+    setG(n); setRot((a) => a.map((v, j) => (VALVES[i].includes(j) ? v + 1 : v)));
+    api.set('t3.gs', n.join(','));
+    if (api.check('t3.valve', n.join(','))) { api.set('t3.valve'); setTimeout(() => { sfx('hum'); won(api); }, 200); }
   };
-  const show = g;
   return (
     <Col>
       <Z>
         <R3 fy={380} />
         <Box3 x={14} y={30} w={272} h={320} d={14} c="#2e3430" tex="brush">
-          {[0, 1, 2].map((k) => { const x = 60 + k * 90, y = 110, a = -60 + show[k] * 30; return (
+          {[0, 1, 2].map((k) => { const x = 60 + k * 90, y = 110, a = (rot[k] - 2) * 72; return (
             <g key={k}>
               <circle cx={x} cy={y} r="40" fill="#c9a24a" stroke="#5a3a10" strokeWidth="2" />
               <circle cx={x} cy={y} r="33" fill="#f2ecdc" />
-              {[0, 1, 2, 3, 4].map((t) => { const b = ((-60 + t * 30) * Math.PI) / 180; return <path key={t} d={`M${x + Math.sin(b) * 22} ${y - Math.cos(b) * 22} L${x + Math.sin(b) * 30} ${y - Math.cos(b) * 30}`} stroke={t === 2 ? '#2aa050' : t === 0 || t === 4 ? '#c2392f' : '#2a2a2a'} strokeWidth={t === 2 ? 6 : 2.4} />; })}
-              <path d={`M${x} ${y} L${x + Math.sin((a * Math.PI) / 180) * 26} ${y - Math.cos((a * Math.PI) / 180) * 26}`} stroke="#c2392f" strokeWidth="3" strokeLinecap="round" style={{ transition: 'd .25s' }} />
+              {[0, 1, 2, 3, 4].map((t) => { const b = ((t - 2) * 72 * Math.PI) / 180; return <path key={t} d={`M${x + Math.sin(b) * 22} ${y - Math.cos(b) * 22} L${x + Math.sin(b) * 30} ${y - Math.cos(b) * 30}`} stroke={t === 2 ? '#2aa050' : '#2a2a2a'} strokeWidth={t === 2 ? 6 : 2.4} />; })}
+              <path d={`M${x} ${y + 7} V${y - 26}`} stroke="#c2392f" strokeWidth="3" strokeLinecap="round" style={{ transform: `rotate(${a}deg)`, transformOrigin: `${x}px ${y}px`, transition: api.reduce ? undefined : 'transform .25s' }} />
               <circle cx={x} cy={y} r="4" fill="#1a1410" />
               <path d={`M${x} ${y + 40} V200`} stroke="#5a625c" strokeWidth="8" />
             </g>
@@ -672,26 +692,30 @@ export function T3Coal({ api }) {
   );
 }
 
-// 노선도: 갈림길 손잡이 셋(왼쪽/오른쪽) → 전환 손잡이를 당기면 판정
+// 노선도: 갈림길 손잡이 넷(왼쪽/오른쪽) → [전환]으로 판정. 갈라진 길은 다시 만나서, 지도 모양만으로는 어느 쪽인지 알 수 없다
 const MAPICON = {
   pine: (x, y) => <path d={`M${x} ${y - 14} l10 14 h-6 l8 12 h-24 l8 -12 h-6z`} fill="#2a6a3a" stroke="#123" />,
   star: (x, y) => <path d={`M${x} ${y - 12} l3.6 7.6 l8.4 .8 l-6.4 5.6 l2 8.2 l-7.6 -4.4 l-7.6 4.4 l2 -8.2 l-6.4 -5.6 l8.4 -.8z`} fill="#e8c040" stroke="#6a5010" />,
   snow: (x, y) => <g><circle cx={x} cy={y + 4} r="8" fill="#fff" stroke="#8aa" /><circle cx={x} cy={y - 8} r="5.6" fill="#fff" stroke="#8aa" /></g>,
-  moon: (x, y) => <path d={`M${x + 3} ${y - 11} a11 11 0 1 0 0 22 a8.4 8.4 0 1 1 0 -22z`} fill="#e0a820" stroke="#6a5010" />,
+  moon: (x, y) => <path d={`M${x + 3} ${y - 11} a11 11 0 1 0 8 18 a12 12 0 0 1 -8 -18z`} fill="#e0a820" stroke="#6a5010" />,
   home: (x, y) => <g><path d={`M${x - 12} ${y} l12 -12 l12 12z`} fill="#c2392f" stroke="#5a1410" /><rect x={x - 9} y={y} width="18" height="12" fill="#e8d8b0" stroke="#5a4a30" /><rect x={x - 3} y={y + 4} width="6" height="8" fill="#ffd36a" /></g>,
+  flower: (x, y) => <g><path d={`M${x} ${y} v13 M${x} ${y + 9} q6 -1 7 -6`} stroke="#2a8a3a" strokeWidth="2.4" fill="none" />{[0, 72, 144, 216, 288].map((d) => <circle key={d} cx={x + Math.sin((d * Math.PI) / 180) * 5.4} cy={y - 4 - Math.cos((d * Math.PI) / 180) * 5.4} r="4" fill="#f08ab8" stroke="#a03a68" strokeWidth=".8" />)}<circle cx={x} cy={y - 4} r="3" fill="#f2c840" /></g>,
+  sun: (x, y) => <g>{[0, 45, 90, 135].map((d) => <path key={d} d={`M${x - 13} ${y} H${x + 13}`} stroke="#e07a20" strokeWidth="2.6" transform={`rotate(${d} ${x} ${y})`} />)}<circle cx={x} cy={y} r="7.6" fill="#f29a30" stroke="#8a4210" /></g>,
   galaxy: (x, y) => <g><circle cx={x} cy={y} r="11" fill="#2a2458" /><path d={`M${x - 10} ${y + 2} q10 -10 20 -2 q-10 8 -20 2z`} fill="#b8a8f0" opacity=".7" /><circle cx={x} cy={y} r="2" fill="#fff" /></g>,
 };
 export function T3Map({ api }) {
   const done = api.flag('t3.route');
-  const [lv, setLv] = useState(() => (api.val('t3.rs') ? String(api.val('t3.rs')).split(',') : ['L', 'L', 'L']));
+  const [lv, setLv] = useState(() => { const a = String(api.val('t3.rs') ?? '').split(','); return a.length === ROUTE.length ? a : ROUTE.map(() => 'L'); });
   const [rat, rattle] = useRattle();
   const busy = useBusy();
   const flip = (i) => { if (done) return; buzz('tap', 'tick'); setLv((a) => a.map((v, j) => (j === i ? (v === 'L' ? 'R' : 'L') : v))); };
   const pull = () => { if (done || !busy(500)) return; if (api.check('t3.route', lv.join(','))) { api.set('t3.rs', lv.join(',')); api.set('t3.route'); won(api); } else rattle(); };
-  // 갈림길 위치(지도 위) — 0: 출발 뒤, 1: 0의 왼쪽 길 위, 2: 1의 오른쪽 길 위
-  const J = [[150, 250], [100, 190], [130, 130]];
-  const on = done;
-  const seg = (a, b, k) => <path key={k} d={`M${a[0]} ${a[1]} L${b[0]} ${b[1]}`} stroke={on ? '#c2392f' : '#2a2a2a'} strokeWidth="5" strokeLinecap="round" />;
+  // 갈림길 i의 높이(아래에서 위로). 왼쪽 길은 x 92, 오른쪽 길은 x 208로 벌어졌다가 다음 갈림길에서 만난다. 마지막만 끝에서 갈린 채 끝난다
+  const JY = [252, 194, 136, 78], last = ROUTE.length - 1;
+  const seg = (i, side) => {
+    const x = side === 'L' ? 92 : 208, y = JY[i], on = lv[i] === side;
+    return <path key={`${i}${side}`} d={i === last ? `M150 ${y} L${x} ${y - 28}` : `M150 ${y} L${x} ${y - 22} V${y - 36} L150 ${y - 58}`} fill="none" stroke={on ? (done ? '#c2392f' : '#2a2a2a') : '#a09478'} strokeWidth={on ? 8 : 3.4} strokeLinecap="round" strokeLinejoin="round" />;
+  };
   return (
     <Col>
       <Shake n={rat}>
@@ -700,28 +724,21 @@ export function T3Map({ api }) {
           <Box3 x={20} y={10} w={260} h={280} d={10} c="#c9a24a" tex="brush" wear={false}>
             <rect x="30" y="20" width="240" height="260" fill="#e8dcbc" />
             <rect x="30" y="20" width="240" height="260" fill="url(#zk-paper)" />
-            {seg([150, 286], J[0], 'a')}
-            {seg(J[0], J[1], 'b')}{seg(J[0], [210, 190], 'c')}
-            {seg(J[1], [60, 130], 'd')}{seg(J[1], J[2], 'e')}
-            {seg(J[2], [100, 64], 'f')}{seg(J[2], [170, 64], 'g')}
-            {MAPICON[ROUTE[0].R](222, 176)}
-            {MAPICON[ROUTE[0].L](86, 206)}
-            {MAPICON[ROUTE[1].L](52, 116)}
-            {MAPICON[ROUTE[1].R](144, 146)}
-            {MAPICON[ROUTE[2].L](96, 50)}
-            {MAPICON[ROUTE[2].R](178, 50)}
-            {J.map(([x, y], i) => <g key={i}><circle cx={x} cy={y} r="9" fill="#2a2a2a" /><text x={x} y={y + 4} fontSize="11" textAnchor="middle" fill="#fff" fontWeight="700">{i + 1}</text></g>)}
-            <rect x="136" y="270" width="28" height="12" fill="#2c4a7a" />
+            {ROUTE.map((r, i) => [seg(i, lv[i] === 'L' ? 'R' : 'L'), seg(i, lv[i])])}
+            <path d="M150 270 V252" stroke={done ? '#c2392f' : '#2a2a2a'} strokeWidth="8" strokeLinecap="round" />
+            {ROUTE.map((r, i) => <g key={i}>{MAPICON[r.L](i === last ? 76 : 62, JY[i] - (i === last ? 34 : 29))}{MAPICON[r.R](i === last ? 224 : 238, JY[i] - (i === last ? 34 : 29))}</g>)}
+            {JY.map((y, i) => <g key={i}><circle cx="150" cy={y} r="11" fill="#2a2a2a" /><text x="150" y={y + 4.6} fontSize="13" textAnchor="middle" fill="#fff" fontWeight="700">{i + 1}</text></g>)}
+            <rect x="136" y="266" width="28" height="12" fill="#2c4a7a" />
           </Box3>
           <Vig />
         </Z>
       </Shake>
-      <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+      <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
         {lv.map((v, i) => (
-          <Btn key={i} label={`${i + 1}번 갈림길 ${v === 'L' ? '왼쪽' : '오른쪽'}`} onClick={() => flip(i)} w={68}>{i + 1} {v === 'L' ? '◀' : '▶'}</Btn>
+          <Btn key={i} label={`${i + 1}번 갈림길 ${v === 'L' ? '왼쪽' : '오른쪽'}`} onClick={() => flip(i)} w={74} dis={done}>{i + 1} {v === 'L' ? '◀' : '▶'}</Btn>
         ))}
-        <Btn label="전환 손잡이" onClick={pull} c="#8a2a1a" dis={done}>⤵</Btn>
       </div>
+      <Btn label="선로 전환" onClick={pull} c="#8a2a1a" w={150} dis={done}>전환</Btn>
     </Col>
   );
 }
@@ -746,7 +763,16 @@ export function T3Brake({ api }) {
           <Box3 x={80} y={220} w={140} h={130} d={30} c="#3a4440" tex="brush">
             <rect x="94" y="236" width="112" height="30" rx="4" fill="#c2392f" />
             <T x={150} y={258} s={18} c="#fff" w={900}>BRAKE</T>
-            {[0, 1, 2].map((i) => <circle key={i} cx={110 + i * 40} cy="300" r="10" fill={[api.flag('t3.valve'), api.flag('t3.route'), has][i] ? '#3ac860' : '#3a1a14'} stroke="#121614" strokeWidth="2" />)}
+            {[0, 1, 2].map((i) => { const x = 110 + i * 40; return (
+              <g key={i}>
+                <circle cx={x} cy="290" r="9" fill={[api.flag('t3.valve'), api.flag('t3.route'), has][i] ? '#3ac860' : '#3a1a14'} stroke="#121614" strokeWidth="2" />
+                <g stroke="#d8dcd4" strokeWidth="2.4" fill="none" strokeLinecap="round">
+                  {i === 0 && <g><circle cx={x} cy="320" r="10" /><path d={`M${x} 320 l5 -5`} /></g>}
+                  {i === 1 && <path d={`M${x} 331 v-9 l-8 -11 M${x} 322 l8 -11`} />}
+                  {i === 2 && <g><path d={`M${x} 331 v-10`} /><rect x={x - 4} y="309" width="8" height="12" rx="3" fill="#d8dcd4" /></g>}
+                </g>
+              </g>
+            ); })}
           </Box3>
           <Hot label="브레이크 손잡이" onClick={tap}>
             <rect x="110" y="20" width="110" height="210" fill="#000" fillOpacity="0" />

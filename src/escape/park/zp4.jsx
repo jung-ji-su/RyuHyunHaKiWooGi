@@ -130,6 +130,7 @@ export function P4Toolbox({ api }) {
           <Vig />
         </Z>
       </Shake>
+      {!open && <Btn label="걸쇠 당기기" c="#2a9a5a" w={140} onClick={pull}>열기</Btn>}
     </Col>
   );
 }
@@ -246,6 +247,7 @@ export function P4Generator({ api }) {
           <Vig />
         </Z>
       </Shake>
+      <Btn label="손잡이 돌리기" c="#2a9a5a" w={140} dis={!!power} onClick={crank}>돌리기</Btn>
     </Col>
   );
 }

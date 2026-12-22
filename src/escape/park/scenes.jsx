@@ -405,8 +405,8 @@ export const Room3 = memo(function Room3({ run, reduce, stage = 0 }) {
       </g>
       {/* 악보대 */}
       <g data-o="sheet">
-        <FloorShadow X={-60} D={0.62} rx={12} />
-        {(() => { const [x, y] = pr(-62, 0, 0.62), [, t] = pr(-62, 58, 0.62); return (
+        <FloorShadow X={-44} D={0.54} rx={12} />
+        {(() => { const [x, y] = pr(-44, 0, 0.54), [, t] = pr(-44, 58, 0.54); return (
           <g>
             <path d={`M${x} ${y} V${t} M${x - 8} ${y} l8 -6 l8 6`} stroke="#2a2a2a" strokeWidth="2" fill="none" />
             <path d={`M${x - 16} ${t - 18} h32 l-3 18 h-26z`} fill="#3a3a3a" />
@@ -438,13 +438,13 @@ export const Room3 = memo(function Room3({ run, reduce, stage = 0 }) {
       </g>
       {/* 풍선 수레 */}
       <g data-o="cart">
-        <FloorShadow X={69} D={0.6} rx={28} />
-        <Cube X0={52} X1={86} Y0={10} Y1={40} D0={0.58} D1={0.66} c="#f2d7a8" grime
+        <FloorShadow X={64} D={0.5} rx={28} />
+        <Cube X0={47} X1={81} Y0={10} Y1={38} D0={0.48} D1={0.55} c="#f2d7a8" grime
           face={({ h }) => <g>{Array.from({ length: 5 }, (_, i) => <rect key={i} x={i * 8} width="4" height={h} fill="#e86a9a" opacity=".8" />)}</g>} />
-        {(() => { const [x, y] = pr(69, 40, 0.62); const cs = ['#d8343a', '#2f6fd0', '#f2c230', '#3fa063', '#f08ab8']; return (
+        {(() => { const [x, y] = pr(64, 38, 0.51); const cs = ['#d8343a', '#2f6fd0', '#f2c230', '#3fa063', '#f08ab8']; return (
           <g>
-            {cs.map((c, i) => { const bx = x - 24 + i * 12, by = y - 64 - (i % 2) * 12; return <g key={c}><path d={`M${x} ${y} Q${bx} ${by + 30} ${bx} ${by + 10}`} stroke="#ddd" strokeWidth=".6" fill="none" /><ellipse cx={bx} cy={by} rx="8" ry="10" fill={c} stroke="#000" strokeOpacity=".3">{!reduce && <animate attributeName="cy" values={`${by};${by - 3};${by}`} dur={`${3 + i * 0.4}s`} repeatCount="indefinite" />}</ellipse><ellipse cx={bx - 3} cy={by - 4} rx="2" ry="3" fill="#fff" opacity=".4" /></g>; })}
-            {[0, 1].map((k) => { const [wx, wy] = pr(k ? 84 : 56, 0, 0.58); return <circle key={k} cx={wx} cy={wy - 8} r="8" fill="#2a2a2a" stroke="#6a6a6a" />; })}
+            {cs.map((c, i) => { const bx = x - 24 + i * 12, by = y - 40 - (i % 2) * 10; return <g key={c}><path d={`M${x} ${y} Q${bx} ${by + 30} ${bx} ${by + 10}`} stroke="#ddd" strokeWidth=".6" fill="none" /><ellipse cx={bx} cy={by} rx="8" ry="10" fill={c} stroke="#000" strokeOpacity=".3">{!reduce && <animate attributeName="cy" values={`${by};${by - 3};${by}`} dur={`${3 + i * 0.4}s`} repeatCount="indefinite" />}</ellipse><ellipse cx={bx - 3} cy={by - 4} rx="2" ry="3" fill="#fff" opacity=".4" /></g>; })}
+            {[0, 1].map((k) => { const [wx, wy] = pr(k ? 79 : 51, 0, 0.48); return <circle key={k} cx={wx} cy={wy - 8} r="8" fill="#2a2a2a" stroke="#6a6a6a" />; })}
           </g>
         ); })()}
       </g>

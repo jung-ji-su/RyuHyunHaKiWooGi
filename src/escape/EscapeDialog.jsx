@@ -3,7 +3,7 @@
 // - 타이머: 방 안에서 화면이 보일 때만 줄어든다. 앱을 닫거나(숨김) 나가면 멈추고 남은 시간을 저장(onSave). 끝나면 그 방만 처음으로(쪽지는 남음).
 // - 방에 처음 들어가면(방마다 한 번, flags seen_<방>) 방을 천천히 훑으며 이야기 한 줄(ROOMS[].goal) — 누르면 건너뜀.
 // - 힌트(2026-12-19): 저승사자가 다음에 볼 물건 옆에 나타나 낫으로 가리킨다(물건은 빛나지 않음). 같은 단계에서 두 번째부터는 말풍선에 필요한 물건 그림(steps[].show).
-//   45초 동안 진전이 없으면 저절로(공짜), 햄찌를 누르면 바로(촛불 하나 씀).
+//   확대 화면을 닫고 45초 동안 진전이 없으면 저절로(공짜), 위 줄 힌트 버튼을 누르면 바로(하나 씀). 햄찌는 눌러도 깜짝 놀라기만 한다(2026-12-22).
 // - 보상: 마지막 문을 열면 onClear()(트랜잭션, 첫 탈출만 코인·뱃지). 위치는 left/top %(transform으로 자리 잡지 않음).
 // - 테마가 Finale(결말 장면)을 주면 크레딧 전에 한 번 보여 주고, CreditsBg는 크레딧 뒤에 깐다. badEnd면 끝난 뒤 미니룸 햄찌가 엎어져 있다(onDown).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -45,7 +45,7 @@ const pct = (v, t) => `${(v / t) * 100}%`;
 const IDLE_MS = 45000;   // 이만큼 진전이 없으면 저승사자 힌트(공짜)
 const fresh = (theme, r) => r.room === 0 && !Object.keys(r.flags).length && !r.docs.length && !r.inv.length && r.left[0] === theme.rooms[0].time * 1000;
 
-export default function EscapeDialog({ open, onClose, theme, initial, owner = '나', hamster = null, onSave, onClear, onDown, onWake }) {
+export default function EscapeDialog({ open, onClose, theme, initial, owner = '나', hamster = null, onSave, onClear, onDown, onWake, onExit }) {
   const reduce = reduceMotion();
   const T = theme.look;
   const [run, setRun] = useState(() => { const r = cleanRun(theme, initial); return r && !r.done ? r : newRun(theme); });
@@ -92,7 +92,10 @@ export default function EscapeDialog({ open, onClose, theme, initial, owner = '�
     const id = setInterval(() => { if (!document.hidden) sfx('heart'); }, stage >= 3 ? 720 : 1100);
     return () => clearInterval(id);
   }, [running, stage, muted]);
-  const close = () => { save(); onClose?.(); };
+  // ✕ = 저장하고 테마 고르기로(onExit). 시간 초과 연출 중엔 '방 처음으로'가 이미 저장돼 있어 덮어쓰지 않는다
+  const close = () => { if (phase !== 'timeout') save(); onClose?.(); };
+  const exit = () => { if (phase !== 'timeout') save(); (onExit ?? onClose)?.(); };
+  const closeZoom = () => { setPeek(null); setZoom(null); };
 
   // ── 연출 ──
   const doScare = (kind) => { if (reduce) { setQuake((n) => n + 1); return; } setScare({ kind, n: ++seq.current }); setQuake((n) => n + 1); later(() => setScare(null), 900); };
@@ -120,8 +123,9 @@ export default function EscapeDialog({ open, onClose, theme, initial, owner = '�
     const t = hintTarget(theme, r);
     if (!t) return;
     if (paid) {
+      if (rh || ham.walk) return;   // 이미 가리키는 중이면 또 쓰지 않는다
       if (hintsLeft(theme, r) <= 0) { setPose('shake'); later(() => setPose(null), 900); return; }
-      apply(spendHint);
+      apply(spendHint); closeZoom();
     }
     lastMove.current = Date.now();
     const key = `${r.room}:${t}`, lv = Math.min(2, (hintLv.current[key] ?? 0) + 1);
@@ -174,8 +178,8 @@ export default function EscapeDialog({ open, onClose, theme, initial, owner = '�
     useSel: (id) => { if (sel === id) { setSel(null); return true; } return false; },
     check: (key, input) => checkAnswer(theme, key, input),
     scare: doScare, bugs: doBugs, quake: doQuake,
-    read: (id) => (zoom?.obj ? setPeek(id) : setZoom({ item: id })),
-    close: () => { setPeek(null); setZoom(null); },
+    read: (id) => viewItem(id),
+    close: closeZoom,
   };
 
   // ── 방 넘어가기·시간 초과·엔딩 ──
@@ -185,7 +189,7 @@ export default function EscapeDialog({ open, onClose, theme, initial, owner = '�
   useEffect(() => {
     if (!exited || phase !== 'play' || exitGone.current === run.room) return;
     exitGone.current = run.room;
-    later(() => { setZoom(null); setPeek(null); setSel(null); }, 0);
+    later(() => { closeZoom(); setSel(null); }, 0);
     later(() => sfx('door'), 250);
     const last = run.room >= theme.rooms.length - 1;
     const door = Object.entries(room.objects).find(([k]) => ['hatch', 'door'].includes(k))?.[1];
@@ -214,7 +218,7 @@ export default function EscapeDialog({ open, onClose, theme, initial, owner = '�
     }
   }, [phase]);   // eslint-disable-line react-hooks/exhaustive-deps
   const timeUp = () => {
-    sfx('doom'); setZoom(null); setPeek(null); setSel(null); setPhase('timeout');
+    sfx('doom'); closeZoom(); setSel(null); setPhase('timeout');
     const n0 = resetRoom(theme, runRef.current); onSave?.({ ...n0, left: n0.left });
     if (onDown) { later(() => { const n = resetRoom(theme, runRef.current); leftRef.current = n.left[n.room]; apply(() => n); runRef.current = n; dirty.current = false; ended.current = true; onDown(); onClose?.(); }, reduce ? 1200 : 5600); return; }
     later(() => {
@@ -228,6 +232,7 @@ export default function EscapeDialog({ open, onClose, theme, initial, owner = '�
   // ── 타이머(화면이 보이고 방 안에 있을 때만) ──
     useEffect(() => {
     if (!running) return undefined;
+    if (!zoom) lastMove.current = Date.now();   // 저절로 힌트는 확대 화면을 닫은 뒤부터 센다
     let last = performance.now(), sinceSave = 0;
     const id = setInterval(() => {
       const now = performance.now(), dt = now - last; last = now;
@@ -247,25 +252,25 @@ export default function EscapeDialog({ open, onClose, theme, initial, owner = '�
   }, [running, zoom]);   // eslint-disable-line react-hooks/exhaustive-deps
   const Scene = theme.scenes[room.id];
   const Zoom = zoom?.obj ? theme.zooms[room.id]?.[zoom.obj] : null;
-  const inv = [...run.docs, ...run.inv];
+  const inv = [...run.inv, ...run.docs];   // 쓰는 물건이 앞(쪽지가 쌓여도 화면 밖으로 안 밀리게)
+  const viewItem = (id) => (zoom?.obj ? setPeek(id) : setZoom({ item: id }));
   const hl = hintsLeft(theme, run);
   const sceneEl = <Scene run={run} reduce={reduce} look={ham.x} stage={stage} />;   // 방 그림은 memo라 run·위치가 바뀔 때만 다시 그린다
 
   return (
-    <Dialog open={open} onClose={close} fullScreen transitionDuration={0} PaperProps={{ sx: { bgcolor: T.bg, backgroundImage: 'none', color: T.text, overflow: 'hidden' } }}>
+    <Dialog open={open} onClose={exit} fullScreen transitionDuration={0} PaperProps={{ sx: { bgcolor: T.bg, backgroundImage: 'none', color: T.text, overflow: 'hidden' } }}>
       <Box sx={{ ...KF, position: 'relative', display: 'flex', flexDirection: 'column', height: '100%', pt: 'env(safe-area-inset-top)', boxSizing: 'border-box', userSelect: 'none', WebkitUserSelect: 'none', fontFamily: font }}>
-        {/* 위: 방 · 힌트 · 남은 시간 · 나가기 */}
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: '8px', height: 48, px: '10px', flexShrink: 0 }}>
+        {/* 위: 나가기 · 방 · 힌트 · 남은 시간 · 소리(확대 화면에서도 그대로 보인다) */}
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: '6px', height: 48, px: '6px', flexShrink: 0 }}>
+          <Box component="button" type="button" onClick={exit} aria-label="나가기" sx={{ width: 44, height: 44, flexShrink: 0, border: 'none', bgcolor: 'transparent', color: T.muted, fontSize: '1.3rem', cursor: 'pointer', p: 0 }}>✕</Box>
           <Box sx={{ flex: 1, minWidth: 0, fontFamily: "'Noto Sans KR',sans-serif", fontWeight: 700, fontSize: '0.82rem', color: T.muted, letterSpacing: '0.06em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{room.no} · {room.name}</Box>
-          {theme.hintIcon ? (
-            <Box aria-label={`힌트 ${hl}번 남음`} sx={{ display: 'flex', alignItems: 'center', gap: '3px', px: '7px', height: 26, borderRadius: '13px', bgcolor: 'rgba(255,255,255,.1)', fontSize: '0.86rem', fontWeight: 800, color: hl ? T.text : T.muted, opacity: hl ? 1 : 0.5, whiteSpace: 'nowrap' }}><span style={{ filter: hl ? 'none' : 'grayscale(1)' }}>{theme.hintIcon}</span>{hl}</Box>
-          ) : (
-            <Box aria-label={`힌트 ${hl}번 남음`} sx={{ display: 'flex', gap: '2px', fontSize: '0.8rem', opacity: 0.85 }}>{Array.from({ length: room.hints }, (_, i) => <span key={i} style={{ opacity: i < hl ? 1 : 0.2, filter: i < hl ? 'none' : 'grayscale(1)' }}>🕯️</span>)}</Box>
-          )}
+          <Box component="button" type="button" data-esc-hint="1" aria-label={`힌트 ${hl}번 남음`} disabled={!hl} onClick={() => { if (phase === 'play') doHint(true); }}
+            sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px', minWidth: 56, height: 44, flexShrink: 0, px: '10px', borderRadius: '22px', border: '1.5px solid rgba(255,255,255,.22)', bgcolor: 'rgba(255,255,255,.1)', fontFamily: font, fontSize: '0.95rem', fontWeight: 800, color: hl ? T.text : T.muted, opacity: hl ? 1 : 0.45, whiteSpace: 'nowrap', cursor: hl ? 'pointer' : 'default', WebkitTapHighlightColor: 'transparent' }}>
+            <span style={{ filter: hl ? 'none' : 'grayscale(1)' }}>{theme.hintIcon ?? '🕯️'}</span>{hl}
+          </Box>
           <Approach stage={stage} reduce={reduce} running={running} Fig={theme.ApproachFig} />
           <TimerText init={run.left[run.room]} leftRef={leftRef} running={running} accent={T.accent} phase={phase} stage={stage} />
-          <Box component="button" type="button" onClick={() => { const m = !muted; setMuted(m); setMutedS(m); if (!m) sfx('tap'); }} aria-label={muted ? '소리 켜기' : '소리 끄기'} aria-pressed={!muted} sx={{ width: 36, height: 44, border: 'none', bgcolor: 'transparent', color: T.muted, fontSize: '1.05rem', cursor: 'pointer', opacity: muted ? 0.45 : 0.85, p: 0 }}>{muted ? '🔇' : '🔊'}</Box>
-          <Box component="button" type="button" onClick={close} aria-label="나가기" sx={{ width: 44, height: 44, border: 'none', bgcolor: 'transparent', color: T.muted, fontSize: '1.3rem', cursor: 'pointer' }}>✕</Box>
+          <Box component="button" type="button" onClick={() => { const m = !muted; setMuted(m); setMutedS(m); if (!m) sfx('tap'); }} aria-label={muted ? '소리 켜기' : '소리 끄기'} aria-pressed={!muted} sx={{ width: 44, height: 44, flexShrink: 0, border: 'none', bgcolor: 'transparent', color: T.muted, fontSize: '1.05rem', cursor: 'pointer', opacity: muted ? 0.45 : 0.85, p: 0 }}>{muted ? '🔇' : '🔊'}</Box>
         </Box>
         {/* 방 */}
         <Box ref={setStageEl} sx={{ flex: 1, minHeight: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
@@ -281,10 +286,10 @@ export default function EscapeDialog({ open, onClose, theme, initial, owner = '�
                   sx={{ position: 'absolute', left: pct(o.rect[0], VW), top: pct(o.rect[1], VH), width: pct(o.rect[2], VW), height: pct(o.rect[3], VH), cursor: 'pointer', borderRadius: '10px', WebkitTapHighlightColor: 'transparent', zIndex: 2,
                     }} />
               ))}
-              {/* 햄찌 */}
+              {/* 햄찌(누르는 자리 zIndex 2보다 아래 — 겹치면 뒤 물건이 눌린다) */}
               {phase !== 'intro' && (
-                <Box role="button" aria-label="햄찌" data-esc-ham="1" onClick={() => { if (phase === 'play' && !ham.walk) doHint(true); }}
-                  sx={{ position: 'absolute', left: pct(ham.x - 22, VW), top: pct(ham.y - 44, VH), width: pct(44, VW), height: pct(44, VH), zIndex: 3, cursor: 'pointer', transition: `left ${ham.dur}ms linear, top ${ham.dur}ms linear`,
+                <Box role="button" aria-label="햄찌" data-esc-ham="1" onClick={() => { if (phase !== 'play' || ham.walk || pose) return; buzz('tap'); setPose('surprise'); later(() => setPose(null), 900); }}
+                  sx={{ position: 'absolute', left: pct(ham.x - 22, VW), top: pct(ham.y - 44, VH), width: pct(44, VW), height: pct(44, VH), zIndex: 1, cursor: 'pointer', transition: `left ${ham.dur}ms linear, top ${ham.dur}ms linear`,
                     opacity: phase === 'leave' ? 0 : 1 }}>
                   <Box aria-hidden="true" sx={{ position: 'absolute', left: '-40%', right: '-40%', bottom: '-30%', height: '70%', borderRadius: '50%', background: 'radial-gradient(closest-side, rgba(255,214,160,.16), transparent)', pointerEvents: 'none' }} />
                   <Box sx={{ position: 'absolute', left: '8%', right: '8%', bottom: '-4%', height: '16%', borderRadius: '50%', bgcolor: 'rgba(0,0,0,.55)' }} />
@@ -319,23 +324,30 @@ export default function EscapeDialog({ open, onClose, theme, initial, owner = '�
             const it = theme.items[id], on = sel === id;
             return (
               <Box key={id} component="button" type="button" aria-label={`${it.name}${on ? ', 고름' : ''}`} aria-pressed={on} data-esc-inv={id}
-                onClick={() => { buzz('tap'); const view = () => (zoom?.obj ? setPeek(id) : setZoom({ item: id })); if (it.doc) { setSel(null); view(); return; } if (on) view(); else setSel(id); }}
+                onClick={() => { buzz('tap'); if (it.doc) { setSel(null); viewItem(id); return; } if (on) viewItem(id); else setSel(id); }}
                 sx={{ flexShrink: 0, position: 'relative', top: on ? -7 : 0, width: on ? 64 : 58, height: on ? 64 : 58, p: '6px', boxSizing: 'border-box', borderRadius: '10px', cursor: 'pointer', border: `2px solid ${on ? '#ff5a4a' : '#3a2a24'}`, bgcolor: on ? 'rgba(181,20,20,.28)' : '#120c0a', boxShadow: on ? `0 0 14px 2px ${T.accent}, 0 6px 0 rgba(0,0,0,.6)` : 'none', transition: 'top .15s, width .15s, height .15s', animation: on && !reduce ? 'escHeld 1.4s ease-in-out infinite' : undefined }}>
                 <theme.ItemIcon id={id} />
               </Box>
             );
           })}
         </Box>
+        {/* 고른 물건: 이름 + 크게 보기 */}
+        {sel && !peek && zoom?.item !== sel && phase === 'play' && (
+          <Box component="button" type="button" data-esc-look="1" aria-label={`${theme.items[sel].name} 크게 보기`} onClick={() => { buzz('tap'); viewItem(sel); }}
+            sx={{ position: 'absolute', right: 14, bottom: 'calc(96px + env(safe-area-inset-bottom))', zIndex: 21, display: 'flex', alignItems: 'center', gap: '8px', height: 44, maxWidth: '58%', px: '14px', borderRadius: '22px', border: `1.5px solid ${T.accent}`, bgcolor: 'rgba(12,6,5,.94)', color: T.text, fontFamily: font, fontWeight: 700, fontSize: '0.92rem', whiteSpace: 'nowrap', cursor: 'pointer', WebkitTapHighlightColor: 'transparent' }}>
+            {theme.items[sel].name}<span aria-hidden="true">🔍</span>
+          </Box>
+        )}
         {/* 확대 화면 */}
         {zoom && (
-          <Box sx={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 'calc(78px + env(safe-area-inset-bottom))', zIndex: 15, bgcolor: '#030202', backgroundImage: 'radial-gradient(ellipse at 50% 45%, rgba(70,40,28,.35) 0%, rgba(20,10,8,.2) 45%, #000 85%), repeating-linear-gradient(17deg, rgba(255,255,255,.018) 0 2px, transparent 2px 5px)', display: 'flex', flexDirection: 'column', pt: 'calc(env(safe-area-inset-top) + 4px)', animation: reduce ? undefined : 'escFade .18s ease-out' }}>
-            <Box sx={{ height: 12, flexShrink: 0 }} />
-            <Box key={`${zoom.obj ?? zoom.item}`} sx={{ flex: 1, minHeight: 0, overflowY: 'auto', px: '16px', pb: '18px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
+          <Box sx={{ position: 'absolute', left: 0, right: 0, top: 'calc(48px + env(safe-area-inset-top))', bottom: 'calc(78px + env(safe-area-inset-bottom))', zIndex: 15, bgcolor: '#030202', backgroundImage: 'radial-gradient(ellipse at 50% 45%, rgba(70,40,28,.35) 0%, rgba(20,10,8,.2) 45%, #000 85%), repeating-linear-gradient(17deg, rgba(255,255,255,.018) 0 2px, transparent 2px 5px)', display: 'flex', flexDirection: 'column', animation: reduce ? undefined : 'escFade .18s ease-out' }}>
+            <Box sx={{ height: 8, flexShrink: 0 }} />
+            <Box key={`${zoom.obj ?? zoom.item}`} sx={{ flex: 1, minHeight: 0, overflowY: 'auto', px: '16px', pb: '18px', display: 'flex', flexDirection: 'column', alignItems: 'center', '& > *': { my: 'auto', flexShrink: 0 } }}>
               {Zoom ? <Zoom api={api} /> : zoom.item ? <theme.ItemView api={api} id={zoom.item} /> : null}
             </Box>
             {/* 뒤로(닫기): 왼쪽 아래, 엄지가 닿는 자리에 크게(2026-12-16 사용자 요청) */}
             <Box sx={{ position: 'relative', zIndex: 1, display: 'flex', px: '14px', pb: '12px', flexShrink: 0 }}>
-              <Box component="button" type="button" onClick={() => { setPeek(null); setZoom(null); }} aria-label="뒤로"
+              <Box component="button" type="button" onClick={closeZoom} aria-label="뒤로"
                 sx={{ display: 'flex', alignItems: 'center', gap: '8px', height: 56, minWidth: 128, px: '20px', borderRadius: '28px', border: '2px solid #4a3530', bgcolor: 'rgba(30,18,16,.92)', color: T.text, fontWeight: 700, fontSize: '1.1rem', cursor: 'pointer', boxShadow: '0 4px 0 rgba(0,0,0,.5)', WebkitTapHighlightColor: 'transparent', '&:active': { transform: 'translateY(2px)', boxShadow: '0 2px 0 rgba(0,0,0,.5)' } }}>
                 <Box component="span" aria-hidden="true" sx={{ fontSize: '1.3rem', lineHeight: 1 }}>◀</Box>뒤로
               </Box>
@@ -345,8 +357,8 @@ export default function EscapeDialog({ open, onClose, theme, initial, owner = '�
         )}
         {/* 겹쳐 보기: 장치 위에 쪽지·물건을 띄운다(밑의 확대 화면은 그대로 남아 입력하던 값이 지워지지 않는다) */}
         {peek && (
-          <Box sx={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 'calc(78px + env(safe-area-inset-bottom))', zIndex: 16, bgcolor: 'rgba(3,2,2,.96)', display: 'flex', flexDirection: 'column', pt: 'calc(env(safe-area-inset-top) + 16px)', animation: reduce ? undefined : 'escFade .15s ease-out' }}>
-            <Box key={peek} sx={{ flex: 1, minHeight: 0, overflowY: 'auto', px: '12px', pb: '14px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
+          <Box sx={{ position: 'absolute', left: 0, right: 0, top: 'calc(48px + env(safe-area-inset-top))', bottom: 'calc(78px + env(safe-area-inset-bottom))', zIndex: 16, bgcolor: 'rgba(3,2,2,.96)', display: 'flex', flexDirection: 'column', pt: '8px', animation: reduce ? undefined : 'escFade .15s ease-out' }}>
+            <Box key={peek} sx={{ flex: 1, minHeight: 0, overflowY: 'auto', px: '12px', pb: '14px', display: 'flex', flexDirection: 'column', alignItems: 'center', '& > *': { my: 'auto', flexShrink: 0 } }}>
               <theme.ItemView api={api} id={peek} />
             </Box>
             <Box sx={{ display: 'flex', px: '14px', pb: '12px', flexShrink: 0 }}>
@@ -416,7 +428,7 @@ function ReaperHint({ hint, rect, theme, reduce }) {
 
 // 남은 시간 옆의 저승사자: 시간이 줄수록(stage 0~3) 한 걸음씩 다가온다 — 시간이 다 되면 그게 온다(ReaperScene)
 function Approach({ stage, reduce, running, Fig }) {
-  const h = (Fig ? [21, 24, 27, 30] : [14, 18, 23, 28])[stage] ?? 14, o = (Fig ? [0.7, 0.8, 0.9, 1] : [0.35, 0.55, 0.8, 1])[stage] ?? 0.35;
+  const h = (Fig ? [23, 25, 27.5, 30] : [14, 18, 23, 28])[stage] ?? 14, o = (Fig ? [1, 1, 1, 1] : [0.35, 0.55, 0.8, 1])[stage] ?? 0.35;
   return (
     <Box aria-hidden="true" sx={{ width: Fig ? 30 : 26, height: 30, display: 'flex', alignItems: 'flex-end', justifyContent: 'center', opacity: running ? o : 0.25, transition: 'opacity .6s' }}>
       {Fig ? (

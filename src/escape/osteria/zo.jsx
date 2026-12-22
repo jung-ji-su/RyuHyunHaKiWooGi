@@ -1,14 +1,14 @@
 // 오스테리아 샘킴의 저주 확대 화면(2026-12-21) — 방 그림과 같은 모양·색, 세로 틀(300×380)을 꽉 채운 입체 그림.
 // 1방: 의자(낙서)·입간판(메뉴 카드)·식탁 냅킨 넷·예약대 자물쇠·여닫이문 카드 리더·셰프 사진·와인 선반·화분
 // 2방: 주문서 꽂이·가지 상자(레시피)·냉장고 재료 다이얼·팬(트러플 갈기)·오븐 온도·시간·주문 완료 종과 문·싱크대·향신료 선반
-// 3방: 덮개 씌운 두 접시와 계산서·벽시계·와인 수레·초상화 뒤 금고·출구 열쇠 구멍과 손잡이·피아노
+// 3방: 덮개 씌운 두 접시와 계산서·예약판·와인 수레·초상화 뒤 금고·출구 열쇠 구멍과 손잡이·피아노
 // 정답 판정은 api.check만. 누를 물건을 빛내거나 테두리를 두르지 않는다. 움직이는 동안 다시 누른 건 무시(useBusy).
 import { useState } from 'react';
 import { Box3, Ground } from '../horror/zoomKit';
 import { Vig, Cyl } from '../park/zbg';
 import { SymbolDials, DigitLock } from '../widgets';
 import { kidFont } from '../style';
-import { NAPKINS, INGR, OVEN_T, OVEN_M, GLASSES, TOOLS } from './data';
+import { NAPKINS, INGR, FRIDGE0, OVEN_T, OVEN_M, GLASSES, TOOLS, SAFE0, RES_H, RES_M, RES_T } from './data';
 import { Chef, Dish, Tool } from './art';
 import { Z, Hot, Col, Shake, T, Btn, Item, R1, R2, R3 } from './zbits';
 import { useRattle, useSeen, useBusy, won } from '../train/zhooks';
@@ -40,10 +40,12 @@ export function Ingr({ k, s = 1 }) {
 }
 
 // ═══════════════ 1방: 홀 ═══════════════
-// 묶여 있던 의자: 밧줄은 풀려 있고 방석 위에 쪽지
+// 묶여 있던 의자: 밧줄을 풀면 흘러내리고 방석 위에 쪽지
 export function O1Chair({ api }) {
   const [wig, setWig] = useState(0);
   const busy = useBusy();
+  const tied = !api.flag('o1.rope') && !api.has('o1_memo');
+  const pull = () => { if (!busy(500)) return; buzz('tap'); if (tied) api.set('o1.rope'); else setWig((n) => n + 1); };
   return (
     <Col>
       <Z>
@@ -54,15 +56,22 @@ export function O1Chair({ api }) {
         </Box3>
         <Box3 x={50} y={214} w={200} h={30} d={60} c="#5a3420" topTex="cloth" tex="wood" />
         {[60, 230].map((x) => <rect key={x} x={x} y="244" width="12" height="100" fill="#3a2014" />)}
-        <Hot label="밧줄" onClick={() => { if (!busy(500)) return; buzz('tap'); setWig((n) => n + 1); }}>
-          <g key={wig} style={{ transformOrigin: '236px 120px', animation: wig ? 'escShake .5s ease-in-out' : undefined }}>
+        {!tied && <Item id="o1_memo" x={150} y={206} s={52} api={api} />}
+        <Hot label="밧줄" onClick={pull}>
+          {tied ? (
+            <g>
+              <rect x="40" y="80" width="220" height="170" fill="#000" fillOpacity="0" />
+              {[['M54 100 Q150 128 246 100'], ['M54 128 Q150 156 246 128'], ['M46 216 Q150 246 254 216'], ['M58 90 Q160 150 244 234'], ['M242 90 Q140 150 56 234']].map(([p]) => <g key={p}><path d={p} stroke="#4a3416" strokeWidth="12" fill="none" strokeLinecap="round" /><path d={p} stroke="#c8a870" strokeWidth="9" fill="none" strokeLinecap="round" /><path d={p} stroke="#8a6a3a" strokeWidth="2" strokeDasharray="5 5" fill="none" /></g>)}
+              <ellipse cx="150" cy="160" rx="17" ry="13" fill="#c8a870" stroke="#4a3416" strokeWidth="2" /><path d="M140 154 q10 8 20 0 M140 164 q10 8 20 0" stroke="#8a6a3a" strokeWidth="2" fill="none" />
+              <path d="M160 170 q14 18 6 38 M142 172 q-12 16 -4 34" stroke="#c8a870" strokeWidth="7" fill="none" strokeLinecap="round" />
+            </g>
+          ) : <g key={wig} style={{ transformOrigin: '236px 120px', animation: wig ? 'escShake .5s ease-in-out' : undefined }}>
             <path d="M236 90 q30 40 0 90 q-24 50 18 100 q16 20 4 50" stroke="#c8a870" strokeWidth="9" fill="none" strokeLinecap="round" />
             <path d="M236 90 q30 40 0 90 q-24 50 18 100 q16 20 4 50" stroke="#8a6a3a" strokeWidth="2" strokeDasharray="5 5" fill="none" />
             <path d="M64 120 q-34 60 -10 140 q10 40 -6 70" stroke="#c8a870" strokeWidth="9" fill="none" strokeLinecap="round" />
             <path d="M254 330 l10 8 M254 330 l-4 12 M48 330 l-8 10 M48 330 l6 12" stroke="#c8a870" strokeWidth="3" />
-          </g>
+          </g>}
         </Hot>
-        <Item id="o1_memo" x={150} y={206} s={52} api={api} />
         <Vig />
       </Z>
     </Col>
@@ -103,7 +112,7 @@ export function O1Table({ api }) {
         <path d="M-10 20 H310 L330 380 H-30z" fill="#f6f2e8" />
         <path d="M-10 20 H310 L330 380 H-30z" fill="url(#zk-cloth)" opacity=".5" />
         <path d="M150 20 V380" stroke="#e4ddcc" strokeWidth="2" />
-        <ellipse cx="150" cy="198" rx="8" ry="4" fill="#a8822a" /><rect x="147" y="160" width="6" height="38" fill="#f6efe0" /><ellipse cx="150" cy="156" rx="3.4" ry="6" fill="#ffd36a" />
+        <ellipse cx="150" cy="198" rx="8" ry="4" fill="#a8822a" /><rect x="147" y="160" width="6" height="38" fill="#e8dcc0" stroke="#a89a7a" /><ellipse cx="150" cy="156" rx="3.4" ry="6" fill="#ffd36a" />
         {P.map(([x, y], i) => (
           <g key={i}>
             <ellipse cx={x} cy={y + 4} rx="58" ry="46" fill="#000" opacity=".12" />
@@ -117,7 +126,7 @@ export function O1Table({ api }) {
                 <g>
                   <rect x={x - 42} y={y - 30} width="84" height="60" fill="#fbf8f0" stroke="#d8d2c4" />
                   <path d={`M${x} ${y - 30} V${y + 30} M${x - 42} ${y} H${x + 42}`} stroke="#e8e2d4" />
-                  <Stain id={NAPKINS[i]} x={x} y={y} s={0.95} c={{ melan: '#b8322a', bread: '#c8962a', tira: '#6a4228', pasta: '#c9a24a' }[NAPKINS[i]]} />
+                  <Stain id={NAPKINS[i]} x={x} y={y} s={0.95} />
                 </g>
               ) : (
                 <g>
@@ -341,12 +350,14 @@ export function O2Fridge({ api }) {
           <Box3 x={50} y={10} w={200} h={280} d={14} c="#d8dcdc" tex="none">
             <rect x="60" y="22" width="180" height="256" fill="#e4e8e8" stroke="#9aa0a0" />
             <rect x="214" y="60" width="10" height="120" rx="5" fill="#8a9090" />
-            {syms.slice(0, 3).map((k, i) => <g key={k} transform={`translate(${80 + i * 40} 200) rotate(${(i - 1) * 8})`}><Ingr k={k} s={0.9} /></g>)}
+            <path d="M50 118 H250" stroke="#9aa0a0" strokeWidth="3" />
+            <g transform="rotate(-5 110 190)"><rect x="78" y="150" width="66" height="80" fill="#fbf8ee" stroke="#8a847a" />{[168, 182, 196, 210].map((y, i) => <rect key={y} x="87" y={y} width={i === 3 ? 26 : 48} height="3" fill="#a8a294" />)}<circle cx="111" cy="152" r="7" fill="#c2392f" stroke="#5a1410" /></g>
+            <g><rect x="160" y="60" width="34" height="40" rx="4" fill="#3a3e40" stroke="#1a1e20" /><T x={177} y={86} s={16} c="#8ad8ff" f="'Courier New',monospace">4°</T></g>
           </Box3>
         )}
         <Vig />
       </Z>
-      {!open && <SymbolDials symbols={syms} n={4} ring="#8a9090" handleLabel="냉장고 손잡이 당기기" render={(k) => <Ingr k={k} />} onTry={(v) => { const ok = api.check('o2.fridge', v); if (ok) { api.set('o2.fridge'); won(api); } return ok; }} />}
+      {!open && <SymbolDials symbols={syms} init={FRIDGE0} n={4} ring="#8a9090" handleLabel="냉장고 손잡이 당기기" render={(k) => <Ingr k={k} />} onTry={(v) => { const ok = api.check('o2.fridge', v); if (ok) { api.set('o2.fridge'); won(api); } return ok; }} />}
     </Col>
   );
 }
@@ -390,19 +401,23 @@ export function O2Stove({ api }) {
   );
 }
 
-// 오븐: 온도·시간 손잡이를 돌리고 [시작]. 맞으면 멜란자네가 구워진다
+// 오븐: 온도·시간 손잡이(왼쪽 반 = 내리기, 오른쪽 반 = 올리기)를 돌리고 [굽기]. 맞으면 멜란자네가 구워진다
 export function O2Oven({ api }) {
   const done = api.flag('o2.oven');
-  const [t, setT] = useState(0), [m, setM] = useState(0);
+  const [k0, k1] = (done && api.val('o2.ov')?.split?.(',').map(Number)) || [0, 0];
+  const [t, setT] = useState(k0), [m, setM] = useState(k1);
   const [rat, rattle] = useRattle();
   const busy = useBusy();
-  const start = () => { if (done || !busy(500)) return; if (api.check('o2.oven', `${OVEN_T[t]},${OVEN_M[m]}`)) { api.set('o2.oven'); sfx('ding'); won(api); } else rattle(); };
+  const start = () => { if (done || !busy(500)) return; if (api.check('o2.oven', `${OVEN_T[t]},${OVEN_M[m]}`)) { api.set('o2.ov', `${t},${m}`); api.set('o2.oven'); sfx('ding'); won(api); } else rattle(); };
   const knob = (a, label, on) => (
-    <Hot label={label} onClick={() => { if (done) return; buzz('tap', 'tick'); on(); }}>
-      <circle cx={a.x} cy={a.y} r="30" fill="#000" fillOpacity="0" />
+    <g>
+      <g pointerEvents="none">
+      <path d={`M${a.x - 29} ${a.y - 7} l-8 7 l8 7z M${a.x + 29} ${a.y - 7} l8 7 l-8 7z`} fill="#c8d0d0" />
       <circle cx={a.x} cy={a.y} r="22" fill="#c8d0d0" stroke="#4a5454" strokeWidth="2" />
       <path d={`M${a.x} ${a.y} L${a.x + Math.sin(a.r) * 18} ${a.y - Math.cos(a.r) * 18}`} stroke="#2a2e30" strokeWidth="5" strokeLinecap="round" />
-    </Hot>
+      </g>
+      {[-1, 1].map((v) => <Hot key={v} label={`${label} ${v < 0 ? '내리기' : '올리기'}`} onClick={() => { if (done) return; buzz('tap', 'tick'); on(v); }}><rect x={v < 0 ? a.x - 40 : a.x} y={a.y - 36} width="40" height="72" fill="#000" fillOpacity="0" /></Hot>)}
+    </g>
   );
   return (
     <Col>
@@ -411,11 +426,11 @@ export function O2Oven({ api }) {
           <R2 fy={360} />
           <Box3 x={24} y={20} w={252} h={330} d={18} c="#3a3e40" tex="none">
             <rect x="36" y="32" width="228" height="76" fill="#1e2224" />
-            <rect x="110" y="48" width="80" height="44" rx="4" fill="#0a140e" />
+            <rect x="117" y="48" width="66" height="44" rx="4" fill="#0a140e" />
             <T x={150} y={68} s={17} c={done ? '#ffb85a' : '#58d06f'} f="'Courier New',monospace">{OVEN_T[t]}°</T>
             <T x={150} y={88} s={15} c={done ? '#ffb85a' : '#58d06f'} f="'Courier New',monospace">{String(OVEN_M[m]).padStart(2, '0')}:00</T>
-            {knob({ x: 70, y: 70, r: (t / OVEN_T.length) * Math.PI * 1.6 - 0.8 }, '온도 손잡이', () => setT((v) => (v + 1) % OVEN_T.length))}
-            {knob({ x: 230, y: 70, r: (m / OVEN_M.length) * Math.PI * 1.6 - 0.8 }, '시간 손잡이', () => setM((v) => (v + 1) % OVEN_M.length))}
+            {knob({ x: 76, y: 70, r: (t / OVEN_T.length) * Math.PI * 1.6 - 0.8 }, '온도', (n) => setT((v) => (v + n + OVEN_T.length) % OVEN_T.length))}
+            {knob({ x: 224, y: 70, r: (m / OVEN_M.length) * Math.PI * 1.6 - 0.8 }, '시간', (n) => setM((v) => (v + n + OVEN_M.length) % OVEN_M.length))}
             <rect x="44" y="122" width="212" height="196" rx="8" fill={done ? '#ff9a3a' : '#120e0c'} stroke="#8a9090" strokeWidth="3" />
             {done ? <Dish id="melan" x={150} y={240} s={2.6} /> : <g><rect x="80" y="236" width="140" height="10" fill="#5a5e60" /><ellipse cx="150" cy="232" rx="56" ry="10" fill="#2a2420" /></g>}
             <rect x="44" y="122" width="212" height="196" rx="8" fill="url(#zk-glass)" />
@@ -424,7 +439,7 @@ export function O2Oven({ api }) {
           <Vig />
         </Z>
       </Shake>
-      {!done && <Btn label="오븐 시작" onClick={start}>▶ 시작</Btn>}
+      {!done && <Btn label="오븐 시작" w={128} onClick={start}>굽기</Btn>}
     </Col>
   );
 }
@@ -550,50 +565,53 @@ export function O3Table({ api }) {
   );
 }
 
-// 벽시계: 시침·분침을 맞추고 시계추 상자를 누른다. 맞으면 작은 문이 열리고 열쇠
+// 예약판: 시·분·테이블 숫자판을 넘기고(위 반쪽 = 다음, 아래 반쪽 = 이전) [걸기]. 맞으면 아래 서랍이 열리고 열쇠
 export function O3Clock({ api }) {
   const open = api.flag('o3.clock');
-  const [h, setH] = useState(1), [m, setM] = useState(2);
+  const [v, setV] = useState(() => (open && api.val('o3.rv')?.split?.(',').map(Number)) || [1, 0, 0]);
   const [rat, rattle] = useRattle();
   const busy = useBusy();
-  const press = () => { if (open || !busy(400)) return; if (api.check('o3.clock', `${h}:${String(m * 5).padStart(2, '0')}`)) { api.set('o3.clock'); won(api); } else rattle(); };
-  const ha = ((h % 12) + m / 12) * 30, ma = m * 30;
-  const hand = (a, len, w) => <path d={`M150 130 L${150 + Math.sin((a * Math.PI) / 180) * len} ${130 - Math.cos((a * Math.PI) / 180) * len}`} stroke="#1a1410" strokeWidth={w} strokeLinecap="round" />;
+  const L = [RES_H, RES_M, RES_T];
+  const turn = (i, d) => { if (open) return; buzz('tap', 'tick'); setV((a) => a.map((x, j) => (j === i ? (x + d + L[i].length) % L[i].length : x))); };
+  const press = () => { if (open || !busy(400)) return; if (api.check('o3.clock', `${RES_H[v[0]]}:${RES_M[v[1]]},${RES_T[v[2]]}`)) { api.set('o3.rv', v.join(',')); api.set('o3.clock'); won(api); } else rattle(); };
+  const tile = (i, name, x, y) => (
+    <g>
+      <rect x={x} y={y} width="72" height="82" rx="7" fill="#000" opacity=".5" transform="translate(2 4)" />
+      <rect x={x} y={y} width="72" height="82" rx="7" fill="#f4ecd4" stroke="#2a1008" strokeWidth="2" />
+      <rect x={x} y={y + 41} width="72" height="41" rx="7" fill="#000" opacity=".07" />
+      <T x={x + 36} y={y + 56} s={40} c="#2a1008" w={900} f="'Courier New',monospace">{L[i][v[i]]}</T>
+      <path d={`M${x} ${y + 41} h72`} stroke="#2a1008" strokeOpacity=".45" strokeWidth="1.4" />
+      {!open && <path d={`M${x + 30} ${y + 12} l6 -7 l6 7z M${x + 30} ${y + 70} l6 7 l6 -7z`} fill="#a8282e" />}
+      {!open && [1, -1].map((d) => <Hot key={d} label={`${name} ${d > 0 ? '다음' : '이전'}`} onClick={() => turn(i, d)}><rect x={x} y={d > 0 ? y : y + 41} width="72" height="41" fill="#000" fillOpacity="0" /></Hot>)}
+    </g>
+  );
   return (
     <Col>
       <Shake n={rat}>
         <Z>
           <R3 fy={370} />
-          <Box3 x={100} y={200} w={100} h={150} d={14} c="#4a2414" tex="wood">
-            <rect x="112" y="212" width="76" height="126" rx="6" fill={open ? '#0a0604' : '#2a1008'} />
-            {open && <Item id="o3_key" x={150} y={290} s={50} api={api} />}
+          <path d="M90 26 L150 0 L210 26" stroke="#c9a24a" strokeWidth="3" fill="none" />
+          <Box3 x={36} y={22} w={228} h={238} d={12} c="#4a2414" tex="wood">
+            <rect x="46" y="32" width="208" height="218" rx="4" fill="none" stroke="#c9a24a" strokeWidth="2" />
+            <T x={150} y={56} s={18} c="#e8c878" w={900} f="'Noto Serif KR',serif">RISERVATO</T>
+            {tile(0, '시', 64, 66)}{tile(1, '분', 164, 66)}
+            <circle cx="150" cy="96" r="4" fill="#e8c878" /><circle cx="150" cy="118" r="4" fill="#e8c878" />
+            {tile(2, '테이블', 114, 160)}
+            <g transform="translate(84 200)"><path d="M-22 -6 h44 M-14 -6 v24 M14 -6 v24" stroke="#e8c878" strokeWidth="5" strokeLinecap="round" /><ellipse cy="-11" rx="10" ry="3" fill="#f4ecd4" /></g>
           </Box3>
-          {!open && (
-            <Hot label="시계추 상자" onClick={press}>
-              <rect x="112" y="212" width="76" height="126" rx="6" fill="#3a1a0e" stroke="#c9a24a" strokeWidth="2" />
-              <path d="M150 220 V300" stroke="#c9a24a" strokeWidth="3" />
-              <circle cx="150" cy="306" r="14" fill="#c9a24a" stroke="#6a4a10" strokeWidth="2" />
-            </Hot>
-          )}
-          <circle cx="150" cy="130" r="104" fill="#c9a24a" stroke="#5a3a10" strokeWidth="4" />
-          <circle cx="150" cy="130" r="92" fill="#f4ecd4" />
-          {Array.from({ length: 12 }, (_, i) => { const a = (i * Math.PI) / 6; return <T key={i} x={150 + Math.sin(a) * 74} y={130 - Math.cos(a) * 74 + 6} s={17} c="#2a1a10" f="'Noto Serif KR',serif">{i === 0 ? 12 : i}</T>; })}
-          {hand(ha, 46, 7)}{hand(ma, 70, 4)}
-          <circle cx="150" cy="130" r="7" fill="#c9a24a" stroke="#1a1410" />
+          <Box3 x={70} y={272} w={160} h={82} d={14} c="#4a2414" tex="wood">
+            {open ? <g><rect x="80" y="282" width="140" height="62" fill="#0a0604" /><Item id="o3_key" x={150} y={312} s={50} api={api} /></g>
+              : <g><rect x="80" y="282" width="140" height="62" rx="3" fill="#5a2e1a" stroke="#2a1008" strokeWidth="2" /><circle cx="150" cy="313" r="8" fill="#c9a24a" stroke="#6a4a10" strokeWidth="2" /></g>}
+          </Box3>
           <Vig />
         </Z>
       </Shake>
-      {!open && (
-        <div style={{ display: 'flex', gap: 12 }}>
-          <Btn label="시침 돌리기" onClick={() => { buzz('tap', 'tick'); setH((v) => (v % 12) + 1); }}>시침 ↻</Btn>
-          <Btn label="분침 돌리기" onClick={() => { buzz('tap', 'tick'); setM((v) => (v + 1) % 12); }}>분침 ↻</Btn>
-        </div>
-      )}
+      {!open && <Btn label="예약판 걸기" w={128} onClick={press}>걸기</Btn>}
     </Col>
   );
 }
 
-// 와인 수레: 잔마다 다른 식기 장식이 걸려 있고, 와인 높이가 다르다
+// 와인 수레: 잔 다리마다 다른 식기 메달이 걸려 있고, 와인 높이가 다르다
 export function O3Cart({ api }) {
   useSeen(api, 'o3.seenGlass');
   const [clink, setClink] = useState([-1, 0]);
@@ -613,8 +631,7 @@ export function O3Cart({ api }) {
               <path d={`M${x - 24} 110 q0 70 24 76 q24 -6 24 -76z`} fill="#f4f6f8" fillOpacity=".18" stroke="#c8ccd4" strokeWidth="2" />
               <path d={`M${x - 16} 120 q0 40 8 56`} stroke="#fff" strokeOpacity=".5" strokeWidth="3" fill="none" />
               <path d={`M${x} 186 V240 M${x - 18} 248 h36`} stroke="#c8ccd4" strokeWidth="4" strokeLinecap="round" />
-              <path d={`M${x + 4} 196 q10 6 8 18`} stroke="#c9a24a" strokeWidth="1.4" fill="none" />
-              <Tool k={g.c} x={x + 12} y={226} s={0.85} />
+              <circle cx={x} cy={220} r="25" fill="#3a1a1e" stroke="#c9a24a" strokeWidth="2.4" /><Tool k={g.c} x={x} y={220} s={1.2} c="#eef0f4" />
             </g>
           </Hot>
         ); })}
@@ -650,7 +667,7 @@ export function O3Portrait({ api }) {
         </Hot>
         <Vig />
       </Z>
-      {lifted && !open && <SymbolDials symbols={TOOLS} n={4} ring="#8a9098" handleLabel="금고 손잡이 돌리기" render={(k) => <svg viewBox="-20 -20 40 40" width="100%" height="100%"><Tool k={k} s={1} /></svg>} onTry={(v) => { const ok = api.check('o3.safe', v); if (ok) { api.set('o3.safe'); won(api); } return ok; }} />}
+      {lifted && !open && <SymbolDials symbols={TOOLS} init={SAFE0} n={4} ring="#8a9098" handleLabel="금고 손잡이 돌리기" render={(k) => <svg viewBox="-20 -20 40 40" width="100%" height="100%"><Tool k={k} s={1} /></svg>} onTry={(v) => { const ok = api.check('o3.safe', v); if (ok) { api.set('o3.safe'); won(api); } return ok; }} />}
     </Col>
   );
 }
