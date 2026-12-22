@@ -5,6 +5,7 @@ export const THEMES = [
   { id: 'park', name: '부리부리랜드', stars: 4 },      // 방 4개(매표소 → 거울의 집 → 회전목마 → 지하 기계실), 단서는 그 방에서만
   { id: 'train', name: '종점 없는 열차', stars: 3 },   // 방 3개(3호 객실 → 식당칸 → 기관실), 쪽지는 다음 칸으로 가져감
   { id: 'osteria', name: '오스테리아 샘킴의 저주', stars: 3 },   // 방 3개(홀 → 주방 → 룸), 쪽지는 다음 방으로 가져감, 결말은 '속은 결말'(억지 시식 뒤 쓰러짐)
+  { id: 'beacon', name: '끝나지 않는 등대', stars: 5 },   // 방 7개(현관 → 거울 → 어둠 → 뒤집힘 → 다시 현관 → 전시실 → 등롱실), 시간이 다 되면 같은 밤이 되풀이(loop), 쪽지는 끝까지 가져감
 ];
 export const THEME_SLOTS = 10;
 export const STAR_MAX = 5;

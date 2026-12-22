@@ -7,10 +7,12 @@ import { ROOMS as HORROR } from './horror/data';
 import { ROOMS as PARK } from './park/data';
 import { ROOMS as TRAIN } from './train/data';
 import { ROOMS as OSTERIA } from './osteria/data';
+import { ROOMS as BEACON } from './beacon/data';
 import { HorrorBadge } from './horror/art';
 import { ParkBadge } from './park/art';
 import { TrainBadge } from './train/art';
 import { OsteriaBadge } from './osteria/art';
+import { BeaconBadge } from './beacon/art';
 
 const FONT = "'Noto Sans KR',sans-serif";
 // 테마별 방 목록·대표 그림·색(바탕, 테두리, 글자)
@@ -19,6 +21,7 @@ const LOOK = {
   park: { rooms: PARK, Pic: ParkBadge, bg: 'linear-gradient(100deg,#3a1230,#1a0a1c)', line: '#a83a70', c: '#ff9ac4' },
   train: { rooms: TRAIN, Pic: TrainBadge, bg: 'linear-gradient(100deg,#10244a,#0a1020)', line: '#4a6aa8', c: '#a8c8ff' },
   osteria: { rooms: OSTERIA, Pic: OsteriaBadge, bg: 'linear-gradient(100deg,#123a28,#0c1c14)', line: '#3a8a60', c: '#a0e0b8' },
+  beacon: { rooms: BEACON, Pic: BeaconBadge, bg: 'linear-gradient(100deg,#16304e,#0a1424)', line: '#c8823a', c: '#ffd8a0' },
 };
 // 하던 진행이 있으면 '2/4방 · 08:12', 없으면 '방 4개 · 65분'
 function stateOf(rooms, run) {

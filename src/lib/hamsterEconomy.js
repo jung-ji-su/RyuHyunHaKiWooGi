@@ -71,6 +71,7 @@ export const SHOP_ITEMS = [
   { id: 'badge_park', cat: 'object', name: '랜디의 오르골', desc: '문 닫은 놀이공원에서 살아 나온 햄찌만 거는 벽 장식.', price: 0, unique: true, slot: true, escapeOnly: true },   // 부리부리랜드(2026-12-19)
   { id: 'badge_train', cat: 'object', name: '차장의 등불', desc: '종점 없는 열차에서 내린 햄찌만 거는 벽 장식.', price: 0, unique: true, slot: true, escapeOnly: true },   // 종점 없는 열차(2026-12-21)
   { id: 'badge_osteria', cat: 'object', name: '깨끗한 빈 접시', desc: '오스테리아에서 코스를 남김없이 먹은 햄찌만 거는 벽 장식.', price: 0, unique: true, slot: true, escapeOnly: true },   // 오스테리아 샘킴의 저주(2026-12-21)
+  { id: 'badge_beacon', cat: 'object', name: '꺼지지 않는 등대', desc: '나가지 않고 끝까지 불을 켠 햄찌만 거는 벽 장식.', price: 0, unique: true, slot: true, escapeOnly: true },   // 끝나지 않는 등대(2026-12-22)
   { id: 'dex_trophy', cat: 'object', name: '황금 햄찌 트로피', desc: '🏆 도감을 전부 채운 햄찌만 가질 수 있는 트로피.', price: 0, unique: true, slot: true, dexOnly: true },
   { id: 'songpyeon', cat: 'object', name: '송편 접시', desc: '🌕 추석 한정. 알록달록 송편 한 접시.', price: 50, unique: true, slot: true, season: 'chuseok' },
   // 사진 액자(2026-12-07) — 왼쪽 벽에 걸린다(바닥 칸 아님). 눌러서 우리 사진(오늘의 기록·네컷)을 골라 넣는다. 사진 주소는 village.photo
