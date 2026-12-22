@@ -1,6 +1,6 @@
 // 종점 없는 열차 테마(2026-12-21, 이름·별은 ../themes.js) — 방·물건·단서 글·정답(해시)·시간·보상. 그림은 scenes.jsx·zooms.jsx·art.jsx·views.jsx.
 // 이야기: 1987년 12월 24일 밤, 눈 내리는 밤기차 '은하 특급'. 승객은 아무도 없고, 얼굴 없는 차장이 등불을 들고 칸마다 표를 검사한다.
-// 1방 3호 객실(10분) → 2방 식당칸(13분) → 3방 기관실(16분) → 브레이크를 당기면 기차가 집 앞 간이역에 선다.
+// 1방 3호 객실(10분) → 2방 식당칸(9분) → 3방 기관실(16분) → 브레이크를 당기면 기차가 집 앞 간이역에 선다.
 // 쪽지는 다음 칸으로 가져간다(roomOnly 아님) — 1방 승차권 뒷면의 '집 가는 길'을 3방 노선도에서 쓴다.
 // 정답은 해시로만(engine.hashAnswer). 방 좌표는 장면 viewBox 360×480 기준(부리부리랜드와 같은 한 점 투시, ../park/geo.js).
 import { themeName } from '../themes.js';
@@ -18,10 +18,11 @@ export const DISH = { soup: '수프', fish: '생선 구이', meat: '스테이크
 // 3방 압력 밸브: 밸브마다 함께 움직이는 바늘(0~4칸, 가운데 2가 초록)
 export const VALVES = [[0, 1], [1, 2], [0, 2]];
 export const GAUGE0 = [0, 1, 3];
-// 3방 노선도: 갈림길 셋(왼쪽 L / 오른쪽 R)마다 갈 수 있는 곳
+// 3방 노선도: 갈림길 넷(왼쪽 L / 오른쪽 R)마다 지나는 곳
 export const ROUTE = [
   { L: 'pine', R: 'star' },
-  { L: 'snow', R: 'moon' },
+  { L: 'snow', R: 'flower' },
+  { L: 'sun', R: 'moon' },
   { L: 'home', R: 'galaxy' },
 ];
 
@@ -58,7 +59,7 @@ export const ANSWERS = {
   't1.door': '7dd3298d',
   't2.lift': '368fbaca',
   't3.valve': 'b8f3e6f8',
-  't3.route': '4e5c0b07',
+  't3.route': '99e69219',
 };
 
 // 물건: rect = 누르는 영역(장면 좌표), at = 햄찌가 가서 설 자리(발밑)
@@ -89,7 +90,7 @@ export const ROOMS = [
     ],
   },
   {
-    id: 't2', no: 2, name: '식당칸', time: 13 * 60, hints: 5, home: { x: 180, y: 452 },
+    id: 't2', no: 2, name: '식당칸', time: 9 * 60, hints: 4, home: { x: 180, y: 452 },
     goal: '아무도 오지 않는 저녁 식탁. 다음 칸으로 가는 문이 꽁꽁 얼어붙었다.',
     objects: {
       door: { rect: [147, 87, 71, 163], at: { x: 184, y: 290 } },
@@ -98,7 +99,7 @@ export const ROOMS = [
       stove: { rect: [4, 196, 86, 150], at: { x: 100, y: 370 } },
       table: { rect: [83, 200, 194, 135], at: { x: 182, y: 370 } },
       news: { rect: [276, 288, 84, 124], at: { x: 256, y: 420 } },
-      menu: { rect: [8, 250, 66, 156], at: { x: 96, y: 420 } },
+      menu: { rect: [16, 326, 56, 106], at: { x: 96, y: 436 } },
     },
     steps: [
       { target: 'menu', done: got('t2_menu') },

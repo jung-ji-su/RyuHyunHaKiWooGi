@@ -143,16 +143,16 @@ export const RideIcon = memo(function RideIcon({ id, c = '#2a2a2a', w = 1.6 }) {
 export function SaddleMark({ k, c = '#fff', s = 1 }) {
   if (k === 'star') return <path transform={`scale(${s})`} d="M0 -6 l1.8 3.9 l4.2 .4 l-3.2 2.8 l1 4.1 l-3.8 -2.2 l-3.8 2.2 l1 -4.1 l-3.2 -2.8 l4.2 -.4z" fill={c} />;
   if (k === 'heart') return <path transform={`scale(${s})`} d="M0 5 q-7 -5 -6 -9 q1 -3.6 4 -3 q1.6 .4 2 2 q.4 -1.6 2 -2 q3 -.6 4 3 q1 4 -6 9z" fill={c} />;
-  return <path transform={`scale(${s})`} d="M2 -6 a6 6 0 1 0 0 12 a4.6 4.6 0 1 1 0 -12z" fill={c} />;
+  return <path transform={`scale(${s})`} d="M0 -6.4 a6.4 6.4 0 1 0 5.6 9.6 a6.6 6.6 0 0 1 -5.6 -9.6z" fill={c} />;
 }
 // 말 머리(악보 음표): 흰 머리 + 갈기 색 + 이마의 안장 무늬. viewBox 기준 원점 중심, 폭 약 24
 export function HorseHead({ mane, saddle, x = 0, y = 0 }) {
   return (
-    <g transform={`translate(${x} ${y})`}>
+    <g transform={`translate(${x} ${y}) scale(1.2)`}>
       <path d="M-6 10 q-6 -10 -2 -18 q4 -6 12 -4 q6 2 8 8 q1 4 -3 5 q-4 -1 -6 1 q-2 4 0 8z" fill="#f7f3ea" stroke="#2a2420" strokeWidth="1" />
       <path d="M-8 -6 q-2 6 0 14 q-4 -2 -5 -8 q0 -6 5 -6z M-6 -10 q4 -4 10 -2 q-6 0 -10 6z" fill={MANE[mane]} stroke="#2a2420" strokeWidth=".7" />
       <circle cx="5" cy="-2" r="1.3" fill="#1a1412" /><path d="M-1 -12 l2 -5 l2 5" fill="#f7f3ea" stroke="#2a2420" strokeWidth=".7" />
-      <g transform="translate(0 4)"><SaddleMark k={saddle} c="#c22a3a" s={0.62} /></g>
+      <g transform="translate(-1 5)"><circle r="7.2" fill="#f7f3ea" stroke="#2a2420" strokeWidth=".8" /><SaddleMark k={saddle} c="#c22a3a" s={0.9} /></g>
     </g>
   );
 }

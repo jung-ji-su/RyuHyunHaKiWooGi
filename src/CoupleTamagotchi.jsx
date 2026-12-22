@@ -2098,8 +2098,8 @@ export function VillagePage({ currentUser }) {
         hamster={!md.isDead && (md.stage ?? 0) > 0 && !myAway ? walkHamsterOf(md) : null} onPatch={care.patchMe} onCoin={care.showCoinGain}
         loadOther={async () => { const snap = await getDoc(doc(db, 'couple_tamagotchi', COUPLE_ID)); return (snap.exists() ? snap.data() : {})[otherUser] ?? null; }}
         onOpenShop={() => { setGardenOpen(false); setShopOpen('seed'); }} onPath={() => swapTo(FarmDialog, () => { setGardenOpen(false); setFarmView('sign'); })} />}
-      {themeOpen && md && <ThemePick open={themeOpen} onClose={() => setThemeOpen(false)} onPick={(id) => { if (ESC_THEMES[id]) swapTo(ESC_THEMES[id].Dialog, () => { setThemeOpen(false); setEscTheme(id); setEscOpen(true); }); }} cleared={md.escapeClear ?? {}} />}
-      {escOpen && md && <escT.Dialog key={escTheme} open={escOpen} onClose={() => setEscOpen(false)} initial={md.escape?.[escT.meta.id]} owner={currentUser}
+      {themeOpen && md && <ThemePick open={!!themeOpen} instant={themeOpen === 'back'} runs={md.escape ?? {}} onClose={() => setThemeOpen(false)} onPick={(id) => { if (ESC_THEMES[id]) swapTo(ESC_THEMES[id].Dialog, () => { setThemeOpen(false); setEscTheme(id); setEscOpen(true); }); }} cleared={md.escapeClear ?? {}} />}
+      {escOpen && md && <escT.Dialog key={escTheme} open={escOpen} onClose={() => setEscOpen(false)} onExit={() => { setEscOpen(false); setThemeOpen('back'); }} initial={md.escape?.[escT.meta.id]} owner={currentUser}
         hamster={!md.isDead && (md.stage ?? 0) > 0 ? walkHamsterOf(md) : null} onSave={onEscSave} onClear={onEscClear} onDown={escDown} onWake={() => setEscMood({ kind: 'wake', n: Date.now() })} />}
       {kitchenOpen && md && <KitchenDialog open={kitchenOpen} onClose={() => setKitchenOpen(false)} db={db} docRef={care.docRef} me={currentUser} other={otherUser} myData={md} today={today}
         hamster={!md.isDead && (md.stage ?? 0) > 0 && !myAway ? walkHamsterOf(md) : null} onPatch={care.patchMe} onCoin={care.showCoinGain} />}

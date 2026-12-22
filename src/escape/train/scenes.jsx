@@ -6,7 +6,7 @@ import { memo } from 'react';
 import { pr, poly, wallPanel } from '../park/geo';
 import { Cube, FloorShadow, Shell, KitDefs, Lamp } from '../park/kit';
 import { Conductor } from './art';
-import { CLOCHE, FROST } from './data';
+import { CLOCHE, FROST, GAUGE0 } from './data';
 
 const fl = (run, k) => !!run.flags[k];
 const KF = '@keyframes tnSway{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(3deg)}}@keyframes tnRock{0%,100%{transform:translateY(0)}50%{transform:translateY(1.2px)}}';
@@ -281,15 +281,15 @@ export const Room2 = memo(function Room2({ run, reduce, stage = 0 }) {
       </g>
       {/* 메뉴 칠판(앞 왼쪽) */}
       <g data-o="menu">
-        {(() => { const [x, y] = pr(-70, 0, 0.5); return (
+        {(() => { const [x, y] = pr(-62, 0, 0.455); return (
           <g>
-            <ellipse cx={x} cy={y + 2} rx="34" ry="6" fill="url(#pk-sh)" opacity=".6" />
-            <path d={`M${x - 28} ${y} L${x - 16} ${y - 150} M${x + 28} ${y} L${x + 16} ${y - 150}`} stroke="#5a3420" strokeWidth="4" />
-            <rect x={x - 30} y={y - 146} width="60" height="96" rx="3" fill="#2a1a10" />
-            <rect x={x - 26} y={y - 142} width="52" height="88" fill="#1e2a24" />
-            <Txt x={x} y={y - 128} s={9} c="#f2ead8" f="'Gamja Flower',cursive">오늘의 코스</Txt>
-            {[0, 1, 2, 3].map((i) => <rect key={i} x={x - 18} y={y - 116 + i * 14} width={28 + (i % 2) * 6} height="2.2" fill="#f2ead8" opacity=".55" />)}
-            {!menuGone && <rect x={x - 12} y={y - 52} width="24" height="16" fill="#f4ecd8" stroke="#8a7a58" strokeWidth=".6" transform={`rotate(6 ${x} ${y - 44})`} />}
+            <ellipse cx={x} cy={y + 2} rx="28" ry="5" fill="url(#pk-sh)" opacity=".6" />
+            <path d={`M${x - 25} ${y} L${x - 15} ${y - 102} M${x + 25} ${y} L${x + 15} ${y - 102}`} stroke="#5a3420" strokeWidth="4" />
+            <rect x={x - 27} y={y - 100} width="54" height="72" rx="3" fill="#2a1a10" />
+            <rect x={x - 23.5} y={y - 96.5} width="47" height="65" fill="#1e2a24" />
+            <Txt x={x} y={y - 85} s={8.4} c="#f2ead8" f="'Gamja Flower',cursive">오늘의 코스</Txt>
+            {[0, 1, 2].map((i) => <rect key={i} x={x - 17} y={y - 77 + i * 10} width={26 + (i % 2) * 6} height="2" fill="#f2ead8" opacity=".55" />)}
+            {!menuGone && <rect x={x - 11} y={y - 48} width="24" height="16" fill="#f4ecd8" stroke="#8a7a58" strokeWidth=".6" transform={`rotate(6 ${x} ${y - 40})`} />}
           </g>
         ); })()}
       </g>
@@ -310,6 +310,7 @@ export const Room2 = memo(function Room2({ run, reduce, stage = 0 }) {
 // 앞 왼쪽: 석탄 더미, 앞 오른쪽: 브레이크
 export const Room3 = memo(function Room3({ run, reduce }) {
   const valve = fl(run, 't3.valve'), route = fl(run, 't3.route'), exit = fl(run, 't3.exit'), handle = fl(run, 't3.handle');
+  const gs = run.flags['t3.gs'] ? String(run.flags['t3.gs']).split(',').map(Number) : GAUGE0;
   const logGone = run.docs.includes('t3_log'), dug = Number(run.flags['t3.dig'] ?? 0);
   return (
     <Svg reduce={reduce}>
@@ -323,7 +324,7 @@ export const Room3 = memo(function Room3({ run, reduce }) {
       {(() => { const [cx, cy] = pr(0, 120, 0.98); return <g pointerEvents="none"><circle cx={cx} cy={cy} r="88" fill="#1a1e1c" /><circle cx={cx} cy={cy} r="84" fill="#2e3430" stroke="#121614" strokeWidth="2" />{Array.from({ length: 16 }, (_, i) => { const a = (i / 16) * Math.PI * 2; return <circle key={i} cx={cx + Math.cos(a) * 78} cy={cy + Math.sin(a) * 78} r="2" fill="#5a625c" />; })}<circle cx={cx} cy={cy} r="84" fill="url(#pk-metal)" opacity=".5" /></g>; })()}
       {/* 압력계 셋 */}
       <g data-o="gauges">
-        {[-1, 0, 1].map((k) => { const [x, y] = pr(k * 40, 168, 0.97), ok = valve; const a = ok ? 0 : [-50, 30, 70][k + 1]; return (
+        {[-1, 0, 1].map((k) => { const [x, y] = pr(k * 40, 168, 0.97), ok = valve; const a = ok ? 0 : (gs[k + 1] - 2) * 72; return (
           <g key={k}>
             <circle cx={x} cy={y} r="17" fill="#c9a24a" stroke="#5a3a10" />
             <circle cx={x} cy={y} r="14" fill="#f2ecdc" />
@@ -374,8 +375,8 @@ export const Room3 = memo(function Room3({ run, reduce }) {
         <g transform={wallPanel('R', 0.66, 0.9, 84, 176, 60, 92)}>
           <rect width="60" height="92" rx="2" fill="#c9a24a" />
           <rect x="3" y="3" width="54" height="86" fill="#e8dcbc" />
-          <path d="M30 84 V66 M30 66 L14 50 M30 66 L46 50 M14 50 L8 34 M14 50 L24 34 M24 34 L18 16 M24 34 L32 16" stroke={route ? '#c2392f' : '#2a2a2a'} strokeWidth="2" fill="none" />
-          {[[30, 66], [14, 50], [24, 34]].map(([x, y]) => <circle key={`${x}${y}`} cx={x} cy={y} r="2.4" fill="#2a2a2a" />)}
+          <path d="M30 84 V76 M30 76 l-14 -9 l14 -9 l14 9z M30 58 l-14 -9 l14 -9 l14 9z M30 40 l-14 -9 l14 -9 l14 9z M30 22 l-14 -9 M30 22 l14 -9" stroke={route ? '#c2392f' : '#2a2a2a'} strokeWidth="2" fill="none" />
+          {[76, 58, 40, 22].map((y) => <circle key={y} cx="30" cy={y} r="2.6" fill="#2a2a2a" />)}
           <rect x="22" y="84" width="16" height="5" fill="#2c4a7a" />
         </g>
       </g>

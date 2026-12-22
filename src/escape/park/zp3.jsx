@@ -5,7 +5,7 @@ import { Box } from '@mui/material';
 import { kidFont } from '../style';
 import { Box3, Ground, Recess } from '../horror/zoomKit';
 import { shade } from '../horror/iso';
-import { HORSES, ORGAN, KIDS } from './data';
+import { HORSES, ORGAN, SHEET, KIDS } from './data';
 import { Randy, RandyDefs } from './art';
 import { CarouselHorse } from './scenes';
 import { ItemView } from './views';
@@ -130,7 +130,7 @@ export function P3Sheet({ api }) {
   );
 }
 
-// ═══ 오르간: 말 몸 색 건반 여섯. 악보대로 여섯 음을 치면 운전실 열쇠가 떨어진다 ═══
+// ═══ 오르간: 말 몸 색 건반 여섯. 악보대로 여섯 음을 치고 [연주]면 운전실 열쇠가 떨어진다 ═══
 export function P3Organ({ api }) {
   const done = api.flag('p3.organ');
   const [seq, setSeq] = useState([]);
@@ -139,9 +139,11 @@ export function P3Organ({ api }) {
   const press = (k) => {
     if (done || !busy(140)) return;
     note(k.f); buzz('tap', 'tick');
-    const s = [...seq, k.id];
-    if (s.length < 6) { setSeq(s); return; }
-    if (api.check('p3.organ', s)) { setSeq(s); api.set('p3.organ'); sfx('box'); won(api); } else { setSeq([]); setTimeout(rattle, 250); }
+    if (seq.length < SHEET.length) setSeq([...seq, k.id]);
+  };
+  const play = () => {
+    if (done || !busy(400)) return;
+    if (api.check('p3.organ', seq)) { api.set('p3.organ'); sfx('box'); won(api); } else { setSeq([]); rattle(); }
   };
   const body = Object.fromEntries(HORSES.map((h) => [h.id, h.body]));
   return (
@@ -167,6 +169,12 @@ export function P3Organ({ api }) {
             sx={{ width: 46, height: 96, borderRadius: '4px 4px 8px 8px', border: '2px solid #1a0c10', bgcolor: body[k.id], cursor: 'pointer', boxShadow: 'inset 0 -10px 0 rgba(0,0,0,.25), 0 4px 0 #120608', WebkitTapHighlightColor: 'transparent', '&:active': { transform: 'translateY(3px)', boxShadow: 'inset 0 -6px 0 rgba(0,0,0,.25), 0 1px 0 #120608' } }} />
         ))}
       </Box>
+      {!done && (
+        <Box sx={{ display: 'flex', gap: '12px', mt: '6px' }}>
+          <Btn label="친 음 지우기" c="#6a5a68" dis={!seq.length} onClick={() => { buzz('tap', 'tick'); setSeq([]); }}>지우기</Btn>
+          <Btn label="연주 마치기" c="#2a9a5a" w={130} onClick={play}>연주</Btn>
+        </Box>
+      )}
     </Col>
   );
 }

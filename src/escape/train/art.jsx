@@ -44,8 +44,8 @@ const Svg100 = ({ children, vb = '0 0 100 200' }) => <svg viewBox={vb} width="10
 export function ConductorBig() { return <Svg100><Conductor red /></Svg100>; }
 // 힌트: 반투명 차장이 등불을 물건 쪽으로 든다
 export function ConductorHint() { return <Svg100><Conductor /></Svg100>; }
-// 남은 시간 옆의 작은 차장(가까워질수록 등불이 밝아진다)
-export function ConductorApproach({ stage = 0 }) { return <Svg100><Conductor lit={stage >= 1} red={stage >= 3} /></Svg100>; }
+// 남은 시간 옆의 작은 차장(등불은 늘 켜져 있고, 가까워질수록 커진다)
+export function ConductorApproach({ stage = 0 }) { return <Svg100><Conductor red={stage >= 3} /></Svg100>; }
 // 가끔 창밖·복도를 스치는 그림자
 export function ConductorGhost() { return <Svg100><g opacity=".85"><Conductor lit /></g></Svg100>; }
 // 깜짝: 화면 가득 다가온 빈 얼굴과 등불
@@ -69,7 +69,7 @@ const ICONS = {
   t1_notice: <I><path d="M9 5 h18 l5 5 v25 h-23z" fill="#ece6d4" stroke="#5a4e3a" />{[13, 17, 21, 25].map((y) => <rect key={y} x="12" y={y} width="16" height="1.6" fill="#6a6050" />)}<circle cx="16" cy="9" r="2.4" fill="#2c4a7a" /></I>,
   t1_key: <I><circle cx="13" cy="20" r="6" fill="none" stroke="#c9a24a" strokeWidth="3.4" /><path d="M19 20 h15 M29 20 v4 M33 20 v3" stroke="#c9a24a" strokeWidth="3.4" /><circle cx="13" cy="20" r="6" fill="none" stroke="#6a4a10" strokeWidth=".8" /></I>,
   t1_bulb: <I><ellipse cx="20" cy="16" rx="9" ry="10" fill="#fff6d0" stroke="#8a7a50" /><path d="M17 16 q3 -5 6 0" stroke="#c9a24a" strokeWidth="1.2" fill="none" /><rect x="15.5" y="25" width="9" height="8" rx="1" fill="#a8a8a0" stroke="#555" />{[27, 29.5, 32].map((y) => <rect key={y} x="15.5" y={y} width="9" height=".8" fill="#555" />)}</I>,
-  t2_menu: <I><rect x="9" y="4" width="22" height="32" rx="2" fill="#3a1a1a" stroke="#c9a24a" /><rect x="12" y="8" width="16" height="24" fill="#f4ecd8" />{[12, 17, 22, 27].map((y, i) => <circle key={y} cx="15" cy={y} r="1.6" fill={['#d9a62e', '#3a64b8', '#c2392f', '#3f8a56'][i]} />)}{[12, 17, 22, 27].map((y) => <rect key={`r${y}`} x="18" y={y - 0.8} width="8" height="1.6" fill="#6a5a4a" />)}</I>,
+  t2_menu: <I><rect x="9" y="4" width="22" height="32" rx="2" fill="#3a1a1a" stroke="#c9a24a" /><rect x="12" y="8" width="16" height="24" fill="#f4ecd8" />{[12, 17, 22, 27].map((y) => <circle key={y} cx="15" cy={y} r="1.6" fill="#8a2a32" />)}{[12, 17, 22, 27].map((y) => <rect key={`r${y}`} x="18" y={y - 0.8} width="8" height="1.6" fill="#6a5a4a" />)}</I>,
   t2_news: <I><path d="M6 8 h28 v24 h-28z" fill="#e6e0d0" stroke="#6a6458" transform="rotate(-6 20 20)" /><rect x="9" y="11" width="22" height="4" fill="#2a2a2a" transform="rotate(-6 20 20)" />{[18, 22, 26].map((y) => <rect key={y} x="9" y={y} width="22" height="1.4" fill="#7a7468" transform="rotate(-6 20 20)" />)}</I>,
   t2_key: <I><circle cx="12" cy="20" r="7" fill="none" stroke="#d8dde4" strokeWidth="3.6" /><circle cx="12" cy="20" r="7" fill="none" stroke="#6a7480" strokeWidth=".8" /><path d="M19 20 h15 M28 20 v5 M32 20 v4" stroke="#d8dde4" strokeWidth="3.6" /><path d="M8 17 l3 -2" stroke="#fff" strokeWidth="1.2" /></I>,
   t2_match: <I><rect x="8" y="14" width="24" height="14" rx="1.5" fill="#b8322a" stroke="#4a1410" /><rect x="8" y="22" width="24" height="3" fill="#5a3a20" /><path d="M14 14 v-8 M19 14 v-9" stroke="#e8d8b0" strokeWidth="2" /><circle cx="14" cy="5.6" r="1.8" fill="#c2392f" /><circle cx="19" cy="4.6" r="1.8" fill="#c2392f" /></I>,

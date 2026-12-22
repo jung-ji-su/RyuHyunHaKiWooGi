@@ -21,9 +21,9 @@ function MenuView() {
         {MENU.map((m, i) => (
           <g key={m.id}>
             <Stain id={m.id} x={86} y={120 + i * 56} s={0.75} />
-            <T x={116} y={125 + i * 56} s={15} c="#2a1a10" a="start" w={800}>{m.name}</T>
-            <T x={238} y={125 + i * 56} s={17} c="#a8282e" a="end" w={900} f="'Courier New',monospace">{m.price}.0</T>
-            <path d={`M116 ${136 + i * 56} H238`} stroke="#c9a24a" strokeOpacity=".4" strokeDasharray="2 3" />
+            <T x={112} y={125 + i * 56} s={13} c="#2a1a10" a="start" w={800}>{m.name}</T>
+            <T x={244} y={125 + i * 56} s={17} c="#a8282e" a="end" w={900} f="'Courier New',monospace">{m.price}.0</T>
+            <path d={`M112 ${136 + i * 56} H244`} stroke="#c9a24a" strokeOpacity=".4" strokeDasharray="2 3" />
           </g>
         ))}
         <path d="M130 334 l20 -10 l20 10" stroke="#c2392f" strokeWidth="2" fill="none" />

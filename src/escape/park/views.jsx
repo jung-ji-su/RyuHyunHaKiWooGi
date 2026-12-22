@@ -43,9 +43,10 @@ function ReceiptView() {
 
 // 1방: 민지의 안내 지도 — 놀이기구 12개 + 크레파스로 그은 길(정문에서 시작)
 const MAP_AT = { carousel: [150, 120], wheel: [250, 64], coaster: [62, 62], bumper: [250, 196], viking: [66, 214], teacup: [92, 154], mirror: [168, 54], ghost: [118, 254], train: [212, 252], drop: [30, 128], fountain: [204, 154], swing: [272, 130] };
+// 크레파스 길: 들른 곳만 지나고 다른 놀이기구 그림은 비켜 간다. 들른 곳엔 동그라미
+const MAP_PATH = 'M150 296 Q160 200 110 166 L133 130 M133 108 L80 74 M83 57 L147 50 M152 68 C60 90 48 150 60 192 M87 214 C120 206 170 214 196 238 M216 231 C222 200 240 176 238 140 Q238 110 246 86';
 function MapView() {
-  const path = ['gate', ...MAP_ROUTE].map((id) => (id === 'gate' ? [150, 300] : MAP_AT[id]));
-  const d = path.map(([x, y], i) => `${i ? 'L' : 'M'}${x + (i % 2 ? 4 : -4)} ${y + 14}`).join(' ');
+  const [ex, ey] = MAP_AT[MAP_ROUTE.at(-1)];
   return (
     <Col>
       <Z vb="0 0 300 330" h="64vh">
@@ -54,7 +55,11 @@ function MapView() {
         <path d="M100 8 v300 M200 18 v300" stroke="#c8b078" strokeWidth="1.4" />
         {/* 길(산책로) */}
         <path d="M150 300 v-50 M40 230 q110 -20 220 0 M40 150 q110 -20 220 0 M60 80 q90 -30 190 0 M150 250 v-170" stroke="#e8d49a" strokeWidth="9" fill="none" strokeLinecap="round" />
-        <T x={150} y={316} s={10} c="#7a6438">정문</T><path d="M140 300 h20 v8 h-20z" fill="#c25a84" />
+        <T x={174} y={308} s={10} c="#7a6438">정문</T><path d="M140 300 h20 v8 h-20z" fill="#c25a84" />
+        {/* 민지 크레파스 길(이름 글씨는 그 위에) */}
+        <path d={MAP_PATH} stroke={KIDS.민지} strokeWidth="4" fill="none" strokeLinecap="round" strokeLinejoin="round" opacity=".85" strokeDasharray="9 6" />
+        {MAP_ROUTE.map((id, i) => { const [x, y] = MAP_AT[id]; return <path key={id} d={`M${x + 4} ${y - 20} q-24 -3 -25 18 q0 22 22 22 q22 -1 20 -22 q-1 -17 -22 -19`} transform={`rotate(${i * 40} ${x} ${y})`} stroke={KIDS.민지} strokeWidth="3.2" fill="none" strokeLinecap="round" opacity=".85" />; })}
+        <circle cx={ex + 24} cy={ey - 22} r="7" fill={KIDS.민지} /><path d={`M${ex + 24} ${ey - 15} q-3 8 -6 10`} stroke="#555" fill="none" />
         {RIDES.map((r) => { const [x, y] = MAP_AT[r.id]; return (
           <g key={r.id}>
             <circle cx={x} cy={y} r="15" fill="#fffaf0" stroke="#7a6438" strokeWidth="1.2" />
@@ -62,9 +67,6 @@ function MapView() {
             <T x={x} y={y + 25} s={8.6} c="#4a3e28">{r.name}</T>
           </g>
         ); })}
-        {/* 민지 크레파스 길 */}
-        <path d={d} stroke={KIDS.민지} strokeWidth="4.2" fill="none" strokeLinecap="round" strokeLinejoin="round" opacity=".85" strokeDasharray="10 3" />
-        <circle cx={path.at(-1)[0] + 10} cy={path.at(-1)[1] - 8} r="7" fill={KIDS.민지} /><path d={`M${path.at(-1)[0] + 10} ${path.at(-1)[1] - 1} q-3 8 2 14`} stroke="#555" fill="none" />
         <T x={42} y={296} s={15} c={KIDS.민지} f={kidFont}>민지 ♡</T>
         <T x={256} y={300} s={11} c="#7a2a2a" f={kidFont} o={0.75}>랜디랑</T>
       </Z>
