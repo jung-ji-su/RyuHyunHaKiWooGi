@@ -58,12 +58,15 @@ export function resetRoom(theme, run) {
   const flags = Object.fromEntries(Object.entries(run.flags).filter(([k]) => !k.startsWith(pre)));
   const inv = run.inv.filter((id) => theme.items[id]?.room !== r.id);
   const left = run.left.map((v, i) => (i === run.room ? r.time * 1000 : v));
+  // theme.loop(2026-12-22, 끝나지 않는 등대): 같은 밤이 다시 시작된다 — 몇 번째 밤인지(night)와 이 방에서 되돌아온 횟수(loop_<방>)를 남긴다(방 접두어가 아니라서 안 지워짐)
+  if (theme.loop) { flags.night = (flags.night ?? 0) + 1; flags[`loop_${r.id}`] = (flags[`loop_${r.id}`] ?? 0) + 1; }
   return { ...run, flags, inv, left };
 }
 // 다음 방으로 — 물건은 두고(쪽지는 가져감), 마지막 방이면 done.
 // theme.roomOnly(2026-12-19, 부리부리랜드): 쪽지도 두고 간다 — 그 방에서 찾은 단서는 그 방에서만 쓴다
 export function nextRoom(theme, run) {
-  const docs = theme.roomOnly ? [] : run.docs;
+  // rooms[].carry: 뒷방 풀이에 꼭 필요한 쪽지 — 못 줍고 나갔어도 가방에 넣어 준다(되돌아갈 수 없으므로 막힘 방지)
+  const docs = theme.roomOnly ? [] : uniq([...run.docs, ...(roomOf(theme, run).carry ?? [])]);
   if (run.room >= theme.rooms.length - 1) return { ...run, done: true, inv: [], docs };
   return { ...run, room: run.room + 1, inv: [], docs };
 }

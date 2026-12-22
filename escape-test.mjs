@@ -3,6 +3,7 @@ import { newRun, give, setFlag, resetRoom, nextRoom, planClear, tickLeft, cleanR
 import { THEME_ID, ITEMS, ANSWERS, ROOMS, REWARD } from './src/escape/horror/data.js';
 import * as TR from './src/escape/train/data.js';
 import * as OS from './src/escape/osteria/data.js';
+import * as BE from './src/escape/beacon/data.js';
 import { SHOP_ITEMS } from './src/lib/hamsterEconomy.js';
 const T = { id: THEME_ID, items: ITEMS, answers: ANSWERS, rooms: ROOMS, reward: REWARD };
 let fail = 0; const check = (n, ok) => { console.log(ok ? 'PASS' : 'FAIL', n); if (!ok) fail++; };
@@ -36,5 +37,14 @@ check('오스테리아: 보상 666코인 + 빈 접시(상점에 없음)', planCl
 check('오스테리아: 정답은 해시만', Object.values(OS.ANSWERS).every((h) => /^[0-9a-f]{8}$/.test(h)));
 check('오스테리아: 단계 목표·누르는 자리가 그 방 물건', OS.ROOMS.every((rm) => rm.steps.every((st) => rm.objects[st.target]) && Object.values(rm.objects).every((o) => [o.rect, o.hint].filter(Boolean).every((q) => q.length === 4 && q[0] >= 0 && q[1] >= 0 && q[0] + q[2] <= 360 && q[1] + q[3] <= 480))));
 check('오스테리아: 단계에서 보여 줄 물건이 있는 물건', OS.ROOMS.every((rm) => rm.steps.every((st) => !st.show || OS.ITEMS[st.show])));
+// 끝나지 않는 등대(2026-12-22): 못 주운 쪽지도 뒷방에 필요하면 carry로 따라오고, 시간이 다 되면 같은 밤이 되풀이된다
+const Z = { id: BE.THEME_ID, items: BE.ITEMS, answers: BE.ANSWERS, rooms: BE.ROOMS, reward: BE.REWARD, loop: true };
+const z0 = resetRoom(Z, { ...newRun(Z), flags: { 'b1.mark': 'cat' } }), z1 = nextRoom(Z, z0);
+check('등대: 되돌아온 밤 수를 센다(다음 방에도 남음)', z0.flags.night === 1 && z0.flags.loop_b1 === 1 && z1.flags.night === 1);
+check('등대: 방 7개, 현관 쪽지 셋은 안 주웠어도 가져감', BE.ROOMS.length === 7 && z1.room === 1 && ['b1_card', 'b1_log', 'b1_photo'].every((d) => z1.docs.includes(d)) && !z1.inv.length);
+check('등대: 보상 1000코인 + 등대 뱃지(상점에 없음)', planClear(Z, {}, 'x').coin === 1000 && planClear(Z, {}, 'x').item === 'badge_beacon' && SHOP_ITEMS.find((i) => i.id === 'badge_beacon')?.escapeOnly === true);
+check('등대: 정답은 해시만', Object.values(BE.ANSWERS).every((h) => /^[0-9a-f]{8}$/.test(h)));
+check('등대: 단계 목표·누르는 자리가 그 방 물건', BE.ROOMS.every((rm) => rm.steps.every((st) => rm.objects[st.target] && (!st.show || BE.ITEMS[st.show])) && Object.values(rm.objects).every(({ rect: q }) => q[0] >= 0 && q[1] >= 0 && q[0] + q[2] <= 360 && q[1] + q[3] <= 480)));
+check('등대: carry·흔적이 있는 것', BE.ROOMS.every((rm) => (rm.carry ?? []).every((d) => BE.ITEMS[d]?.doc) && BE.TRACES[rm.id]?.length === 3));
 console.log(fail ? `${fail} FAIL` : 'ALL PASS');
 process.exit(fail ? 1 : 0);

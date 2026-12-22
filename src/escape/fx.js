@@ -71,6 +71,19 @@ const SFX = {
   munch: (a) => { [0, 0.18, 0.36].forEach((t) => noise(a, { d: 0.09, v: 0.22, f: 900, f2: 500, q: 2, t })); },   // 우물우물
   thud: (a) => { tone(a, { f: 90, f2: 40, d: 0.4, v: 0.45, type: 'triangle' }); noise(a, { d: 0.2, v: 0.15, f: 300, q: 1 }); },   // 털썩
   sniff: (a) => { noise(a, { d: 0.18, v: 0.1, f: 2400, f2: 3400, q: 3 }); noise(a, { d: 0.18, v: 0.1, f: 2400, f2: 3400, q: 3, t: 0.24 }); },   // 킁킁
+  // 끝나지 않는 등대(2026-12-22)
+  wave: (a) => { noise(a, { d: 1.6, v: 0.2, f: 500, f2: 240, q: 0.7 }); noise(a, { d: 1.2, v: 0.08, f: 2600, f2: 1400, q: 0.8, t: 0.5 }); },   // 철썩
+  foghorn: (a) => { tone(a, { f: 98, f2: 92, d: 1.5, v: 0.3, type: 'sawtooth' }); tone(a, { f: 147, f2: 139, d: 1.5, v: 0.14, type: 'sawtooth' }); },   // 안개 나팔 부우
+  bell: (a) => { tone(a, { f: 880, f2: 872, d: 1.4, v: 0.16 }); tone(a, { f: 2210, d: 0.7, v: 0.05 }); },   // 배 종
+  static: (a) => { [0, 0.2, 0.34, 0.5].forEach((t) => noise(a, { d: 0.14, v: 0.16, f: 2800, f2: 1600, q: 0.8, t })); },   // 무전 치직
+  chalk: (a) => { [0, 0.09, 0.19].forEach((t) => noise(a, { d: 0.07, v: 0.12, f: 3800, q: 5, t })); },   // 분필
+  cloth: (a) => { noise(a, { d: 0.35, v: 0.14, f: 900, f2: 1800, q: 0.8 }); },   // 천·종이 스륵
+  knock1: (a) => { tone(a, { f: 130, f2: 75, d: 0.12, v: 0.35, type: 'triangle' }); noise(a, { d: 0.05, v: 0.12, f: 700, q: 1 }); },   // 통
+  squeak: (a) => { tone(a, { f: 700, f2: 980, d: 0.16, v: 0.06, type: 'sawtooth' }); tone(a, { f: 960, f2: 720, d: 0.14, v: 0.05, type: 'sawtooth', t: 0.15 }); },   // 밸브 끼익
+  clank: (a) => { tone(a, { f: 1250, f2: 1180, d: 0.18, v: 0.1, type: 'square' }); tone(a, { f: 620, f2: 560, d: 0.22, v: 0.12, type: 'triangle' }); },   // 깡
+  string: (a) => { tone(a, { f: 520, f2: 510, d: 0.22, v: 0.14, type: 'triangle' }); },   // 실 퉁
+  splash: (a) => { noise(a, { d: 0.4, v: 0.22, f: 1500, f2: 500, q: 0.9 }); },   // 첨벙
+  bubble: (a) => { [0, 0.1, 0.22].forEach((t, i) => tone(a, { f: 260 + i * 90, f2: 520 + i * 120, d: 0.09, v: 0.14, t })); },   // 보글
   doom: (a) => { tone(a, { f: 110, f2: 41, d: 1.8, v: 0.35, type: 'sawtooth' }); tone(a, { f: 116, f2: 43, d: 1.8, v: 0.25 }); noise(a, { d: 1.6, v: 0.12, f: 300, f2: 90, q: 2 }); }, // 저승사자
 };
 export function sfx(kind) {

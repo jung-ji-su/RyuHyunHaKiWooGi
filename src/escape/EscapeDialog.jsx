@@ -5,6 +5,7 @@
 // - 힌트(2026-12-19): 저승사자가 다음에 볼 물건 옆에 나타나 낫으로 가리킨다(물건은 빛나지 않음). 같은 단계에서 두 번째부터는 말풍선에 필요한 물건 그림(steps[].show).
 //   확대 화면을 닫고 45초 동안 진전이 없으면 저절로(공짜), 위 줄 힌트 버튼을 누르면 바로(하나 씀). 햄찌는 눌러도 깜짝 놀라기만 한다(2026-12-22).
 // - 보상: 마지막 문을 열면 onClear()(트랜잭션, 첫 탈출만 코인·뱃지). 위치는 left/top %(transform으로 자리 잡지 않음).
+// - 테마가 loop면 시간이 다 돼도 창을 닫지 않고 그 방의 밤이 다시 시작된다(engine.resetRoom이 night·loop_<방>을 센다).
 // - 테마가 Finale(결말 장면)을 주면 크레딧 전에 한 번 보여 주고, CreditsBg는 크레딧 뒤에 깐다. badEnd면 끝난 뒤 미니룸 햄찌가 엎어져 있다(onDown).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Box, Dialog } from '@mui/material';
@@ -180,6 +181,8 @@ export default function EscapeDialog({ open, onClose, theme, initial, owner = '�
     scare: doScare, bugs: doBugs, quake: doQuake,
     read: (id) => viewItem(id),
     close: closeZoom,
+    fail: () => { leftRef.current = 0; },   // 스스로 '실패'하는 길(끝나지 않는 등대의 나가는 문) — 타이머가 바로 시간 초과로 넘긴다
+    ham: (p, f = 0) => (hamster ? hamster(f, p, false) : walkSprite('햄찌', false, 0)),
   };
 
   // ── 방 넘어가기·시간 초과·엔딩 ──
@@ -220,7 +223,7 @@ export default function EscapeDialog({ open, onClose, theme, initial, owner = '�
   const timeUp = () => {
     sfx('doom'); closeZoom(); setSel(null); setPhase('timeout');
     const n0 = resetRoom(theme, runRef.current); onSave?.({ ...n0, left: n0.left });
-    if (onDown) { later(() => { const n = resetRoom(theme, runRef.current); leftRef.current = n.left[n.room]; apply(() => n); runRef.current = n; dirty.current = false; ended.current = true; onDown(); onClose?.(); }, reduce ? 1200 : 5600); return; }
+    if (onDown && !theme.loop) { later(() => { const n = resetRoom(theme, runRef.current); leftRef.current = n.left[n.room]; apply(() => n); runRef.current = n; dirty.current = false; ended.current = true; onDown(); onClose?.(); }, reduce ? 1200 : 5600); return; }
     later(() => {
       const n = resetRoom(theme, runRef.current);
       leftRef.current = n.left[n.room]; apply(() => n); runRef.current = n;
@@ -243,7 +246,7 @@ export default function EscapeDialog({ open, onClose, theme, initial, owner = '�
       const fr = leftRef.current / (theme.rooms[runRef.current.room].time * 1000), st = fr > 0.6 ? 0 : fr > 0.35 ? 1 : fr > 0.15 ? 2 : 3;
       setStage((v) => { if (v === st) return v; if (st > v) { setQuake((n) => n + 1); buzz('bad', 'quake'); } return st; });
       if (leftRef.current <= 0) { clearInterval(id); timeUp(); }
-      else if (Date.now() - lastMove.current > IDLE_MS && !zoom) doHint(false);
+      else if (Date.now() - lastMove.current > (theme.idleMs ?? IDLE_MS) && !zoom) doHint(false);
     }, 250);
     const vis = () => { if (document.hidden) save(); else last = performance.now(); };
     document.addEventListener('visibilitychange', vis);
@@ -382,6 +385,7 @@ export default function EscapeDialog({ open, onClose, theme, initial, owner = '�
           <Box onClick={goPlay} sx={{ position: 'absolute', inset: 0, zIndex: 35, bgcolor: '#000', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '10px', animation: reduce ? undefined : 'escFade .4s ease-out' }}>
             <Box sx={{ fontFamily: "'Noto Serif KR',serif", fontSize: '3.2rem', color: T.accent, textShadow: `0 0 18px ${T.accent}`, animation: reduce ? undefined : 'escTitle 2.3s ease-in-out both' }}>{room.no}</Box>
             <Box sx={{ fontWeight: 700, fontSize: '1.05rem', color: T.text, animation: reduce ? undefined : 'escTitle 2.3s ease-in-out both' }}>{room.name}</Box>
+            {theme.titleNote && <Box sx={{ fontFamily: "'Noto Serif KR',serif", fontSize: '0.95rem', color: T.muted }}>{theme.titleNote(run)}</Box>}
             <Box sx={{ fontFamily: 'monospace', fontSize: '0.9rem', color: T.muted }}>{fmtLeft(run.left[run.room])}</Box>
           </Box>
         )}

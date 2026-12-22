@@ -42,7 +42,7 @@ export const EGGS = [
 export const EGG_IDS = EGGS.map((e) => e.id);
 
 const DECO_CATS = ['object', 'skin'];   // 가구(물건)와 집·쳇바퀴·침대 모양. 벽지·바닥·문·창밖은 '모으는 것'보다 '고르는 것'이라 뺐다
-const DECO_SKIP = ['gold_key', 'dex_trophy', 'badge_horror', 'badge_park', 'badge_train', 'badge_osteria'];
+const DECO_SKIP = ['gold_key', 'dex_trophy', 'badge_horror', 'badge_park', 'badge_train', 'badge_osteria', 'badge_beacon'];
 export const DEX_CATS = [
   { id: 'wear', name: '옷장', emoji: '👗', titles: ['멋쟁이 햄찌', '패션왕 햄찌'] },
   { id: 'deco', name: '가구', emoji: '🛋️', titles: ['꾸미기 새내기', '인테리어 장인'] },
