@@ -92,7 +92,7 @@ ck('후보가 없으면 null', nearestHamster([], { x: 0, y: 0 }) === null && ne
   ck('쳇바퀴가 비어 있으면 가장 가까운 햄찌(kind use — 바퀴 안에서 달리기)', w2.ok && w2.kind === 'use' && inGround(w2.spot, groundBounds(402, g.L)), w2);
   const h = planCommand('house', g, c);
   ck('집: kind use(문간에서 쿨쿨)', h.ok && h.kind === 'use', h);
-  { const gg = geom(402, 760, 78, { grid: true });
+  { const g0 = geom(402, 760, 78, { grid: true }), gg = { ...g0, L: { ...g0.L, sz: 52 } };   // 미니룸 햄찌 크기(폭의 0.13배)
     for (const id of ['house', 'wheel']) { const s = spotFor(id, gg), o = gg.objs[id]; ck(`미니룸 ${id}: 놓인 칸 바로 앞(가운데·바닥 아래)`, Math.abs(s.x + gg.L.sz / 2 - o.cx) < 1e-9 && s.y >= o.base && inGround(s, groundBounds(402, gg.L)), [s, o]); }
     const moved = { ...gg, objs: { ...gg.objs, house: { ...cellXY(18, 402, gg.L), hw: 40 } } };
     ck('미니룸: 집을 다른 칸으로 옮기면 햄찌도 그 칸으로 간다', Math.abs(spotFor('house', moved).x + gg.L.sz / 2 - moved.objs.house.cx) < 1e-9); }

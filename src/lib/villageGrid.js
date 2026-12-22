@@ -1,13 +1,16 @@
 // 미니룸 배치 칸(2026-12-07) — 물건·가구를 "원하는 칸"에 놓는 격자. 순수 함수(화면 측정 없음).
-// 바닥을 4열 × 6줄 = 24칸으로 나눈다(2026-12-08 전엔 5줄). 한 칸에 물건 하나. 집·쳇바퀴도 칸에 놓인다(기본은 맨 윗줄 양끝 0·3, 2026-12-07부터 옮길 수 있음).
+// 바닥을 7열 × 9줄 = 63칸으로 나눈다(2026-12-22 — 그 전엔 4열 × 6줄). 가로·세로 모두 홀수라 정가운데 칸(31)이 있다. 한 칸에 물건 하나. 집·쳇바퀴도 칸에 놓인다(기본은 맨 윗줄 양끝).
 // 울타리는 벽 밑선에 그려져서 격자 밖.
-// 저장: <유저>.village.pos = { [물건 id]: { c: 칸 번호 | 없음, f: 0|1(좌우반전) } }. c가 없거나 못 쓰면 기본 칸 → 빈 칸 순서.
+// 저장: <유저>.village.pos = { [물건 id]: { n: 칸 번호(7×9) | 없음, f: 0|1(좌우반전) } }. n이 없거나 못 쓰면 기본 칸 → 빈 칸 순서.
+// 예전(4×6) 저장값은 c였다. 읽을 때 cleanPos가 방 안의 비슷한 자리로 바꿔 주고(fromOld), 저장된 c는 건드리지 않는다(옛 번들 기기에선 예전 배치 그대로 보인다).
 
-// 2026-12-08: 아기 용품이 늘어 5줄 → 6줄(칸 번호 = 줄×4+열이라 예전 저장 칸은 그대로, 맨 아래 줄 20~23이 새로 생김)
 import { POT_ITEM_IDS } from './potIds.js';
-export const COLS = 4, ROWS = 6, CELLS = COLS * ROWS;
-// 예전 자동 배치 자리와 비슷한 기본 칸(줄×4+열)
-export const DEFAULT_CELL = {
+export const COLS = 7, ROWS = 9, CELLS = COLS * ROWS;
+// 예전 4×6 칸(줄×4+열) → 7×9 칸. 양 끝은 양 끝으로, 순서 유지, 서로 겹치지 않는다
+const OLD_COL = [0, 2, 4, 6], OLD_ROW = [0, 2, 3, 5, 6, 8], OLD_CELLS = 24;
+export const fromOld = (c) => (Number.isInteger(c) && c >= 0 && c < OLD_CELLS ? OLD_ROW[Math.floor(c / 4)] * COLS + OLD_COL[c % 4] : null);
+// 기본 칸 — 예전 4×6 번호로 적고 fromOld로 바꾼다(옮긴 적 없는 물건도 지금 보이던 자리 그대로)
+const OLD_DEFAULT = {
   house: 0, wheel: 3, bowl: 1, bottle: 2, plant: 4, lamp: 7, ball: 8, seesaw: 11, tunnel: 17,
   sofa: 9, bench: 10, bed: 5, vanity: 6, cushion: 13, dumbbell: 14, punch: 15, tent: 12, campfire: 16, arcade: 19, bookshelf: 18,
   // 2026-12-08 새 가구 — 판매를 끝낸 물건(먹이통·물병·가로등·덤벨)의 기본 칸을 물려받는다(둘 다 있으면 빈 칸으로)
@@ -24,6 +27,9 @@ export const DEFAULT_CELL = {
   ...Object.fromEntries(POT_ITEM_IDS.map((id) => [id, 12])),   // 2026-12-09 정원 화분(차 있으면 빈 칸)
   dex_trophy: 18,   // 도감 보상 트로피   // 2026-12-08 가족 액자
 };
+export const DEFAULT_CELL = Object.fromEntries(Object.entries(OLD_DEFAULT).map(([id, c]) => [id, fromOld(c)]));
+// 빈 칸을 고르는 순서: 예전 24칸 자리(널찍하게 띄운 자리) 먼저 → 나머지 칸
+const FILL = (() => { const a = Array.from({ length: OLD_CELLS }, (_, c) => fromOld(c)); return [...a, ...Array.from({ length: CELLS }, (_, c) => c).filter((c) => !a.includes(c))]; })();
 export const isGridItem = (id) => id !== 'fence' && id in DEFAULT_CELL;
 // 막힌 칸 — 집·쳇바퀴도 칸에 놓이게 되면서 지금은 없다(예전 저장값 호환용으로 함수만 남김)
 export const blockedCells = () => [];
@@ -41,11 +47,12 @@ const entry = (pos, k, id, flip, d) => { const dd = k === id && d !== undefined 
 export function assignCells(placed, pos, blocked = []) {
   const used = new Set(blocked), out = {};
   const ids = placed.filter(isGridItem);
-  for (const id of ids) { const c = pos?.[id]?.c; if (okCell(c) && !used.has(c)) { out[id] = c; used.add(c); } }
+  for (const id of ids) { const c = pos?.[id]?.n; if (okCell(c) && !used.has(c)) { out[id] = c; used.add(c); } }
   for (const id of ids) { if (id in out) continue; const c = DEFAULT_CELL[id]; if (!used.has(c)) { out[id] = c; used.add(c); } }
   for (const id of ids) {
     if (id in out) continue;
-    for (let c = 0; c < CELLS; c++) if (!used.has(c)) { out[id] = c; used.add(c); break; }
+    const c = FILL.find((k) => !used.has(k));
+    if (c !== undefined) { out[id] = c; used.add(c); }
   }
   return out;
 }
@@ -53,31 +60,12 @@ export function assignCells(placed, pos, blocked = []) {
 // 칸 → 화면 자리(px). L = makeLayout 결과(yMin·yMax), W = 장면 폭
 export function cellXY(c, W, L) {
   const col = c % COLS, row = Math.floor(c / COLS);
-  const top = L.yMin + 8, step = Math.max(1, (L.yMax - top) / (ROWS - 1));
-  return { cx: W * (0.13 + col * 0.247), base: top + row * step, w: W * 0.235, h: step };
+  const top = L.yMin + 8 * (L.z ?? 1), step = Math.max(1, (L.yMax - top) / (ROWS - 1));
+  return { cx: (W * (col + 0.5)) / COLS, base: top + row * step, w: (W * 0.95) / COLS, h: step };   // 가운데 열(3)은 정확히 방 한가운데(W/2)
 }
 
-// 옮기기·뒤집기 판정(순수). → { ok, error?, pos? }  error: 'item' | 'cell' | 'blocked'. 다른 물건이 있는 칸으로 옮기면 둘이 자리를 바꾼다.
-export function planArrange(placed, pos, blocked, id, { c, f, d } = {}) {
-  if (d !== undefined && !okDir(d)) return { ok: false, error: 'dir' };
-  if (!isGridItem(id) || !placed.includes(id)) return { ok: false, error: 'item' };
-  const cur = assignCells(placed, pos, blocked), cells = { ...cur };
-  if (c !== undefined) {
-    if (!okCell(c)) return { ok: false, error: 'cell' };
-    if (blocked.includes(c)) return { ok: false, error: 'blocked' };
-    const who = Object.keys(cur).find((k) => cur[k] === c && k !== id);
-    if (who) cells[who] = cur[id];   // 물건이 있는 칸이면 서로 자리를 바꾼다(칸이 꽉 차도 옮길 수 있게)
-    cells[id] = c;
-  }
-  const flip = f === undefined ? flipOf(pos, id) : f ? 1 : 0;
-  // 모든 놓인 물건의 칸을 고정해 저장(나중에 물건이 늘어 자동 배정이 바뀌어도 자리가 안 움직이게)
-  const next = { ...(pos ?? {}) };
-  for (const k of Object.keys(cells)) next[k] = { c: cells[k], ...entry(pos, k, id, flip, d) };
-  return { ok: true, pos: next };
-}
-
-// ── 두 번째 방(2026-12-08, ??? 황금열쇠로 연다) ── pos[id].r = 1이면 두 번째 방. 방마다 24칸.
-// 첫 방에 다 안 들어가는 물건(24개 초과)은 두 번째 방이 열려 있으면 그쪽에 자동으로 보인다. 닫혀 있으면 r = 1도 첫 방으로 본다.
+// ── 두 번째 방(2026-12-08, ??? 황금열쇠로 연다) ── pos[id].r = 1이면 두 번째 방. 방마다 63칸.
+// 첫 방에 다 안 들어가는 물건(63개 초과)은 두 번째 방이 열려 있으면 그쪽에 자동으로 보인다. 닫혀 있으면 r = 1도 첫 방으로 본다.
 export const roomOfPos = (pos, id) => (pos?.[id]?.r === 1 ? 1 : 0);
 export function splitRooms(items, pos, open) {
   const ids = items.filter(isGridItem);
@@ -105,7 +93,7 @@ export function planArrangeRooms(items, pos, open, id, { c, f, r, d } = {}) {
     else {
       const used = new Set(Object.values(rooms[to]));
       const d = DEFAULT_CELL[id];
-      target = !used.has(d) ? d : Array.from({ length: CELLS }, (_, k) => k).find((k) => !used.has(k));
+      target = !used.has(d) ? d : FILL.find((k) => !used.has(k));
       if (target === undefined) return { ok: false, error: 'full' };
     }
   }
@@ -118,17 +106,17 @@ export function planArrangeRooms(items, pos, open, id, { c, f, r, d } = {}) {
   rooms[to][id] = target;
   const flip = f === undefined ? flipOf(pos, id) : f ? 1 : 0;
   const next = { ...(pos ?? {}) };
-  rooms.forEach((cells, ri) => { for (const k of Object.keys(cells)) next[k] = { c: cells[k], ...entry(pos, k, id, flip, d), r: ri }; });   // r은 0도 꼭 적는다(merge 저장이라 안 적으면 예전 r: 1이 남는다)
+  rooms.forEach((cells, ri) => { for (const k of Object.keys(cells)) next[k] = { n: cells[k], ...entry(pos, k, id, flip, d), r: ri }; });   // r은 0도 꼭 적는다(merge 저장이라 안 적으면 예전 r: 1이 남는다)
   return { ok: true, pos: next };
 }
 
-// 저장된 pos 정리(모르는 id·잘못된 값 버림)
+// 저장된 pos 정리(모르는 id·잘못된 값 버림, 예전 4×6 칸 c → 7×9 칸 n)
 export function cleanPos(pos) {
   const out = {};
   if (!pos || typeof pos !== 'object') return out;
   for (const [id, v] of Object.entries(pos)) {
     if (!isGridItem(id) || !v || typeof v !== 'object') continue;
-    out[id] = { c: okCell(v.c) ? v.c : null, f: v.f === 1 ? 1 : 0, ...(v.r === 1 ? { r: 1 } : {}), ...(okDir(v.d) ? { d: v.d } : {}) };
+    out[id] = { n: okCell(v.n) ? v.n : fromOld(v.c), f: v.f === 1 ? 1 : 0, ...(v.r === 1 ? { r: 1 } : {}), ...(okDir(v.d) ? { d: v.d } : {}) };
   }
   return out;
 }
