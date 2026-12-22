@@ -9,7 +9,7 @@ import VillageRoom from './VillageRoom';
 import { DIM, SLOTS, PHOTO_AR } from './villageDecorData';
 import LightLayer from './VillageLight';
 import { todOf, litOf, lightingOf, LIGHTS, FAIRY_COLORS } from '../lib/daylight';
-import { roomGeometry, windowQuad, PX } from '../lib/roomArt';
+import { roomGeometry, windowQuad } from '../lib/roomArt';
 import { OBJECT_ART } from './villageObjectArt';
 import PixelObj from './PixelObject';
 import { furOf } from '../lib/hamsterFur';
@@ -27,11 +27,7 @@ import { seasonIdOf } from '../lib/seasonEvent';
 import { DUO } from '../lib/hamsterAway';
 import { onShake, setShakeQuiet, primeShake, shakeQuiet } from '../lib/shakeSensor';
 import { wreathOf } from '../lib/seasonGeo';
-import { HorrorBadge } from '../escape/horror/art';
-import { ParkBadge } from '../escape/park/art';
-import { TrainBadge } from '../escape/train/art';
-import { OsteriaBadge } from '../escape/osteria/art';
-import { BeaconBadge } from '../escape/beacon/art';
+import BadgeFrame from './BadgeFrame';
 
 const GUEST_TAG = { emoji: '🧳', label: '놀러 옴', color: '#FF6B9D' };
 const CALL_TAG = { emoji: '💞', label: '불려 옴', color: '#FF6B9D' };   // 섹수하기로 잠깐 불러온 상대 햄찌   // 손님 햄찌 머리 위 표시
@@ -43,21 +39,25 @@ const CALL_TAG = { emoji: '💞', label: '불려 옴', color: '#FF6B9D' };   // 
 
 // 레이아웃 수치는 장면 크기(W×H)에서 계산한다. fill(전체 화면)이면 넓은 공간에 맞춰 햄찌·집·바퀴를 키우고 이동 범위를 넓힌다.
 const SMALL = { sz: 56, horizon: 104, yMin: 126, yMax: 174, speed: 48, scale: 1.5, house: { w: 66, h: Math.round(66 / PHOTO_AR.house), left: 14, base: 122 }, wheel: { w: Math.round(66 * PHOTO_AR.wheel), h: 66, right: 14, base: 122 }, fs: '0.72rem', sceneH: 202 };
-function makeLayout(W, H, fill, barH = 0) {   // barH: 아래 돌봄 버튼 줄이 차지하는 높이(내 마을) — 햄찌가 버튼 뒤로 못 가게 땅 아래쪽을 줄인다
+// z = 꾸미기 확대 배율(EDIT_ZOOM). 확대는 transform이 아니라 좌표·크기를 전부 z배로 계산해서 한다.
+const EDIT_ZOOM = 5 / 3, EDIT_BAR = 96;   // EDIT_BAR: 꾸미기 도구줄 높이(px)
+const zoomed = (o, z) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, typeof v === 'number' ? v * z : v]));
+function makeLayout(W, H, fill, barH = 0, z = 1) {   // barH: 아래 돌봄 버튼 줄이 차지하는 높이(내 마을) — 햄찌가 버튼 뒤로 못 가게 땅 아래쪽을 줄인다
   if (!fill || !W || !H) return SMALL;
-  // 2026-12-07 미니홈피 미니룸: 창 테두리 안(폭 약 378px)에 들어가면서 햄찌·집·바퀴를 조금 줄였다(예전 W×0.21 / W÷150)
-  const sz = Math.round(Math.min(88, Math.max(60, W * 0.185)));       // 378px → 70
-  const scale = Math.min(2.8, Math.max(2.0, W / 165));                // 378px → 2.29 (집·바퀴 약 101×92)
+  // 2026-12-22 방을 멀리서 보기: 미니룸은 약 326×466px. 7×9칸이 들어가게 햄찌·가구·벽을 예전의 약 0.65배로(예전 햄찌 60px → 42px)
+  const sz = Math.round(Math.min(60, Math.max(36, W * 0.13)));
+  const scale = Math.min(2.8, Math.max(2.0, W / 165));                // 집·바퀴(미니룸이 아닌 예전 화면용 값)
   const w = Math.round(44 * scale), h = Math.round(w / PHOTO_AR.house);   // 집(사진 비율)
   const wh = Math.round(44 * scale), ww = Math.round(wh * PHOTO_AR.wheel);   // 쳇바퀴(세로로 긴 사진)
   // 미니룸(싸이월드 방 시점): 가운데 모서리에서 바닥이 시작하는 높이 cy, 벽 밑선 기울기 s(양옆으로 갈수록 내려감). 방 그림은 VillageRoom.
-  const cy = Math.round(Math.min(H * 0.24, 190)), s = 0.5;   // 2026-12-08: 액자를 크게 걸려고 벽을 조금 높임(0.22 → 0.24)
+  const cy = Math.round(Math.min(H * 0.19, 130)), s = 0.5;
   const side = cy + (W / 2) * s;                                       // 양 끝 벽 밑선
   const horizon = cy;                                                  // 바닥이 시작하는 가장 높은 곳(물건 칸 row 비율의 기준)
   const base = Math.round(side + 10);                                  // 집·쳇바퀴는 양쪽 벽 앞에 붙여 둔다
   const edge = Math.round(W * 0.04);
   const yMin = Math.round(cy + (W / 2) * s * 0.75);                    // 햄찌 발이 벽 위로 올라가지 않게(양 끝에서 조금만 겹침)
-  return { sz, horizon, yMin, yMax: H - 32 - barH, speed: 62, scale, house: { w, h, left: edge, base }, wheel: { w: ww, h: wh, right: edge, base }, fs: '0.82rem', sceneH: H, fill: true, room: { cy, s } };
+  const house = { w, h, left: edge, base }, wheel = { w: ww, h: wh, right: edge, base };
+  return { ...zoomed({ sz, horizon, yMin, yMax: H - 24 - barH, speed: 44, scale, sceneH: H }, z), house: zoomed(house, z), wheel: zoomed(wheel, z), fs: '0.66rem', fill: true, room: { cy: cy * z, s }, z };
 }
 
 // 통통 튀기(2026-12-08): 뛰기 직전 눌렸다(squash) → 공중에서 늘어나고(stretch) → 착지하며 다시 눌린다
@@ -447,6 +447,17 @@ function useReducedMotion() {
   return r;
 }
 
+// 장면 크기가 바뀌면(꾸미기 확대) 햄찌를 방 안 같은 자리에 세운다 — 그리기 전에 바로잡아 한 순간도 엉뚱한 자리에 안 보이게
+function useRescale(W, H, apply) {
+  const was = useRef(null);
+  useLayoutEffect(() => {
+    const o = was.current;
+    was.current = { W, H };
+    if (!o?.W || !o.H || !W || !H || (o.W === W && o.H === H)) return;
+    apply((p) => { if (!p) return p; const h = hereOf(p); return { ...p, x: (h.x * W) / o.W, y: (h.y * H) / o.H, dur: 0, mode: p.mode === 'walk' ? 'idle' : p.mode }; });
+  }, [W, H]);   // eslint-disable-line react-hooks/exhaustive-deps -- 크기가 바뀔 때만
+}
+
 // 목적지 스케줄러: id별로 {x, y, flip, mode, hidden, dur} 상태를 만든다.
 function useWander({ ids, W, H, L, active, frozen, hasHouse, hasWheel, blocks = [], music = false, spawn = null, eggCb = null, mood = null, posable = null }) {
   const [pos, setPos] = useState({});
@@ -462,6 +473,7 @@ function useWander({ ids, W, H, L, active, frozen, hasHouse, hasWheel, blocks = 
   useEffect(() => { blocksRef.current = blocks; });
   const musicRef = useRef(music);                       // BGM이 나오는 중이면 턴테이블 앞으로 춤추러 가는 일이 잦아진다(effect를 다시 돌리지 않게 ref로)
   useEffect(() => { musicRef.current = music; }, [music]);
+  useRescale(W, H, (fit) => setPos((p) => Object.fromEntries(Object.entries(p).map(([id, v]) => [id, fit(v)]))));
   const blockKey = blocks.map((b) => `${b.id}:${Math.round(b.cx)}:${Math.round(b.base)}:${Math.round(b.hw)}`).join('|');
 
   useEffect(() => {
@@ -516,7 +528,7 @@ function useWander({ ids, W, H, L, active, frozen, hasHouse, hasWheel, blocks = 
       let best = null, bestD = -1;
       for (let k = 0; k < 8; k++) {
         const c = { x: rnd(0, maxX), y: rnd(L.yMin, L.yMax) };
-        if (blocksRef.current.some((b) => Math.abs(c.x + L.sz / 2 - b.cx) < b.hw + L.sz * 0.3 && Math.abs(c.y - b.base) < 16)) continue;   // 물건 위에 서지 않게
+        if (blocksRef.current.some((b) => Math.abs(c.x + L.sz / 2 - b.cx) < b.hw + L.sz * 0.3 && Math.abs(c.y - b.base) < L.sz * 0.25)) continue;   // 물건 위에 서지 않게
         const d = others.length ? Math.min(...others.map((o) => Math.hypot(c.x - o.x, (c.y - o.y) * 1.6))) : 1e9;
         if (d > bestD) { best = c; bestD = d; }
       }
@@ -549,7 +561,7 @@ function useWander({ ids, W, H, L, active, frozen, hasHouse, hasWheel, blocks = 
     };
     const moveStyled = (id, k) => {   // 데굴데굴은 옆으로 짧게 굴러가고, 기어가기는 천천히 낮게
       const p = posRef.current[id]; if (!p) { step(id); return; }
-      const h = hereOf(p), dx = (Math.random() < 0.5 ? -1 : 1) * rnd(50, 95);
+      const h = hereOf(p), dx = (Math.random() < 0.5 ? -1 : 1) * L.sz * rnd(0.8, 1.5);
       const to = k === 'roll' ? { x: Math.min(maxX, Math.max(0, h.x + (h.x + dx < 0 || h.x + dx > maxX ? -dx : dx))), y: h.y + rnd(-10, 10) } : spot(id);
       travel(id, to, () => { upd(id, { mode: 'idle', dur: 0, roll: false, crawl: false }); laterFor(id, () => (k === 'roll' && Math.random() < 0.5 ? doPose(id, 'shake') : step(id)), rnd(500, 1500)); }, 'walk', { [k]: true }, k === 'roll' ? 1.6 : 0.45);
     };
@@ -1070,10 +1082,10 @@ const Hamster = memo(function Hamster({ cbs, eggCb = null, fur = null, ent, st, 
         <Box aria-hidden="true" sx={{ position: 'absolute', left: '50%', top: -16 * k, transform: 'translateX(-50%)', fontSize: `${0.95 * k}rem`, lineHeight: 1, pointerEvents: 'none', zIndex: 5 }}>{p.run === 'flee' ? '💦' : '❗'}</Box>
       )}
       {kissing && !p.hidden && p.flip === 1 && (   // 입술이 닿는 순간 "쪽!" (한 마리만 그린다)
-        <Box aria-hidden="true" sx={{ position: 'absolute', left: SZ * 1.15, top: SZ * 0.12, fontSize: `${0.78 * k}rem`, fontWeight: 800, color: '#FF4F86', fontFamily: "'Noto Sans KR',sans-serif", whiteSpace: 'nowrap', lineHeight: 1, pointerEvents: 'none', zIndex: 6, textShadow: '0 0 3px #fff, 0 0 3px #fff', animation: `${smack} 1.6s ease-out infinite` }}>쪽! 💋</Box>
+        <Box aria-hidden="true" sx={{ position: 'absolute', left: SZ * 1.15, top: SZ * 0.12, fontSize: `${Math.max(0.62, 0.78 * k)}rem`, fontWeight: 800, color: '#FF4F86', fontFamily: "'Noto Sans KR',sans-serif", whiteSpace: 'nowrap', lineHeight: 1, pointerEvents: 'none', zIndex: 6, textShadow: '0 0 3px #fff, 0 0 3px #fff', animation: `${smack} 1.6s ease-out infinite` }}>쪽! 💋</Box>
       )}
       {growl && idle && (   // 배고픔: 꼬르륵~
-        <Box aria-hidden="true" sx={{ position: 'absolute', left: '50%', top: -6 * k, fontSize: `${0.62 * k}rem`, fontWeight: 800, color: '#b0702a', fontFamily: "'Noto Sans KR',sans-serif", whiteSpace: 'nowrap', lineHeight: 1, pointerEvents: 'none', zIndex: 6, textShadow: '0 0 3px #fff, 0 0 3px #fff', animation: `${floatUp} 1.7s ease-out 1` }}>꼬르륵~</Box>
+        <Box aria-hidden="true" sx={{ position: 'absolute', left: '50%', top: -6 * k, fontSize: `${Math.max(0.62, 0.62 * k)}rem`, fontWeight: 800, color: '#b0702a', fontFamily: "'Noto Sans KR',sans-serif", whiteSpace: 'nowrap', lineHeight: 1, pointerEvents: 'none', zIndex: 6, textShadow: '0 0 3px #fff, 0 0 3px #fff', animation: `${floatUp} 1.7s ease-out 1` }}>꼬르륵~</Box>
       )}
       {(eggK || strike) && eggK !== 'snug' && !p.hidden && <EggFx kind={strike ? 'strike' : eggK} k={k} SZ={SZ} reduce={reduce} flip={p.flip || 1} />}
       {greet && (   // 청소부 인사: 손 흔들기
@@ -1083,17 +1095,17 @@ const Hamster = memo(function Hamster({ cbs, eggCb = null, fur = null, ent, st, 
         <Box aria-hidden="true" sx={{ position: 'absolute', left: '50%', top: -2 * k, transform: 'translateX(-50%)', fontSize: `${0.95 * k}rem`, lineHeight: 1, pointerEvents: 'none', zIndex: 5 }}>{OBJ_ACTIONS[p.act].emoji}</Box>
       )}
       {tag && !p.hidden && !duoE && (   // 입양 아기 햄찌: 머리 위 성별 표시(입양할 때 랜덤). 깃발 줄무늬 띠 + 글자
-        <Box aria-hidden="true" sx={{ position: 'absolute', left: '50%', bottom: Math.min(SZ + 2, ph * depth + 4), transform: 'translateX(-50%)', display: 'flex', alignItems: 'center', gap: '3px', pl: '3px', pr: '7px', height: 18, borderRadius: '999px', whiteSpace: 'nowrap', pointerEvents: 'none', zIndex: 6,
+        <Box aria-hidden="true" sx={{ position: 'absolute', left: '50%', bottom: Math.min(SZ + 2, ph * depth + 4), transform: 'translateX(-50%)', display: 'flex', alignItems: 'center', gap: '3px', pl: '3px', pr: '6px', height: 15, borderRadius: '999px', whiteSpace: 'nowrap', pointerEvents: 'none', zIndex: 6,
           bgcolor: '#fffdf8', border: `1.5px solid ${tag.color}`, boxShadow: '0 1px 3px rgba(0,0,0,0.18)' }}>
-          {tag.stripes ? <Box sx={{ width: 14, height: 10, borderRadius: '3px', overflow: 'hidden', display: 'flex', flexDirection: 'column', border: '1px solid rgba(0,0,0,0.25)' }}>{tag.stripes.map((c, i) => <Box key={i} sx={{ flex: 1, bgcolor: c }} />)}</Box>
+          {tag.stripes ? <Box sx={{ width: 12, height: 8, borderRadius: '3px', overflow: 'hidden', display: 'flex', flexDirection: 'column', border: '1px solid rgba(0,0,0,0.25)' }}>{tag.stripes.map((c, i) => <Box key={i} sx={{ flex: 1, bgcolor: c }} />)}</Box>
             : <Box component="span" sx={{ fontSize: '0.72rem', lineHeight: 1 }}>{tag.emoji}</Box>}
-          <Typography component="span" sx={{ fontSize: '0.66rem', lineHeight: 1, fontWeight: 700, color: tag.color, fontFamily: "'Noto Sans KR',sans-serif" }}>{tag.label}</Typography>
+          <Typography component="span" sx={{ fontSize: '0.6rem', lineHeight: 1, fontWeight: 700, color: tag.color, fontFamily: "'Noto Sans KR',sans-serif" }}>{tag.label}</Typography>
         </Box>
       )}
       {/* 이름표 */}
       <Box aria-hidden="true" sx={{ position: 'absolute', left: '50%', top: SZ + 3, transform: 'translateX(-50%)', px: '7px', borderRadius: '999px', whiteSpace: 'nowrap',
         bgcolor: selected ? stage.color : alpha(B.cream, 'dd'), border: `1px solid ${alpha(stage.color, '66')}` }}>
-        <Typography sx={{ fontSize: L.fs, lineHeight: L.fill ? '18px' : '15px', fontFamily: "'Noto Sans KR',sans-serif", fontWeight: 700, color: selected ? '#fff' : B.dark }}>{ent.name}</Typography>
+        <Typography sx={{ fontSize: L.fs, lineHeight: '15px', fontFamily: "'Noto Sans KR',sans-serif", fontWeight: 700, color: selected ? '#fff' : B.dark }}>{ent.name}</Typography>
       </Box>
       {bubble && (bubble.catImg ? (   // 햄찌/가족 탭: 메인화면 고양이와 같은 말풍선(공용 SpeechBubbleBody + 같은 문구 목록). 땅 윗줄 근처면 햄찌 아래로.
         <Box role="status" sx={{ position: 'absolute', left: `calc(50% + ${bdx}px)`, ...(below ? { top: SZ + 26 } : { bottom: SZ + 2 }), transform: 'translateX(-50%)', zIndex: 900, pointerEvents: 'none' }}>
@@ -1125,7 +1137,7 @@ function EggFx({ kind, k, SZ, reduce, flip = 1 }) {
   const a = (v) => (reduce ? undefined : v);
   return (
     <>
-      <Box aria-hidden="true" sx={{ position: 'absolute', left: '50%', top: (kind === 'flop' ? SZ * 0.42 : -12 * k), transform: 'translateX(-50%)', fontSize: `${0.66 * k}rem`, fontWeight: 800, color, fontFamily: "'Noto Sans KR',sans-serif", whiteSpace: 'nowrap', lineHeight: 1, pointerEvents: 'none', zIndex: 7, textShadow: '0 0 3px #fff, 0 0 3px #fff, 0 0 3px #fff' }}>{text}</Box>
+      <Box aria-hidden="true" sx={{ position: 'absolute', left: '50%', top: (kind === 'flop' ? SZ * 0.42 : -12 * k), transform: 'translateX(-50%)', fontSize: `${Math.max(0.62, 0.66 * k)}rem`, fontWeight: 800, color, fontFamily: "'Noto Sans KR',sans-serif", whiteSpace: 'nowrap', lineHeight: 1, pointerEvents: 'none', zIndex: 7, textShadow: '0 0 3px #fff, 0 0 3px #fff, 0 0 3px #fff' }}>{text}</Box>
       {kind === 'pout' && [0.24, 0.62].map((fx) => (   // 빵빵한 볼
         <Box key={fx} aria-hidden="true" sx={{ position: 'absolute', left: SZ * fx, top: SZ * 0.55, width: SZ * 0.15, height: SZ * 0.12, borderRadius: '50%', bgcolor: 'rgba(255,105,140,0.7)', pointerEvents: 'none', zIndex: 6, animation: a(`${cheek} 0.7s ease-in-out infinite`) }} />
       ))}
@@ -1255,14 +1267,14 @@ export default function HamsterVillage({ paused = false, escMood = null, onEscMo
   const stageFor = (e) => (e.guest ? guest.stage : stages ? stages[Math.min(stIdx(e), stages.length - 1)] : stage);
   const outfitFor = (e) => (e.guest ? guest.outfit ?? null : e.main ? outfit : babyOutfit);
   const ids = ents.map((e) => e.id);
-  const { W, H } = size;
+  const Z = editing && fill ? EDIT_ZOOM : 1, W = size.W * Z, H = size.H * Z;   // 꾸미기: 방을 확대해서 밀어 보며(스크롤) 칸을 누른다
   const barH = fill && !!care && !readOnly && !dead && !mainAway ? 78 : 0;   // 내 마을 아래 돌봄 버튼 줄
-  const L = useMemo(() => makeLayout(W, H, fill, barH), [W, H, fill, barH]);
+  const L = useMemo(() => makeLayout(size.W, size.H, fill, barH, Z), [size, fill, barH, Z]);
   const measured = !fill || (W > 0 && H > 0);   // 전체 화면인데 크기를 모르면 집·쳇바퀴도 그리지 않는다
   // 꾸미기: 바닥/배경은 하나, 물건은 산 것 중 치워 두지 않은 것이 칸(SLOTS)에 자동으로 놓인다. 구경 모드는 상대의 look/owned가 그대로 온다.
   const floor = look?.floor ?? DEFAULT_FLOOR, bgId = look?.bg ?? DEFAULT_BG;
   const placed = owned.filter((id) => itemOf(id)?.slot && (itemOf(id)?.builtin || !(look?.off ?? []).includes(id)));   // 기본 물건(오락기)은 치울 수 없다
-  const unit = Math.min(1.2, Math.max(0.75, W / 440));   // 물건 칸 그림 배율(378px → 0.86, 미니룸이라 예전 W/402보다 조금 작게)
+  const unit = fill ? Z * Math.min(0.6, Math.max(0.42, size.W / 652)) : 0.75;   // 물건 그림 배율(326px → 0.5: 도트 한 점 = 1px)
   const slotAt = (id) => { const sp = SLOTS[id], G = Math.max(1, H - L.horizon); return { cx: sp.cx * W, base: sp.row === 'back' ? (L.room ? L.yMin + 6 : L.house.base) : L.horizon + sp.row * G }; };   // 미니룸: 뒷줄(먹이통·물병)은 가운데 모서리 앞
   // 미니룸: 물건·가구는 격자 칸(lib/villageGrid)에 놓인다 — 저장된 칸(village.pos) → 기본 칸 → 빈 칸. 꾸미기 모드에서 옮기고 뒤집는다.
   const gridOn = !!L.room;
@@ -1276,12 +1288,17 @@ export default function HamsterVillage({ paused = false, escMood = null, onEscMo
   const tod = useTod(todProp), light = lightingOf(tod), lit = litOf(tod);
   // 계절 이벤트(lib/seasonEvent) — 시간대가 바뀔 때마다 다시 본다(앱을 켜 둔 채 날짜가 넘어가도). seasonProp: 하네스용(null = 없음)
   const season = useMemo(() => (seasonProp !== undefined ? seasonProp : seasonIdOf()), [seasonProp, tod]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const sceneRef = useRef(null);
+  useLayoutEffect(() => {   // 꾸미기를 켜면 방 가운데·바닥 윗줄이 보이게 시작한다
+    const el = sceneRef.current;
+    if (el && Z > 1) { el.scrollLeft = (el.scrollWidth - el.clientWidth) / 2; el.scrollTop = L.yMin - 60; }
+  }, [Z]);   // eslint-disable-line react-hooks/exhaustive-deps -- 켤 때 한 번만(그 뒤엔 사용자가 민 자리 유지)
   useTilt(ref, !!L.room && !reduce && active);
   const framed = placed.includes('frame') && view === 0;   // 액자·별 전구·똥·청소부·선물상자는 첫 방에만
   const frameRight = !!L.room && framed && look?.frameSide === 'r';
   const fairyOn = !!L.room && W > 0 && placed.includes('fairy') && view === 0;
   const fairy = useMemo(() => (fairyOn ? fairyPath(W, L.room) : null), [fairyOn, W, L.room]);
-  const geo = useMemo(() => (L.room && W && H ? roomGeometry(W, H, L.room, frameRight) : null), [L.room, W, H, frameRight]);
+  const geo = useMemo(() => (L.room && W && H ? roomGeometry(W, H, L.room, frameRight, Z) : null), [L.room, W, H, frameRight, Z]);
   const whoOf = egg ? '알' : stage.name;   // 가구 그림 속 햄찌 색 = 지금 진화 단계(쓰는 햄찌가 아기면 그 아기의 단계)
   const userOf = (id) => ents.find((e) => pos[e.id]?.mode === 'use' && pos[e.id]?.act === id);
   const blocks = fill && W ? shown.map((id) => ({ id, ...objAt(id), hw: (DIM[id][0] * unit) / 2 })) : [];
@@ -1333,6 +1350,7 @@ export default function HamsterVillage({ paused = false, escMood = null, onEscMo
   const ctx = useRef({});
   const [cls, setCls] = useState([]);                  // 청소부들 [{x,y,flip,mode,dur}]
   const clsRef = useRef([]);
+  useRescale(W, H, (fit) => setCls((a) => a.map(fit)));
   const clPause = useRef({});   // 청소부 i가 인사·파업으로 멈춰 있는 끝 시각(그동안 걸음 시작 보류)
   const canCare = !!care && !readOnly;
   useEffect(() => {                                    // 최신 값을 타이머 콜백들이 읽도록
@@ -1530,10 +1548,10 @@ export default function HamsterVillage({ paused = false, escMood = null, onEscMo
     return pose(by, 'tired', { pull: true, force: true, ms: 3800, mul: 0.6, to: { x: p.x, y: Math.min(L.yMax, p.y + L.sz * 0.7) } });   // 쳇바퀴에서 비틀비틀 내려와 앞에서 뻗는다
   };
   // ── 두 번째 방: 문(2026-12-08) ── 잠겨 있으면 자물쇠가 덜컹, ???(황금열쇠)가 있으면 철컥 열고(1회 소모) 들어간다. 열린 뒤엔 문으로 두 방을 오간다.
-  const doorBox = geo ? (() => { const { door: d, cy, M: mid, s } = geo, base = (x) => (cy + (mid - x) * s) * PX; return { left: d.x0 * PX, right: d.x1 * PX, top: base(d.x1) - d.h * PX, bottom: base(d.x0), cx: ((d.x0 + d.x1) / 2) * PX }; })() : null;
+  const doorBox = geo ? (() => { const { door: d, cy, M: mid, s, px } = geo, base = (x) => (cy + (mid - x) * s) * px; return { left: d.x0 * px, right: d.x1 * px, top: base(d.x1) - d.h * px, bottom: base(d.x0), cx: ((d.x0 + d.x1) / 2) * px }; })() : null;
   const doorSpot = doorBox ? { x: doorBox.cx - L.sz / 2, y: L.yMin } : null;
   // 농장 문(2026-12-09): 오른쪽 벽 맨 끝. 첫 방에만
-  const farmBox = geo?.farm && view === 0 ? (() => { const { farm: f, cy, M: mid, s } = geo; return { left: (mid + f.u0) * PX, right: (mid + f.u1) * PX, top: (cy + f.u0 * s - f.h) * PX, bottom: (cy + f.u1 * s) * PX, cx: (mid + (f.u0 + f.u1) / 2) * PX }; })() : null;
+  const farmBox = geo?.farm && view === 0 ? (() => { const { farm: f, cy, M: mid, s, px } = geo; return { left: (mid + f.u0) * px, right: (mid + f.u1) * px, top: (cy + f.u0 * s - f.h) * px, bottom: (cy + f.u1 * s) * px, cx: (mid + (f.u0 + f.u1) / 2) * px }; })() : null;
   const farmTap = () => {
     if (editing || doorBusy.current || !farmBox) return;
     if (visiting || readOnly || !onFarm) { setNotice('🌾 농장은 내 홈피에서만 갈 수 있어요'); return; }
@@ -1570,7 +1588,7 @@ export default function HamsterVillage({ paused = false, escMood = null, onEscMo
     const a = pitArgs.current, ts = [], at = (ms, fn) => ts.push(setTimeout(fn, ms));
     if (!a.ok || a.reduce) { a.onPit?.(); return undefined; }
     const vis = a.p && !a.p.hidden && !a.dead && !a.egg && a.room === a.view, h = vis ? hereOf(a.p) : null;
-    const rx = Math.round(a.W * 0.3), x = h ? h.x + a.L.sz / 2 : a.W / 2, y = h ? h.y : Math.round((a.L.yMin + a.L.yMax) / 2);
+    const rx = Math.round(a.W * 0.22), x = h ? h.x + a.L.sz / 2 : a.W / 2, y = h ? h.y : Math.round((a.L.yMin + a.L.yMax) / 2);
     setPit({ x, y, rx, hx: Math.min(a.W - rx - 4, Math.max(rx + 4, x)), ph: 0 });
     let ended = false;
     const end = () => { if (ended) return; ended = true; setPit((q) => q && { ...q, ph: 2 }); at(500, () => pitArgs.current.onPit?.()); at(900, () => setPit(null)); };   // 떨어지고 나면 암전 → 테마 고르기
@@ -1887,8 +1905,11 @@ export default function HamsterVillage({ paused = false, escMood = null, onEscMo
       outline: fill && visiting ? `3px dashed ${B.pants}` : 'none', outlineOffset: -8,
       animation: slide ? `${slide.ph === 'out' ? (slide.dir > 0 ? slideOutL : slideOutR) : (slide.dir > 0 ? slideInR : slideInL)} ${slide.ph === 'out' ? 0.29 : 0.34}s ease-${slide.ph === 'out' ? 'in' : 'out'} both` : undefined,
     }}>
+    {/* 장면. 꾸미기 중엔 확대된 방을 손가락으로 밀어 본다(도구줄이 맨 위 벽을 안 가리게 위를 비움) */}
+    <Box ref={sceneRef} sx={{ position: 'absolute', inset: 0, overflow: editing ? 'auto' : 'visible', overscrollBehavior: 'contain', bgcolor: editing ? '#2B1D22' : undefined }}>
+    <Box sx={{ position: 'relative', width: editing ? W : '100%', height: editing ? H : '100%', mt: editing ? `${EDIT_BAR}px` : 0, '& [data-hid]': editing ? { pointerEvents: 'none !important' } : undefined }}>
       {L.room ? (   // 미니룸: 벽 두 면 + 마루 + 창밖(산 배경) + 깔개(산 바닥) + 울타리(벽 밑선)
-        <VillageRoom W={W} H={H} room={L.room} bg={bgId} tod={tod} wall={look?.wall} floor={floor} door={look?.door} fence={placed.includes('fence')} noPic={framed} frameRight={frameRight} />
+        <VillageRoom W={W} H={H} room={L.room} bg={bgId} tod={tod} wall={look?.wall} floor={floor} door={look?.door} fence={placed.includes('fence')} noPic={framed} frameRight={frameRight} zoom={Z} />
       ) : (<>
         <Box sx={{ position: 'absolute', left: 0, right: 0, top: 0, height: L.horizon }}><SkyArt id={bgId} tod={tod} /></Box>
         {fill && W > 0 && bgId === 'day' && <><Cloud left="6%" top={L.horizon * 0.2} s={1} /><Cloud left="70%" top={L.horizon * 0.3} s={0.8} /></>}
@@ -1903,10 +1924,10 @@ export default function HamsterVillage({ paused = false, escMood = null, onEscMo
           크기·위치는 px로 직접, skewY는 비스듬한 모양만(빠져도 반듯한 액자로 보일 뿐). */}
       {L.room && W > 0 && framed && (() => {
         const { cy, s } = L.room, right = frameRight;
-        // 2026-12-08 크게(사용자 요청 "3배"): 왼쪽 벽은 벽 끝(0.02W)부터 문 앞(0.37W)까지, 위로는 비스듬한 윗변이 벽 꼭대기 4px 아래까지, 아래는 걸레받이 바로 위
-        const X0 = right ? W * 0.62 : W * 0.02, X1 = right ? W * 0.81 : W * 0.37, fw = X1 - X0;
+        // 2026-12-08 크게(사용자 요청 "3배"): 왼쪽 벽은 벽 끝부터 뱃지 액자 앞(0.27W)까지(2026-12-22), 위로는 비스듬한 윗변이 벽 꼭대기 4px 아래까지, 아래는 걸레받이 바로 위
+        const X0 = right ? W * 0.62 : W * 0.005, X1 = right ? W * 0.81 : W * 0.27, fw = X1 - X0;
         const YB = cy + Math.abs(X0 - W / 2) * s, H0 = cy * 0.1;
-        const H1 = right ? Math.min(cy * 1.05, YB - 4) : Math.max(H0 + 40, YB - fw * s - 4);
+        const H1 = right ? Math.min(cy * 1.05, YB - 4) : Math.max(H0 + 40 * Z, YB - fw * s - 4);
         // 2026-12-10 "너무 크다" → 벽 위 같은 자리(가운데)를 중심으로 가로·세로 82%
         const k = 0.82, mx = (X0 + X1) / 2, mh = (H0 + H1) / 2;
         const x0 = mx - fw * k / 2, x1 = mx + fw * k / 2, h0 = mh - (H1 - H0) * k / 2, h1 = mh + (H1 - H0) * k / 2;
@@ -1916,7 +1937,7 @@ export default function HamsterVillage({ paused = false, escMood = null, onEscMo
           <Box role={mine ? 'button' : undefined} data-obj="frame" aria-label={editing ? '사진 액자 고르기' : mine ? '액자 사진 고르기' : '사진 액자'}
             onClick={(e) => { e.stopPropagation(); if (editing) { if (mine) { setSel((v) => (v === 'frame' ? null : 'frame')); setEditMsg(null); } } else if (mine && !photo) setPicking(true); else frameTap({ cx: (x0 + x1) / 2, yb }); }}
             sx={{ position: 'absolute', left: x0, top: yb - h1, width: x1 - x0, height: h1 - h0, zIndex: editing ? 6 : 1, transform: `skewY(${(right ? 1 : -1) * Math.atan(s)}rad) rotate(${frameTilt}deg)`, transformOrigin: '0 0', transition: 'transform 0.35s cubic-bezier(.3,1.6,.5,1)',
-              boxSizing: 'border-box', border: '6px solid #8A5A33', outline: on ? '3px solid #FF6B9D' : '2px solid #3a2618', outlineOffset: on ? 3 : 0, bgcolor: '#FFF6E8', p: '3px', boxShadow: '3px 4px 0 rgba(0,0,0,0.18)', cursor: 'pointer', WebkitTapHighlightColor: 'transparent' }}>
+              boxSizing: 'border-box', border: `${Math.round(4 * Z)}px solid #8A5A33`, outline: on ? '3px solid #FF6B9D' : '2px solid #3a2618', outlineOffset: on ? 3 : 0, bgcolor: '#FFF6E8', p: '2px', boxShadow: '3px 4px 0 rgba(0,0,0,0.18)', cursor: 'pointer', WebkitTapHighlightColor: 'transparent' }}>
             {photo ? <Box component="img" src={photo} alt="" draggable={false} sx={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block', userSelect: 'none', pointerEvents: 'none' }} />
               : <Box sx={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center', background: 'linear-gradient(160deg,#FDE2EA,#E3F1FB)', fontSize: '0.66rem', lineHeight: 1.3, fontWeight: 700, color: '#8A5A33', fontFamily: "'Noto Sans KR',sans-serif", wordBreak: 'keep-all' }}>{mine ? '📷 눌러서 사진 넣기' : '🖼️'}</Box>}
           </Box>
@@ -1925,7 +1946,8 @@ export default function HamsterVillage({ paused = false, escMood = null, onEscMo
       {/* 문(누르는 범위는 문보다 넓게). 꾸미기 중엔 없다(실수로 넘어가지 않게). 물건·햄찌가 앞에 있으면 그쪽이 먼저 눌린다 */}
       {L.room && W > 0 && doorBox && !editing && (
         <Box role="button" aria-label={room2 ? (view === 0 ? '옆방으로 가는 문' : '첫 방으로 돌아가는 문') : '잠긴 문'} data-door="1" onClick={(e) => { e.stopPropagation(); doorTap(); }}
-          sx={{ position: 'absolute', left: doorBox.left - 14, top: doorBox.top - 8, width: doorBox.right - doorBox.left + 28, height: Math.max(60, doorBox.bottom - doorBox.top + 14), zIndex: 3, cursor: 'pointer', WebkitTapHighlightColor: 'transparent' }} />
+          sx={{ position: 'absolute', left: doorBox.left - 10, top: doorBox.top - 8, width: Math.min(W / 2, doorBox.right + 16) - doorBox.left + 10,   // 모서리 너머 농장 문과 안 겹치게
+            height: Math.max(60, doorBox.bottom - doorBox.top + 14), zIndex: 3, cursor: 'pointer', WebkitTapHighlightColor: 'transparent' }} />
       )}
       {pit && (() => { const ry = Math.round(pit.rx * 0.42); return (<>
         <Box aria-hidden="true" sx={{ position: 'absolute', left: pit.hx - pit.rx - 10, top: pit.y - ry - 10, width: pit.rx * 2 + 20, height: ry * 2 + 20, zIndex: Math.round(pit.y) - 2, pointerEvents: 'none',
@@ -1959,7 +1981,7 @@ export default function HamsterVillage({ paused = false, escMood = null, onEscMo
       )}
       {L.room && W > 0 && farmBox && !editing && (
         <Box role="button" aria-label="농장으로 가는 문" data-farmdoor="1" onClick={(e) => { e.stopPropagation(); farmTap(); }}
-          sx={{ position: 'absolute', left: farmBox.left - 14, top: farmBox.top - 8, width: farmBox.right - farmBox.left + 26, height: Math.max(60, farmBox.bottom - farmBox.top + 14), zIndex: 3, cursor: 'pointer', WebkitTapHighlightColor: 'transparent' }}>
+          sx={{ position: 'absolute', left: Math.max(W / 2, farmBox.left - 14), top: farmBox.top - 8, width: farmBox.right + 14 - Math.max(W / 2, farmBox.left - 14), height: Math.max(60, farmBox.bottom - farmBox.top + 14), zIndex: 3, cursor: 'pointer', WebkitTapHighlightColor: 'transparent' }}>
           <Box component="span" aria-hidden="true" sx={{ position: 'absolute', left: '50%', top: -2, translate: '-50% 0', whiteSpace: 'nowrap', px: '5px', borderRadius: '7px', bgcolor: 'rgba(255,253,244,0.92)', border: '1.5px solid #4a8040', fontFamily: "'Noto Sans KR',sans-serif", fontSize: '0.58rem', fontWeight: 700, color: '#3e7a34', lineHeight: 1.5, pointerEvents: 'none' }}>🌱 농장</Box>
         </Box>
       )}
@@ -1987,26 +2009,7 @@ export default function HamsterVillage({ paused = false, escMood = null, onEscMo
       {room2 && view === 1 && W > 0 && !editing && (
         <Box aria-hidden="true" sx={{ position: 'absolute', top: 8, left: 10, zIndex: 4800, minHeight: 30, display: 'flex', alignItems: 'center', px: '10px', borderRadius: '999px', bgcolor: alpha('#3E2723', 'cc'), color: '#FFE0B2', fontFamily: "'Noto Sans KR',sans-serif", fontSize: '0.76rem', fontWeight: 700, pointerEvents: 'none' }}>🚪 두 번째 방</Box>
       )}
-      {L.room && W > 0 && view === 0 && placed.includes('badge_horror') && (() => {   // 방탈출 보상 벽 장식: 첫 방 왼쪽 벽(작은 그림과 방 문 사이, 액자가 있으면 액자 위에 겹쳐 걸림)
-        const { cy, s: sl } = L.room, cx = W * 0.275, bottom = cy + (W / 2 - cx) * sl, sz = Math.round(Math.min(L.sz * 0.82, bottom * 0.42));
-        return <Box aria-hidden="true" data-wallbadge="1" sx={{ position: 'absolute', left: cx - sz / 2, top: bottom * 0.5 - sz * 0.62, width: sz, zIndex: 2, pointerEvents: 'none' }}><HorrorBadge size={sz} /></Box>;
-      })()}
-      {L.room && W > 0 && view === 0 && placed.includes('badge_park') && (() => {   // 부리부리랜드 보상(2026-12-19): 첫 방 왼쪽 벽 바깥쪽(444번째 햄찌보다 벽 끝 쪽)
-        const { cy, s: sl } = L.room, cx = W * 0.13, bottom = cy + (W / 2 - cx) * sl, sz = Math.round(Math.min(L.sz * 0.72, bottom * 0.36));
-        return <Box aria-hidden="true" data-wallbadge="2" sx={{ position: 'absolute', left: cx - sz / 2, top: bottom * 0.42 - sz * 0.6, width: sz, zIndex: 2, pointerEvents: 'none' }}><ParkBadge size={sz} /></Box>;
-      })()}
-      {L.room && W > 0 && view === 0 && placed.includes('badge_train') && (() => {   // 종점 없는 열차 보상(2026-12-21): 첫 방 왼쪽 벽 아래쪽(두 뱃지 사이, 조금 낮게)
-        const { cy, s: sl } = L.room, cx = W * 0.2, bottom = cy + (W / 2 - cx) * sl, sz = Math.round(Math.min(L.sz * 0.62, bottom * 0.3));
-        return <Box aria-hidden="true" data-wallbadge="3" sx={{ position: 'absolute', left: cx - sz / 2, top: bottom * 0.72 - sz * 0.5, width: sz, zIndex: 2, pointerEvents: 'none' }}><TrainBadge size={sz} /></Box>;
-      })()}
-      {L.room && W > 0 && view === 0 && placed.includes('badge_osteria') && (() => {   // 오스테리아 보상(2026-12-21): 첫 방 왼쪽 벽 맨 끝(열차 등불 왼쪽)
-        const { cy, s: sl } = L.room, cx = W * 0.055, bottom = cy + (W / 2 - cx) * sl, sz = Math.round(Math.min(L.sz * 0.56, bottom * 0.26));
-        return <Box aria-hidden="true" data-wallbadge="4" sx={{ position: 'absolute', left: cx - sz / 2, top: bottom * 0.72 - sz * 0.5, width: sz, zIndex: 2, pointerEvents: 'none' }}><OsteriaBadge size={sz} /></Box>;
-      })()}
-      {L.room && W > 0 && view === 0 && placed.includes('badge_beacon') && (() => {   // 끝나지 않는 등대 보상(2026-12-22): 첫 방 왼쪽 벽 문 옆 아래(444번째 햄찌 밑)
-        const { cy, s: sl } = L.room, cx = W * 0.335, bottom = cy + (W / 2 - cx) * sl, sz = Math.round(Math.min(L.sz * 0.52, bottom * 0.26));
-        return <Box aria-hidden="true" data-wallbadge="5" sx={{ position: 'absolute', left: cx - sz / 2, top: bottom * 0.72 - sz * 0.5, width: sz, zIndex: 2, pointerEvents: 'none' }}><BeaconBadge size={sz} /></Box>;
-      })()}
+      {L.room && W > 0 && view === 0 && <BadgeFrame W={W} room={L.room} z={Z} owned={owned} userName={userName} locked={editing} />}
       {fairy && (   // 별 전구 줄(벽 위쪽, 자동). 밤·저녁엔 전구 둘레가 환해진다(LightLayer)
         <Box component="svg" aria-hidden="true" width={W} height={H} sx={{ position: 'absolute', left: 0, top: 0, zIndex: 2, pointerEvents: 'none', overflow: 'visible' }}>
           <path d={fairy.d} fill="none" stroke="#3f4a3f" strokeWidth="1.5" />
@@ -2088,7 +2091,7 @@ export default function HamsterVillage({ paused = false, escMood = null, onEscMo
         const q = cellXY(c, W, L), taken = Object.values(cellOf).includes(c);
         return (
           <Box key={`cell${c}`} role="button" aria-label={`${c + 1}번 칸${taken ? '(물건 있음)' : ''}`} onClick={(e) => { e.stopPropagation(); moveTo(c); }}
-            sx={{ position: 'absolute', left: q.cx - q.w / 2, top: q.base - q.h * 0.62, width: q.w, height: q.h * 0.62, zIndex: 3, cursor: 'pointer', WebkitTapHighlightColor: 'transparent',
+            sx={{ position: 'absolute', left: q.cx - q.w / 2, top: q.base - q.h * 0.94, width: q.w, height: q.h * 0.94, zIndex: 3, cursor: 'pointer', WebkitTapHighlightColor: 'transparent',
               border: `2px dashed ${taken ? 'rgba(255,255,255,0.35)' : 'rgba(255,255,255,0.9)'}`, borderRadius: '10px', bgcolor: taken ? 'transparent' : sel ? 'rgba(255,200,230,0.28)' : 'rgba(255,255,255,0.12)' }} />
         );
       })}
@@ -2097,12 +2100,13 @@ export default function HamsterVillage({ paused = false, escMood = null, onEscMo
         const busy = ents.some((e) => pos[e.id]?.mode === 'use' && pos[e.id]?.act === id) || (id === 'turntable' && (music || ents.some((e) => pos[e.id]?.mode === 'act' && pos[e.id]?.act === id)));   // 턴테이블: BGM이 나오거나 누가 춤추면 레코드가 돈다
         const on = editing && sel === id;
         // 가구 반응: 화분 = 햄찌가 곁에 있으면 살랑, 앉고 눕는 가구 = 쓰기 시작할 때 폭(키가 바뀔 때마다 한 번)
-        const near = id === 'plant' && ents.some((e) => { const q = pos[e.id]; return q && !q.hidden && Math.abs(q.x + L.sz / 2 - cx) < w * 0.9 && Math.abs(q.y - base) < 36; });
+        const near = id === 'plant' && ents.some((e) => { const q = pos[e.id]; return q && !q.hidden && Math.abs(q.x + L.sz / 2 - cx) < w * 0.9 && Math.abs(q.y - base) < L.sz * 0.6; });
         const soft = SOFT_OBJ.has(id) && (busy || ents.some((e) => pos[e.id]?.mode === 'act' && pos[e.id]?.act === id));
         const react = near ? 'sway' : soft ? 'squish' : null;
         const using = busy || ents.some((e) => pos[e.id]?.mode === 'act' && pos[e.id]?.act === id);   // 누가 쓰는 중 → 샌드백 휘청·공 데굴·책장 들썩 등(PixelObject)
         return (
-          <Box key={id} {...objProps(id)} sx={{ position: 'absolute', left: cx - w / 2, top: base - h, width: w, height: h, zIndex: editing ? 4 + Math.round(base) : Math.round(base), '&::before': canObj || editing ? { content: '""', position: 'absolute', inset: -8 } : undefined,
+          <Box key={id} {...objProps(id)} sx={{ position: 'absolute', left: cx - w / 2, top: base - h, width: w, height: h, zIndex: editing ? 4 + Math.round(base) : Math.round(base), '&::before': canObj || editing ? { content: '""', position: 'absolute', inset: `0 ${-Math.max(4, (44 - w) / 2)}px -6px` } : undefined,   // 작은 물건도 손가락으로 눌리게 옆으로 넓힘
+           
             outline: on ? '3px solid #FF6B9D' : 'none', outlineOffset: 3, borderRadius: '6px' }}>
             <ObjBody id={id} w={w} unit={unit} shX={light.shadow.sx} shDx={light.shadow.dx} shO={light.shadow.o} art={!!OBJECT_ART[id] && !gridOn} lit={lit}
               skin={skinOf(look, id)} flip={!!flipOf(look?.pos, id)} dir={dirOf(look?.pos, id)} busy={busy} who={(() => { const u = userOf(id); return !u || u.main ? whoOf : stIdx(u) <= 0 ? '알' : stageFor(u).name; })()} outfit={(() => { const u = userOf(id); return !u ? null : outfitFor(u); })()} fur={(() => { const u = userOf(id); return u?.pet ? furOf(u.pet) : null; })()} family={id === 'family_frame' ? family : null} mobile={id === 'cradle' && placed.includes('mobile')} react={react} using={using} shine={SHINY_FLOORS.has(floor)} paused={!active} />
@@ -2114,21 +2118,6 @@ export default function HamsterVillage({ paused = false, escMood = null, onEscMo
         <Box component="button" type="button" onClick={(e) => { e.stopPropagation(); setEditing(true); setSel(null); setEditMsg(null); }}
           sx={{ position: 'absolute', top: dirtyN > 0 ? 48 : 8, right: 10, zIndex: 5000, minHeight: 36, px: '12px', borderRadius: '999px', border: 'none', cursor: 'pointer', font: 'inherit',
             bgcolor: alpha('#3E2723', 'd9'), color: '#FFE0B2', fontFamily: "'Noto Sans KR',sans-serif", fontSize: '0.78rem', fontWeight: 700, boxShadow: '0 2px 8px rgba(0,0,0,0.25)' }}>🛠 꾸미기</Box>
-      )}
-      {editing && (
-        <Box onClick={(e) => e.stopPropagation()} sx={{ position: 'absolute', top: 6, left: 6, right: 6, zIndex: 5100, p: '8px 10px', borderRadius: '12px', bgcolor: alpha('#2B1D22', 'e6'), color: '#fff', fontFamily: "'Noto Sans KR',sans-serif" }}>
-          <Typography sx={{ fontSize: '0.78rem', fontWeight: 700, lineHeight: 1.4, color: '#FFE0B2', fontFamily: 'inherit' }}>{editMsg ?? (sel === 'frame' ? '사진 액자 — 아래 버튼으로 거는 벽을 바꿔요' : sel ? `${itemOf(sel)?.name ?? ''} — 옮길 칸을 누르세요(물건이 있으면 자리 바꾸기)` : '옮길 물건을 누르세요')}</Typography>
-          <Box sx={{ display: 'flex', gap: '6px', mt: '6px' }}>
-            <Box component="button" type="button" disabled={!sel} onClick={flipSel} sx={{ flex: 1, minHeight: 40, borderRadius: '10px', border: 'none', font: 'inherit', fontSize: '0.85rem', fontWeight: 700, cursor: sel ? 'pointer' : 'default', bgcolor: sel ? '#FF9A3C' : 'rgba(255,255,255,0.15)', color: '#fff' }}>{sel === 'frame' ? (frameRight ? '← 왼쪽 벽으로' : '오른쪽 벽으로 →') : selDir !== null ? `🔄 돌리기 · ${DIR_NAMES[selDir]}` : '↔ 좌우 뒤집기'}</Box>
-            {sel === 'frame' && onPhoto && !readOnly && !visiting && (
-              <Box component="button" type="button" onClick={() => setPicking(true)} sx={{ flex: 1, minHeight: 40, borderRadius: '10px', border: 'none', font: 'inherit', fontSize: '0.85rem', fontWeight: 700, cursor: 'pointer', bgcolor: '#5C9CE6', color: '#fff' }}>📷 사진</Box>
-            )}
-            {room2 && sel && sel !== 'frame' && (
-              <Box component="button" type="button" onClick={moveRoom} sx={{ flex: 1, minHeight: 40, borderRadius: '10px', border: 'none', font: 'inherit', fontSize: '0.85rem', fontWeight: 700, cursor: 'pointer', bgcolor: '#8E6CD8', color: '#fff' }}>{view === 0 ? '옆방으로 →' : '← 첫 방으로'}</Box>
-            )}
-            <Box component="button" type="button" onClick={() => { setEditing(false); setSel(null); setEditMsg(null); }} sx={{ flex: 1, minHeight: 40, borderRadius: '10px', border: 'none', font: 'inherit', fontSize: '0.85rem', fontWeight: 700, cursor: 'pointer', bgcolor: '#FF6B9D', color: '#fff' }}>완료</Box>
-          </Box>
-        </Box>
       )}
 
       {hasHouse && measured && !gridOn && (
@@ -2148,7 +2137,7 @@ export default function HamsterVillage({ paused = false, escMood = null, onEscMo
         return <Poop key={p.id} k={k} x={p.x} y={y} z={Math.round(y) - 1} dirty={p.dirty} reduce={reduce} onTap={canCare ? () => cleanVillage(p.t) : undefined} />;
       })}
       {/* 오염 패널티 표시 — 안 보이면 패널티가 없는 것과 같다. 탭하면 설명 */}
-      {W > 0 && dirtyN > 0 && (
+      {W > 0 && dirtyN > 0 && !editing && (
         <Box role="status" onClick={() => setBubble({ id: 'main', text: `12시간 넘은 똥 ${dirtyN}개 → XP −${Math.round(xpPenaltyFor(dirtyN) * 100)}% · 치우면 바로 회복!` })}
           sx={{ position: 'absolute', top: 8, right: 10, zIndex: 5000, display: 'flex', alignItems: 'center', gap: '4px', minHeight: 32, px: '10px', borderRadius: '999px', cursor: 'pointer',
             bgcolor: alpha('#3E2723', 'e6'), color: '#FFE0B2', boxShadow: '0 2px 8px rgba(0,0,0,0.25)', fontFamily: "'Noto Sans KR',sans-serif", fontSize: '0.78rem', fontWeight: 700, whiteSpace: 'nowrap' }}>
@@ -2157,14 +2146,14 @@ export default function HamsterVillage({ paused = false, escMood = null, onEscMo
       )}
       {/* 음성 선물상자 — onGift가 있으면(내 마을) 탭해서 열고, 없으면(구경 모드) 내가 두고 간 상자를 보기만 한다 */}
       {fill && W > 0 && view === 0 && gifts.slice(0, 3).map((g, i) => {
-        const base = L.horizon + 0.8 * Math.max(1, H - L.horizon) + (i === 0 ? 0 : 6), cx = W * [0.5, 0.3, 0.7][i];
+        const base = Math.min(L.yMax, L.horizon + 0.8 * Math.max(1, H - L.horizon)) + (i === 0 ? 0 : 6), cx = W * [0.5, 0.3, 0.7][i];
         return (
           <Box key={g.id} role={onGift ? 'button' : undefined} aria-label={onGift ? '선물상자 열기' : undefined} aria-hidden={onGift ? undefined : 'true'} onClick={onGift ? (e) => { e.stopPropagation(); onGift(g); } : undefined}
-            sx={{ position: 'absolute', left: cx - 17, top: base - 32, width: 34, height: 32, zIndex: Math.round(base), cursor: onGift ? 'pointer' : 'default', pointerEvents: onGift ? 'auto' : 'none', WebkitTapHighlightColor: 'transparent',
+            sx={{ position: 'absolute', left: cx - 12 * Z, top: base - 22 * Z, width: 24 * Z, height: 22 * Z, zIndex: Math.round(base), cursor: onGift ? 'pointer' : 'default', pointerEvents: onGift ? 'auto' : 'none', WebkitTapHighlightColor: 'transparent',
               '&::before': onGift ? { content: '""', position: 'absolute', left: '50%', top: '50%', width: 48, height: 48, ml: '-24px', mt: '-24px' } : undefined,
               animation: onGift && !reduce ? `${giftHop} 1.8s ease-in-out ${i * 0.3}s infinite` : 'none', transformOrigin: '50% 100%' }}>
             <Box sx={{ position: 'absolute', left: 4, right: 4, bottom: -2, height: 6, borderRadius: '50%', bgcolor: 'rgba(0,0,0,0.16)', zIndex: -1 }} />
-            <PixelObj id="gift" />
+            <PixelObj id="gift" s={0.7 * Z} />
           </Box>
         );
       })}
@@ -2194,7 +2183,31 @@ export default function HamsterVillage({ paused = false, escMood = null, onEscMo
           cbs={hamCbs} />
       ))}
 
-      {careItems.length > 0 && (
+      {L.room && W > 0 && <LightLayer W={W} H={H} g={geo} tod={tod} lights={lights} reduce={reduce} />}
+
+      {!hasHouse && !hasWheel && pets.length === 0 && placed.length === 0 && (
+        <Typography sx={{ position: 'absolute', left: 14, right: 14, bottom: fill && !readOnly ? 10 + barH : 'auto', top: fill ? (readOnly ? '34%' : 'auto') : 12, textAlign: 'center', fontSize: '0.75rem', lineHeight: 1.45, color: alpha(B.dark, '88'), zIndex: 1, fontFamily: "'Noto Sans KR',sans-serif", pointerEvents: 'none', wordBreak: 'keep-all' }}>
+          {readOnly ? `${userName}의 마을은 아직 비어 있어요. 집·쳇바퀴·새 햄찌가 생기면 여기서 보여요` : '아래 버튼으로 햄찌를 돌봐요 · 위의 코인을 눌러 상점에서 마을을 꾸며요'}
+        </Typography>
+      )}
+    </Box>
+    </Box>
+      {editing && (
+        <Box onClick={(e) => e.stopPropagation()} sx={{ position: 'absolute', top: 6, left: 6, right: 6, zIndex: 5100, p: '8px 10px', borderRadius: '12px', bgcolor: alpha('#2B1D22', 'e6'), color: '#fff', fontFamily: "'Noto Sans KR',sans-serif" }}>
+          <Typography sx={{ fontSize: '0.78rem', fontWeight: 700, lineHeight: 1.4, color: '#FFE0B2', fontFamily: 'inherit' }}>{editMsg ?? (sel ? itemOf(sel)?.name ?? '' : '꾸미기')}</Typography>
+          <Box sx={{ display: 'flex', gap: '6px', mt: '6px' }}>
+            <Box component="button" type="button" disabled={!sel} onClick={flipSel} sx={{ flex: 1, minHeight: 40, borderRadius: '10px', border: 'none', font: 'inherit', fontSize: '0.85rem', fontWeight: 700, cursor: sel ? 'pointer' : 'default', bgcolor: sel ? '#FF9A3C' : 'rgba(255,255,255,0.15)', color: '#fff' }}>{sel === 'frame' ? (frameRight ? '← 왼쪽 벽으로' : '오른쪽 벽으로 →') : selDir !== null ? `🔄 돌리기 · ${DIR_NAMES[selDir]}` : '↔ 좌우 뒤집기'}</Box>
+            {sel === 'frame' && onPhoto && !readOnly && !visiting && (
+              <Box component="button" type="button" onClick={() => setPicking(true)} sx={{ flex: 1, minHeight: 40, borderRadius: '10px', border: 'none', font: 'inherit', fontSize: '0.85rem', fontWeight: 700, cursor: 'pointer', bgcolor: '#5C9CE6', color: '#fff' }}>📷 사진</Box>
+            )}
+            {room2 && sel && sel !== 'frame' && (
+              <Box component="button" type="button" onClick={moveRoom} sx={{ flex: 1, minHeight: 40, borderRadius: '10px', border: 'none', font: 'inherit', fontSize: '0.85rem', fontWeight: 700, cursor: 'pointer', bgcolor: '#8E6CD8', color: '#fff' }}>{view === 0 ? '옆방으로 →' : '← 첫 방으로'}</Box>
+            )}
+            <Box component="button" type="button" onClick={() => { setEditing(false); setSel(null); setEditMsg(null); }} sx={{ flex: 1, minHeight: 40, borderRadius: '10px', border: 'none', font: 'inherit', fontSize: '0.85rem', fontWeight: 700, cursor: 'pointer', bgcolor: '#FF6B9D', color: '#fff' }}>완료</Box>
+          </Box>
+        </Box>
+      )}
+      {careItems.length > 0 && !editing && (
         <Box role="group" aria-label="햄찌 돌보기" sx={{ position: 'absolute', left: 10, right: 10, bottom: 10, zIndex: 3000, display: 'flex', gap: '8px' }}>
           {careItems.map((it) => {
             const ok = it.n > 0, food = it.key === 'feed' || it.key === 'snack';   // 밥·간식은 다 써도 눌리게 둔다(연달아 다섯 번 = 배불뚝이)
@@ -2216,13 +2229,6 @@ export default function HamsterVillage({ paused = false, escMood = null, onEscMo
             );
           })}
         </Box>
-      )}
-      {L.room && W > 0 && <LightLayer W={W} H={H} g={geo} tod={tod} lights={lights} reduce={reduce} />}
-
-      {!hasHouse && !hasWheel && pets.length === 0 && placed.length === 0 && (
-        <Typography sx={{ position: 'absolute', left: 14, right: 14, bottom: fill && !readOnly ? 10 + barH : 'auto', top: fill ? (readOnly ? '34%' : 'auto') : 12, textAlign: 'center', fontSize: '0.75rem', lineHeight: 1.45, color: alpha(B.dark, '88'), zIndex: 1, fontFamily: "'Noto Sans KR',sans-serif", pointerEvents: 'none', wordBreak: 'keep-all' }}>
-          {readOnly ? `${userName}의 마을은 아직 비어 있어요. 집·쳇바퀴·새 햄찌가 생기면 여기서 보여요` : '아래 버튼으로 햄찌를 돌봐요 · 위의 코인을 눌러 상점에서 마을을 꾸며요'}
-        </Typography>
       )}
     </Box>
   );

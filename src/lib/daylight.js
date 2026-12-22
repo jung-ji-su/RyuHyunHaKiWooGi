@@ -18,14 +18,14 @@ export const TOD_LABEL = { morning: '🌅 아침', day: '☀️ 낮', evening: '
 // 시간대별 빛
 //  dark  : 방 전체를 덮는 어둠(rgba). 불빛 자리는 둥글게 뚫린다.
 //  tint  : 방 전체 색조
-//  beam  : 창으로 들어오는 빛 { len(창 높이의 몇 배만큼 바닥으로 뻗나), a(바닥 빛 진하기), c(색 'r,g,b') } — 없으면 null
+//  beam  : 창으로 들어오는 빛 { len(창 높이의 몇 배만큼 바닥으로 뻗나), a(빛 기둥 진하기), c(기둥 색 'r,g,b'), mix·floor(빛이 닿은 바닥을 floor 색 쪽으로 mix만큼 밝게 — lib/roomArt litFloor) } — 없으면 null
 //  shadow: 햄찌·물건 그림자 { dx(왼쪽으로 몇 px × 크기), sx(가로 늘림), o(진하기) } — 해가 창(오른쪽)에서 들어오니 그림자는 왼쪽으로
 //  glow  : 불빛 세기(0~1). 낮에도 모닥불·촛불은 아주 살짝 보인다
 export const LIGHTING = {
-  morning: { dark: null, tint: 'rgba(255,214,150,0.10)', beam: { len: 1.5, a: 0.34, c: '255,238,190' }, shadow: { dx: -5, sx: 1.45, o: 0.15 }, glow: 0.15 },
-  day: { dark: null, tint: null, beam: { len: 0.9, a: 0.26, c: '255,255,235' }, shadow: { dx: -1.5, sx: 1.05, o: 0.2 }, glow: 0.1 },
-  evening: { dark: 'rgba(70,30,70,0.22)', tint: 'rgba(255,130,60,0.15)', beam: { len: 1.8, a: 0.3, c: '255,170,90' }, shadow: { dx: -7, sx: 1.7, o: 0.13 }, glow: 0.7 },
-  night: { dark: 'rgba(12,18,58,0.46)', tint: null, beam: { len: 1.1, a: 0.12, c: '170,195,255' }, shadow: { dx: 0, sx: 0.9, o: 0.08 }, glow: 1 },
+  morning: { dark: null, tint: 'rgba(255,214,150,0.10)', beam: { len: 1.5, a: 0.34, c: '255,238,190', mix: 0.55, floor: [255, 246, 212] }, shadow: { dx: -5, sx: 1.45, o: 0.15 }, glow: 0.15 },
+  day: { dark: null, tint: null, beam: { len: 0.9, a: 0.26, c: '255,255,235', mix: 0.5, floor: [255, 255, 240] }, shadow: { dx: -1.5, sx: 1.05, o: 0.2 }, glow: 0.1 },
+  evening: { dark: 'rgba(70,30,70,0.22)', tint: 'rgba(255,130,60,0.15)', beam: { len: 1.8, a: 0.3, c: '255,170,90', mix: 0.62, floor: [255, 232, 170] }, shadow: { dx: -7, sx: 1.7, o: 0.13 }, glow: 0.7 },
+  night: { dark: 'rgba(12,18,58,0.46)', tint: null, beam: { len: 1.1, a: 0.12, c: '170,195,255', mix: 0.36, floor: [214, 226, 255] }, shadow: { dx: 0, sx: 0.9, o: 0.08 }, glow: 1 },
 };
 export const lightingOf = (tod) => LIGHTING[tod] ?? LIGHTING.day;
 // 가로등 등 물건 그림 자체의 불빛 세기

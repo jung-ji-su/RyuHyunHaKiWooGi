@@ -2088,7 +2088,7 @@ export function VillagePage({ currentUser }) {
           <Button onClick={saveBabyName} disabled={nameBusy || !nameInput.trim()} sx={{ flex: 2, minHeight: 44, borderRadius: '12px', fontFamily: "'Jua',sans-serif", color: '#fff', bgcolor: '#FF6B9D', '&:hover': { bgcolor: '#E0558A' }, '&.Mui-disabled': { color: '#fff', opacity: 0.5 } }}>이름 짓기</Button>
         </Box>
       </Dialog>
-      {bagOpen && md && <MissionDialog open={bagOpen} view="bag" onClose={() => setBagOpen(false)} me={md} today={today} stageName={walkStageOf(md)} onWear={(o) => care.wear(o)} onHang={(id) => care.equip('object', id)} />}
+      {bagOpen && md && <MissionDialog open={bagOpen} view="bag" onClose={() => setBagOpen(false)} me={md} today={today} stageName={walkStageOf(md)} onWear={(o) => care.wear(o)} />}
       {etc && md && <EtcDialog open={!!etc} tab={etc} onTab={setEtc} onClose={() => setEtc(null)} tabs={[
         { id: 'mission', label: '🎯 미션', dot: missionReady, node: <MissionDialog embed me={md} today={today} stageName={walkStageOf(md)} /> },
         { id: 'dex', label: '📖 도감', dot: dexReady, node: <DexDialog embed me={md} partner={otherData} stageName={walkStageOf(md)} onClaim={onDexClaim} onTitle={onDexTitle} /> },

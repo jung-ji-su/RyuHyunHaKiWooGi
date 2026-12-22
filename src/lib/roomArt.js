@@ -4,7 +4,7 @@
 //   바닥 좌표 (a, b): a = 0이 왼쪽 벽 밑선, b = 0이 오른쪽 벽 밑선. 바닥 무늬는 방 바닥 전체를 덮는다.
 // 기본(공짜)은 "낡은" 벽지·마루·문 — 상점에서 새것을 사는 재미가 있게(사용자 요청).
 
-export const PX = 3;   // 도트 한 점의 화면 크기(px)
+export const PX = 2;   // 도트 한 점의 화면 크기(px). 2026-12-22 방을 멀리서 본 크기로: 3 → 2(문·창·벽지·마루 무늬가 같이 작아진다)
 
 const hash = (x, y, k = 0) => { const n = Math.sin(x * 127.1 + y * 311.7 + k * 74.7) * 43758.5453; return n - Math.floor(n); };
 const vnoise = (x, y, k = 0) => {
@@ -248,21 +248,22 @@ const pick = (table, id) => table[id] || table.worn;
 
 // 방 기하(저해상도 점 단위). 장면 W×H(px)와 L.room{cy, s}에서 계산 — 창문 위치는 VillageRoom이 하늘 그림을 뒤에 깔 때도 쓴다.
 // frameRight = 사진 액자를 오른쪽 벽(창문 옆)에 걸었나 → 창이 모서리 쪽을 비켜 조금 좁아진다
-export function roomGeometry(W, H, room, frameRight = false) {
-  const w = Math.ceil(W / PX), h = Math.ceil(H / PX), M = W / 2 / PX, cy = room.cy / PX, s = room.s;
+// zoom = 꾸미기 확대 배율(W·H·room도 이미 그만큼 커진 값) — 도트 수는 그대로, 한 점만 커진다(px)
+export function roomGeometry(W, H, room, frameRight = false, zoom = 1) {
+  const px = PX * zoom, w = Math.ceil(W / px - 1e-6), h = Math.ceil(H / px - 1e-6), M = W / 2 / px, cy = room.cy / px, s = room.s;
   // 문: 왼쪽 벽, 집(왼쪽 끝)에 안 가리게 집과 모서리 사이. 창: 오른쪽 벽 대부분(산 배경이 잘 보이게).
-  const door = { x0: Math.round(w * 0.39), x1: Math.round(w * 0.49),   // 2026-12-08: 커진 액자 자리를 비키려고 모서리 쪽으로
-    h: Math.round(Math.min(cy * 0.8, 40)) };
+  const door = { x0: Math.round(w * 0.405), x1: Math.round(w * 0.48),   // 2026-12-08: 커진 액자 자리를 비키려고 모서리 쪽으로
+    h: Math.round(Math.min(cy * 0.76, 44)) };
   // 농장 문(2026-12-09): 오른쪽 벽, 가운데 모서리 바로 옆(맨 끝은 쳇바퀴에 가려서) — 창은 그 너머부터. 액자를 오른쪽 벽에 걸면 액자는 문과 창 사이
-  const farm = { u0: Math.round(w * 0.025), u1: Math.round(w * 0.125), h: Math.round(Math.min(cy * 0.8, 40)) };
-  const win = { u0: Math.round(w * (frameRight ? 0.32 : 0.155)), u1: Math.round(w * (frameRight ? 0.47 : 0.45)), h0: Math.round(cy * 0.2), h1: Math.round(Math.max(cy * 0.2 + 14, cy - 3)) };
+  const farm = { u0: Math.round(w * 0.02), u1: Math.round(w * 0.1), h: Math.round(Math.min(cy * 0.76, 44)) };
+  const win = { u0: Math.round(w * (frameRight ? 0.32 : 0.14)), u1: Math.round(w * (frameRight ? 0.47 : 0.42)), h0: Math.round(cy * 0.2), h1: Math.round(Math.max(cy * 0.2 + 14, cy - 3)) };
   const pic = { x0: Math.round(w * 0.08), x1: Math.round(w * 0.2), h0: Math.round(cy * 0.62), h1: Math.round(cy * 0.88) };
-  return { w, h, M, cy, s, door, win, pic, farm };
+  return { w, h, M, cy, s, door, win, pic, farm, px };
 }
 // 창문 유리 영역의 화면 박스(px) — 이 뒤에 하늘(SkyArt)을 깐다
 export function windowBox(g) {
-  const { M, cy, s, win } = g, yAt = (u, lev) => cy - lev + u * s;
-  const left = (M + win.u0) * PX, right = (M + win.u1) * PX, top = yAt(win.u0, win.h1) * PX, bottom = yAt(win.u1, win.h0) * PX;
+  const { M, cy, s, win, px } = g, yAt = (u, lev) => cy - lev + u * s;
+  const left = (M + win.u0) * px, right = (M + win.u1) * px, top = yAt(win.u0, win.h1) * px, bottom = yAt(win.u1, win.h0) * px;
   return { left, top, width: right - left, height: bottom - top };
 }
 
@@ -283,8 +284,29 @@ function farmDoorAt(x, y, w, h) {
 }
 const FENCE = pal('#E9D6B0', '#CDB48A', '#D8C096');
 
-// 방 전체를 ImageData에 칠한다. look = { wall, floor, door }, fence = 울타리를 샀나
-export function paintRoom(img, g, look, fence = false) {
+// 창빛이 바닥에 닿는 자리(도트 좌표, 2026-12-22). 예전엔 빛 색을 방 위에 덧칠해서 핑크 바닥처럼 빛과 색·밝기가 비슷하면 묻혔고, 앞에 선 햄찌·가구 위에도 겹쳤다
+// → 바닥 도트 자체를 밝게 칠한다: 창 모양 네 칸(가운데 십자 창살 그림자) + 둘레 한 줄 그늘. 어떤 바닥색이든 밝기 차이로 보인다.
+// 돌려주는 함수(x, y) → 0 빛 없음 · 1 빛 · 0.5 번진 가장자리 · -1 창살·테두리 그늘
+export function floorBeam(g, beam) {
+  const { M, cy, s, win } = g, drop = win.h1 - win.h0, d = drop * beam.len, LU = win.u1 - win.u0, E = drop * 0.7;
+  const fx = M + win.u0 - d, fy = cy + win.u0 * s + d * s;   // 창 아래 벽 밑선에서 방 안쪽(왼쪽 아래)으로 d만큼
+  return (x, y) => {
+    const dx = x - fx, dy = (y - fy) / s, u = (dx + dy) / 2, v = (dx - dy) / 2;   // u = 벽과 나란한 쪽, v = 벽에서 멀어지는 반대쪽
+    if (u < -1.5 || v < -1.5 || u > LU + 1.5 || v > E + 1.5) return 0;
+    if (u < 0 || v < 0 || u > LU || v > E || Math.abs(u - LU / 2) < 1.1 || Math.abs(v - E / 2) < 1.1) return -1;
+    return Math.min(u, v, LU - u, E - v) < 1 ? 0.5 : 1;
+  };
+}
+// 빛을 받은 바닥 색. lit = floorBeam 값, beam = daylight LIGHTING[시간대].beam
+export function litFloor(c, lit, beam) {
+  if (lit > 0) { const t = beam.mix * lit; return [0, 1, 2].map((k) => Math.round(c[k] + (beam.floor[k] - c[k]) * t)); }
+  const lum = (c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11) / 255;   // 밝은 바닥(대리석·흰 카펫)일수록 빛 밖을 조금 가라앉혀야 빛이 보인다
+  return shade(c, (1 - 0.2 * beam.mix * lum) * (lit < 0 ? 1 - 0.36 * beam.mix : 1));
+}
+
+// 방 전체를 ImageData에 칠한다. look = { wall, floor, door }, fence = 울타리를 샀나, beam = 창빛(없으면 null)
+export function paintRoom(img, g, look, fence = false, beam = null) {
+  const litAt = beam ? floorBeam(g, beam) : null;
   const { w, h, M, cy, s, door, win, pic, farm } = g, d = img.data;
   const wallF = pick(WALLS, look.wall), floorF = pick(FLOORS, look.floor), doorF = pick(DOORS, look.door);
   const dw = door.x1 - door.x0;
@@ -321,6 +343,7 @@ export function paintRoom(img, g, look, fence = false) {
       } else {
         const a = Math.floor(((cyy - cy) / s + dx) / 2), b = Math.floor(((cyy - cy) / s - dx) / 2);
         c = floorF(a, b);
+        if (litAt) c = litFloor(c, litAt(cx, cyy), beam);
         const e = Math.min(a, b);
         if (e < 2) c = shade(c, 0.8); else if (e < 4) c = shade(c, 0.9);          // 벽 밑 그늘
       }
@@ -352,6 +375,6 @@ export function paintSwatch(img, kind, id) {
 // 창문 유리의 네 꼭짓점(px) — 오른쪽 벽이라 벽 기울기대로 비스듬하다. 창으로 들어오는 햇빛(LightLayer)이 쓴다.
 // 돌려주는 값: top0·top1(위 모서리, 모서리 쪽→바깥쪽), bot0·bot1(아래 모서리), base0·base1(창 아래 벽 밑선 = 바닥이 시작하는 곳), drop(창 높이)
 export function windowQuad(g) {
-  const { M, cy, s, win } = g, P = (u, lev) => [(M + u) * PX, (cy - lev + u * s) * PX];
-  return { top0: P(win.u0, win.h1), top1: P(win.u1, win.h1), bot0: P(win.u0, win.h0), bot1: P(win.u1, win.h0), base0: P(win.u0, 0), base1: P(win.u1, 0), drop: (win.h1 - win.h0) * PX, s };
+  const { M, cy, s, win, px } = g, P = (u, lev) => [(M + u) * px, (cy - lev + u * s) * px];
+  return { top0: P(win.u0, win.h1), top1: P(win.u1, win.h1), bot0: P(win.u0, win.h0), bot1: P(win.u1, win.h0), base0: P(win.u0, 0), base1: P(win.u1, 0), drop: (win.h1 - win.h0) * px, s };
 }

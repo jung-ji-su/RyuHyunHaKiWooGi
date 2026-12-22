@@ -75,7 +75,7 @@ const MOTION = {
   bubbles: [`${hum} 0.18s linear infinite`, null, '50% 100%'],
 };
 // 비눗방울(기계 구멍에서 떠올라 흔들리며 사라짐) · 미러볼 불빛(공에서 사방으로 흩어짐) — 입자마다 고정된 경로
-const BUB = [[-14, -70, 9, 0], [10, -92, 12, 0.5], [-4, -110, 7, 1.1], [18, -66, 10, 1.6], [-20, -98, 8, 2.2], [6, -80, 11, 2.7], [-10, -60, 7, 3.2]].map(([dx, dy, d, delay]) => ({ d: Math.round(d * 1.4), delay, kf: keyframes`
+const BUB = [[-14, -70, 9, 0], [10, -92, 12, 0.5], [-4, -110, 7, 1.1], [18, -66, 10, 1.6], [-20, -98, 8, 2.2], [6, -80, 11, 2.7], [-10, -60, 7, 3.2]].map(([x, y, d, delay]) => [x * 0.6, y * 0.6, d, delay]).map(([dx, dy, d, delay]) => ({ d: Math.round(d * 1.4), delay, kf: keyframes`
   0% { transform: translate(0, 0) scale(0.3); opacity: 0; }
   12% { opacity: 1; }
   50% { transform: translate(${dx * 0.6}px, ${dy * 0.5}px) scale(1); }
@@ -83,10 +83,10 @@ const BUB = [[-14, -70, 9, 0], [10, -92, 12, 0.5], [-4, -110, 7, 1.1], [18, -66,
   100% { transform: translate(${dx}px, ${dy}px) scale(1.15); opacity: 0; }
 ` }));
 const SPARK_C = ['#ff7ad0', '#7fe3ff', '#ffe066', '#a6f07a', '#c69bff', '#ff9f5a', '#7fe3ff', '#ff7ad0'];
-const SPARK = SPARK_C.map((c, i) => { const a = (i / SPARK_C.length) * Math.PI * 2 + 0.3, r = 46 + (i % 3) * 14; return { c, delay: (i * 0.23) % 1.6, kf: keyframes`
+const SPARK = SPARK_C.map((c, i) => { const a = (i / SPARK_C.length) * Math.PI * 2 + 0.3, r = 28 + (i % 3) * 9; return { c, delay: (i * 0.23) % 1.6, kf: keyframes`
   0% { transform: translate(0, 0) scale(0.4); opacity: 0; }
   20% { opacity: 1; }
-  100% { transform: translate(${Math.round(Math.cos(a) * r)}px, ${Math.round(Math.sin(a) * r * 0.75 + 10)}px) scale(1); opacity: 0; }
+  100% { transform: translate(${Math.round(Math.cos(a) * r)}px, ${Math.round(Math.sin(a) * r * 0.75 + 6)}px) scale(1); opacity: 0; }
 ` }; });
 const REFLECT = 'below 0px linear-gradient(transparent 58%, rgba(255,255,255,0.2))';
 const reduceMotion = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;

@@ -10,7 +10,7 @@ const u2 = { ...u, village: r.village };
 r = planArrangeFor(u2, 'plant', { f: 1 });
 ok(r.ok && r.village.pos.sofa.d === 2 && r.village.pos.plant.f === 1, '다른 물건을 뒤집어도 소파 방향 유지');
 r = planArrangeFor({ ...u, village: r.village }, 'sofa', { c: 20 });
-ok(r.ok && r.village.pos.sofa.d === 2 && r.village.pos.sofa.c === 20, '옮겨도 방향 유지');
+ok(r.ok && r.village.pos.sofa.d === 2 && r.village.pos.sofa.n === 20, '옮겨도 방향 유지');
 ok(!planArrangeFor(u, 'sofa', { d: 4 }).ok && !planArrangeFor(u, 'sofa', { d: 1.5 }).ok, '잘못된 방향 거부');
 ok(villageOf({ ...u, village: r.village }).pos.sofa.d === 2, 'villageOf가 방향을 남김');
 ok(cleanPos({ sofa: { c: 1, d: 9 } }).sofa.d === undefined && dirOf({ sofa: { d: 3 } }, 'sofa') === 3 && dirOf({}, 'sofa') === null, 'cleanPos·dirOf');
