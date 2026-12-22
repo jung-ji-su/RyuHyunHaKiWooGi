@@ -1555,14 +1555,7 @@ export default function HamsterVillage({ paused = false, escMood = null, onEscMo
   const farmTap = () => {
     if (editing || doorBusy.current || !farmBox) return;
     if (visiting || readOnly || !onFarm) { setNotice('🌾 농장은 내 홈피에서만 갈 수 있어요'); return; }
-    doorBusy.current = true;
-    const spot = { x: farmBox.cx - L.sz / 2, y: L.yMin };
-    const walker = ['main', ...ids].find((id) => pos[id] && !pos[id].hidden && (id !== 'main' || (!dead && !egg)) && (hroom[id] ?? 0) === view);
-    let done = false;
-    const go = () => { if (done) return; done = true; doorBusy.current = false; onFarm(); };
-    setNotice('🌱 농장으로 가요!');
-    if (walker && !reduce && exit(walker, spot, go)) setTimeout(go, 4500);   // 걷다가 끊겨도 4.5초 안에는 열린다
-    else setTimeout(go, 250);
+    onFarm();   // 햄찌가 걸어가길 기다리지 않고 바로 연다(2026-12-22)
   };
   // 지하 주방 구멍(2026-12-09, 농장 3단계): 첫 방 바닥 왼쪽 앞. 누르면 햄찌가 걸어가 계단으로 쏙 내려가고 주방이 열린다. 꾸미기 중엔 안 된다
   const holeBox = L.room && W > 0 && view === 0 ? (() => { const w = Math.round(L.sz * 1.15), h = Math.round(w * 0.46), cx = Math.round(W * 0.13), cy = Math.round(L.yMax - h * 0.3); return { w, h, cx, cy }; })() : null;
